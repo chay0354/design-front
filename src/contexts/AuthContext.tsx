@@ -46,6 +46,8 @@ export interface OrderRequest {
   sessionId?: string | null
   phone?: string
   marketingOptIn?: boolean
+  /** Both purchase confirmations were checked; the server refuses orders without them. */
+  acceptedTerms?: boolean
 }
 
 export interface OrderResult {

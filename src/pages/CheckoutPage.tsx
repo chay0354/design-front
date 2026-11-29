@@ -543,6 +543,7 @@ export function CheckoutPage() {
         sessionId: peekQuestionnaireSessionId(),
         phone: phone.trim(),
         marketingOptIn,
+        acceptedTerms: acceptDesignModel && acceptTerms,
       })
       if (quote?.voucher) setPendingVoucher(null)
       setCompleted({ orderNumber: result.order.orderNumber })
@@ -825,7 +826,7 @@ export function CheckoutPage() {
                   className="mt-1 h-4 w-4 shrink-0 accent-[#8A917D]"
                 />
                 <span className="text-[13px] leading-6 text-[#4A433C]">
-                  החבילה כוללת הדמיות, הנחיות וקישורים לרכישה, ליישום עצמאי ללא ליווי אישי. הפריטים אינם כלולים במחיר,
+                  <strong className="font-medium">ידוע לי כי</strong> החבילה כוללת הדמיות, הנחיות וקישורים לרכישה, ליישום עצמאי ללא ליווי אישי. הפריטים אינם כלולים במחיר,
                   והשירות בנוגע למוצרים ולהזמנות ניתן ישירות על ידי הספקים.
                 </span>
               </label>
@@ -837,7 +838,7 @@ export function CheckoutPage() {
                   className="mt-1 h-4 w-4 shrink-0 accent-[#8A917D]"
                 />
                 <span className="text-[13px] leading-6 text-[#4A433C]">
-                  החבילה מוגנת בזכויות יוצרים ומיועדת לשימוש אישי בלבד, ללא העברה, הפצה או שימוש מסחרי. אני מסכים/ה ל
+                  <strong className="font-medium">ידוע לי כי</strong> החבילה מוגנת בזכויות יוצרים ומיועדת לשימוש אישי בלבד, ללא העברה, הפצה או שימוש מסחרי. אני מסכים/ה ל
                   <Link to="/terms" className="underline">
                     תנאי השימוש
                   </Link>{' '}
@@ -850,9 +851,12 @@ export function CheckoutPage() {
               </label>
             </div>
             {termsError && <p className="px-1 text-[13px] text-[#A05A5A]">{termsError}</p>}
+            {!termsError && !(acceptDesignModel && acceptTerms) && (
+              <p className="px-1 text-center text-[12.5px] text-[#8A8178]">יש לסמן את שני האישורים כדי להמשיך לתשלום</p>
+            )}
 
             <div className="pt-1">
-              <PrimaryButton onClick={handleSubmit} disabled={processing}>
+              <PrimaryButton onClick={handleSubmit} disabled={processing || !acceptDesignModel || !acceptTerms}>
                 <Lock className="h-4 w-4" />
                 {processing ? 'מעבדים את ההזמנה…' : paidInFull ? 'מימוש השובר ואישור ההזמנה' : 'לתשלום ואישור ההזמנה'}
               </PrimaryButton>

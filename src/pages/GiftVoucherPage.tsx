@@ -480,7 +480,7 @@ export function GiftVoucherPage() {
               <h2 className="text-lg text-[#3C3834]">למי המתנה?</h2>
               <input
                 className={inputClass}
-                placeholder="שם מקבל המתנה או שמות המקבלים למשל: ליאב, ניר ואלון"
+                placeholder="שם או שמות מקבלי המתנה"
                 value={draft.recipientNames}
                 onChange={(e) => update({ recipientNames: e.target.value })}
                 maxLength={200}
@@ -489,7 +489,7 @@ export function GiftVoucherPage() {
                 className={inputClass}
                 type="email"
                 dir="ltr"
-                placeholder={draft.deliveryMethod === 'email' ? 'מייל מקבל המתנה' : 'מייל מקבל המתנה (לא חובה)'}
+                placeholder={draft.deliveryMethod === 'email' ? 'כתובת המייל לקבלת המתנה' : 'כתובת המייל לקבלת המתנה (לא חובה)'}
                 value={draft.recipientEmail}
                 onChange={(e) => update({ recipientEmail: e.target.value })}
               />

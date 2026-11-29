@@ -16,6 +16,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { Sparkle } from '../components/BrushTitle'
+import { themeConcept } from '../data/themeConcepts'
 import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
 import { ProductImage } from '../components/ProductImage'
@@ -239,14 +240,16 @@ export function PackageDetailPage() {
               תמונות עיצוב החבילה יתווספו בקרוב
             </div>
           )}
-        </section>
-
-        <section className={`${CARD} px-5 py-5`}>
-          <h2 className="mb-2 text-xl font-medium text-[#3B302A]">הקונספט העיצובי</h2>
-          <p className="text-[14px] leading-7 text-[#4A4540]">{pkg.description}</p>
-          <p className="mt-2 text-[13px] leading-6 text-[#7A7068]">
+          <p className="px-3 pt-3 pb-1 text-center text-[13px] leading-6 text-[#7A7068]">
             ההמחשה מציגה איך הגוונים והפריטים משתלבים לעיצוב שלם. הסידור הוא הצעה אחת ליישום, וניתן להתאים אותו
             למבנה ולמידות החדר שלכם.
+          </p>
+        </section>
+
+        <section className={`${CARD} px-5 py-5 text-center`}>
+          <h2 className="mb-2 text-xl font-bold text-[#3B302A]">הקונספט העיצובי</h2>
+          <p className="text-[14px] leading-7 whitespace-pre-line text-[#4A4540]">
+            {themeConcept(themeName, pkg.description)}
           </p>
         </section>
 

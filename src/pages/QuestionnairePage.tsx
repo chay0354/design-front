@@ -688,7 +688,7 @@ export function QuestionnairePage() {
             />
           )}
 
-          <div dir="ltr" className={`${childStep ? 'mt-6' : 'mt-8'} flex items-center justify-between`}>
+          <div dir="rtl" className={`${childStep ? 'mt-6' : 'mt-8'} flex items-center justify-between`}>
             <button
               type="button"
               onClick={handleBack}
@@ -707,8 +707,8 @@ export function QuestionnairePage() {
                   : 'cursor-not-allowed bg-[#E8DDD0] text-[#8A7B6A]'
               }`}
             >
-              <ArrowLeft className="h-4 w-4" />
               {safeIndex === steps.length - 1 ? 'סיום' : 'המשך'}
+              <ArrowLeft className="h-4 w-4" />
             </button>
           </div>
                   </div>

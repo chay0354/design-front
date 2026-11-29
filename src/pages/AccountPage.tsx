@@ -250,6 +250,7 @@ function RoomCard({
   colors,
   note,
   onOpen,
+  onNote,
 }: {
   title: string
   theme: string
@@ -257,6 +258,8 @@ function RoomCard({
   colors: string[]
   note?: string
   onOpen: () => void
+  /** Makes the note a link (e.g. "הגיע הזמן לשלב הבא" → המקום שלי כשאגדל). */
+  onNote?: () => void
 }) {
   return (
     <article className={`${CARD} flex flex-col p-3 text-center`}>
@@ -274,7 +277,18 @@ function RoomCard({
           />
         ))}
       </div>
-      {note && <p className="mb-2 text-xs text-[#A0806A]">{note}</p>}
+      {note &&
+        (onNote ? (
+          <button
+            type="button"
+            onClick={onNote}
+            className="mx-auto mb-2 text-xs text-[#A0806A] underline underline-offset-4 hover:text-[#7A5C46]"
+          >
+            {note}
+          </button>
+        ) : (
+          <p className="mb-2 text-xs text-[#A0806A]">{note}</p>
+        ))}
       <button
         type="button"
         onClick={onOpen}
@@ -663,6 +677,7 @@ export function AccountPage() {
                     imageUrl={imageFor(room.pkg)}
                     colors={colorsFor(room.pkg, room.entry)}
                     note={roomNote(room)}
+                    onNote={() => navigate('/account/grow')}
                     onOpen={() => navigate(packagePath(room))}
                   />
                 ))}

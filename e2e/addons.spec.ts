@@ -129,7 +129,7 @@ test('buying a gift voucher shows the voucher and WhatsApp share', async ({ page
   await expect(page.getByText('כמה חבילות עיצוב תרצו להעניק במתנה?')).toBeVisible()
   await expect(page.getByText('3', { exact: true }).first()).toBeVisible()
 
-  await page.getByPlaceholder(/שם מקבל המתנה/).fill('ליאב, ניר ואלון')
+  await page.getByPlaceholder('שם או שמות מקבלי המתנה').fill('ליאב, ניר ואלון')
   await page.getByPlaceholder(/שם מעניק המתנה/).fill('סבא וסבתא')
   // Email delivery needs a valid recipient email.
   await page.getByRole('button', { name: 'המשך לתשלום' }).click()
@@ -586,4 +586,56 @@ test('package preview after the questionnaire matches the new design', async ({ 
   await expect(page.getByText('או 540 ש״ח בתשלום אחד')).toBeVisible()
   await page.getByRole('button', { name: /^הבא/ }).click()
   await expect(page).toHaveURL(/\/login$/)
+})
+
+test('checkout: the order cannot be completed until both "ידוע לי כי" confirmations are checked', async ({ page }) => {
+  await signIn(page)
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/api/checkout/quote', (route) =>
+    route.fulfill({
+      json: {
+        roomPrice: 660, subtotal: 660, discountTotal: 0, total: 660, couponApplied: false, couponSavings: 0,
+        voucherPackagesUsed: 0, coupon: null, couponError: null, voucher: null, voucherError: null,
+        lines: [{ index: 0, listPrice: 660, discountType: '', discountAmount: 0, price: 660, paidByVoucher: false }],
+      },
+    }),
+  )
+  let order: Record<string, unknown> | null = null
+  await page.route('**/api/checkout/orders', async (route) => {
+    order = route.request().postDataJSON()
+    await route.fulfill({
+      status: 201,
+      json: { order: { id: 'o1', orderNumber: 1001, total: 660, discountTotal: 0, voucherPackagesUsed: 0 }, items: [] },
+    })
+  })
+  const rooms = [
+    { children: [{ name: 'נועה', gender: 'girl', age: 4 }], designGender: 'girl', ageChoice: null, theme: 'חד קרן וקשת בענן', colorPreference: '', wallDesignOption: 'paint' },
+  ]
+  await page.goto(`/checkout/x?rooms=${encodeURIComponent(JSON.stringify(rooms))}`)
+  await page.getByPlaceholder('050-1234567').fill('0501234567')
+  await page.getByRole('button', { name: /המשך לתשלום/ }).click()
+  await page.getByRole('button', { name: /המשך לסיכום הזמנה/ }).click()
+
+  const pay = page.getByRole('button', { name: /לתשלום ואישור ההזמנה/ })
+  await expect(page.getByText(/ידוע לי כי.*החבילה כוללת הדמיות/)).toBeVisible()
+  await expect(page.getByText(/ידוע לי כי.*החבילה מוגנת בזכויות יוצרים/)).toBeVisible()
+  await expect(pay).toBeDisabled()
+  const boxes = page.getByRole('checkbox')
+  const count = await boxes.count()
+  await boxes.nth(count - 2).check()
+  await expect(pay).toBeDisabled()
+  await boxes.nth(count - 1).check()
+  await expect(pay).toBeEnabled()
+  await pay.click()
+  await expect.poll(() => order).not.toBeNull()
+  expect(order).toMatchObject({ acceptedTerms: true })
+})
+
+test('questionnaire: "המשך" is on the left and "חזרה" on the right', async ({ page }) => {
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.addInitScript(() => localStorage.setItem('pd_cookie_consent', 'accepted'))
+  await page.goto('/questionnaire')
+  const next = await page.getByRole('button', { name: /^(המשך|סיום)/ }).boundingBox()
+  const back = await page.getByRole('button', { name: 'חזרה', exact: true }).boundingBox()
+  expect(next && back && next.x < back.x).toBe(true)
 })
