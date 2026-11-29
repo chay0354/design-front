@@ -3,13 +3,12 @@ import { ArrowLeft, ArrowRight, CirclePlay, Gift, Infinity as InfinityIcon, Shop
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Sparkle } from '../components/BrushTitle'
 import { Header } from '../components/Header'
-import { ProductImage } from '../components/ProductImage'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
 import { colorScaleDescription, displayColorScaleName } from '../data/colorScales'
 import { previewRoomImage, resolveDesignPackageImagesForSelection } from '../data/designPackageImages'
 import { getAgeGroup, getAgeGroupIdForAge, type CatalogGender } from '../data/packageCatalog'
-import { visibleShoppingCategories, type ThemePackage } from '../data/themePackages'
+import type { ThemePackage } from '../data/themePackages'
 import { apiFetch } from '../utils/backend'
 import {
   INSTALLMENT_COUNT,
@@ -22,8 +21,6 @@ import {
   roomPackagePrice,
   type QuestionnaireChild,
 } from '../utils/questionnaire'
-
-const PLACEHOLDER = '/assets/lock-preview.png'
 
 /** The teaser is one 3×3 collage image; each tile shows its own cell so the grid gets rounded tiles and gaps. */
 function TeaserTiles({ src }: { src: string }) {
@@ -45,53 +42,13 @@ function TeaserTiles({ src }: { src: string }) {
   )
 }
 
-function collectCollageImages(
-  heroImage: string,
-  galleryImages: string[],
-  shoppingCategories: ThemePackage['shoppingCategories'],
-): string[] {
-  const seen = new Set<string>()
-  const images: string[] = []
-  const add = (url?: string) => {
-    if (url && !seen.has(url)) {
-      seen.add(url)
-      images.push(url)
-    }
-  }
-  for (const url of [heroImage, ...galleryImages]) add(url)
-  for (const category of shoppingCategories) {
-    for (const item of category.items) if (item.image?.startsWith('http')) add(item.image)
-  }
-  while (images.length < 8) images.push(PLACEHOLDER)
-  return images.slice(0, 8)
-}
-
-/** Without a designed teaser: package photos around a center tile with the theme name. */
-function CollageTiles({ images, theme }: { images: string[]; theme: string }) {
-  const tiles: (string | null)[] = [...images.slice(0, 4), null, ...images.slice(4, 8)]
+/** No designed teaser for this color scale yet: a calm theme card, never the shopping-list product photos. */
+function ThemeCard({ theme }: { theme: string }) {
   return (
-    <div className="grid grid-cols-3 gap-1.5" dir="ltr">
-      {tiles.map((src, index) =>
-        src === null ? (
-          <div
-            key="center"
-            className="flex aspect-square flex-col items-center justify-center rounded-lg border border-[#EFE5DA] bg-[#FBF7F2] px-2 text-center"
-            dir="rtl"
-          >
-            <Sparkle className="h-3 w-3 text-[#C9A27E]" />
-            <p className="mt-1 text-[15px] leading-tight font-semibold text-[#2F3A4A]">{theme}</p>
-            <p className="mt-1 text-[10px] text-[#8A7A6B]">טעימה מהסגנון שלכם</p>
-          </div>
-        ) : (
-          <div key={`${src}-${index}`} className="aspect-square overflow-hidden rounded-lg bg-[#F3EEE8]">
-            {src.startsWith('http') ? (
-              <ProductImage src={src} alt="" className="h-full w-full object-cover" />
-            ) : (
-              <img src={src} alt="" className="h-full w-full object-cover" />
-            )}
-          </div>
-        ),
-      )}
+    <div className="flex w-full flex-col items-center justify-center rounded-xl border border-[#EFE5DA] bg-[#FBF7F2] px-6 py-9 text-center">
+      <Sparkle className="h-4 w-4 text-[#C9A27E]" />
+      <p className="mt-2 text-[24px] leading-tight font-semibold text-[#2F3A4A]">{theme}</p>
+      <p className="mt-2 text-[13px] text-[#8A7A6B]">טעימה מהסגנון שלכם</p>
     </div>
   )
 }
@@ -135,14 +92,7 @@ function RoomPreview({ card }: { card: RoomCard }) {
       ) : roomImage ? (
         <img src={roomImage} alt={`הדמיית ${themeName}`} className="aspect-square w-full rounded-xl object-cover" />
       ) : (
-        <CollageTiles
-          theme={themeName}
-          images={collectCollageImages(
-            content?.heroImage || card.package.heroImage,
-            content?.galleryImages || card.package.galleryImages,
-            content?.shoppingCategories || visibleShoppingCategories(card.package.shoppingCategories),
-          )}
-        />
+        <ThemeCard theme={themeName} />
       )}
 
       <div className="mt-3 rounded-2xl bg-[#F4EFEA] px-4 py-3">
