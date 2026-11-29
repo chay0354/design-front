@@ -50,6 +50,53 @@ interface Suggestion {
   verified: boolean
 }
 
+interface Diagnosis {
+  direct: { status: number | null; blocked?: boolean; error?: string }
+  scraping: 'not needed' | { ok: boolean; reason: string; attempts: { mode: string; status: number | null; reason: string }[] }
+  result: { status: 'ok' | 'broken' | 'unverified'; problem: string }
+  ms: number
+}
+
+/** Step-by-step answer to "why can't this link be verified?". */
+function DiagnosisBox({ diagnosis, onClose }: { diagnosis: Diagnosis; onClose: () => void }) {
+  const { direct, scraping, result } = diagnosis
+  const steps: { label: string; ok: boolean; text: string }[] = [
+    {
+      label: 'פנייה ישירה לאתר הספק',
+      ok: direct.status !== null && direct.status < 400 && !direct.blocked,
+      text: direct.error ? `לא התחבר (${direct.error})` : direct.blocked ? `האתר החזיר דף חסימה (HTTP ${direct.status})` : `HTTP ${direct.status}`,
+    },
+  ]
+  if (scraping !== 'not needed') {
+    steps.push({
+      label: 'שירות הסריקה (ScrapingBee)',
+      ok: scraping.ok,
+      text: scraping.ok
+        ? 'הצליח לקרוא את הדף'
+        : `${scraping.reason}${scraping.attempts.length ? ` · ניסיונות: ${scraping.attempts.map((a) => `${a.mode === 'stealth' ? 'מצב חמקן' : 'רגיל'} ${a.status ?? ''} ${a.reason}`.trim()).join(' / ')}` : ''}`,
+    })
+  }
+  return (
+    <div className="mt-2 rounded-sm border border-[#E8DED2] bg-[#FBF9F6] p-3 text-xs">
+      <div className="mb-2 flex items-center justify-between">
+        <p className="font-medium text-[#3C3834]">אבחון ({Math.round(diagnosis.ms / 1000)} שניות)</p>
+        <button type="button" onClick={onClose} className="text-[#8B8B8B] hover:text-[#3C3834]">סגירה</button>
+      </div>
+      <ol className="space-y-1">
+        {steps.map((step) => (
+          <li key={step.label} className={step.ok ? 'text-[#4F6B47]' : 'text-[#A05A5A]'}>
+            {step.ok ? '✓' : '✗'} {step.label}: <span className="text-[#5F574F]">{step.text}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-2 text-[#3C3834]">
+        תוצאה: <b>{statusInfo[result.status].label}</b>
+        {result.problem ? ` — ${result.problem}` : ''}
+      </p>
+    </div>
+  )
+}
+
 function LinkRow({ link, onChanged }: { link: LinkCheck; onChanged: () => void }) {
   const [replacing, setReplacing] = useState(false)
   const [newUrl, setNewUrl] = useState('')
@@ -57,6 +104,19 @@ function LinkRow({ link, onChanged }: { link: LinkCheck; onChanged: () => void }
   const [busy, setBusy] = useState(false)
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null)
   const [searching, setSearching] = useState(false)
+  const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null)
+  const [diagnosing, setDiagnosing] = useState(false)
+
+  const diagnose = async () => {
+    setDiagnosing(true)
+    try {
+      setDiagnosis(await apiFetch<Diagnosis>(`/api/admin/links/diagnose?url=${encodeURIComponent(link.url)}`))
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'האבחון נכשל')
+    } finally {
+      setDiagnosing(false)
+    }
+  }
 
   const run = async (path: string, body: unknown = {}) => {
     setBusy(true)
@@ -115,11 +175,18 @@ function LinkRow({ link, onChanged }: { link: LinkCheck; onChanged: () => void }
           <button type="button" className={secondaryButton} disabled={busy} onClick={() => run('recheck')}>
             בדיקה חוזרת
           </button>
+          {link.status === 'unverified' && (
+            <button type="button" className={secondaryButton} disabled={diagnosing} onClick={diagnose}>
+              {diagnosing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+              {diagnosing ? 'בודקת...' : 'למה לא ניתן לאמת?'}
+            </button>
+          )}
           <button type="button" className={secondaryButton} disabled={busy} onClick={() => run('handled', { handled: !link.handled_at })}>
             <CheckCircle2 className="h-3.5 w-3.5" /> {link.handled_at ? 'ביטול סימון' : 'סימון כטופל'}
           </button>
         </div>
       )}
+      {diagnosis && <DiagnosisBox diagnosis={diagnosis} onClose={() => setDiagnosis(null)} />}
       {suggestions && (
         <div className="mt-2 rounded-sm border border-[#E8DED2] bg-[#FBF9F6] p-3">
           {suggestions.length === 0 ? (
@@ -295,6 +362,16 @@ export function LinksTab() {
               <Count label="שבורים" value={data.counts.broken} highlight />
               <Count label="לא ניתן לאמת" value={data.counts.unverified} />
             </div>
+            {data.counts.total > 0 && data.counts.unverified / data.counts.total > 0.4 && (
+              <div className="rounded-sm border border-[#E9D3A8] bg-[#FBF4E6] p-3 text-sm text-[#6B5226]">
+                <p className="font-medium">רוב הקישורים מסומנים "לא ניתן לאמת"</p>
+                <p className="mt-1 text-xs leading-5">
+                  אתרים כמו AliExpress חוסמים בדיקות אוטומטיות ומחזירים דף אימות (captcha) במקום דף המוצר, ולכן אי אפשר לדעת אם
+                  המוצר עדיין קיים. הבדיקה עוברת דרך שירות הסריקה ScrapingBee כשהוא מוגדר. לחצו "למה לא ניתן לאמת?" ליד קישור כדי
+                  לראות בדיוק מה קרה בכל שלב — למשל אם נגמרו הקרדיטים בשירות.
+                </p>
+              </div>
+            )}
             <p className="text-xs text-[#8B8B8B]">
               בדיקה אחרונה: {data.lastRun ? formatDate(data.lastRun.finished_at) : 'עדיין לא בוצעה'}
               {data.activeRun ? ` · בדיקה בתהליך (${data.activeRun.checked_links}/${data.activeRun.total_links})` : ''}
