@@ -162,24 +162,24 @@ export function LandingPage() {
       <Header />
 
       <main>
-        <section className="relative isolate bg-[#EFECE7]">
+        <section className="relative isolate bg-[#EFECE7] lg:flex lg:items-center lg:justify-center lg:gap-14 lg:px-10 lg:py-12 xl:gap-24">
           <img
             src={heroPhoto}
             alt="חדר ילדים מעוצב עם ג'ירפה, נורות דגלים ופינת משחק"
             width={1152}
             height={1315}
-            className="hero-photo mx-auto block h-auto w-full sm:h-[680px] sm:w-auto"
+            className="hero-photo mx-auto block h-auto w-full sm:h-[680px] sm:w-auto lg:mx-0 lg:h-[440px] lg:w-[620px] lg:rounded-[28px] lg:object-cover lg:object-[center_92%] lg:shadow-[0_18px_50px_rgba(90,70,50,0.14)] xl:h-[500px] xl:w-[720px]"
           />
-          <div className="absolute inset-x-0 top-0 mx-auto max-w-3xl px-4 pt-4 text-center sm:pt-12">
-            <h1 className="text-[2.3rem] leading-[0.95] font-semibold text-[#524436] sm:text-[3.6rem] sm:leading-[1.05]">
+          <div className="absolute inset-x-0 top-0 mx-auto max-w-3xl px-4 pt-4 text-center sm:pt-12 lg:static lg:order-first lg:mx-0 lg:max-w-xl lg:px-0 lg:pt-0 lg:text-right">
+            <h1 className="text-[2.3rem] leading-[0.95] font-semibold text-[#524436] sm:text-[3.6rem] sm:leading-[1.05] lg:text-[3.4rem] xl:text-[4.2rem]">
               חדר ילדים מעוצב
               <br />
               וחלומי בקלות
             </h1>
-            <div className="relative -mx-4 mt-2.5 px-4 py-[7px] sm:mx-auto sm:mt-5 sm:max-w-2xl sm:py-3">
+            <div className="relative -mx-4 mt-2.5 px-4 py-[7px] sm:mx-auto sm:mt-5 sm:max-w-2xl sm:py-3 lg:mx-0 lg:mt-7 lg:px-0 lg:py-0">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-[1%] inset-y-0 -z-10 bg-[#D9CFC2] sm:inset-x-[-4%]"
+                className="pointer-events-none absolute inset-x-[1%] inset-y-0 -z-10 bg-[#D9CFC2] sm:inset-x-[-4%] lg:hidden"
                 style={{
                   maskImage: 'url(/assets/title-brush.png)',
                   WebkitMaskImage: 'url(/assets/title-brush.png)',
@@ -189,7 +189,7 @@ export function LandingPage() {
                   WebkitMaskRepeat: 'no-repeat',
                 }}
               />
-              <p className="mx-auto max-w-[340px] text-[13.5px] leading-[19px] font-medium text-[#524436] sm:max-w-xl sm:text-[17px] sm:leading-[27px]">
+              <p className="mx-auto max-w-[340px] text-[13.5px] leading-[19px] font-medium text-[#524436] sm:max-w-xl sm:text-[17px] sm:leading-[27px] lg:mx-0 lg:max-w-lg lg:text-[19px] lg:leading-[32px]">
                 כל מה שצריך כדי להפוך את חדר הילדים למקום נעים,
                 <br className="sm:hidden" /> מעוצב ומלא קסם, עם חבילת עיצוב מקצועית שחוסכת לכם
                 <br className="sm:hidden" /> שעות של חיפושים והתלבטויות, במחיר נגיש.
@@ -197,14 +197,14 @@ export function LandingPage() {
             </div>
             <Link
               to="/questionnaire"
-              className="mt-[15px] inline-flex h-[34px] w-[257px] items-center justify-center rounded-lg bg-[#79715F] text-[15px] font-normal text-[#F3E7D9] transition-colors hover:bg-[#6A6352] sm:mt-6 sm:h-11 sm:w-[330px] sm:text-lg"
+              className="mt-[15px] inline-flex h-[34px] w-[257px] items-center justify-center rounded-lg bg-[#79715F] text-[15px] font-normal text-[#F3E7D9] transition-colors hover:bg-[#6A6352] sm:mt-6 sm:h-11 sm:w-[330px] sm:text-lg lg:mt-9 lg:h-14 lg:w-[360px] lg:rounded-xl lg:text-xl"
             >
               אני רוצה חדר מעוצב עכשיו!
             </Link>
           </div>
         </section>
 
-        <section className="mx-auto max-w-xl px-4 pt-8 pb-8 text-center sm:pt-14 sm:pb-12">
+        <section className="mx-auto max-w-xl px-4 pt-8 pb-8 text-center sm:pt-14 sm:pb-12 lg:max-w-3xl lg:pt-20 lg:pb-16 lg:[&_p]:text-[17px] lg:[&_p]:leading-8">
           <SectionTitle>ברוכים הבאים ל־Petite Dreams</SectionTitle>
           <p className="mt-3 text-[13.5px] leading-6 font-medium text-[#3C3631] sm:text-[15px] sm:leading-7">
             בואו נהפוך את חדר הילדים למקום מלא צבע, חמימות ואופי. חדר נעים ומעוצב, שכיף לשחק, לחלום
@@ -220,23 +220,26 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-xl px-4 pb-8 sm:pb-12">
+        <section className="mx-auto max-w-xl px-4 pb-8 sm:pb-12 lg:max-w-6xl lg:pb-20">
           <SectionTitle brush>איך זה עובד?</SectionTitle>
-          <ol className="mx-auto mt-5 max-w-md">
+          <ol className="mx-auto mt-5 max-w-md lg:mt-10 lg:grid lg:max-w-none lg:grid-cols-4 lg:gap-6">
             {steps.map((step, index) => (
-              <li key={step.n} className="flex items-stretch gap-4">
-                <div className="flex w-12 shrink-0 flex-col items-center pt-2 sm:w-14">
+              <li
+                key={step.n}
+                className="flex items-stretch gap-4 lg:flex-col lg:items-center lg:gap-3 lg:rounded-2xl lg:border lg:border-[#ECE5DE] lg:bg-white/70 lg:px-6 lg:py-7 lg:text-center lg:shadow-[0_1px_6px_rgba(120,100,80,0.05)]"
+              >
+                <div className="flex w-12 shrink-0 flex-col items-center pt-2 sm:w-14 lg:pt-0">
                   <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EEE8E2] text-[15px] font-bold text-[#4A403A] sm:h-14 sm:w-14 sm:text-base">
                     {step.n}
                   </span>
                   {index < steps.length - 1 && (
-                    <ArrowDown className="mt-1.5 h-3.5 w-3.5 text-[#6B6158]" strokeWidth={1.6} />
+                    <ArrowDown className="mt-1.5 h-3.5 w-3.5 text-[#6B6158] lg:hidden" strokeWidth={1.6} />
                   )}
                 </div>
                 <div
-                  className={`flex-1 py-2.5 text-right ${index < steps.length - 1 ? 'border-b border-[#E6DFD8]' : ''}`}
+                  className={`flex-1 py-2.5 text-right lg:py-0 lg:text-center ${index < steps.length - 1 ? 'border-b border-[#E6DFD8] lg:border-0' : ''}`}
                 >
-                  <h3 className="text-[16px] leading-6 font-bold text-[#2F2A26] sm:text-[17px]">{step.title}</h3>
+                  <h3 className="text-[16px] leading-6 font-bold text-[#2F2A26] sm:text-[17px] lg:mb-1.5 lg:text-[19px]">{step.title}</h3>
                   <p className="text-[13px] leading-5 font-medium text-[#3C3631] sm:text-[14px] sm:leading-6">
                     {step.text}
                   </p>
@@ -244,7 +247,7 @@ export function LandingPage() {
               </li>
             ))}
           </ol>
-          <div className="mx-auto mt-5 flex max-w-md items-center gap-2.5 rounded-full bg-[#EFEAE5] px-4 py-3 sm:gap-4 sm:px-6">
+          <div className="mx-auto mt-5 flex max-w-md items-center gap-2.5 rounded-full bg-[#EFEAE5] px-4 py-3 sm:gap-4 sm:px-6 lg:mt-8 lg:max-w-xl lg:px-8 lg:py-4">
             <p className="min-w-0 flex-1 text-[11.5px] leading-5 text-[#2F2A26] sm:text-[15px] sm:leading-6">
               <span className="block whitespace-nowrap font-bold">מעצבים גם את החדר של האח או האחות?</span>
               <span className="block whitespace-nowrap font-medium">תקבלו 20% הנחה על החבילה הנוספת.</span>
@@ -253,11 +256,11 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-xl px-4 pb-8 sm:pb-12">
+        <section className="mx-auto max-w-xl px-4 pb-8 sm:pb-12 lg:max-w-6xl lg:pb-20">
           <SectionTitle brush>למה Petite Dreams?</SectionTitle>
-          <div className="mx-auto mt-3 max-w-lg divide-y divide-[#E6DFD8] text-center">
+          <div className="mx-auto mt-3 max-w-lg divide-y divide-[#E6DFD8] text-center lg:mt-10 lg:grid lg:max-w-none lg:grid-cols-3 lg:gap-10 lg:divide-y-0">
             {reasons.map((reason) => (
-              <div key={reason.title} className="py-3">
+              <div key={reason.title} className="py-3 lg:border-t-2 lg:border-[#D9C7B5] lg:px-2 lg:pt-6">
                 <h3 className="text-[16px] leading-6 font-bold text-[#2F2A26] sm:text-[17px]">{reason.title}</h3>
                 <p className="mt-0.5 text-[13px] leading-6 font-medium text-[#3C3631] sm:text-[14px]">{reason.text}</p>
               </div>
@@ -265,15 +268,15 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-3xl px-3 pb-6 sm:px-6 sm:pb-10">
+        <section className="mx-auto max-w-3xl px-3 pb-6 sm:px-6 sm:pb-10 lg:max-w-6xl lg:pb-16">
           <SectionTitle brush>מה כלול בחבילה שלכם?</SectionTitle>
-          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:gap-5">
+          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:gap-5 lg:mt-10 lg:grid-cols-4 lg:gap-6">
             {included.map((item) => (
               <article
                 key={item.title}
                 className="rounded-xl border border-[#ECE5DE] bg-white/70 px-2.5 py-3 text-center shadow-[0_1px_6px_rgba(120,100,80,0.05)] sm:px-5 sm:py-5"
               >
-                <div className="mb-2 flex items-center justify-center gap-2">
+                <div className="mb-2 flex items-center justify-center gap-2 lg:mb-3 lg:flex-col-reverse lg:gap-3">
                   <h3 className="max-w-[7.5rem] text-[14px] leading-5 font-bold text-[#2F2A26] sm:max-w-none sm:text-[16px]">
                     {item.title}
                   </h3>
@@ -287,7 +290,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-3xl px-3 pb-6 sm:px-6 sm:pb-10">
+        <section className="mx-auto max-w-3xl px-3 pb-6 sm:px-6 sm:pb-10 lg:max-w-5xl lg:pb-16">
           <div className="flex items-center gap-3 rounded-2xl bg-[#EFEBE7] px-4 py-3.5 sm:gap-6 sm:px-8 sm:py-5">
             <div className="flex-1 text-center">
               <h2 className="flex items-center justify-center gap-1.5 text-[14.5px] font-bold whitespace-nowrap text-[#2F2A26] sm:text-[18px]">
@@ -310,7 +313,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="mx-auto w-full max-w-3xl px-4 pt-6 pb-4">
+        <section className="mx-auto w-full max-w-3xl px-4 pt-6 pb-4 lg:max-w-5xl lg:pb-10">
           <div className="flex flex-col items-center gap-3 rounded-3xl border border-[#EDE4D8] bg-[#FBF8F3] px-5 py-5 text-center sm:flex-row sm:gap-4 sm:px-6 sm:py-5 sm:text-right">
             <img
               src="/assets/gift-icon.png"
