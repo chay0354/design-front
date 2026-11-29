@@ -22,6 +22,7 @@ import { OrdersTab, type OrdersFilter } from '../components/admin/OrdersTab'
 import { InfluencersTab } from '../components/admin/InfluencersTab'
 import { VouchersTab, SettingsPanel } from '../components/admin/VouchersTab'
 import { LinksTab } from '../components/admin/LinksTab'
+import { PackageMappingTab } from '../components/admin/PackageMappingTab'
 import { Header } from '../components/Header'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
@@ -1257,7 +1258,7 @@ function ColorScaleEditor({
   )
 }
 
-type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'packages' | 'colors' | 'settings'
+type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'packages' | 'mapping' | 'colors' | 'settings'
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: 'dashboard', label: 'דאשבורד' },
@@ -1266,6 +1267,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'vouchers', label: 'שוברי מתנה' },
   { id: 'links', label: 'קישורים שבורים' },
   { id: 'packages', label: 'חבילות ותוכן' },
+  { id: 'mapping', label: 'מיפוי חבילות' },
   { id: 'colors', label: 'סקלות צבעים' },
   { id: 'settings', label: 'הגדרות' },
 ]
@@ -1472,6 +1474,7 @@ export function AdminPage() {
         {tab === 'influencers' && <InfluencersTab onShowOrders={showOrders} />}
         {tab === 'vouchers' && <VouchersTab />}
         {tab === 'links' && <LinksTab />}
+        {tab === 'mapping' && <PackageMappingTab />}
         {tab === 'settings' && <SettingsPanel />}
 
         {tab === 'packages' && (
