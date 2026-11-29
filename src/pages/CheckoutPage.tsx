@@ -12,6 +12,7 @@ import {
   CreditCard,
   Gift,
   House,
+  Layers,
   Infinity as InfinityIcon,
   Lock,
   Mail,
@@ -20,6 +21,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
+import { Sparkle } from '../components/BrushTitle'
 import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
 import { useAuth } from '../contexts/AuthContext'
@@ -55,6 +57,9 @@ function formatExpiry(value: string) {
   return `${digits.slice(0, 2)}/${digits.slice(2)}`
 }
 
+/** Shekel amount with a thousands separator, as in the design (₪1,716). */
+const ils = (value: number | string) => `₪${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
+
 function validPhone(value: string) {
   const digits = value.replace(/\D/g, '')
   return digits.length >= 9 && digits.length <= 12
@@ -80,7 +85,7 @@ type Step = 1 | 2 | 3
 const STEPS: { id: Step; label: string }[] = [
   { id: 1, label: 'פרטי קשר' },
   { id: 2, label: 'פרטי תשלום' },
-  { id: 3, label: 'סיכום הזמנה' },
+  { id: 3, label: 'סיכום ואישור' },
 ]
 
 function Stepper({ step }: { step: Step }) {
@@ -239,10 +244,34 @@ function CodeToggle({
   )
 }
 
+/** Price of one package on the summary: strike-through list price and a discount pill when discounted. */
+function LinePrice({
+  line,
+  fallback,
+}: {
+  line?: { listPrice: number; discountType: string; discountAmount: number; price: number; paidByVoucher: boolean }
+  fallback: number
+}) {
+  if (!line) return <span className="shrink-0 text-[16px] font-semibold text-[#2F2A26]">{ils(fallback)}</span>
+  const discounted = line.discountAmount > 0
+  const percent = line.listPrice ? Math.round((line.discountAmount / line.listPrice) * 100) : 0
+  return (
+    <span className="flex shrink-0 flex-col items-end gap-0.5">
+      {discounted && <span className="text-[12px] text-[#9A9088] line-through">{ils(line.listPrice)}</span>}
+      <span className="text-[16px] font-semibold text-[#2F2A26]">{ils(line.price)}</span>
+      {discounted && (
+        <span className="rounded-full bg-[#EEF1E6] px-2 py-0.5 text-[11px] font-medium text-[#5C6B4A]">
+          {line.paidByVoucher ? 'שובר מתנה' : `${percent}% הנחה`}
+        </span>
+      )}
+    </span>
+  )
+}
+
 function SummaryRows({ rows, total, installments }: { rows: { label: string; value: string }[]; total: number; installments: string }) {
   return (
     <div className="space-y-3">
-      {rows.length > 1 && (
+      {rows.length > 0 && (
         <div className="space-y-1.5 px-1 text-[14px] text-[#4A433C]">
           {rows.map((row) => (
             <div key={row.label} className="flex items-center justify-between">
@@ -254,8 +283,8 @@ function SummaryRows({ rows, total, installments }: { rows: { label: string; val
       )}
       <div className="rounded-[12px] bg-[#F4EDE4] px-4 py-3">
         <div className="flex items-center justify-between">
-          <span className="text-[16px] font-medium text-[#2F2A26]">סה״כ לתשלום</span>
-          <span className="text-[24px] font-semibold text-[#2F2A26]">₪{total}</span>
+          <span className="text-[16px] font-medium text-[#2F2A26]">סה״כ</span>
+          <span className="text-[24px] font-semibold text-[#2F2A26]">{ils(total)}</span>
         </div>
         {installments && <p className="mt-0.5 text-[13px] text-[#6F665D]">{installments}</p>}
       </div>
@@ -340,9 +369,14 @@ export function CheckoutPage() {
   )
 
   const [step, setStep] = useState<Step>(1)
-  const [completed, setCompleted] = useState<{ orderNumber: number } | null>(null)
+  const [completed, setCompleted] = useState<{ orderNumber: number; packages: number } | null>(null)
   const [phone, setPhone] = useState('')
   const [marketingOptIn, setMarketingOptIn] = useState(false)
+  const [fullName, setFullName] = useState('')
+  // Pre-fill a real name from the profile (the default profile name is just the email prefix).
+  useEffect(() => {
+    if (user?.name && user.name !== user.email.split('@')[0]) setFullName((current) => current || user.name)
+  }, [user])
   const [contactError, setContactError] = useState('')
   const [cardNumber, setCardNumber] = useState('')
   const [expiry, setExpiry] = useState('')
@@ -409,9 +443,20 @@ export function CheckoutPage() {
       <div className="min-h-screen bg-[#FAF7F2]">
         <Header />
         <main className="mx-auto max-w-md px-4 py-12 text-center">
-          <CircleCheck className="mx-auto h-16 w-16" style={{ color: '#6F7564' }} strokeWidth={1.3} />
-          <h1 className="mt-4 text-[26px] font-semibold text-[#2F2A26]">ההזמנה בוצעה בהצלחה!</h1>
-          <p className="mt-2 text-[15px] text-[#5F574F]">מספר הזמנה: #{completed.orderNumber}</p>
+          <div className="relative mx-auto w-fit">
+            <Sparkle className="absolute -top-2 -right-7 h-4 w-4 text-[#C9A991]" />
+            <Sparkle className="absolute top-6 -left-8 h-3 w-3 text-[#C9A991]" />
+            <Sparkle className="absolute -bottom-1 -right-9 h-3 w-3 text-[#C9A991]" />
+            <CircleCheck className="h-20 w-20" style={{ color: '#6F7564' }} strokeWidth={1.2} />
+          </div>
+          <h1 className="mt-4 text-[30px] font-bold text-[#2F2A26]">הקסם מתחיל כאן!</h1>
+          <p className="mt-1 text-[17px] font-medium text-[#3B342E]">ההזמנה בוצעה בהצלחה!</p>
+          <p className="mt-2 text-[15px] leading-6 text-[#5F574F]">
+            {completed.packages === 1
+              ? 'חבילת העיצוב שלכם כבר מחכה לכם באזור האישי.'
+              : `${completed.packages} חבילות העיצוב שלכם כבר מחכות לכם באזור האישי.`}
+          </p>
+          <p className="mt-3 text-[15px] text-[#5F574F]">מספר הזמנה: #{completed.orderNumber}</p>
           <div className={`${CARD} mt-8 flex items-center gap-3 px-4 py-4 text-right`}>
             <Mail className="h-6 w-6 shrink-0 text-[#6F665D]" strokeWidth={1.4} />
             <p className="min-w-0 flex-1 text-[14px] leading-6 text-[#3B342E]">
@@ -426,6 +471,9 @@ export function CheckoutPage() {
               <House className="h-5 w-5" strokeWidth={1.6} />
               כניסה לאזור האישי
             </PrimaryButton>
+            <p className="mt-4 text-[14px] text-[#6F665D]">
+              {completed.packages === 1 ? 'חבילת העיצוב זמינה' : 'חבילות העיצוב זמינות'} עבורכם ללא הגבלת זמן.
+            </p>
           </div>
         </main>
       </div>
@@ -452,7 +500,7 @@ export function CheckoutPage() {
   const paidInFull = Boolean(quote && quote.total === 0)
   const monthlyPayment = installmentAmount(total)
   const installmentsText =
-    !paidInFull && paymentOption === 'installments' ? `(${INSTALLMENT_COUNT} תשלומים של ₪${monthlyPayment})` : ''
+    !paidInFull && paymentOption === 'installments' ? `${INSTALLMENT_COUNT} תשלומים של ${ils(monthlyPayment)}` : ''
 
   const couponError = couponCode ? quote?.couponError?.message : undefined
   const voucherError = voucherCode ? quote?.voucherError?.message : undefined
@@ -462,18 +510,19 @@ export function CheckoutPage() {
     const discountOf = (type: string) =>
       quote.lines.filter((line) => line.discountType === type).reduce((sum, line) => sum + line.discountAmount, 0)
     const siblingDiscount = discountOf('sibling')
-    if (siblingDiscount > 0) discountRows.push({ label: 'הנחת חדר נוסף (20%)', value: `−₪${siblingDiscount}` })
+    if (siblingDiscount > 0) discountRows.push({ label: 'הנחת חדר נוסף (20%)', value: `−${ils(siblingDiscount)}` })
     const upgradeDiscount = discountOf('upgrade')
-    if (upgradeDiscount > 0) discountRows.push({ label: 'עיצוב מחדש לחדר קיים (20%)', value: `−₪${upgradeDiscount}` })
+    if (upgradeDiscount > 0) discountRows.push({ label: 'עיצוב מחדש לחדר קיים (20%)', value: `−${ils(upgradeDiscount)}` })
     if (quote.couponApplied && quote.coupon) {
-      discountRows.push({ label: `הנחת קופון (${quote.coupon.discountPercent}%)`, value: `−₪${quote.couponSavings}` })
+      discountRows.push({ label: `הנחת קופון (${quote.coupon.discountPercent}%)`, value: `−${ils(quote.couponSavings)}` })
     }
     const voucherDiscount = quote.lines
       .filter((line) => line.paidByVoucher)
       .reduce((sum, line) => sum + line.discountAmount, 0)
-    if (voucherDiscount > 0) discountRows.push({ label: 'שובר מתנה', value: `−₪${voucherDiscount}` })
+    if (voucherDiscount > 0) discountRows.push({ label: 'שובר מתנה', value: `−${ils(voucherDiscount)}` })
   }
-  const summaryRows = [{ label: roomCount > 1 ? 'מחיר החבילות' : 'מחיר החבילה', value: `₪${subtotal}` }, ...discountRows]
+  const packagesLabel = roomCount === 1 ? 'חבילת עיצוב אחת' : `${roomCount} חבילות עיצוב`
+  const summaryRows = [{ label: packagesLabel, value: `${ils(subtotal)}` }, ...discountRows]
 
   const orderLines = [
     { name: childName, theme: childTheme, colorPreference: childColorPreference, pkg: mainPkg },
@@ -481,6 +530,10 @@ export function CheckoutPage() {
   ]
 
   const goToPayment = () => {
+    if (fullName.trim().length < 2) {
+      setContactError('יש להזין שם מלא')
+      return
+    }
     if (!validPhone(phone)) {
       setContactError('יש להזין מספר טלפון תקין')
       return
@@ -543,10 +596,11 @@ export function CheckoutPage() {
         sessionId: peekQuestionnaireSessionId(),
         phone: phone.trim(),
         marketingOptIn,
+        fullName: fullName.trim(),
         acceptedTerms: acceptDesignModel && acceptTerms,
       })
       if (quote?.voucher) setPendingVoucher(null)
-      setCompleted({ orderNumber: result.order.orderNumber })
+      setCompleted({ orderNumber: result.order.orderNumber, packages: orderRooms.length })
     } catch (err) {
       alert(err instanceof ApiError && err.status === 409 ? err.message : 'התשלום נכשל. נסו שוב.')
     } finally {
@@ -563,8 +617,22 @@ export function CheckoutPage() {
 
         {step === 1 && (
           <section className="mt-7">
-            <SectionHeading icon={<UserRound className="h-5 w-5" strokeWidth={1.6} />} title="פרטי קשר" subtitle="נשמח לעדכן אותך לגבי ההזמנה ולשלוח עדכונים חשובים." />
+            <SectionHeading icon={<UserRound className="h-5 w-5" strokeWidth={1.6} />} title="פרטי קשר" subtitle="לכתובת המייל שתזינו יישלחו אישור ההזמנה ופרטי הכניסה לאזור האישי." />
             <div className="space-y-4">
+              <label className="block">
+                <span className="mb-1.5 block text-[14px] font-medium text-[#3B342E]">
+                  שם מלא <span className="text-[#B4544F]">*</span>
+                </span>
+                <input
+                  type="text"
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  placeholder="לדוגמה: הגר ברגיל"
+                  autoComplete="name"
+                  maxLength={120}
+                  className={INPUT}
+                />
+              </label>
               <label className="block">
                 <span className="mb-1.5 block text-[14px] font-medium text-[#3B342E]">
                   כתובת אימייל <span className="text-[#B4544F]">*</span>
@@ -610,15 +678,23 @@ export function CheckoutPage() {
           <section className="mt-7 space-y-4">
             <SectionHeading icon={<CreditCard className="h-5 w-5" strokeWidth={1.6} />} title="פרטי תשלום" subtitle={paidInFull ? undefined : 'בחרו את אופן התשלום'} />
 
+            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-[#E9DFD3] bg-[#F4EDE4] px-4 py-3">
+              <div>
+                <p className="text-[17px] font-semibold text-[#2F2A26]">{packagesLabel}</p>
+                <p className="text-[14px] text-[#5F574F]">{roomCount === 1 ? 'לחדר ילדים אחד' : `ל-${roomCount} חדרי ילדים`}</p>
+              </div>
+              <Layers className="h-9 w-9 shrink-0 text-[#8A8178]" strokeWidth={1.3} />
+            </div>
+
             {!paidInFull && (
-              <div className="grid grid-cols-2 gap-3">
-                {(['full', 'installments'] as const).map((option) => {
+              <div className="space-y-2.5">
+                {(['installments', 'full'] as const).map((option) => {
                   const selected = paymentOption === option
                   return (
                     <label
                       key={option}
-                      className={`flex cursor-pointer items-start gap-2 rounded-[14px] border px-3 py-3 transition-colors ${
-                        selected ? 'border-[#BFB09E] bg-[#F3EDE5]' : 'border-[#E4DBD0] bg-white'
+                      className={`flex cursor-pointer items-center gap-3 rounded-[14px] border px-4 py-3 transition-colors ${
+                        selected ? 'border-[#9CA58C] bg-[#EEF1E6]' : 'border-[#E4DBD0] bg-white'
                       }`}
                     >
                       <input
@@ -626,15 +702,17 @@ export function CheckoutPage() {
                         name="paymentOption"
                         checked={selected}
                         onChange={() => setPaymentOption(option)}
-                        className="mt-1 h-4 w-4 shrink-0 accent-[#6F665D]"
+                        className="h-4 w-4 shrink-0 accent-[#6F7564]"
                       />
-                      <span className="min-w-0">
-                        <span className="block text-[13px] text-[#4A433C]">
-                          {option === 'full' ? 'תשלום מלא של' : `${INSTALLMENT_COUNT} תשלומים של`}
+                      <span className="min-w-0 flex-1 text-center">
+                        <span className="block text-[14px] font-medium text-[#3B342E]">
+                          {option === 'full' ? 'תשלום אחד' : `${INSTALLMENT_COUNT} תשלומים`}
                         </span>
-                        <span className="block text-[20px] font-semibold leading-tight text-[#2F2A26]">
-                          {option === 'full' ? `₪${total}` : `₪${monthlyPayment}`}
-                          {option === 'installments' && <span className="ms-1 text-[13px] font-normal text-[#5F574F]">לחודש</span>}
+                        <span className="block text-[22px] font-semibold leading-tight text-[#2F2A26]">
+                          {option === 'full' ? `${ils(total)}` : `${ils(monthlyPayment)}`}
+                          <span className="ms-1.5 text-[13px] font-normal text-[#5F574F]">
+                            {option === 'full' ? 'בתשלום מלא' : 'לחודש'}
+                          </span>
                         </span>
                       </span>
                     </label>
@@ -688,24 +766,13 @@ export function CheckoutPage() {
               }
             />
 
-            {discountRows.length ? (
-              <div className={`${CARD} p-4`}>
-                <h3 className="mb-3 flex items-center gap-2 text-[16px] font-medium text-[#2F2A26]">
-                  <ReceiptText className="h-4 w-4 text-[#6F665D]" />
-                  סיכום לתשלום
-                </h3>
-                <SummaryRows rows={summaryRows} total={total} installments={installmentsText} />
-              </div>
-            ) : (
-              <div className="flex items-start gap-3 rounded-[14px] border border-[#E9DFD3] bg-[#F4EDE4] px-4 py-3.5">
-                <ReceiptText className="mt-1 h-5 w-5 shrink-0 text-[#6F665D]" strokeWidth={1.5} />
-                <div>
-                  <p className="text-[15px] text-[#3B342E]">סה״כ לתשלום</p>
-                  <p className="text-[26px] font-semibold leading-tight text-[#2F2A26]">₪{total}</p>
-                  {installmentsText && <p className="text-[13px] text-[#6F665D]">{installmentsText}</p>}
-                </div>
-              </div>
-            )}
+            <div className={`${CARD} p-4`}>
+              <h3 className="mb-3 flex items-center gap-2 text-[16px] font-medium text-[#2F2A26]">
+                <ReceiptText className="h-4 w-4 text-[#6F665D]" />
+                סיכום לתשלום
+              </h3>
+              <SummaryRows rows={summaryRows} total={total} installments={installmentsText} />
+            </div>
 
             {!paidInFull && (
               <div className={`${CARD} p-4`}>
@@ -773,7 +840,8 @@ export function CheckoutPage() {
 
         {step === 3 && (
           <section className="mt-7 space-y-4">
-            <SectionHeading icon={<Lock className="h-5 w-5" strokeWidth={1.6} />} title="סיכום הזמנה" />
+            <SectionHeading icon={<Lock className="h-5 w-5" strokeWidth={1.6} />} title="סיכום ואישור ההזמנה" />
+            <h3 className="px-1 text-[17px] font-medium text-[#2F2A26]">חבילות העיצוב שלכם ({orderLines.length})</h3>
 
             <div className={`${CARD} divide-y divide-[#F0E9E0]`}>
               {orderLines.map((line, index) => (
@@ -784,28 +852,25 @@ export function CheckoutPage() {
                     <p className="truncate text-[13px] text-[#6F665D]">
                       {[line.name ? `החדר של ${line.name}` : '', displayColorScaleName(line.colorPreference)].filter(Boolean).join(' · ')}
                     </p>
-                    <p className="text-[13px] text-[#6F665D]">כמות 1</p>
                   </div>
+                  <LinePrice line={quote?.lines[index]} fallback={index === 0 ? ROOM_PACKAGE_PRICE : siblingOrders[index - 1]?.price ?? ROOM_PACKAGE_PRICE} />
                 </div>
               ))}
             </div>
 
-            <div className={`${CARD} p-4`}>
-              <h3 className="mb-3 flex items-center gap-2 text-[16px] font-medium text-[#2F2A26]">
-                <ReceiptText className="h-4 w-4 text-[#6F665D]" />
-                סיכום לתשלום
-              </h3>
-              <SummaryRows rows={summaryRows} total={total} installments={installmentsText} />
+            <div className="rounded-[14px] bg-[#F4EDE4] px-4 py-3 text-center">
+              <p className="text-[18px] font-semibold text-[#2F2A26]">סכום לתשלום: {ils(total)}</p>
+              {installmentsText && <p className="text-[13px] text-[#6F665D]">{installmentsText}</p>}
             </div>
 
             <div className={`${CARD} divide-y divide-[#F0E9E0]`}>
               <p className="flex items-center gap-3 px-4 py-3 text-[14px] leading-6 text-[#3B342E]">
                 <Mail className="h-5 w-5 shrink-0 text-[#6F665D]" strokeWidth={1.5} />
-                פרטי ההזמנה ישלחו למייל לאחר השלמת הרכישה
+                פרטי ההזמנה יישלחו למייל לאחר השלמת הרכישה
               </p>
               <p className="flex items-center gap-3 px-4 py-3 text-[14px] leading-6 text-[#3B342E]">
                 <InfinityIcon className="h-5 w-5 shrink-0 text-[#6F665D]" strokeWidth={1.5} />
-                החבילה זמינה ללא הגבלת זמן באזור האישי שלכם.
+                {orderLines.length === 1 ? 'חבילת העיצוב זמינה' : 'חבילות העיצוב זמינות'} באזור האישי שלכם ללא הגבלת זמן
               </p>
             </div>
 

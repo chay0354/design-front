@@ -46,6 +46,8 @@ export interface OrderRequest {
   sessionId?: string | null
   phone?: string
   marketingOptIn?: boolean
+  /** Full name from the checkout contact step. */
+  fullName?: string
   /** Both purchase confirmations were checked; the server refuses orders without them. */
   acceptedTerms?: boolean
 }

@@ -613,6 +613,12 @@ test('checkout: the order cannot be completed until both "ידוע לי כי" co
   ]
   await page.goto(`/checkout/x?rooms=${encodeURIComponent(JSON.stringify(rooms))}`)
   await page.getByPlaceholder('050-1234567').fill('0501234567')
+  // The profile name pre-fills the field; an empty name is refused.
+  await expect(page.getByPlaceholder('לדוגמה: הגר ברגיל')).toHaveValue('הורה')
+  await page.getByPlaceholder('לדוגמה: הגר ברגיל').fill('')
+  await page.getByRole('button', { name: /המשך לתשלום/ }).click()
+  await expect(page.getByText('יש להזין שם מלא')).toBeVisible()
+  await page.getByPlaceholder('לדוגמה: הגר ברגיל').fill('הגר ברגיל')
   await page.getByRole('button', { name: /המשך לתשלום/ }).click()
   await page.getByRole('button', { name: /המשך לסיכום הזמנה/ }).click()
 
@@ -628,7 +634,8 @@ test('checkout: the order cannot be completed until both "ידוע לי כי" co
   await expect(pay).toBeEnabled()
   await pay.click()
   await expect.poll(() => order).not.toBeNull()
-  expect(order).toMatchObject({ acceptedTerms: true })
+  expect(order).toMatchObject({ acceptedTerms: true, fullName: 'הגר ברגיל' })
+  await expect(page.getByRole('heading', { name: 'הקסם מתחיל כאן!' })).toBeVisible()
 })
 
 test('questionnaire: "המשך" is on the left and "חזרה" on the right', async ({ page }) => {
