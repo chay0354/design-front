@@ -61,12 +61,31 @@ export const THEME_COLOR_SCALE_MAP: Partial<Record<ThemeCatalogKey, string[]>> =
   'girl:6-10:sea-surfing-freedom': ['warm-natural', 'sunny-yellows', 'happy-colorful', 'elegant-grays'],
 }
 
+/**
+ * Color scales chosen in the admin ("חבילות ותוכן"), loaded from app_settings.theme_color_scales.
+ * They replace the built-in map above for the themes they list.
+ */
+let colorScaleOverrides: Partial<Record<ThemeCatalogKey, string[]>> = {}
+
+export function setThemeColorScaleOverrides(overrides: Partial<Record<string, string[]>> | null | undefined) {
+  const next: Partial<Record<ThemeCatalogKey, string[]>> = {}
+  for (const [key, ids] of Object.entries(overrides ?? {})) {
+    if (Array.isArray(ids) && ids.length > 0) next[key as ThemeCatalogKey] = ids.filter((id) => typeof id === 'string')
+  }
+  colorScaleOverrides = next
+}
+
+export function getThemeColorScaleOverrides(): Partial<Record<ThemeCatalogKey, string[]>> {
+  return colorScaleOverrides
+}
+
 export function getThemeColorScaleIds(
   gender: CatalogGender,
   ageId: PackageAgeGroupId,
   themeId: string,
 ): string[] | undefined {
-  return THEME_COLOR_SCALE_MAP[themeCatalogKey(gender, ageId, themeId)]
+  const key = themeCatalogKey(gender, ageId, themeId)
+  return colorScaleOverrides[key] ?? THEME_COLOR_SCALE_MAP[key]
 }
 
 export function getThemeColorScaleIdsForChild(

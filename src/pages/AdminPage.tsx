@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom'
 import {
   ArrowDown,
   ArrowUp,
-  ChevronDown,
   ChevronLeft,
   Eye,
   EyeOff,
@@ -22,11 +21,10 @@ import { OrdersTab, type OrdersFilter } from '../components/admin/OrdersTab'
 import { InfluencersTab } from '../components/admin/InfluencersTab'
 import { VouchersTab, SettingsPanel } from '../components/admin/VouchersTab'
 import { LinksTab } from '../components/admin/LinksTab'
-import { PackageMappingTab } from '../components/admin/PackageMappingTab'
+import { PackagesWorkspace } from '../components/admin/PackagesWorkspace'
 import { Header } from '../components/Header'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
-import { themePackages as staticBasePackages } from '../data/themePackages'
 import type { ThemePackage } from '../data/themePackages'
 import type { ColorScale } from '../data/colorScales'
 import {
@@ -34,243 +32,15 @@ import {
   productImagePreviewSrc,
 } from '../utils/productImage'
 import {
-  BASE_PACKAGE_IDS,
-  buildCatalogVariantId,
   expectedVariantCount,
   hasVariantPackages,
   catalogPathForPackageId,
   parseCatalogVariantId,
   parseVariantId,
-  resolveCatalogVariant,
-  resolveLegacyVariantId,
 } from '../utils/packageVariants'
-import { filterColorScalesForTheme } from '../data/themeColorScales'
-import {
-  CATALOG_GENDERS,
-  PACKAGE_AGE_GROUPS,
-  THEME_CATALOG,
-  allCatalogThemeNames,
-  findCatalogTheme,
-  type CatalogGender,
-  type CatalogTheme,
-  type PackageAgeGroupId,
-} from '../data/packageCatalog'
+import { CATALOG_GENDERS, PACKAGE_AGE_GROUPS, allCatalogThemeNames, findCatalogTheme } from '../data/packageCatalog'
 
 const QUESTIONNAIRE_THEMES = allCatalogThemeNames()
-
-function PackageTreeNav({
-  packages,
-  colorScales,
-  selectedId,
-  onSelect,
-}: {
-  packages: ThemePackage[]
-  colorScales: ColorScale[]
-  selectedId: string | null
-  onSelect: (pkg: ThemePackage) => void
-}) {
-  const [expandedGenders, setExpandedGenders] = useState<Set<CatalogGender>>(() => new Set())
-  const [expandedAges, setExpandedAges] = useState<Set<string>>(() => new Set())
-  const [expandedThemes, setExpandedThemes] = useState<Set<string>>(() => new Set())
-
-  // Keep the selected package's branch open so the tree always shows where it sits.
-  useEffect(() => {
-    const path = selectedId ? catalogPathForPackageId(selectedId) : null
-    if (!path) return
-    setExpandedGenders((prev) => new Set(prev).add(path.gender))
-    setExpandedAges((prev) => new Set(prev).add(`${path.gender}:${path.ageId}`))
-    setExpandedThemes((prev) => new Set(prev).add(`${path.gender}:${path.ageId}:${path.themeId}`))
-  }, [selectedId])
-
-  const basePackages = staticBasePackages.filter((pkg) =>
-    BASE_PACKAGE_IDS.includes(pkg.id as (typeof BASE_PACKAGE_IDS)[number]),
-  )
-
-  const toggle = <T extends string>(key: T, set: React.Dispatch<React.SetStateAction<Set<T>>>) => {
-    set((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
-  }
-
-  const ageKey = (gender: CatalogGender, ageId: PackageAgeGroupId) => `${gender}:${ageId}`
-  const themeKey = (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string) =>
-    `${gender}:${ageId}:${themeId}`
-
-  const isVariantSaved = (
-    theme: CatalogTheme,
-    gender: CatalogGender,
-    ageId: PackageAgeGroupId,
-    scaleId: string,
-  ) => {
-    const catalogId = buildCatalogVariantId(theme.id, gender, ageId, scaleId)
-    if (packages.some((pkg) => pkg.id === catalogId)) return true
-    const legacyId = resolveLegacyVariantId(theme, gender, ageId, scaleId)
-    return legacyId ? packages.some((pkg) => pkg.id === legacyId) : false
-  }
-
-  const isVariantSelected = (
-    theme: CatalogTheme,
-    gender: CatalogGender,
-    ageId: PackageAgeGroupId,
-    scaleId: string,
-  ) => {
-    if (!selectedId) return false
-    const catalogId = buildCatalogVariantId(theme.id, gender, ageId, scaleId)
-    if (selectedId === catalogId) return true
-    const legacyId = resolveLegacyVariantId(theme, gender, ageId, scaleId)
-    return legacyId ? selectedId === legacyId : false
-  }
-
-  const selectVariant = (
-    theme: CatalogTheme,
-    gender: CatalogGender,
-    ageId: PackageAgeGroupId,
-    scale: ColorScale,
-  ) => {
-    const pkg = resolveCatalogVariant(
-      packages,
-      basePackages,
-      colorScales,
-      theme,
-      gender,
-      ageId,
-      scale.id,
-    )
-    onSelect(pkg)
-  }
-
-  return (
-    <div className="space-y-1">
-      {CATALOG_GENDERS.map(({ id: gender, label: genderLabel }) => {
-        const genderOpen = expandedGenders.has(gender)
-
-        return (
-          <div key={gender} className="rounded-sm border border-[#E8DED2] bg-white">
-            <button
-              type="button"
-              onClick={() => toggle(gender, setExpandedGenders)}
-              className="flex w-full items-center justify-between px-3 py-2.5 text-right text-sm font-normal text-[#4A4A4A] hover:bg-[#F9F7F4]"
-            >
-              <span>{genderLabel}</span>
-              {genderOpen ? (
-                <ChevronDown className="h-4 w-4 flex-shrink-0 text-[#B5A99A]" />
-              ) : (
-                <ChevronLeft className="h-4 w-4 flex-shrink-0 text-[#B5A99A]" />
-              )}
-            </button>
-
-            {genderOpen &&
-              PACKAGE_AGE_GROUPS.map((ageGroup) => {
-                const ageId = ageGroup.id
-                const aKey = ageKey(gender, ageId)
-                const ageOpen = expandedAges.has(aKey)
-                const themes = THEME_CATALOG[gender][ageId]
-
-                return (
-                  <div key={aKey} className="border-t border-[#F0EBE4]">
-                    <button
-                      type="button"
-                      onClick={() => toggle(aKey, setExpandedAges)}
-                      className="flex w-full items-center justify-between px-4 py-2 text-right text-sm text-[#6B6B6B] hover:bg-[#F9F7F4]"
-                    >
-                      <span>{ageGroup.label}</span>
-                      {ageOpen ? (
-                        <ChevronDown className="h-3.5 w-3.5 flex-shrink-0 text-[#B5A99A]" />
-                      ) : (
-                        <ChevronLeft className="h-3.5 w-3.5 flex-shrink-0 text-[#B5A99A]" />
-                      )}
-                    </button>
-
-                    {ageOpen && themes.length === 0 && (
-                      <p className="border-t border-[#F0EBE4] bg-[#FDFCFB] px-4 py-3 text-xs text-[#B5A99A]">
-                        נושאים יתווספו בהמשך
-                      </p>
-                    )}
-
-                    {ageOpen &&
-                      themes.map((theme) => {
-                        const tKey = themeKey(gender, ageId, theme.id)
-                        const themeOpen = expandedThemes.has(tKey)
-
-                        return (
-                          <div key={tKey} className="border-t border-[#F0EBE4]">
-                            <button
-                              type="button"
-                              onClick={() => toggle(tKey, setExpandedThemes)}
-                              className="flex w-full items-center justify-between px-5 py-2 text-right text-sm text-[#4A4A4A] hover:bg-[#F9F7F4]"
-                            >
-                              <span className="flex items-center gap-2">
-                                {theme.name}
-                                <span className="rounded-full bg-[#F3EEE8] px-1.5 py-0.5 text-[10px] text-[#8B8B8B]">
-                                  {(() => {
-                                    const scales = filterColorScalesForTheme(colorScales, gender, ageId, theme.id)
-                                    const saved = scales.filter((scale) => isVariantSaved(theme, gender, ageId, scale.id)).length
-                                    return `${saved}/${scales.length}`
-                                  })()}
-                                </span>
-                              </span>
-                              {themeOpen ? (
-                                <ChevronDown className="h-3.5 w-3.5 flex-shrink-0 text-[#B5A99A]" />
-                              ) : (
-                                <ChevronLeft className="h-3.5 w-3.5 flex-shrink-0 text-[#B5A99A]" />
-                              )}
-                            </button>
-
-                            {themeOpen && (
-                              <div className="space-y-0.5 border-t border-[#F0EBE4] bg-[#FDFCFB] px-2 py-1">
-                                {filterColorScalesForTheme(
-                                  colorScales,
-                                  gender,
-                                  ageId,
-                                  theme.id,
-                                ).map((scale) => {
-                                  const isSelected = isVariantSelected(
-                                    theme,
-                                    gender,
-                                    ageId,
-                                    scale.id,
-                                  )
-                                  const isSaved = isVariantSaved(theme, gender, ageId, scale.id)
-
-                                  return (
-                                    <button
-                                      key={buildCatalogVariantId(theme.id, gender, ageId, scale.id)}
-                                      type="button"
-                                      onClick={() => selectVariant(theme, gender, ageId, scale)}
-                                      className={`w-full rounded-sm px-3 py-2 text-right text-xs transition-colors ${
-                                        isSelected
-                                          ? 'bg-[#C8B6A6] text-white'
-                                          : 'text-[#6B6B6B] hover:bg-[#F9F7F4]'
-                                      }`}
-                                    >
-                                      <span className="block">{scale.name}</span>
-                                      {!isSaved && (
-                                        <span
-                                          className={`mt-0.5 block text-[10px] ${isSelected ? 'text-white/80' : 'text-[#B5A99A]'}`}
-                                        >
-                                          טרם נשמר — ברירת מחדל
-                                        </span>
-                                      )}
-                                    </button>
-                                  )
-                                })}
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })}
-                  </div>
-                )
-              })}
-          </div>
-        )
-      })}
-    </div>
-  )
-}
 
 const DEFAULT_PACKAGE_IMAGE = /^\/assets\/packages\/[^/]+-(hero|wall|detail)\.svg$/
 
@@ -1267,7 +1037,6 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'vouchers', label: 'שוברי מתנה' },
   { id: 'links', label: 'קישורים שבורים' },
   { id: 'packages', label: 'חבילות ותוכן' },
-  { id: 'mapping', label: 'מיפוי חבילות' },
   { id: 'colors', label: 'סקלות צבעים' },
   { id: 'settings', label: 'הגדרות' },
 ]
@@ -1294,6 +1063,7 @@ export function AdminPage() {
   const tab = (TABS.some((t) => t.id === searchParams.get('tab')) ? searchParams.get('tab') : 'dashboard') as AdminTab
   const setTab = (next: AdminTab) => setSearchParams({ tab: next }, { replace: true })
   const [ordersFilter, setOrdersFilter] = useState<OrdersFilter>({})
+  const [workspaceThemeKey, setWorkspaceThemeKey] = useState<string | null>(null)
   const showOrders = (filter: OrdersFilter) => {
     setOrdersFilter(filter)
     setTab('orders')
@@ -1460,9 +1230,7 @@ export function AdminPage() {
                   : 'text-[#8B8B8B] hover:text-[#4A4A4A]'
               }`}
             >
-              {item.id === 'packages'
-                ? `${item.label} (${packages.filter((p) => parseCatalogVariantId(p.id) || parseVariantId(p.id)).length || packages.length})`
-                : item.id === 'colors'
+              {item.id === 'colors'
                   ? `${item.label} (${colorScales.length})`
                   : item.label}
             </button>
@@ -1474,51 +1242,46 @@ export function AdminPage() {
         {tab === 'influencers' && <InfluencersTab onShowOrders={showOrders} />}
         {tab === 'vouchers' && <VouchersTab />}
         {tab === 'links' && <LinksTab />}
-        {tab === 'mapping' && <PackageMappingTab />}
         {tab === 'settings' && <SettingsPanel />}
 
-        {tab === 'packages' && (
-          <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
-            <div className="space-y-3">
-              <p className="text-xs leading-relaxed text-[#8B8B8B]">
-                מין ← גיל ← נושא ← סקלת צבעים. בחרי וריאנט לעריכה — וריאנטים שלא נשמרו מוצגים כברירת
-                מחדל.
-              </p>
-              <PackageTreeNav
-                packages={packages}
+        {tab === 'packages' &&
+          (packageDraft ? (
+            <div className="space-y-4">
+              <button
+                type="button"
+                onClick={() => setPackageDraft(null)}
+                className="inline-flex items-center gap-1.5 text-sm text-[#8B7340] hover:underline"
+              >
+                <ChevronLeft className="h-4 w-4 rotate-180" />
+                חזרה לנושא
+              </button>
+              <PackageEditor
+                draft={packageDraft}
+                setDraft={setPackageDraft}
                 colorScales={colorScales}
-                selectedId={packageDraft?.id ?? null}
-                onSelect={(pkg) => {
-                  setPackageDraft(sanitizePackageImages(structuredClone(drafts[pkg.id]?.draft ?? pkg)))
-                  setIsNew(!packages.some((p) => p.id === pkg.id))
-                }}
+                isNew={isNew}
+                onSave={handleSavePackage}
+                onSaveDraft={handleSaveDraft}
+                onDiscardDraft={handleDiscardDraft}
+                draftSavedAt={drafts[packageDraft.id]?.updatedAt ?? null}
+                onDelete={handleDeletePackage}
+                onUploadPackageImage={(file) => uploadImage(file, 'package-gallery')}
+                onUploadProductImage={(file) => uploadImage(file, 'product')}
+                saving={saving}
               />
             </div>
-
-            <div>
-              {packageDraft ? (
-                <PackageEditor
-                  draft={packageDraft}
-                  setDraft={setPackageDraft}
-                  colorScales={colorScales}
-                  isNew={isNew}
-                  onSave={handleSavePackage}
-                  onSaveDraft={handleSaveDraft}
-                  onDiscardDraft={handleDiscardDraft}
-                  draftSavedAt={drafts[packageDraft.id]?.updatedAt ?? null}
-                  onDelete={handleDeletePackage}
-                  onUploadPackageImage={(file) => uploadImage(file, 'package-gallery')}
-                  onUploadProductImage={(file) => uploadImage(file, 'product')}
-                  saving={saving}
-                />
-              ) : (
-                <div className="rounded-sm border border-dashed border-[#E8DED2] p-12 text-center text-[#8B8B8B]">
-                  בחרי חבילה לעריכה או צרי חבילה חדשה
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+          ) : (
+            <PackagesWorkspace
+              drafts={drafts}
+              initialThemeKey={workspaceThemeKey}
+              onThemeChange={setWorkspaceThemeKey}
+              onOpenPackage={(pkg) => {
+                setPackageDraft(sanitizePackageImages(structuredClone(drafts[pkg.id]?.draft ?? pkg)))
+                setIsNew(!packages.some((p) => p.id === pkg.id))
+                window.scrollTo(0, 0)
+              }}
+            />
+          ))}
 
         {tab === 'colors' && (
           <div className="grid gap-6 lg:grid-cols-[260px_1fr]">

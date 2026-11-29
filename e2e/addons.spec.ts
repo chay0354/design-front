@@ -663,3 +663,39 @@ test('package page: note under the visualization, then the theme concept', async
   const [noteBox, headingBox] = [await note.boundingBox(), await heading.boundingBox()]
   expect(noteBox!.y).toBeLessThan(headingBox!.y)
 })
+
+test('admin "חבילות ותוכן": theme mapping, color scales and packages in one place', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  let saved: Record<string, unknown> | null = null
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/settings', async (route) => {
+    if (route.request().method() === 'PUT') {
+      saved = route.request().postDataJSON()
+      return route.fulfill({ json: { ok: true } })
+    }
+    return route.fulfill({ json: { packageMapping: null, themeColorScales: {} } })
+  })
+
+  await page.goto('/admin?tab=packages')
+  await expect(page.getByRole('heading', { name: 'חבילות ותוכן' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'מיפוי חבילות' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: /גיבורי על ג'וניור/ }).first().click()
+  await expect(page.getByRole('heading', { name: "גיבורי על ג'וניור" })).toBeVisible()
+  await expect(page.getByText('החבילות של הנושא')).toBeVisible()
+  await expect(page.getByText('מיפוי לסימניות')).toBeVisible()
+
+  await page.getByRole('button', { name: 'שינוי גוונים' }).click()
+  await page.getByRole('button', { name: /סקלת ורודים/ }).click()
+  await page.getByPlaceholder('מה עוד צריך לבדוק או לאשר').fill('לבדוק גוון נוסף')
+  await page.getByRole('button', { name: 'שמירת שינויים' }).click()
+  await expect(page.getByText('נשמר', { exact: true })).toBeVisible()
+  expect(saved).toMatchObject({
+    themeColorScales: { 'boy:3-5:junior-superheroes': ['warm-natural', 'calming-blues', 'happy-colorful', 'elegant-grays', 'soft-pinks'] },
+    packageMapping: { themes: { 'boy:3-5:junior-superheroes': { note: 'לבדוק גוון נוסף', bookmarkName: "גיבורי על ג'וניור" } } },
+  })
+
+  await page.getByRole('button', { name: /פריטים ברשימת הקניות/ }).first().click()
+  await page.getByRole('button', { name: 'חזרה לנושא' }).click()
+  await expect(page.getByRole('heading', { name: "גיבורי על ג'וניור" })).toBeVisible()
+})

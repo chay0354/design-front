@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase'
 import { previewRoomImage, resolveDesignPackageImagesForPackage } from '../data/designPackageImages'
 import { themePackages as staticPackages, visibleShoppingCategories, type ThemePackage } from '../data/themePackages'
 import { colorScales as staticColorScales, type ColorScale } from '../data/colorScales'
+import { setThemeColorScaleOverrides } from '../data/themeColorScales'
 import { buildCollageShareUrl, collageStoragePath } from '../utils/collageShare'
 import {
   BASE_PACKAGE_IDS,
@@ -60,6 +61,18 @@ async function fetchColorScalesFromDb(): Promise<ColorScale[]> {
     'app_color_scales?select=data&order=sort_order',
   )
   return rows.map((row) => row.data)
+}
+
+/** Admin-chosen color scales per theme (public setting). Missing or unreadable → built-in map. */
+async function loadThemeColorScaleOverrides(): Promise<void> {
+  try {
+    const rows = await restGet<{ value: Record<string, string[]> }[]>(
+      'app_settings?select=value&key=eq.theme_color_scales',
+    )
+    setThemeColorScaleOverrides(rows[0]?.value)
+  } catch {
+    setThemeColorScaleOverrides(null)
+  }
 }
 
 export interface PackageContent {
@@ -131,7 +144,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(async () => {
     try {
-      const fetchData = Promise.all([fetchPackagesFromDb(), fetchColorScalesFromDb()])
+      const fetchData = Promise.all([
+        fetchPackagesFromDb(),
+        fetchColorScalesFromDb(),
+        loadThemeColorScaleOverrides(),
+      ])
       const timeout = new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error('Data load timeout')), 8000),
       )

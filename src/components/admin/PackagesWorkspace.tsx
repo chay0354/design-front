@@ -1,0 +1,703 @@
+import { useEffect, useMemo, useState } from 'react'
+import { AlertCircle, ArrowLeft, Check, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { apiFetch } from '../../utils/backend'
+import { useData } from '../../contexts/DataContext'
+import type { ColorScale } from '../../data/colorScales'
+import { themePackages as staticPackages, type ThemePackage } from '../../data/themePackages'
+import {
+  CATALOG_GENDERS,
+  PACKAGE_AGE_GROUPS,
+  THEME_CATALOG,
+  type CatalogGender,
+  type CatalogTheme,
+  type PackageAgeGroupId,
+} from '../../data/packageCatalog'
+import {
+  THEME_COLOR_SCALE_MAP,
+  getThemeColorScaleOverrides,
+  setThemeColorScaleOverrides,
+  themeCatalogKey,
+} from '../../data/themeColorScales'
+import {
+  BASE_PACKAGE_IDS,
+  buildCatalogVariantId,
+  resolveCatalogVariant,
+  resolveLegacyVariantId,
+} from '../../utils/packageVariants'
+import {
+  MAPPING_STATUS,
+  emptyThemeMapping,
+  mergeMapping,
+  needsReview,
+  type ExtraBookmark,
+  type MappingStatus,
+  type PackageMapping,
+  type ThemeMapping,
+} from '../../data/packageMapping'
+import { LoadingState, cardClass, inputClass, labelClass, primaryButton, secondaryButton } from './shared'
+
+interface ThemeRef {
+  gender: CatalogGender
+  ageId: PackageAgeGroupId
+  theme: CatalogTheme
+  key: string
+}
+
+const ALL_THEMES: ThemeRef[] = CATALOG_GENDERS.flatMap(({ id: gender }) =>
+  PACKAGE_AGE_GROUPS.flatMap(({ id: ageId }) =>
+    THEME_CATALOG[gender][ageId].map((theme) => ({ gender, ageId, theme, key: themeCatalogKey(gender, ageId, theme.id) })),
+  ),
+)
+
+const GENDER_LABEL: Record<CatalogGender, string> = { boy: 'בנים', girl: 'בנות', unisex: 'ניטרלי' }
+const basePackages = staticPackages.filter((pkg) => BASE_PACKAGE_IDS.includes(pkg.id as (typeof BASE_PACKAGE_IDS)[number]))
+
+const TONE: Record<string, string> = {
+  ok: 'border-[#BFD1B6] bg-[#F1F6EE] text-[#4F6B47]',
+  warn: 'border-[#E9D3A8] bg-[#FBF4E6] text-[#8B6A2B]',
+  info: 'border-[#C9D5E1] bg-[#F0F4F8] text-[#4F6377]',
+  muted: 'border-[#E2DCD4] bg-[#F7F4F0] text-[#8B8178]',
+}
+
+function StatusPill({ status }: { status: MappingStatus }) {
+  const info = MAPPING_STATUS[status]
+  return <span className={`inline-block rounded-full border px-2 py-0.5 text-[11px] whitespace-nowrap ${TONE[info.tone]}`}>{info.label}</span>
+}
+
+function Swatches({ scale, size = 'h-3 w-3' }: { scale?: ColorScale; size?: string }) {
+  if (!scale) return null
+  return (
+    <span className="inline-flex -space-x-1 space-x-reverse" aria-hidden="true">
+      {scale.colors.slice(0, 4).map((color) => (
+        <span key={color.hex} className={`${size} rounded-full border border-white`} style={{ backgroundColor: color.hex }} />
+      ))}
+    </span>
+  )
+}
+
+const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i])
+
+interface Props {
+  drafts: Record<string, { draft: ThemePackage; updatedAt: string }>
+  onOpenPackage: (pkg: ThemePackage) => void
+  /** Theme to show when returning from the package editor. */
+  initialThemeKey?: string | null
+  onThemeChange?: (key: string | null) => void
+}
+
+/**
+ * Admin "חבילות ותוכן": every theme in one place — its bookmark mapping, its color
+ * scales (what the questionnaire offers) and its packages, each opening the editor.
+ */
+export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onThemeChange }: Props) {
+  const { packages, colorScales, getPackageContent, reload } = useData()
+  const [mapping, setMapping] = useState<PackageMapping | null>(null)
+  const [overrides, setOverrides] = useState<Record<string, string[]>>({})
+  const [loadError, setLoadError] = useState('')
+  const [selectedKey, setSelectedKey] = useState<string | null>(initialThemeKey ?? null)
+  const [showExtras, setShowExtras] = useState(false)
+  const [gender, setGender] = useState<'all' | CatalogGender>('all')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'review' | 'none'>('all')
+  const [query, setQuery] = useState('')
+
+  useEffect(() => {
+    apiFetch<{ packageMapping: PackageMapping | null; themeColorScales: Record<string, string[]> }>('/api/admin/settings')
+      .then((settings) => {
+        setMapping(mergeMapping(settings.packageMapping))
+        const saved = settings.themeColorScales ?? {}
+        setOverrides(saved)
+        setThemeColorScaleOverrides(saved)
+      })
+      .catch((err) => {
+        // Without the server the screen still works from the defaults; saving will report the problem.
+        setLoadError(err instanceof Error ? err.message : 'שגיאה בטעינה')
+        setMapping(mergeMapping(null))
+        setOverrides(getThemeColorScaleOverrides() as Record<string, string[]>)
+      })
+  }, [])
+
+  const selectTheme = (key: string | null) => {
+    setSelectedKey(key)
+    setShowExtras(false)
+    onThemeChange?.(key)
+  }
+
+  const scaleIdsFor = (key: string) => overrides[key] ?? THEME_COLOR_SCALE_MAP[key as keyof typeof THEME_COLOR_SCALE_MAP] ?? colorScales.map((s) => s.id)
+  const scaleById = useMemo(() => new Map(colorScales.map((scale) => [scale.id, scale])), [colorScales])
+
+  const variantsFor = (ref: ThemeRef) =>
+    scaleIdsFor(ref.key)
+      .map((scaleId) => scaleById.get(scaleId))
+      .filter((scale): scale is ColorScale => Boolean(scale))
+      .map((scale) => {
+        const pkg = resolveCatalogVariant(packages, basePackages, colorScales, ref.theme, ref.gender, ref.ageId, scale.id)
+        const catalogId = buildCatalogVariantId(ref.theme.id, ref.gender, ref.ageId, scale.id)
+        const legacyId = resolveLegacyVariantId(ref.theme, ref.gender, ref.ageId, scale.id)
+        const saved = packages.some((p) => p.id === catalogId || (legacyId && p.id === legacyId))
+        const items = (pkg?.shoppingCategories ?? []).reduce((sum, c) => sum + c.items.filter((i) => !i.hidden).length, 0)
+        return { scale, pkg, saved, items, hasDraft: Boolean(pkg && drafts[pkg.id]) }
+      })
+
+  if (!mapping) {
+    return <LoadingState loading error="">{null}</LoadingState>
+  }
+
+  const mappingFor = (key: string) => mapping.themes[key] ?? emptyThemeMapping()
+  const matchesFilters = (ref: ThemeRef) => {
+    const m = mappingFor(ref.key)
+    if (gender !== 'all' && ref.gender !== gender) return false
+    if (statusFilter === 'review' && !needsReview(m.status)) return false
+    if (statusFilter === 'none' && m.status !== 'none') return false
+    const q = query.trim()
+    if (q && !ref.theme.name.includes(q) && !m.bookmarkName.includes(q)) return false
+    return true
+  }
+
+  const stats = [
+    { label: 'נושאים באתר', value: ALL_THEMES.length },
+    { label: 'חבילות (נושא × גוון)', value: ALL_THEMES.reduce((sum, ref) => sum + scaleIdsFor(ref.key).length, 0) },
+    { label: 'נושאים עם קישורי מוצר', value: ALL_THEMES.filter((ref) => mappingFor(ref.key).aliexpressItems + mappingFor(ref.key).otherItems > 0).length },
+    { label: 'דורשים אישור', value: ALL_THEMES.filter((ref) => needsReview(mappingFor(ref.key).status)).length + mapping.extras.length },
+    { label: 'בלי סימניות', value: ALL_THEMES.filter((ref) => mappingFor(ref.key).status === 'none').length },
+  ]
+
+  const selected = ALL_THEMES.find((ref) => ref.key === selectedKey) ?? null
+
+  const persist = async (next: { mapping?: PackageMapping; overrides?: Record<string, string[]> }) => {
+    await apiFetch('/api/admin/settings', {
+      method: 'PUT',
+      body: {
+        ...(next.mapping ? { packageMapping: next.mapping } : {}),
+        ...(next.overrides ? { themeColorScales: next.overrides } : {}),
+      },
+    })
+    if (next.mapping) setMapping(next.mapping)
+    if (next.overrides) {
+      setOverrides(next.overrides)
+      setThemeColorScaleOverrides(next.overrides)
+      await reload()
+    }
+  }
+
+  const pill = (active: boolean) =>
+    `rounded-full border px-3 py-1 text-xs transition-colors ${
+      active ? 'border-[#4A4A4A] bg-[#4A4A4A] text-white' : 'border-[#E8DED2] bg-white text-[#4A4A4A] hover:bg-[#F9F7F4]'
+    }`
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-xl font-light text-[#4A4A4A]">חבילות ותוכן</h2>
+        <p className="mt-1 text-sm text-[#6B6B6B]">
+          בוחרים נושא מהרשימה ורואים במקום אחד את החבילות שלו, את הגוונים שבהם הוא מוצע באתר ואת המיפוי שלו לסימניות.
+        </p>
+        {loadError && (
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-[#A05A5A]">
+            <AlertCircle className="h-3.5 w-3.5" /> לא הצלחנו לטעון את ההגדרות השמורות ({loadError}). מוצגים ערכי ברירת המחדל.
+          </p>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {stats.map((stat) => (
+          <div key={stat.label} className="rounded-sm border border-[#E8DED2] bg-white px-3 py-2.5">
+            <b className="block text-xl font-semibold text-[#4A4A4A]">{stat.value}</b>
+            <span className="text-[11px] text-[#8B8B8B]">{stat.label}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
+        <aside className="space-y-3">
+          <label className="relative block">
+            <Search className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#B5A99A]" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="חיפוש נושא" className={`${inputClass} pr-9`} />
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {(['all', 'boy', 'girl', 'unisex'] as const).map((g) => (
+              <button key={g} type="button" className={pill(gender === g)} onClick={() => setGender(g)}>
+                {g === 'all' ? 'הכל' : GENDER_LABEL[g]}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                ['all', 'כל הסטטוסים'],
+                ['review', 'דורש אישור'],
+                ['none', 'אין נתונים'],
+              ] as const
+            ).map(([id, label]) => (
+              <button key={id} type="button" className={pill(statusFilter === id)} onClick={() => setStatusFilter(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="max-h-[70vh] space-y-3 overflow-y-auto pe-1">
+            {CATALOG_GENDERS.filter(({ id }) => gender === 'all' || gender === id).map(({ id: g }) => (
+              <div key={g}>
+                <p className="mb-1 text-xs font-medium text-[#8B8B8B]">{GENDER_LABEL[g]}</p>
+                {PACKAGE_AGE_GROUPS.map(({ id: ageId, label }) => {
+                  const refs = ALL_THEMES.filter((ref) => ref.gender === g && ref.ageId === ageId && matchesFilters(ref))
+                  if (refs.length === 0) return null
+                  return (
+                    <div key={ageId} className="mb-2 overflow-hidden rounded-sm border border-[#E8DED2] bg-white">
+                      <p className="border-b border-[#F0EBE4] bg-[#FBF8F4] px-3 py-1.5 text-[11px] text-[#8B8B8B]">{label}</p>
+                      {refs.map((ref) => {
+                        const m = mappingFor(ref.key)
+                        const active = ref.key === selectedKey && !showExtras
+                        return (
+                          <button
+                            key={ref.key}
+                            type="button"
+                            onClick={() => selectTheme(ref.key)}
+                            className={`flex w-full items-center gap-2 border-b border-[#F5F0EA] px-3 py-2 text-right last:border-0 ${
+                              active ? 'bg-[#F3EDE5]' : 'hover:bg-[#FBF8F4]'
+                            }`}
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm text-[#3C3834]">{ref.theme.name}</span>
+                              <span className="mt-0.5 flex items-center gap-1.5">
+                                <StatusPill status={m.status} />
+                                <span className="text-[11px] text-[#A39A8F]">{m.aliexpressItems + m.otherItems} מוצרים</span>
+                              </span>
+                            </span>
+                            <span className="flex shrink-0 gap-0.5">
+                              {scaleIdsFor(ref.key).map((id) => (
+                                <span key={id} className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: scaleById.get(id)?.colors[0]?.hex ?? '#ddd' }} />
+                              ))}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowExtras(true)
+              setSelectedKey(null)
+            }}
+            className={`w-full rounded-sm border px-3 py-2.5 text-right text-sm ${showExtras ? 'border-[#C8B6A6] bg-[#F3EDE5]' : 'border-dashed border-[#D9CBBE] bg-white hover:bg-[#FBF8F4]'}`}
+          >
+            נושאים בסימניות שאינם באתר ({mapping.extras.length})
+          </button>
+        </aside>
+
+        <section>
+          {showExtras ? (
+            <ExtrasPanel extras={mapping.extras} onSave={(extras) => persist({ mapping: { ...mapping, extras } })} />
+          ) : selected ? (
+            <ThemePanel
+              key={selected.key}
+              themeRef={selected}
+              mapping={mappingFor(selected.key)}
+              scaleIds={scaleIdsFor(selected.key)}
+              defaultScaleIds={THEME_COLOR_SCALE_MAP[selected.key as keyof typeof THEME_COLOR_SCALE_MAP] ?? []}
+              colorScales={colorScales}
+              variants={variantsFor(selected)}
+              imageFor={(pkg) => getPackageContent(pkg.id)?.heroImage || pkg.heroImage}
+              onOpenPackage={onOpenPackage}
+              onSave={async (nextMapping, nextScaleIds) => {
+                const defaults = THEME_COLOR_SCALE_MAP[selected.key as keyof typeof THEME_COLOR_SCALE_MAP] ?? []
+                const nextOverrides = { ...overrides }
+                if (sameList(nextScaleIds, defaults)) delete nextOverrides[selected.key]
+                else nextOverrides[selected.key] = nextScaleIds
+                const scalesChanged = !sameList(nextScaleIds, scaleIdsFor(selected.key))
+                await persist({
+                  mapping: { ...mapping, themes: { ...mapping.themes, [selected.key]: nextMapping } },
+                  ...(scalesChanged ? { overrides: nextOverrides } : {}),
+                })
+              }}
+            />
+          ) : (
+            <div className="flex h-full min-h-64 flex-col items-center justify-center rounded-sm border border-dashed border-[#E8DED2] p-10 text-center text-[#8B8B8B]">
+              <ArrowLeft className="mb-2 h-5 w-5 rotate-180" />
+              בחרו נושא מהרשימה כדי לראות את החבילות, הגוונים והמיפוי שלו
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}
+
+interface Variant {
+  scale: ColorScale
+  pkg: ThemePackage | undefined
+  saved: boolean
+  items: number
+  hasDraft: boolean
+}
+
+function ThemePanel({
+  themeRef,
+  mapping,
+  scaleIds,
+  defaultScaleIds,
+  colorScales,
+  variants,
+  imageFor,
+  onOpenPackage,
+  onSave,
+}: {
+  themeRef: ThemeRef
+  mapping: ThemeMapping
+  scaleIds: string[]
+  defaultScaleIds: string[]
+  colorScales: ColorScale[]
+  variants: Variant[]
+  imageFor: (pkg: ThemePackage) => string
+  onOpenPackage: (pkg: ThemePackage) => void
+  onSave: (mapping: ThemeMapping, scaleIds: string[]) => Promise<void>
+}) {
+  const [form, setForm] = useState<ThemeMapping>(mapping)
+  const [scales, setScales] = useState<string[]>(scaleIds)
+  const [editingScales, setEditingScales] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const dirty = JSON.stringify(form) !== JSON.stringify(mapping) || !sameList(scales, scaleIds)
+  const set = (partial: Partial<ThemeMapping>) => setForm((current) => ({ ...current, ...partial }))
+  const scaleName = (id: string) => colorScales.find((s) => s.id === id)?.name ?? id
+  const suggestion = form.suggestedColorScales?.filter((id) => colorScales.some((s) => s.id === id)) ?? []
+  const suggestionDiffers = suggestion.length > 0 && !sameList([...suggestion].sort(), [...scales].sort())
+
+  const toggleScale = (id: string) =>
+    setScales((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id].slice(0, 6)))
+
+  const save = async () => {
+    if (scales.length === 0) {
+      setMessage({ ok: false, text: 'יש לבחור לפחות גוון אחד' })
+      return
+    }
+    setSaving(true)
+    setMessage(null)
+    try {
+      await onSave(form, scales)
+      setEditingScales(false)
+      setMessage({ ok: true, text: 'נשמר' })
+    } catch (err) {
+      setMessage({ ok: false, text: err instanceof Error ? err.message : 'השמירה נכשלה' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs text-[#8B8B8B]">
+            {GENDER_LABEL[themeRef.gender]} · גילאי {themeRef.ageId}
+          </p>
+          <h3 className="text-2xl font-light text-[#3C3834]">{themeRef.theme.name}</h3>
+        </div>
+        <StatusPill status={form.status} />
+      </header>
+
+      {/* 1. Packages */}
+      <div className={cardClass}>
+        <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">החבילות של הנושא</h4>
+        <p className="mb-3 text-xs text-[#8B8B8B]">חבילה אחת לכל גוון. לחיצה פותחת את עריכת התוכן: תמונות, פריטים וקישורים.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {variants.map(({ scale, pkg, saved, items, hasDraft }) => (
+            <button
+              key={scale.id}
+              type="button"
+              disabled={!pkg}
+              onClick={() => pkg && onOpenPackage(pkg)}
+              className="group flex items-center gap-3 rounded-sm border border-[#E8DED2] bg-[#FDFCFB] p-2.5 text-right transition-colors hover:border-[#C8B6A6] hover:bg-white disabled:opacity-50"
+            >
+              <span className="h-16 w-16 shrink-0 overflow-hidden rounded-sm bg-[#F3EEE8]">
+                {pkg && imageFor(pkg) && <img src={imageFor(pkg)} alt="" className="h-full w-full object-cover" />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2 text-sm text-[#3C3834]">
+                  {scale.name}
+                  <Swatches scale={scale} />
+                </span>
+                <span className="mt-0.5 block text-xs text-[#8B8B8B]">{items} פריטים ברשימת הקניות</span>
+                <span className="mt-1 flex gap-1">
+                  {hasDraft && <span className="rounded-full bg-[#FBF4E6] px-2 py-0.5 text-[10px] text-[#8B6A2B]">טיוטה לא מפורסמת</span>}
+                  {!saved && <span className="rounded-full bg-[#F7F4F0] px-2 py-0.5 text-[10px] text-[#8B8178]">ברירת מחדל, טרם נשמרה</span>}
+                </span>
+              </span>
+              <Pencil className="h-4 w-4 shrink-0 text-[#B5A99A] group-hover:text-[#8B7340]" />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 2. Color scales */}
+      <div className={cardClass}>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <h4 className="text-base font-medium text-[#4A4A4A]">גוונים</h4>
+            <p className="text-xs text-[#8B8B8B]">אלה הגוונים שהשאלון מציע בנושא הזה, וכל גוון הוא חבילה.</p>
+          </div>
+          {!editingScales && (
+            <button type="button" className={secondaryButton} onClick={() => setEditingScales(true)}>
+              <Pencil className="h-3.5 w-3.5" /> שינוי גוונים
+            </button>
+          )}
+        </div>
+
+        {editingScales ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {colorScales.map((scale) => {
+                const index = scales.indexOf(scale.id)
+                const on = index >= 0
+                return (
+                  <button
+                    key={scale.id}
+                    type="button"
+                    onClick={() => toggleScale(scale.id)}
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
+                      on ? 'border-[#8B7340] bg-[#F3EDE5] text-[#3C3834]' : 'border-[#E8DED2] bg-white text-[#8B8B8B]'
+                    }`}
+                  >
+                    {on && <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#8B7340] text-[10px] text-white">{index + 1}</span>}
+                    <Swatches scale={scale} />
+                    {scale.name}
+                  </button>
+                )
+              })}
+            </div>
+            <p className="text-xs text-[#8B8B8B]">המספר הוא סדר ההצגה בשאלון. מומלץ 4 גוונים.</p>
+            <div className="flex gap-2">
+              {!sameList(scales, defaultScaleIds) && defaultScaleIds.length > 0 && (
+                <button type="button" className={secondaryButton} onClick={() => setScales(defaultScaleIds)}>
+                  חזרה לגוונים המקוריים
+                </button>
+              )}
+              <button
+                type="button"
+                className={secondaryButton}
+                onClick={() => {
+                  setScales(scaleIds)
+                  setEditingScales(false)
+                }}
+              >
+                ביטול
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {scales.map((id, index) => (
+              <span key={id} className="inline-flex items-center gap-2 rounded-full border border-[#E8DED2] bg-white px-3 py-1.5 text-sm text-[#3C3834]">
+                <span className="text-[11px] text-[#A39A8F]">{index + 1}</span>
+                <Swatches scale={colorScales.find((s) => s.id === id)} />
+                {scaleName(id)}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {suggestionDiffers && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-sm bg-[#FBF4E6] px-3 py-2 text-xs text-[#8B6A2B]">
+            <span>במפת הגוונים מופיע: {suggestion.map(scaleName).join(', ')}</span>
+            <button
+              type="button"
+              className="rounded-full border border-[#E9D3A8] bg-white px-2.5 py-0.5 hover:bg-[#FFFBF3]"
+              onClick={() => {
+                setScales(suggestion)
+                setEditingScales(true)
+              }}
+            >
+              להחיל
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* 3. Bookmark mapping */}
+      <div className={cardClass}>
+        <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">מיפוי לסימניות</h4>
+        <p className="mb-3 text-xs text-[#8B8B8B]">הנושא המקביל בסימניות, כמה חומר יש בו ומה עוד צריך לאשר.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label>
+            <span className={labelClass}>שם הנושא בסימניות</span>
+            <input className={inputClass} value={form.bookmarkName} onChange={(e) => set({ bookmarkName: e.target.value })} placeholder="אין" />
+          </label>
+          <label>
+            <span className={labelClass}>סטטוס</span>
+            <select className={inputClass} value={form.status} onChange={(e) => set({ status: e.target.value as MappingStatus })}>
+              {(Object.keys(MAPPING_STATUS) as MappingStatus[]).map((status) => (
+                <option key={status} value={status}>
+                  {MAPPING_STATUS[status].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+            {(
+              [
+                ['aliexpressItems', 'מוצרים מ-AliExpress'],
+                ['otherItems', 'מוצרים מחנויות אחרות'],
+                ['files', 'תמונות וקבצים'],
+              ] as const
+            ).map(([field, label]) => (
+              <label key={field}>
+                <span className={labelClass}>{label}</span>
+                <input
+                  type="number"
+                  min="0"
+                  className={inputClass}
+                  value={form[field]}
+                  onChange={(e) => set({ [field]: Math.max(0, Number(e.target.value) || 0) } as Partial<ThemeMapping>)}
+                />
+              </label>
+            ))}
+          </div>
+          <label className="sm:col-span-2">
+            <span className={labelClass}>הערה</span>
+            <textarea className={`${inputClass} min-h-16`} value={form.note} onChange={(e) => set({ note: e.target.value })} placeholder="מה עוד צריך לבדוק או לאשר" />
+          </label>
+        </div>
+      </div>
+
+      <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-sm border border-[#E8DED2] bg-white px-3 py-3 shadow-[0_-6px_16px_rgba(90,70,50,0.06)]">
+        <button type="button" className={primaryButton} disabled={!dirty || saving} onClick={save}>
+          {saving ? 'שומרים...' : 'שמירת שינויים'}
+        </button>
+        {dirty && (
+          <button
+            type="button"
+            className={secondaryButton}
+            onClick={() => {
+              setForm(mapping)
+              setScales(scaleIds)
+              setEditingScales(false)
+            }}
+          >
+            ביטול שינויים
+          </button>
+        )}
+        {message && (
+          <span className={`flex items-center gap-1 text-sm ${message.ok ? 'text-[#4F6B47]' : 'text-[#A05A5A]'}`}>
+            {message.ok ? <Check className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
+            {message.text}
+          </span>
+        )}
+        {!sameList(scales, scaleIds) && (
+          <span className="text-xs text-[#8B6A2B]">שינוי הגוונים ישפיע על השאלון באתר מיד אחרי השמירה.</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ExtrasPanel({ extras, onSave }: { extras: ExtraBookmark[]; onSave: (extras: ExtraBookmark[]) => Promise<void> }) {
+  const [rows, setRows] = useState<ExtraBookmark[]>(extras)
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState('')
+  const dirty = JSON.stringify(rows) !== JSON.stringify(extras)
+  const update = (index: number, partial: Partial<ExtraBookmark>) =>
+    setRows((current) => current.map((row, i) => (i === index ? { ...row, ...partial } : row)))
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h3 className="text-2xl font-light text-[#3C3834]">נושאים בסימניות שאינם באתר</h3>
+        <p className="text-sm text-[#6B6B6B]">נושאים או פריטים שמופיעים בסימניות ואין להם נושא מקביל באתר. כאן מחליטים מה לעשות איתם.</p>
+      </div>
+      {rows.map((row, index) => (
+        <div key={index} className={`${cardClass} space-y-3`}>
+          <div className="flex items-start gap-2">
+            <div className="grid flex-1 gap-3 sm:grid-cols-3">
+              <label className="sm:col-span-3">
+                <span className={labelClass}>שם בסימניות</span>
+                <input className={inputClass} value={row.bookmarkName} onChange={(e) => update(index, { bookmarkName: e.target.value })} />
+              </label>
+              <label>
+                <span className={labelClass}>מגדר</span>
+                <select className={inputClass} value={row.gender} onChange={(e) => update(index, { gender: e.target.value as ExtraBookmark['gender'] })}>
+                  {CATALOG_GENDERS.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {GENDER_LABEL[g.id]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span className={labelClass}>גיל</span>
+                <select className={inputClass} value={row.ageGroup} onChange={(e) => update(index, { ageGroup: e.target.value as ExtraBookmark['ageGroup'] })}>
+                  {PACKAGE_AGE_GROUPS.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span className={labelClass}>מוצרים</span>
+                <input
+                  type="number"
+                  min="0"
+                  className={inputClass}
+                  value={row.aliexpressItems + row.otherItems}
+                  onChange={(e) => update(index, { aliexpressItems: Math.max(0, Number(e.target.value) || 0), otherItems: 0 })}
+                />
+              </label>
+              <label className="sm:col-span-3">
+                <span className={labelClass}>הערה / החלטה</span>
+                <textarea className={`${inputClass} min-h-14`} value={row.note} onChange={(e) => update(index, { note: e.target.value })} />
+              </label>
+            </div>
+            <button
+              type="button"
+              aria-label="מחיקה"
+              className="mt-6 text-[#B5A99A] hover:text-[#A05A5A]"
+              onClick={() => setRows((current) => current.filter((_, i) => i !== index))}
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      ))}
+      <button
+        type="button"
+        className={secondaryButton}
+        onClick={() => setRows((current) => [...current, { ...emptyThemeMapping(), status: 'extra', gender: 'unisex', ageGroup: '0-2' }])}
+      >
+        <Plus className="h-3.5 w-3.5" /> הוספת שורה
+      </button>
+      <div className="flex items-center gap-3 border-t border-[#E8DED2] pt-3">
+        <button
+          type="button"
+          className={primaryButton}
+          disabled={!dirty || saving}
+          onClick={async () => {
+            setSaving(true)
+            setMessage('')
+            try {
+              await onSave(rows)
+              setMessage('נשמר')
+            } catch (err) {
+              setMessage(err instanceof Error ? err.message : 'השמירה נכשלה')
+            } finally {
+              setSaving(false)
+            }
+          }}
+        >
+          {saving ? 'שומרים...' : 'שמירת שינויים'}
+        </button>
+        {dirty && (
+          <button type="button" className={secondaryButton} onClick={() => setRows(extras)}>
+            <X className="h-3.5 w-3.5" /> ביטול
+          </button>
+        )}
+        {message && <span className="text-sm text-[#6B6B6B]">{message}</span>}
+      </div>
+    </div>
+  )
+}
