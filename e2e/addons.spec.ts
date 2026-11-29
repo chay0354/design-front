@@ -699,3 +699,56 @@ test('admin "חבילות ותוכן": theme mapping, color scales and packages 
   await page.getByRole('button', { name: 'חזרה לנושא' }).click()
   await expect(page.getByRole('heading', { name: "גיבורי על ג'וניור" })).toBeVisible()
 })
+
+test('admin: a product added for an age shows up in every package of that age', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/settings', (route) => route.fulfill({ json: { packageMapping: null, themeColorScales: {} } }))
+  let upsert: Record<string, unknown> | null = null
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', async (route) => {
+    if (route.request().method() === 'POST') {
+      upsert = route.request().postDataJSON()
+      return route.fulfill({ status: 201, json: [] })
+    }
+    return route.fulfill({ json: [] })
+  })
+
+  await page.goto('/admin?tab=packages')
+  await page.getByRole('button', { name: /מוצרים קבועים לפי גיל/ }).first().click()
+  await expect(page.getByRole('heading', { name: 'מוצרים קבועים לפי גיל' })).toBeVisible()
+  await page.getByRole('button', { name: 'קטגוריה חדשה' }).click()
+  await page.getByPlaceholder('שם הקטגוריה, למשל: עיצוב הבסיס').fill('עיצוב הבסיס')
+  await page.getByPlaceholder('שם המוצר, למשל: מנורת לילה').fill('מנורת לילה')
+  await page.getByPlaceholder('https://… קישור לרכישה').fill('https://he.aliexpress.com/item/123.html')
+  await page.getByRole('button', { name: 'שמירה לכל חבילות גילאי 0-2' }).click()
+  await expect(page.getByText(/נשמר — המוצרים מופיעים עכשיו בכל חבילות הגיל/)).toBeVisible()
+  expect(upsert).toMatchObject({
+    id: 'age-shared:0-2',
+    data: { ageGroup: '0-2', shoppingCategories: [{ category: 'עיצוב הבסיס', items: [{ name: 'מנורת לילה', link: 'https://he.aliexpress.com/item/123.html' }] }] },
+  })
+})
+
+test('package page: the age-wide products appear in the shopping list', async ({ page }) => {
+  const packageId = 'dinosaurs-boy-3-5-warm-natural'
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [{ name: 'יהלי', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', roomId: '55555555-5555-4555-8555-555555555555', roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy' }] }],
+  })
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'age-shared:3-5',
+          data: { shoppingCategories: [{ category: 'משלימים את הקסם', items: [{ name: 'מנורת דינוזאור קבועה', link: 'https://he.aliexpress.com/item/999.html', image: '' }] }] },
+        },
+        {
+          id: 'age-shared:0-2',
+          data: { shoppingCategories: [{ category: 'עיצוב הבסיס', items: [{ name: 'מוצר של קטנטנים', link: 'https://he.aliexpress.com/item/1.html', image: '' }] }] },
+        },
+      ],
+    }),
+  )
+  await page.goto(`/package/${packageId}`)
+  await expect(page.getByText('מנורת דינוזאור קבועה')).toBeVisible()
+  await expect(page.getByText('מוצר של קטנטנים')).toHaveCount(0)
+})

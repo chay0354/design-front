@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertCircle, ArrowLeft, Check, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Check, Layers, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { apiFetch } from '../../utils/backend'
 import { useData } from '../../contexts/DataContext'
 import type { ColorScale } from '../../data/colorScales'
@@ -34,6 +34,8 @@ import {
   type PackageMapping,
   type ThemeMapping,
 } from '../../data/packageMapping'
+import { AgeSharedItemsPanel } from './AgeSharedItemsPanel'
+import { countSharedItemsFor } from '../../data/ageSharedItems'
 import { LoadingState, cardClass, inputClass, labelClass, primaryButton, secondaryButton } from './shared'
 
 interface ThemeRef {
@@ -90,12 +92,13 @@ interface Props {
  * scales (what the questionnaire offers) and its packages, each opening the editor.
  */
 export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onThemeChange }: Props) {
-  const { packages, colorScales, getPackageContent, reload } = useData()
+  const { packages, colorScales, getPackageContent, reload, ageSharedItems } = useData()
   const [mapping, setMapping] = useState<PackageMapping | null>(null)
   const [overrides, setOverrides] = useState<Record<string, string[]>>({})
   const [loadError, setLoadError] = useState('')
   const [selectedKey, setSelectedKey] = useState<string | null>(initialThemeKey ?? null)
   const [showExtras, setShowExtras] = useState(false)
+  const [showAgeItems, setShowAgeItems] = useState(false)
   const [gender, setGender] = useState<'all' | CatalogGender>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | 'review' | 'none'>('all')
   const [query, setQuery] = useState('')
@@ -119,6 +122,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
   const selectTheme = (key: string | null) => {
     setSelectedKey(key)
     setShowExtras(false)
+    setShowAgeItems(false)
     onThemeChange?.(key)
   }
 
@@ -209,6 +213,27 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
 
       <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
         <aside className="space-y-3">
+          <button
+            type="button"
+            onClick={() => {
+              setShowAgeItems(true)
+              setShowExtras(false)
+              setSelectedKey(null)
+            }}
+            className={`flex w-full items-center gap-3 rounded-sm border px-3 py-2.5 text-right ${
+              showAgeItems ? 'border-[#8B7340] bg-[#F3EDE5]' : 'border-[#E8DED2] bg-white hover:bg-[#FBF8F4]'
+            }`}
+          >
+            <Layers className="h-5 w-5 shrink-0 text-[#8B7340]" strokeWidth={1.5} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium text-[#3C3834]">מוצרים קבועים לפי גיל</span>
+              <span className="block text-[11px] text-[#8B8B8B]">
+                מוצר אחד שנכנס לכל החבילות באותו גיל ·{' '}
+                {Object.values(ageSharedItems).reduce((sum, cats) => sum + cats.reduce((s2, c) => s2 + c.items.length, 0), 0)} מוצרים
+              </span>
+            </span>
+          </button>
+
           <label className="relative block">
             <Search className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#B5A99A]" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="חיפוש נושא" className={`${inputClass} pr-9`} />
@@ -246,7 +271,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
                       <p className="border-b border-[#F0EBE4] bg-[#FBF8F4] px-3 py-1.5 text-[11px] text-[#8B8B8B]">{label}</p>
                       {refs.map((ref) => {
                         const m = mappingFor(ref.key)
-                        const active = ref.key === selectedKey && !showExtras
+                        const active = ref.key === selectedKey && !showExtras && !showAgeItems
                         return (
                           <button
                             key={ref.key}
@@ -282,6 +307,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
             type="button"
             onClick={() => {
               setShowExtras(true)
+              setShowAgeItems(false)
               setSelectedKey(null)
             }}
             className={`w-full rounded-sm border px-3 py-2.5 text-right text-sm ${showExtras ? 'border-[#C8B6A6] bg-[#F3EDE5]' : 'border-dashed border-[#D9CBBE] bg-white hover:bg-[#FBF8F4]'}`}
@@ -291,7 +317,9 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
         </aside>
 
         <section>
-          {showExtras ? (
+          {showAgeItems ? (
+            <AgeSharedItemsPanel />
+          ) : showExtras ? (
             <ExtrasPanel extras={mapping.extras} onSave={(extras) => persist({ mapping: { ...mapping, extras } })} />
           ) : selected ? (
             <ThemePanel
@@ -302,6 +330,11 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
               defaultScaleIds={THEME_COLOR_SCALE_MAP[selected.key as keyof typeof THEME_COLOR_SCALE_MAP] ?? []}
               colorScales={colorScales}
               variants={variantsFor(selected)}
+              sharedCount={countSharedItemsFor(ageSharedItems, selected.ageId, selected.gender)}
+              onManageShared={() => {
+                setShowAgeItems(true)
+                setSelectedKey(null)
+              }}
               imageFor={(pkg) => getPackageContent(pkg.id)?.heroImage || pkg.heroImage}
               onOpenPackage={onOpenPackage}
               onSave={async (nextMapping, nextScaleIds) => {
@@ -343,11 +376,15 @@ function ThemePanel({
   defaultScaleIds,
   colorScales,
   variants,
+  sharedCount,
+  onManageShared,
   imageFor,
   onOpenPackage,
   onSave,
 }: {
   themeRef: ThemeRef
+  sharedCount: number
+  onManageShared: () => void
   mapping: ThemeMapping
   scaleIds: string[]
   defaultScaleIds: string[]
@@ -406,6 +443,15 @@ function ThemePanel({
       <div className={cardClass}>
         <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">החבילות של הנושא</h4>
         <p className="mb-3 text-xs text-[#8B8B8B]">חבילה אחת לכל גוון. לחיצה פותחת את עריכת התוכן: תמונות, פריטים וקישורים.</p>
+        <p className="mb-3 flex flex-wrap items-center gap-2 rounded-sm bg-[#F3EDE5] px-3 py-2 text-xs text-[#5F574F]">
+          <Layers className="h-3.5 w-3.5 text-[#8B7340]" />
+          {sharedCount > 0
+            ? `בנוסף, ${sharedCount} מוצרים קבועים לגילאי ${themeRef.ageId} מתווספים אוטומטית לכל אחת מהחבילות.`
+            : `אין עדיין מוצרים קבועים לגילאי ${themeRef.ageId}.`}
+          <button type="button" onClick={onManageShared} className="underline underline-offset-2 hover:text-[#3C3834]">
+            ניהול מוצרים קבועים
+          </button>
+        </p>
         <div className="grid gap-3 sm:grid-cols-2">
           {variants.map(({ scale, pkg, saved, items, hasDraft }) => (
             <button
@@ -423,7 +469,9 @@ function ThemePanel({
                   {scale.name}
                   <Swatches scale={scale} />
                 </span>
-                <span className="mt-0.5 block text-xs text-[#8B8B8B]">{items} פריטים ברשימת הקניות</span>
+                <span className="mt-0.5 block text-xs text-[#8B8B8B]">
+                  {items} פריטים ברשימת הקניות{sharedCount > 0 ? ` + ${sharedCount} קבועים לגיל` : ''}
+                </span>
                 <span className="mt-1 flex gap-1">
                   {hasDraft && <span className="rounded-full bg-[#FBF4E6] px-2 py-0.5 text-[10px] text-[#8B6A2B]">טיוטה לא מפורסמת</span>}
                   {!saved && <span className="rounded-full bg-[#F7F4F0] px-2 py-0.5 text-[10px] text-[#8B8178]">ברירת מחדל, טרם נשמרה</span>}

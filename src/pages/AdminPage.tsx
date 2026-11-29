@@ -22,6 +22,7 @@ import { InfluencersTab } from '../components/admin/InfluencersTab'
 import { VouchersTab, SettingsPanel } from '../components/admin/VouchersTab'
 import { LinksTab } from '../components/admin/LinksTab'
 import { PackagesWorkspace } from '../components/admin/PackagesWorkspace'
+import { countSharedItemsFor, packageAgeGroup } from '../data/ageSharedItems'
 import { Header } from '../components/Header'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
@@ -554,6 +555,7 @@ function PackageEditor({
             <p className="mt-1 text-sm text-[#6B6B6B]">
               מוצרים לרכישה — כל פריט כולל קישור ותמונת מוצר קטנה (נפרד מתמונות העיצוב למעלה)
             </p>
+            <SharedItemsNote pkg={draft} />
           </div>
           <div className="flex flex-shrink-0 flex-col gap-2 sm:flex-row">
             <button
@@ -864,6 +866,19 @@ function PackagePreviewModal({ pkg, onClose }: { pkg: ThemePackage; onClose: () 
         ))}
       </div>
     </div>
+  )
+}
+
+/** Tells the editor which age-wide products this package also gets automatically. */
+function SharedItemsNote({ pkg }: { pkg: ThemePackage }) {
+  const { ageSharedItems } = useData()
+  const ageId = packageAgeGroup(pkg.ageRange)
+  const count = countSharedItemsFor(ageSharedItems, ageId, pkg.gender)
+  if (count === 0) return null
+  return (
+    <p className="mt-2 rounded-sm bg-[#F3EDE5] px-3 py-1.5 text-xs text-[#5F574F]">
+      בנוסף לרשימה כאן, {count} מוצרים קבועים לגילאי {ageId} מתווספים לחבילה הזו אוטומטית (עריכה ב"מוצרים קבועים לפי גיל").
+    </p>
   )
 }
 

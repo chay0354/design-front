@@ -12,6 +12,18 @@ import { previewRoomImage, resolveDesignPackageImagesForPackage } from '../data/
 import { themePackages as staticPackages, visibleShoppingCategories, type ThemePackage } from '../data/themePackages'
 import { colorScales as staticColorScales, type ColorScale } from '../data/colorScales'
 import { setThemeColorScaleOverrides } from '../data/themeColorScales'
+import {
+  AGE_SHARED_PREFIX,
+  ageSharedRowData,
+  ageSharedRowId,
+  emptyAgeSharedItems,
+  isAgeSharedRowId,
+  mergeAgeSharedItems,
+  packageAgeGroup,
+  type AgeSharedCategory,
+  type AgeSharedItems,
+} from '../data/ageSharedItems'
+import type { PackageAgeGroupId } from '../data/packageCatalog'
 import { buildCollageShareUrl, collageStoragePath } from '../utils/collageShare'
 import {
   BASE_PACKAGE_IDS,
@@ -46,10 +58,21 @@ async function restGet<T>(path: string): Promise<T> {
   return res.json() as Promise<T>
 }
 
+/** Age-wide products, stored as their own app_packages rows ("age-shared:0-2", …). */
+let latestAgeShared: AgeSharedItems = emptyAgeSharedItems()
+
 async function fetchPackagesFromDb(): Promise<ThemePackage[]> {
-  const rows = await restGet<{ data: ThemePackage }[]>(
-    'app_packages?select=data&order=sort_order',
+  const allRows = await restGet<{ id?: string; data: ThemePackage }[]>(
+    'app_packages?select=id,data&order=sort_order',
   )
+  const shared = emptyAgeSharedItems()
+  for (const row of allRows) {
+    if (!row.id || !isAgeSharedRowId(row.id)) continue
+    const ageId = row.id.slice(AGE_SHARED_PREFIX.length) as PackageAgeGroupId
+    if (ageId in shared) shared[ageId] = (row.data?.shoppingCategories ?? []) as AgeSharedCategory[]
+  }
+  latestAgeShared = shared
+  const rows = allRows.filter((row) => !row.id || !isAgeSharedRowId(row.id))
   return rows.map((row) => ({
     ...row.data,
     name: row.data.name.replaceAll(' — ', ', ').replaceAll('—', ','),
@@ -104,6 +127,9 @@ interface DataContextValue {
   getPackageContent: (id: string) => PackageContent | null
   getColorScaleForPreference: (preference: string) => ColorScale
   savePackage: (pkg: ThemePackage, sortOrder?: number) => Promise<void>
+  /** Products shown automatically in every package of an age group. */
+  ageSharedItems: AgeSharedItems
+  saveAgeSharedItems: (ageId: PackageAgeGroupId, categories: AgeSharedCategory[]) => Promise<void>
   /** Saves admin edits without publishing them to customers. */
   savePackageDraft: (pkg: ThemePackage) => Promise<void>
   discardPackageDraft: (id: string) => Promise<void>
@@ -138,6 +164,7 @@ function matchScale(scales: ColorScale[], preference: string): ColorScale {
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const [packages, setPackages] = useState<ThemePackage[]>(getStaticVariants())
+  const [ageSharedItems, setAgeSharedItems] = useState<AgeSharedItems>(emptyAgeSharedItems())
   const [colorScales, setColorScales] = useState<ColorScale[]>(staticColorScales)
   const [loading, setLoading] = useState(true)
   const [persisted, setPersisted] = useState(false)
@@ -153,6 +180,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setTimeout(() => reject(new Error('Data load timeout')), 8000),
       )
       const [loaded, scalesLoaded] = await Promise.race([fetchData, timeout])
+      setAgeSharedItems(latestAgeShared)
 
       if (loaded.length > 0) {
         const scales = scalesLoaded.length > 0 ? scalesLoaded : staticColorScales
@@ -241,11 +269,27 @@ export function DataProvider({ children }: { children: ReactNode }) {
       return {
         heroImage,
         galleryImages,
-        shoppingCategories: visibleShoppingCategories(pkg.shoppingCategories),
+        shoppingCategories: visibleShoppingCategories(
+          mergeAgeSharedItems(pkg.shoppingCategories, ageSharedItems, packageAgeGroup(pkg.ageRange), pkg.gender),
+        ),
         placementGuide: [],
       }
     },
-    [packages, colorScales],
+    [packages, colorScales, ageSharedItems],
+  )
+
+  const saveAgeSharedItems = useCallback(
+    async (ageId: PackageAgeGroupId, categories: AgeSharedCategory[]) => {
+      const { error } = await supabase.from('app_packages').upsert({
+        id: ageSharedRowId(ageId),
+        sort_order: 100000,
+        data: ageSharedRowData(ageId, categories),
+        updated_at: new Date().toISOString(),
+      })
+      if (error) throw error
+      setAgeSharedItems((current) => ({ ...current, [ageId]: categories }))
+    },
+    [],
   )
 
   const getColorScaleForPreference = useCallback(
@@ -446,6 +490,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       getPackageContent,
       getColorScaleForPreference,
       savePackage,
+      ageSharedItems,
+      saveAgeSharedItems,
       savePackageDraft,
       discardPackageDraft,
       loadPackageDrafts,
@@ -467,6 +513,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       getPackageContent,
       getColorScaleForPreference,
       savePackage,
+      ageSharedItems,
+      saveAgeSharedItems,
       savePackageDraft,
       discardPackageDraft,
       loadPackageDrafts,
