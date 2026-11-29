@@ -249,7 +249,7 @@ export function PackageDetailPage() {
         <section className={`${CARD} px-5 py-5 text-center`}>
           <h2 className="mb-2 text-xl font-bold text-[#3B302A]">הקונספט העיצובי</h2>
           <p className="text-[14px] leading-7 whitespace-pre-line text-[#4A4540]">
-            {themeConcept(themeName, pkg.description)}
+            {themeConcept({ themeName: entry?.theme || '', packageId: pkg.id }, pkg.description)}
           </p>
         </section>
 

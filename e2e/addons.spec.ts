@@ -639,3 +639,20 @@ test('questionnaire: "המשך" is on the left and "חזרה" on the right', asy
   const back = await page.getByRole('button', { name: 'חזרה', exact: true }).boundingBox()
   expect(next && back && next.x < back.x).toBe(true)
 })
+
+test('package page: note under the visualization, then the theme concept', async ({ page }) => {
+  const packageId = 'dinosaurs-boy-3-5-warm-natural'
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [{ name: 'יהלי', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', roomId: '44444444-4444-4444-8444-444444444444', roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy' }] }],
+  })
+  await page.goto(`/package/${packageId}`)
+  const note = page.getByText(/ההמחשה מציגה איך הגוונים והפריטים משתלבים/)
+  const heading = page.getByRole('heading', { name: 'הקונספט העיצובי' })
+  const concept = page.getByText(/הם גדולים, מסקרנים ואיכשהו ילדים פשוט לא מפסיקים לאהוב אותם/)
+  await expect(note).toBeVisible()
+  await expect(heading).toBeVisible()
+  await expect(concept).toBeVisible()
+  const [noteBox, headingBox] = [await note.boundingBox(), await heading.boundingBox()]
+  expect(noteBox!.y).toBeLessThan(headingBox!.y)
+})
