@@ -785,4 +785,14 @@ test('broken links: a link used by many packages is listed once', async ({ page 
   await expect(page.getByText('ספארי · אפורים')).toBeVisible()
   await page.getByRole('button', { name: 'סימון כטופל' }).click()
   await expect.poll(() => handledCall).toContain('/api/admin/links/')
+
+  // The admin can confirm a link by hand.
+  let verifyCall = ''
+  await page.route('**/api/admin/links/*/verify', (route) => {
+    verifyCall = route.request().url()
+    return route.fulfill({ json: { ok: true } })
+  })
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'בדקתי בעצמי — תקין' }).click()
+  await expect.poll(() => verifyCall).toContain('/api/admin/links/1/verify')
 })

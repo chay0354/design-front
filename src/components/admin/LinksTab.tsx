@@ -273,7 +273,19 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
             החלפה ידנית
           </button>
           <button type="button" className={secondaryButton} disabled={busy} onClick={() => run('recheck')}>
-            בדיקה חוזרת
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+            {busy ? 'בודקת לעומק...' : 'בדיקה חוזרת לעומק'}
+          </button>
+          <button
+            type="button"
+            className={secondaryButton}
+            disabled={busy}
+            title="פתחו את הקישור; אם המוצר מופיע ואפשר לקנות אותו — סמנו כתקין. בדיקות אוטומטיות שייחסמו בהמשך לא ישנו את הסימון, רק תקלה ברורה (מוצר שהוסר)."
+            onClick={() => {
+              if (confirm('פתחת את הקישור והמוצר זמין לרכישה? הקישור יסומן כתקין בכל החבילות שמשתמשות בו.')) run('verify')
+            }}
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" /> בדקתי בעצמי — תקין
           </button>
           {link.status === 'unverified' && (
             <button type="button" className={secondaryButton} disabled={diagnosing} onClick={diagnose}>
