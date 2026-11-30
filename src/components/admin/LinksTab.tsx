@@ -221,7 +221,11 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
   return (
     <div className="border-b border-[#F1ECE5] py-3 text-sm last:border-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Badge tone={statusInfo[group.status].tone}>{statusInfo[group.status].label}</Badge>
+        {link.last_checked_at ? (
+          <Badge tone={statusInfo[group.status].tone}>{statusInfo[group.status].label}</Badge>
+        ) : (
+          <Badge>טרם נבדק</Badge>
+        )}
         {group.handled && <Badge>סומן כטופל</Badge>}
         <span className="font-medium text-[#3C3834]">{group.itemNames.join(' / ') || 'פריט ללא שם'}</span>
         <a href={group.url} target="_blank" rel="noreferrer" className="text-[#8B7340]" aria-label="פתיחת הקישור">
@@ -250,7 +254,10 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
       )}
       {link.status !== 'ok' && (
         <p className="mt-1 text-xs text-[#6B6B6B]">
-          {link.problem}
+          {link.problem ||
+            (link.status === 'broken'
+              ? 'הקישור לא נטען בבדיקה האחרונה'
+              : 'הבדיקה האחרונה לא הצליחה לאמת את הקישור — לחצו "בדיקה חוזרת" או "למה לא ניתן לאמת?"')}
           {link.http_status ? ` (HTTP ${link.http_status})` : ''}
           {link.first_failed_at ? ` · נכשל לראשונה ב־${formatDate(link.first_failed_at)}` : ''}
           {link.last_checked_at ? ` · נבדק ב־${formatDate(link.last_checked_at)}` : ''}

@@ -424,7 +424,7 @@ test('admin: dashboard, influencers, vouchers and links tabs load', async ({ pag
   await page.getByRole('button', { name: 'קישורים שבורים' }).click()
   await expect(page.getByText('כרית נוי 1')).toBeVisible()
   await expect(page.getByText('שטיח')).toHaveCount(0)
-  await page.getByRole('button', { name: 'החלפת קישור' }).click()
+  await page.getByRole('button', { name: 'החלפה ידנית' }).click()
   await expect(page.getByPlaceholder('https://...')).toBeVisible()
 })
 
