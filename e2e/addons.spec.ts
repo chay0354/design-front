@@ -752,3 +752,37 @@ test('package page: the age-wide products appear in the shopping list', async ({
   await expect(page.getByText('מנורת דינוזאור קבועה')).toBeVisible()
   await expect(page.getByText('מוצר של קטנטנים')).toHaveCount(0)
 })
+
+test('broken links: a link used by many packages is listed once', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  const row = (id: string, url: string, pkg: string, status = 'broken') => ({
+    id, package_id: pkg, package_name: pkg, category: 'טקסטיל', item_name: 'פוסטרים', url, status,
+    http_status: 404, problem: 'השרת החזיר שגיאה 404', first_failed_at: null, last_checked_at: null, handled_at: null,
+  })
+  const links = [
+    row('1', 'https://he.aliexpress.com/item/1.html?spm=abc', 'ספארי · חמים'),
+    row('2', 'https://he.aliexpress.com/item/1.html?spm=abc', 'ספארי · אפורים'),
+    row('3', 'https://he.aliexpress.com/item/1.html?spm=abc', 'חלל · כחולים'),
+    row('4', 'https://www.ikea.com/il/he/p/kallax/', 'חלל · כחולים', 'ok'),
+  ]
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/links', (route) =>
+    route.fulfill({ json: { links, counts: {}, lastRun: null, activeRun: null, scraping: { state: 'ok', remaining: 100, max: 1000 } } }),
+  )
+  let handledCall = ''
+  await page.route('**/api/admin/links/*/handled', (route) => {
+    handledCall = route.request().url()
+    return route.fulfill({ json: { ok: true } })
+  })
+
+  await page.goto('/admin?tab=links')
+  await expect(page.getByText('קישורים שונים')).toBeVisible()
+  await expect(page.getByText('בשימוש ב-4 מקומות בחבילות')).toBeVisible()
+  // One row for the broken link, not three.
+  await expect(page.getByRole('button', { name: 'בשימוש ב-3 חבילות' })).toHaveCount(1)
+  await expect(page.getByText('he.aliexpress.com/item/1.html', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'בשימוש ב-3 חבילות' }).click()
+  await expect(page.getByText('ספארי · אפורים')).toBeVisible()
+  await page.getByRole('button', { name: 'סימון כטופל' }).click()
+  await expect.poll(() => handledCall).toContain('/api/admin/links/')
+})

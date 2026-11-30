@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CheckCircle2, ExternalLink, Loader2, Mail, RefreshCw, Wand2 } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Loader2, Mail, RefreshCw, Wand2 } from 'lucide-react'
 import { apiFetch } from '../../utils/backend'
 import { Badge, LoadingState, cardClass, formatDate, inputClass, primaryButton, secondaryButton, useAdminData } from './shared'
 
@@ -126,10 +126,57 @@ function DiagnosisBox({ diagnosis, onClose }: { diagnosis: Diagnosis; onClose: (
   )
 }
 
-function LinkRow({ link, onChanged }: { link: LinkCheck; onChanged: () => void }) {
+/** One product link and every package that uses it. */
+interface LinkGroup {
+  url: string
+  /** The row used for actions; any row works, actions apply to the link everywhere. */
+  rep: LinkCheck
+  rows: LinkCheck[]
+  status: LinkCheck['status']
+  itemNames: string[]
+  handled: boolean
+}
+
+/** Site and product path only — tracking parameters (spm, algo…) are noise to a person. */
+function readableUrl(url: string) {
+  try {
+    const parsed = new URL(url)
+    return `${parsed.hostname.replace(/^www\./, '')}${decodeURIComponent(parsed.pathname)}`.replace(/\/$/, '')
+  } catch {
+    return url
+  }
+}
+
+const STATUS_RANK: Record<LinkCheck['status'], number> = { broken: 3, unverified: 2, ok: 1 }
+
+function groupByUrl(links: LinkCheck[]): LinkGroup[] {
+  const map = new Map<string, LinkCheck[]>()
+  for (const link of links) {
+    if (!map.has(link.url)) map.set(link.url, [])
+    map.get(link.url)!.push(link)
+  }
+  return [...map.entries()]
+    .map(([url, rows]) => {
+      const rep = rows.reduce((worst, row) => (STATUS_RANK[row.status] > STATUS_RANK[worst.status] ? row : worst), rows[0])
+      return {
+        url,
+        rep,
+        rows: [...rows].sort((a, b) => a.package_name.localeCompare(b.package_name, 'he')),
+        status: rep.status,
+        itemNames: [...new Set(rows.map((r) => r.item_name).filter(Boolean))],
+        handled: rows.every((r) => r.handled_at),
+      }
+    })
+    .sort((a, b) => STATUS_RANK[b.status] - STATUS_RANK[a.status] || b.rows.length - a.rows.length)
+}
+
+function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void }) {
+  const link = group.rep
   const [replacing, setReplacing] = useState(false)
   const [newUrl, setNewUrl] = useState('')
-  const [everywhere, setEverywhere] = useState(true)
+  // '' = every package that uses the link; otherwise the row id of one package.
+  const [scope, setScope] = useState('')
+  const [showPackages, setShowPackages] = useState(false)
   const [busy, setBusy] = useState(false)
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null)
   const [searching, setSearching] = useState(false)
@@ -147,10 +194,10 @@ function LinkRow({ link, onChanged }: { link: LinkCheck; onChanged: () => void }
     }
   }
 
-  const run = async (path: string, body: unknown = {}) => {
+  const run = async (path: string, body: unknown = {}, rowId = link.id) => {
     setBusy(true)
     try {
-      await apiFetch(`/api/admin/links/${link.id}/${path}`, { body })
+      await apiFetch(`/api/admin/links/${rowId}/${path}`, { body })
       onChanged()
     } catch (err) {
       alert(err instanceof Error ? err.message : 'הפעולה נכשלה')
@@ -174,16 +221,33 @@ function LinkRow({ link, onChanged }: { link: LinkCheck; onChanged: () => void }
   return (
     <div className="border-b border-[#F1ECE5] py-3 text-sm last:border-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Badge tone={statusInfo[link.status].tone}>{statusInfo[link.status].label}</Badge>
-        {link.handled_at && <Badge>סומן כטופל</Badge>}
-        <span className="text-[#3C3834]">{link.item_name || 'פריט ללא שם'}</span>
-        <span className="text-xs text-[#8B8B8B]">
-          {link.package_name} · {link.category}
-        </span>
-        <a href={link.url} target="_blank" rel="noreferrer" className="text-[#8B7340]" aria-label="פתיחת הקישור">
+        <Badge tone={statusInfo[group.status].tone}>{statusInfo[group.status].label}</Badge>
+        {group.handled && <Badge>סומן כטופל</Badge>}
+        <span className="font-medium text-[#3C3834]">{group.itemNames.join(' / ') || 'פריט ללא שם'}</span>
+        <a href={group.url} target="_blank" rel="noreferrer" className="text-[#8B7340]" aria-label="פתיחת הקישור">
           <ExternalLink className="h-3.5 w-3.5" />
         </a>
+        <button
+          type="button"
+          onClick={() => setShowPackages((open) => !open)}
+          className="inline-flex items-center gap-1 rounded-full bg-[#F3EEE8] px-2.5 py-0.5 text-xs text-[#5F574F] hover:bg-[#EAE2D8]"
+        >
+          {group.rows.length === 1 ? `בחבילה אחת: ${group.rows[0].package_name}` : `בשימוש ב-${group.rows.length} חבילות`}
+          {group.rows.length > 1 && (showPackages ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}
+        </button>
       </div>
+      <p dir="ltr" className="mt-0.5 truncate text-right text-[11px] text-[#A39A8F]" title={group.url}>
+        {readableUrl(group.url)}
+      </p>
+      {showPackages && group.rows.length > 1 && (
+        <ul className="mt-2 grid gap-x-4 gap-y-0.5 rounded-sm bg-[#FBF9F6] p-2 text-xs text-[#5F574F] sm:grid-cols-2">
+          {group.rows.map((row) => (
+            <li key={row.id} className="truncate">
+              {row.package_name} <span className="text-[#A39A8F]">· {row.category}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {link.status !== 'ok' && (
         <p className="mt-1 text-xs text-[#6B6B6B]">
           {link.problem}
@@ -210,8 +274,8 @@ function LinkRow({ link, onChanged }: { link: LinkCheck; onChanged: () => void }
               {diagnosing ? 'בודקת...' : 'למה לא ניתן לאמת?'}
             </button>
           )}
-          <button type="button" className={secondaryButton} disabled={busy} onClick={() => run('handled', { handled: !link.handled_at })}>
-            <CheckCircle2 className="h-3.5 w-3.5" /> {link.handled_at ? 'ביטול סימון' : 'סימון כטופל'}
+          <button type="button" className={secondaryButton} disabled={busy} onClick={() => run('handled', { handled: !group.handled })}>
+            <CheckCircle2 className="h-3.5 w-3.5" /> {group.handled ? 'ביטול סימון' : 'סימון כטופל'}
           </button>
         </div>
       )}
@@ -238,15 +302,7 @@ function LinkRow({ link, onChanged }: { link: LinkCheck; onChanged: () => void }
                     disabled={busy}
                     onClick={() => run('replace', { url: suggestion.url, everywhere: true })}
                   >
-                    החלפה בכל החבילות
-                  </button>
-                  <button
-                    type="button"
-                    className={secondaryButton}
-                    disabled={busy}
-                    onClick={() => run('replace', { url: suggestion.url })}
-                  >
-                    החלפה בחבילה הזו בלבד
+                    {group.rows.length > 1 ? `החלפה בכל ${group.rows.length} החבילות` : 'החלפה'}
                   </button>
                 </li>
               ))}
@@ -262,15 +318,29 @@ function LinkRow({ link, onChanged }: { link: LinkCheck; onChanged: () => void }
               type="button"
               className={primaryButton}
               disabled={busy || !newUrl.trim()}
-              onClick={() => run('replace', { url: newUrl.trim(), everywhere }).then(() => setReplacing(false))}
+              onClick={() =>
+                (scope
+                  ? run('replace', { url: newUrl.trim(), everywhere: false }, scope)
+                  : run('replace', { url: newUrl.trim(), everywhere: true })
+                ).then(() => setReplacing(false))
+              }
             >
               שמירה
             </button>
           </div>
-          <label className="flex items-center gap-2 text-xs text-[#6B6B6B]">
-            <input type="checkbox" checked={everywhere} onChange={(e) => setEverywhere(e.target.checked)} />
-            להחליף בכל החבילות שמשתמשות בקישור הזה
-          </label>
+          {group.rows.length > 1 && (
+            <label className="flex flex-wrap items-center gap-2 text-xs text-[#6B6B6B]">
+              איפה להחליף:
+              <select value={scope} onChange={(e) => setScope(e.target.value)} className="rounded-sm border border-[#E8DED2] bg-white px-2 py-1">
+                <option value="">בכל {group.rows.length} החבילות שמשתמשות בקישור</option>
+                {group.rows.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    רק ב: {row.package_name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
       )}
     </div>
@@ -346,12 +416,22 @@ export function LinksTab() {
     }
   }
 
-  const links = useMemo(() => {
-    const all = data?.links || []
-    if (filter === 'all') return all
-    if (filter === 'problems') return all.filter((l) => l.status !== 'ok')
-    return all.filter((l) => l.status === filter)
-  }, [data, filter])
+  const allGroups = useMemo(() => groupByUrl(data?.links || []), [data])
+  const groups = useMemo(() => {
+    if (filter === 'all') return allGroups
+    if (filter === 'problems') return allGroups.filter((g) => g.status !== 'ok')
+    return allGroups.filter((g) => g.status === filter)
+  }, [allGroups, filter])
+  const counts = useMemo(
+    () => ({
+      total: allGroups.length,
+      ok: allGroups.filter((g) => g.status === 'ok').length,
+      broken: allGroups.filter((g) => g.status === 'broken').length,
+      unverified: allGroups.filter((g) => g.status === 'unverified').length,
+      uses: data?.links.length ?? 0,
+    }),
+    [allGroups, data],
+  )
 
   return (
     <div className="space-y-5">
@@ -370,7 +450,7 @@ export function LinksTab() {
           <button
             type="button"
             onClick={autoFix}
-            disabled={fixing || running || !data || data.counts.broken === 0}
+            disabled={fixing || running || !data || counts.broken === 0}
             className={secondaryButton}
           >
             {fixing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
@@ -386,13 +466,13 @@ export function LinksTab() {
         {data && (
           <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Count label="סה״כ קישורים" value={data.counts.total} />
-              <Count label="תקינים" value={data.counts.ok} />
-              <Count label="שבורים" value={data.counts.broken} highlight />
-              <Count label="לא ניתן לאמת" value={data.counts.unverified} />
+              <Count label="קישורים שונים" value={counts.total} hint={`בשימוש ב-${counts.uses} מקומות בחבילות`} />
+              <Count label="תקינים" value={counts.ok} />
+              <Count label="שבורים" value={counts.broken} highlight />
+              <Count label="לא ניתן לאמת" value={counts.unverified} />
             </div>
             {data.scraping && <ScrapingStatus usage={data.scraping} />}
-            {data.counts.total > 0 && data.counts.unverified / data.counts.total > 0.4 && (
+            {counts.total > 0 && counts.unverified / counts.total > 0.4 && (
               <div className="rounded-sm border border-[#E9D3A8] bg-[#FBF4E6] p-3 text-sm text-[#6B5226]">
                 <p className="font-medium">רוב הקישורים מסומנים "לא ניתן לאמת"</p>
                 <p className="mt-1 text-xs leading-5">
@@ -426,10 +506,10 @@ export function LinksTab() {
               ))}
             </div>
             <div className={cardClass}>
-              {links.length === 0 ? (
+              {groups.length === 0 ? (
                 <p className="text-sm text-[#A39A8F]">{filter === 'problems' ? 'אין קישורים שדורשים טיפול 🎉' : 'אין קישורים'}</p>
               ) : (
-                links.map((link) => <LinkRow key={link.id} link={link} onChanged={reload} />)
+                groups.map((group) => <LinkRow key={group.url} group={group} onChanged={reload} />)
               )}
             </div>
           </>
@@ -439,11 +519,12 @@ export function LinksTab() {
   )
 }
 
-function Count({ label, value, highlight }: { label: string; value: number; highlight?: boolean }) {
+function Count({ label, value, highlight, hint }: { label: string; value: number; highlight?: boolean; hint?: string }) {
   return (
     <div className={`rounded-sm border border-[#E8DED2] p-3 ${highlight && value > 0 ? 'bg-[#FCEDED]' : 'bg-white'}`}>
       <p className="text-xs text-[#8B8B8B]">{label}</p>
       <p className="text-2xl font-light text-[#3C3834]">{value}</p>
+      {hint && <p className="text-[11px] text-[#A39A8F]">{hint}</p>}
     </div>
   )
 }
