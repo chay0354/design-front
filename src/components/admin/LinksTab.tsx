@@ -34,6 +34,35 @@ interface LinksResponse {
   counts: { ok: number; broken: number; unverified: number; total: number }
   lastRun: Run | null
   activeRun: Run | null
+  scraping?: ScrapingUsage
+}
+
+interface ScrapingUsage {
+  state: 'ok' | 'no_credits' | 'invalid_key' | 'not_configured' | 'unreachable'
+  remaining?: number
+  max?: number
+  renewalDate?: string | null
+}
+
+/** ScrapingBee account status: AliExpress links can only be checked through it. */
+function ScrapingStatus({ usage }: { usage: ScrapingUsage }) {
+  const bad = usage.state !== 'ok'
+  const text =
+    usage.state === 'ok'
+      ? `שירות הסריקה (ScrapingBee) פעיל: נותרו ${usage.remaining?.toLocaleString('he-IL')} קרדיטים מתוך ${usage.max?.toLocaleString('he-IL')}` +
+        (usage.renewalDate ? ` · מתחדש ב־${new Date(usage.renewalDate).toLocaleDateString('he-IL')}` : '')
+      : usage.state === 'no_credits'
+        ? 'נגמרו הקרדיטים בשירות הסריקה (ScrapingBee) — בלעדיהם אי אפשר לבדוק קישורי AliExpress. יש להוסיף קרדיטים או לשדרג את החבילה בחשבון ScrapingBee.'
+        : usage.state === 'invalid_key'
+          ? 'מפתח שירות הסריקה (ScrapingBee) בשרת אינו תקין — יש לעדכן את SCRAPINGBEE_API_KEY ב-Vercel.'
+          : usage.state === 'not_configured'
+            ? 'שירות הסריקה (ScrapingBee) לא מוגדר בשרת — בלעדיו אי אפשר לבדוק קישורי AliExpress.'
+            : 'לא הצלחנו לבדוק את מצב שירות הסריקה כרגע.'
+  return (
+    <p className={`rounded-sm border px-3 py-2 text-xs ${bad ? 'border-[#F0D6D3] bg-[#FCF2F1] text-[#A05A5A]' : 'border-[#DCE4D2] bg-[#F3F6EE] text-[#55634A]'}`}>
+      {text}
+    </p>
+  )
 }
 
 const statusInfo = {
@@ -362,6 +391,7 @@ export function LinksTab() {
               <Count label="שבורים" value={data.counts.broken} highlight />
               <Count label="לא ניתן לאמת" value={data.counts.unverified} />
             </div>
+            {data.scraping && <ScrapingStatus usage={data.scraping} />}
             {data.counts.total > 0 && data.counts.unverified / data.counts.total > 0.4 && (
               <div className="rounded-sm border border-[#E9D3A8] bg-[#FBF4E6] p-3 text-sm text-[#6B5226]">
                 <p className="font-medium">רוב הקישורים מסומנים "לא ניתן לאמת"</p>
