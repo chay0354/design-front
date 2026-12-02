@@ -102,7 +102,7 @@ function CtaButton({ to, k, children }: { to: string; k: string; children: strin
 
 /** The room before and after the styling (one designed image, both sides with their labels). */
 function BeforeAfter() {
-  return <EditableImage k="home.styling.beforeAfter" src={IMG.beforeAfter} alt="אותו החדר לפני ואחרי ההלבשה" className="mt-7 w-full rounded-sm" />
+  return <EditableImage k="home.styling.beforeAfter" src={IMG.beforeAfter} alt="אותו החדר לפני ואחרי ההלבשה" className="mt-7 aspect-[2/1] w-full rounded-sm object-cover" />
 }
 
 function Logo({ className = '' }: { className?: string }) {
