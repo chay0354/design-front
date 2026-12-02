@@ -36,7 +36,7 @@ const IMG = {
 }
 
 const ink = '#3C3834'
-const body = '#5F5852'
+const body = '#544D47'
 const olive = '#6E7257'
 
 /**
@@ -55,22 +55,22 @@ function scrollToSection(id: string) {
 
 function Divider() {
   return (
-    <div className="mx-auto my-5 flex w-32 items-center gap-3" aria-hidden="true">
-      <span className="h-px flex-1 bg-[#D8CFC4]" />
-      <span className="text-[11px] text-[#8B7F73]">✦</span>
+    <div className="mx-auto my-3.5 flex w-32 items-center gap-3 sm:my-5" aria-hidden="true">
+      <span className="h-px flex-1 bg-[#CDC2B4]" />
+      <span className="text-[11px] text-[#7A6E61]">✦</span>
       <span className="h-px flex-1 bg-[#D8CFC4]" />
     </div>
   )
 }
 
-function Section({ id, tone = 'light', label, title, children }: { id: string; tone?: 'light' | 'muted'; label: string; title: string; children: ReactNode }) {
+function Section({ id, tone = 'light', label, title, children, tightBottom = false }: { id: string; tone?: 'light' | 'muted'; label: string; title: string; children: ReactNode; tightBottom?: boolean }) {
   return (
-    <section id={`section-${id}`} className={`${tone === 'muted' ? 'bg-[#EFECE7]' : 'bg-[#F8F6F2]'} px-5 py-14 sm:py-20`} aria-labelledby={`${id}-title`}>
+    <section id={`section-${id}`} className={`${tone === 'muted' ? 'bg-[#EFECE7]' : 'bg-[#F8F6F2]'} px-5 pt-10 ${tightBottom ? 'pb-4 sm:pb-12' : 'pb-10 sm:pb-20'} sm:pt-20`} aria-labelledby={`${id}-title`}>
       <div className="mx-auto max-w-2xl text-center">
-        <EditableText k={`home.${id}.label`} as="p" className="text-[10.5px] tracking-[0.28em] text-[#A39A8F] uppercase [direction:ltr]">
+        <EditableText k={`home.${id}.label`} as="p" className="text-[10.5px] tracking-[0.28em] text-[#7E7469] uppercase [direction:ltr]">
           {label}
         </EditableText>
-        <h2 id={`${id}-title`} className="mt-4 text-[1.9rem] leading-[1.25] font-normal text-[#3C3834] sm:text-[2.5rem]" style={{ color: ink }}>
+        <h2 id={`${id}-title`} className="mt-3 text-[1.9rem] leading-[1.25] font-normal text-[#3C3834] sm:text-[2.5rem]" style={{ color: ink }}>
           <EditableText k={`home.${id}.title`}>{title}</EditableText>
         </h2>
         <Divider />
@@ -83,8 +83,8 @@ function Section({ id, tone = 'light', label, title, children }: { id: string; t
 /** A sub-heading inside a section: a soft rectangle behind it sets it apart from the text around it. */
 function SubHeading({ k, children }: { k: string; children: string }) {
   return (
-    <div className="mx-auto mt-9 max-w-md rounded-[2px] bg-[#E6DFD5] px-5 py-3">
-      <EditableText k={k} as="p" className="text-[14px] tracking-[0.04em] text-[#5F5852] sm:text-[15px]">
+    <div className="mx-auto mt-7 max-w-md rounded-[2px] bg-[#E3DBCF] px-5 py-2.5 sm:mt-9 sm:py-3">
+      <EditableText k={k} as="p" className="text-[14px] tracking-[0.04em] text-[#4F4842] sm:text-[15px]">
         {children}
       </EditableText>
     </div>
@@ -94,10 +94,10 @@ function SubHeading({ k, children }: { k: string; children: string }) {
 /** The key line under a sub-heading, marked with a slim olive bar. */
 function Statement({ children, big = false }: { children: ReactNode; big?: boolean }) {
   return (
-    <div className="mt-6 flex justify-center">
+    <div className="mt-4 flex justify-center sm:mt-6">
       <p
         className={`border-r-[5px] border-[#A9AE96] pr-4 text-right ${
-          big ? 'text-[2.3rem] leading-tight font-bold sm:text-[2.8rem]' : 'text-[1.1rem] leading-8 font-bold sm:text-xl'
+          big ? 'text-[2.3rem] leading-tight font-bold sm:text-[2.8rem]' : 'text-[1.1rem] leading-7 font-bold sm:text-xl sm:leading-8'
         }`}
         style={{ color: ink }}
       >
@@ -112,7 +112,7 @@ function Para({ k, children, strong = false }: { k: string; children: string; st
     <EditableText
       k={k}
       as="p"
-      className={strong ? 'mt-6 text-[1.05rem] leading-8 font-bold text-[#3C3834] sm:text-lg' : 'mt-4 text-[15px] leading-8 sm:text-base'}
+      className={strong ? 'mt-4 text-[1.05rem] leading-7 font-bold text-[#3C3834] sm:mt-6 sm:text-lg sm:leading-8' : 'mt-3 text-[15px] leading-7 sm:mt-4 sm:text-base sm:leading-8'}
     >
       {children}
     </EditableText>
@@ -121,7 +121,7 @@ function Para({ k, children, strong = false }: { k: string; children: string; st
 
 function Pair({ a, b, k }: { a: string; b: string; k: string }) {
   return (
-    <div className="mt-7 grid grid-cols-2 gap-3">
+    <div className="mt-5 grid grid-cols-2 gap-3 sm:mt-7">
       <EditableImage k={`home.${k}.img1`} src={a} alt="" className="aspect-[4/5] w-full rounded-sm object-cover" />
       <EditableImage k={`home.${k}.img2`} src={b} alt="" className="aspect-[4/5] w-full rounded-sm object-cover" />
     </div>
@@ -132,7 +132,7 @@ function CtaButton({ to, k, children }: { to: string; k: string; children: strin
   return (
     <Link
       to={to}
-      className="mx-auto mt-8 flex w-full max-w-sm items-center justify-between rounded-full px-7 py-4 text-[15px] text-white shadow-sm transition-opacity hover:opacity-90"
+      className="mx-auto mt-6 flex w-full max-w-sm items-center justify-between rounded-full px-7 py-4 text-[15px] text-white shadow-sm transition-opacity hover:opacity-90 sm:mt-8"
       style={{ backgroundColor: olive }}
     >
       <EditableText k={k}>{children}</EditableText>
@@ -143,7 +143,7 @@ function CtaButton({ to, k, children }: { to: string; k: string; children: strin
 
 /** The room before and after the styling (one designed image, both sides with their labels). */
 function BeforeAfter() {
-  return <EditableImage k="home.styling.beforeAfter" src={IMG.beforeAfter} alt="אותו החדר לפני ואחרי ההלבשה" className="mt-7 aspect-[2/1] w-full rounded-sm object-cover" />
+  return <EditableImage k="home.styling.beforeAfter" src={IMG.beforeAfter} alt="אותו החדר לפני ואחרי ההלבשה" className="mt-5 aspect-[2/1] w-full rounded-sm object-cover sm:mt-7" />
 }
 
 function Logo({ className = '' }: { className?: string }) {
@@ -180,11 +180,11 @@ export function LandingPage() {
         {/* 01 — hero */}
         <section className="bg-[#F8F6F2]" aria-labelledby="hero-title">
           <EditableImage k="home.hero.img" src={IMG.hero} alt="חדר ילדים מעוצב בגוונים טבעיים" className="aspect-[1/1.05] w-full object-cover sm:aspect-[21/9]" />
-          <div className="mx-auto max-w-2xl px-5 pt-10 pb-14 text-center sm:pb-20">
-            <EditableText k="home.hero.label" as="p" className="text-[10.5px] tracking-[0.28em] text-[#A39A8F] uppercase [direction:ltr]">
+          <div className="mx-auto max-w-2xl px-5 pt-7 pb-10 text-center sm:pt-10 sm:pb-20">
+            <EditableText k="home.hero.label" as="p" className="text-[10.5px] tracking-[0.28em] text-[#7E7469] uppercase [direction:ltr]">
               {'01 | BIG DESIGN FOR LITTLE WORLDS'}
             </EditableText>
-            <h1 id="hero-title" className="mt-4 text-[2.2rem] leading-[1.2] font-normal sm:text-[3rem]" style={{ color: ink }}>
+            <h1 id="hero-title" className="mt-3 text-[2.2rem] leading-[1.2] font-normal sm:text-[3rem]" style={{ color: ink }}>
               <EditableText k="home.hero.title">{'עיצוב גדול\nלעולמות קטנים.'}</EditableText>
             </h1>
             <Divider />
@@ -263,7 +263,7 @@ export function LandingPage() {
         {/* 06 */}
         <Section id="unique" tone="muted" label="06 | EVERY CHILD IS UNIQUE" title="לכל ילד עולם משלו.">
           <Para k="home.unique.p1">{'באמצעות שאלון קצר, נעזור לכם למצוא את חבילת העיצוב המתאימה לגיל הילדים, לתחומי העניין שלהם ולגוונים שאתם אוהבים.'}</Para>
-          <div className="mt-7 grid grid-cols-2 gap-x-3 gap-y-5">
+          <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-4 sm:mt-7 sm:gap-y-5">
             {WORLDS.map((w) => (
               <figure key={w.k}>
                 <EditableImage k={`home.unique.${w.k}.img`} src={w.img} alt={w.name} className="aspect-square w-full rounded-sm object-cover" />
@@ -279,14 +279,14 @@ export function LandingPage() {
         </Section>
 
         {/* 07 */}
-        <Section id="package" label="07 | THE COMPLETE DESIGN PACKAGE" title="מהרעיון ועד הפרט האחרון.">
+        <Section id="package" tightBottom label="07 | THE COMPLETE DESIGN PACKAGE" title="מהרעיון ועד הפרט האחרון.">
           <Para k="home.package.p1">{'כל מה שצריך כדי להפוך עיצוב לתוצאה, במקום אחד.'}</Para>
           <Pair k="package" a={IMG.packageA} b={IMG.packageB} />
           <Para k="home.package.p2" strong>
             {'עיצוב מקצועי שלם, מותאם עבורכם'}
           </Para>
           <Para k="home.package.p3">{'קונספט עיצובי מגובש, פלטת גוונים ושילוב מדויק של פריטי הלבשה בהתאם לבחירות שלכם בשאלון.'}</Para>
-          <div className="mt-7 grid grid-cols-2 gap-3 text-right">
+          <div className="mt-5 grid grid-cols-2 gap-3 text-right sm:mt-7">
             {CARDS.map((c) => (
               <div key={c.k} className="overflow-hidden rounded-sm bg-[#EFECE7] shadow-[0_1px_4px_rgba(60,56,52,0.06)]">
                 <div className="bg-white p-3">
@@ -303,16 +303,19 @@ export function LandingPage() {
               </div>
             ))}
           </div>
-          <Para k="home.package.p4">{'הכל מחכה לכם באזור האישי. בזמן שלכם, בקצב שלכם. ללא הגבלת זמן.'}</Para>
-          <EditableText k="home.package.note" as="p" className="mt-3 text-[12px] leading-6 text-[#A39A8F]">
+          <Statement>
+            <EditableText k="home.package.p4">{'הכל מחכה לכם באזור האישי. בזמן שלכם, בקצב שלכם. ללא הגבלת זמן.'}</EditableText>
+          </Statement>
+          <EditableText k="home.package.note" as="p" className="mt-2 text-[12px] leading-6 text-[#7E7469]">
             {'פריטי ההלבשה אינם כלולים במחיר החבילה ונרכשים בנפרד, ישירות מהאתרים המומלצים.'}
           </EditableText>
-          <div className="mt-8 rounded-sm bg-[#EFECE7] px-5 py-7">
-            <EditableText k="home.package.selfTitle" as="h3" className="text-[1.25rem] font-bold" >
+          <div className="mt-6 rounded-sm bg-[#CFD0BF] px-5 pt-5 pb-6 sm:mt-8 sm:py-8">
+            <span className="mx-auto mb-4 block h-px w-24 bg-[#6E7257]/50" aria-hidden="true" />
+            <EditableText k="home.package.selfTitle" as="h3" className="text-[1.3rem] font-bold text-[#3C3834]" >
               {'מיישמים בעצמכם, אבל לא לבד.'}
             </EditableText>
             <Para k="home.package.selfText">{'החבילה כוללת את כל הכלים ליישום עצמאי. ואם תרצו ליווי צמוד, תוכלו להוסיף ייעוץ אישי עם מעצבת מצוות הסטודיו.'}</Para>
-            <EditableText k="home.package.selfNote" as="p" className="mt-3 text-[12px] text-[#A39A8F]">
+            <EditableText k="home.package.selfNote" as="p" className="mt-2 text-[12px] text-[#5F5A4C]">
               {'שירות אופציונלי בתוספת תשלום.'}
             </EditableText>
           </div>
@@ -327,10 +330,10 @@ export function LandingPage() {
         </Section>
 
         {/* Finale */}
-        <section className="bg-[#FBFAF8] pt-12 text-center" aria-labelledby="finale-title">
+        <section className="bg-[#FBFAF8] pt-9 text-center sm:pt-12" aria-labelledby="finale-title">
           <Logo className="w-44" />
-          <EditableImage k="home.finale.img" src={IMG.finale} alt="חדר ילדים מעוצב" className="mt-8 aspect-[4/3] w-full object-cover sm:aspect-[21/9]" />
-          <div className="mx-auto max-w-xl px-5 pt-10 pb-16">
+          <EditableImage k="home.finale.img" src={IMG.finale} alt="חדר ילדים מעוצב" className="mt-6 aspect-[4/3] w-full object-cover sm:mt-8 sm:aspect-[21/9]" />
+          <div className="mx-auto max-w-xl px-5 pt-7 pb-12 sm:pt-10 sm:pb-16">
             <h2 id="finale-title" className="text-[2rem] leading-[1.25] font-bold sm:text-[2.6rem]" style={{ color: ink }}>
               <EditableText k="home.finale.title">{'חדר החלומות שלהם\nמתחיל כאן.'}</EditableText>
             </h2>
@@ -338,7 +341,7 @@ export function LandingPage() {
             <CtaButton to="/questionnaire" k="home.finale.cta">
               {'בואו נמצא את העיצוב שלכם'}
             </CtaButton>
-            <EditableText k="home.finale.note" as="p" className="mt-3 text-xs text-[#8B8B8B]">
+            <EditableText k="home.finale.note" as="p" className="mt-3 text-xs text-[#6F675F]">
               {'שאלון קצר, ללא התחייבות לרכישה.'}
             </EditableText>
           </div>
