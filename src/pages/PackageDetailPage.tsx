@@ -1,3 +1,4 @@
+import { regroupCategories } from '../data/themeProducts'
 import { supabase } from '../lib/supabase'
 import { displayColorScaleName } from '../data/colorScales'
 import { visibleShoppingCategories, type ThemePackage } from '../data/themePackages'
@@ -129,6 +130,29 @@ export function PackageDetailPage() {
     }
   }, [orderItemId])
 
+  // Purchases from before the wall type was saved on the profile: read it from the order line.
+  const [orderWall, setOrderWall] = useState('')
+  const wallItemId = (() => {
+    if (orderItemId) return orderItemId
+    const child = user?.children.find((c) => c.packageId === packageId && !c.archivedAt && !c.wallDesignOption && c.orderItemId)
+    return child?.orderItemId ?? ''
+  })()
+  useEffect(() => {
+    if (!wallItemId) return
+    let cancelled = false
+    supabase
+      .from('order_items')
+      .select('wall_design_option')
+      .eq('id', wallItemId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled) setOrderWall(String(data?.wall_design_option ?? ''))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [wallItemId])
+
   const currentPkg = packageId ? getPackageById(packageId) : undefined
   const pkg = snapshot && currentPkg ? { ...currentPkg, ...snapshot, id: currentPkg.id } : currentPkg
 
@@ -165,7 +189,8 @@ export function PackageDetailPage() {
     return <Navigate to="/account" replace />
   }
 
-  const liveContent = getPackageContent(pkg.id)
+  // The products follow the wall the family chose (paint or decorative covering).
+  const liveContent = getPackageContent(pkg.id, { wall: entry?.wallDesignOption || orderWall })
   const content =
     liveContent && snapshot
       ? {
@@ -176,7 +201,7 @@ export function PackageDetailPage() {
             : snapshot.galleryImages?.length
               ? snapshot.galleryImages
               : [],
-          shoppingCategories: visibleShoppingCategories(snapshot.shoppingCategories || []),
+          shoppingCategories: visibleShoppingCategories(regroupCategories(snapshot.shoppingCategories || [])),
         }
       : liveContent
 

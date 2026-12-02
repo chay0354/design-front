@@ -682,7 +682,8 @@ test('admin "חבילות ותוכן": theme mapping, color scales and packages 
 
   await page.getByRole('button', { name: /גיבורי על ג'וניור/ }).first().click()
   await expect(page.getByRole('heading', { name: "גיבורי על ג'וניור" })).toBeVisible()
-  await expect(page.getByText('החבילות של הנושא')).toBeVisible()
+  await expect(page.getByText('תמונות והדמיות לפי גוון')).toBeVisible()
+  await expect(page.getByRole('button', { name: /עריכת מוצרים וקישורים/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'מיפוי לסימניות' })).toBeVisible()
 
   await page.getByRole('button', { name: 'שינוי גוונים' }).click()
@@ -698,7 +699,7 @@ test('admin "חבילות ותוכן": theme mapping, color scales and packages 
     packageMapping: { themes: { 'boy:3-5:junior-superheroes': { note: 'לבדוק גוון נוסף', bookmarkName: "גיבורי על ג'וניור" } } },
   })
 
-  await page.getByRole('button', { name: /פריטים ברשימת הקניות/ }).first().click()
+  await page.getByRole('button', { name: /תמונות והדמיות/ }).first().click()
   await page.getByRole('button', { name: 'חזרה לנושא' }).click()
   await expect(page.getByRole('heading', { name: "גיבורי על ג'וניור" })).toBeVisible()
 })
@@ -894,8 +895,9 @@ test('admin: a new theme is added and appears in the theme list', async ({ page 
   expect(theme).toMatchObject({ name: 'חיות הג׳ונגל', gender: 'girl', ageId: '3-5', concept: 'חדר ירוק ועשיר בצמחייה' })
   expect(theme.id).not.toMatch(/-(boy|girl|unisex)-/)
   expect(settingsPut!.themeColorScales![`girl:3-5:${theme.id}`]).toEqual(['warm-natural', 'calming-blues', 'happy-colorful', 'elegant-grays'])
-  // Four packages, one per color, ready for products and links.
-  await expect(page.getByText('מוצרים וקישורים', { exact: true })).toHaveCount(4)
+  // Four packages, one per color (images); products are one list for the theme.
+  await expect(page.getByText('תמונות והדמיות', { exact: true })).toHaveCount(4)
+  await expect(page.getByText('אין מוצרים עדיין').first()).toBeVisible()
 })
 
 test('a theme added in the admin is offered on the site', async ({ page }) => {
@@ -911,4 +913,117 @@ test('a theme added in the admin is offered on the site', async ({ page }) => {
   ]
   await page.goto(`/preview/recommended?rooms=${encodeURIComponent(JSON.stringify(rooms))}`)
   await expect(page.getByText('חבילת חיות הג׳ונגל לגיל 4')).toBeVisible()
+})
+
+test('theme products: one main list, versions inherit it and keep only their adjustments', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/settings', (route) => route.fulfill({ json: { packageMapping: null, themeColorScales: {} } }))
+  let saved: { id: string; data: { products: { master: Record<string, { name: string }[]>; layers: Record<string, { removed: string[]; added: { item: { name: string } }[] }> } } } | null = null
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    if (route.request().method() === 'POST') {
+      saved = route.request().postDataJSON()
+      return route.fulfill({ status: 201, json: [] })
+    }
+    return route.fulfill({ json: [] })
+  })
+
+  await page.goto('/admin?tab=packages')
+  await page.getByRole('button', { name: /^ספארי/ }).first().click()
+  await page.getByRole('button', { name: /עריכת מוצרים וקישורים/ }).click()
+  await expect(page.getByRole('heading', { name: 'מוצרים וקישורים — ספארי' })).toBeVisible()
+  // The existing per-color products became the main list, in the three sections.
+  for (const label of ['מוצרי בסיס', 'משלימים את הקסם', 'ריהוט משלים לבחירה']) {
+    await expect(page.getByRole('heading', { name: new RegExp(`^${label}`) })).toBeVisible()
+  }
+
+  // Add a product to the main list once.
+  const base = page.locator('section.rounded-sm', { has: page.getByRole('heading', { name: /^מוצרי בסיס/ }) })
+  await base.getByRole('button', { name: 'הוספת מוצר' }).click()
+  await base.getByPlaceholder('שם המוצר').last().fill('מנורת ג׳ונגל')
+  await base.getByPlaceholder('קישור קנייה https://…').last().fill('https://shop.example/lamp')
+
+  const versionTab = (scale: string, wall: string) =>
+    page.locator('div.flex.flex-wrap.items-center', { hasText: scale }).getByRole('button', { name: new RegExp(`^${wall}`) })
+  const row = (name: string) => page.locator(`[data-product-row="${name}"]`)
+  const form = page.locator('[data-action-form]')
+
+  // Every version inherits it.
+  await versionTab('חמים טבעיים', 'חיפוי קיר דקורטיבי').click()
+  await expect(row('מנורת ג׳ונגל')).toContainText('מהרשימה הראשית')
+  // The paint version shows the scale's wall paint first; the covering one asks for a covering item.
+  await expect(page.getByText('עדיין לא הוגדר פריט חיפוי לגרסה הזו')).toBeVisible()
+
+  // Remove it from this version only.
+  await row('מנורת ג׳ונגל').getByRole('button', { name: 'הסרה' }).click()
+  await form.getByRole('button', { name: 'הסרה', exact: true }).click()
+  await expect(row('מנורת ג׳ונגל')).toContainText('הוסר בגרסה זו')
+  await versionTab('חמים טבעיים', 'קיר בצביעה').click()
+  await expect(row('מנורת ג׳ונגל')).toContainText('מהרשימה הראשית')
+
+  // Add a decoration to every covering version in one action.
+  await versionTab('חמים טבעיים', 'חיפוי קיר דקורטיבי').click()
+  const magic = page.locator('section.rounded-sm', { has: page.getByRole('heading', { name: /^משלימים את הקסם/ }) })
+  await magic.getByRole('button', { name: 'הוספת מוצר' }).click()
+  await magic.getByPlaceholder('שם המוצר').fill('קישוט מעל החיפוי')
+  await form.locator('select').selectOption('wall:covering')
+  await form.getByRole('button', { name: 'הוספה', exact: true }).click()
+  await expect(row('קישוט מעל החיפוי')).toContainText('נוסף בכל גרסאות החיפוי')
+  const otherScale = await page.locator('div.flex.flex-wrap.items-center span.w-28').nth(1).innerText()
+  await versionTab(otherScale, 'חיפוי קיר דקורטיבי').click()
+  await expect(row('קישוט מעל החיפוי')).toBeVisible()
+  await versionTab(otherScale, 'קיר בצביעה').click()
+  await expect(page.getByText('קישוט מעל החיפוי')).toHaveCount(0)
+
+  // Restore the removed product.
+  await versionTab('חמים טבעיים', 'חיפוי קיר דקורטיבי').click()
+  await row('מנורת ג׳ונגל').getByRole('button', { name: 'שחזור' }).click()
+  await expect(row('מנורת ג׳ונגל')).toContainText('מהרשימה הראשית')
+
+  await page.getByRole('button', { name: 'שמירה ופרסום לאתר' }).click()
+  await expect(page.getByText(/נשמר — כל הגרסאות/)).toBeVisible()
+  expect(saved!.id).toBe('theme-products:boy:0-2:safari')
+  const products = saved!.data.products
+  expect(products.master.base.some((i) => i.name === 'מנורת ג׳ונגל')).toBe(true)
+  expect(products.layers['wall:covering'].added.map((a) => a.item.name)).toEqual(['קישוט מעל החיפוי'])
+  // The restore left no adjustment behind for that version.
+  expect(products.layers['variant:warm-natural:covering']).toBeUndefined()
+})
+
+test('package page: products in three sections, for the wall the family chose', async ({ page }) => {
+  const packageId = 'dinosaurs-boy-3-5-calming-blues'
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [{ name: 'יהלי', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', wallDesignOption: 'covering', roomId: '55555555-5555-4555-8555-555555555555', roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy' }] }],
+  })
+  const item = (id: string, name: string) => ({ id, name, link: `https://shop.example/${id}`, image: '' })
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'theme-products:boy:3-5:dinosaurs',
+          data: {
+            products: {
+              version: 1,
+              master: { base: [item('rug', 'שטיח דינוזאורים'), item('stickers', 'מדבקות קיר')], magic: [item('frames', 'מסגרות')], furniture: [item('kallax', 'כוורת')] },
+              layers: { 'wall:covering': { replaced: {}, removed: ['stickers'], added: [] } },
+              wallItems: { 'calming-blues:covering': item('wall', 'חיפוי קיר כחול') },
+            },
+          },
+        },
+      ],
+    }),
+  )
+  await page.goto(`/package/${packageId}`)
+  await expect(page.getByRole('heading', { name: 'מוצרי בסיס' })).toBeVisible()
+  const headings = await page.locator('h3').allInnerTexts()
+  expect(headings.filter((h) => ['מוצרי בסיס', 'משלימים את הקסם', 'ריהוט משלים לבחירה'].includes(h.trim()))).toEqual([
+    'מוצרי בסיס',
+    'משלימים את הקסם',
+    'ריהוט משלים לבחירה',
+  ])
+  const baseItems = page.locator('div.rounded-2xl', { has: page.getByRole('heading', { name: 'מוצרי בסיס' }) }).locator('li')
+  await expect(baseItems.first()).toContainText('חיפוי קיר כחול')
+  await expect(page.getByText('שטיח דינוזאורים')).toBeVisible()
+  await expect(page.getByText('מדבקות קיר')).toHaveCount(0)
 })

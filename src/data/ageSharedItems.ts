@@ -1,5 +1,6 @@
 import type { ThemeShoppingCategory, ThemeShoppingItem } from './themePackages'
 import { getAgeGroupIdForAge, type CatalogGender, type PackageAgeGroupId } from './packageCatalog'
+import { SECTIONS, SECTION_LABEL, sectionForCategory } from './themeProducts'
 
 /**
  * Products added once per age group (admin › "חבילות ותוכן" › "מוצרים קבועים לפי גיל")
@@ -68,12 +69,17 @@ export function mergeAgeSharedItems(
       .filter((item) => !item.link.trim() || !links.has(item.link.trim()))
       .map(({ genders: _genders, ...item }) => item)
     if (items.length === 0) continue
-    const name = sharedCategory.category.trim()
+    // Packages show three fixed sections; an age-wide product joins the matching one.
+    const name = SECTION_LABEL[sectionForCategory(sharedCategory.category)]
     const existing = result.find((c) => c.category.trim() === name)
     if (existing) existing.items.push(...items)
-    else result.push({ category: name || 'מוצרים משלימים', items })
+    else result.push({ category: name, items })
   }
-  return result
+  const order = (category: string) => {
+    const index = SECTIONS.findIndex((section) => section.label === category.trim())
+    return index < 0 ? SECTIONS.length : index
+  }
+  return result.sort((a, b) => order(a.category) - order(b.category))
 }
 
 /** The age group of a package (from its age range). */

@@ -36,6 +36,8 @@ import {
 import { AgeSharedItemsPanel } from './AgeSharedItemsPanel'
 import { CustomThemeForm } from './CustomThemeForm'
 import type { CustomTheme } from '../../data/customThemes'
+import { ThemeProductsEditor } from './ThemeProductsEditor'
+import { masterCount } from '../../data/themeProducts'
 import { countSharedItemsFor } from '../../data/ageSharedItems'
 import { LoadingState, cardClass, inputClass, labelClass, primaryButton, secondaryButton } from './shared'
 
@@ -82,7 +84,7 @@ interface Props {
  * scales (what the questionnaire offers) and its packages, each opening the editor.
  */
 export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onThemeChange }: Props) {
-  const { packages, colorScales, getPackageContent, reload, ageSharedItems, customThemes, saveCustomThemes } = useData()
+  const { packages, colorScales, getPackageContent, reload, ageSharedItems, customThemes, saveCustomThemes, getThemeProducts } = useData()
   // Rebuilt when the admin adds a theme.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ALL_THEMES = useMemo(buildAllThemes, [customThemes])
@@ -94,6 +96,8 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
   const [showAgeItems, setShowAgeItems] = useState(false)
   /** "נושא חדש" form: a new theme, or editing one the admin added. */
   const [themeForm, setThemeForm] = useState<{ theme?: CustomTheme } | null>(null)
+  /** The theme whose product list is open. */
+  const [productsKey, setProductsKey] = useState<string | null>(null)
   const [gender, setGender] = useState<'all' | CatalogGender>('all')
   const [contentFilter, setContentFilter] = useState<'all' | 'empty'>('all')
   const [query, setQuery] = useState('')
@@ -119,6 +123,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
     setShowExtras(false)
     setShowAgeItems(false)
     setThemeForm(null)
+    setProductsKey(null)
     onThemeChange?.(key)
   }
 
@@ -158,7 +163,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
       })
 
   /** Products really in the theme's packages (the fullest color), not the bookmark notes. */
-  const productCountFor = (ref: ThemeRef) => Math.max(0, ...variantsFor(ref).map((v) => v.items))
+  const productCountFor = (ref: ThemeRef) => masterCount(getThemeProducts(ref.gender, ref.ageId, ref.theme.id).products)
 
   if (!mapping) {
     return <LoadingState loading error="">{null}</LoadingState>
@@ -372,6 +377,16 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
             <AgeSharedItemsPanel />
           ) : showExtras ? (
             <ExtrasPanel extras={mapping.extras} onSave={(extras) => persist({ mapping: { ...mapping, extras } })} />
+          ) : selected && productsKey === selected.key ? (
+            <ThemeProductsEditor
+              key={selected.key}
+              gender={selected.gender}
+              ageId={selected.ageId}
+              theme={selected.theme}
+              scaleIds={scaleIdsFor(selected.key).filter((id) => scaleById.has(id))}
+              colorScales={colorScales}
+              onClose={() => setProductsKey(null)}
+            />
           ) : selected ? (
             <ThemePanel
               key={selected.key}
@@ -388,6 +403,8 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
               }}
               imageFor={(pkg) => getPackageContent(pkg.id)?.heroImage || pkg.heroImage}
               onOpenPackage={onOpenPackage}
+              productCount={productCountFor(selected)}
+              onEditProducts={() => setProductsKey(selected.key)}
               onEditTheme={
                 selected.theme.custom
                   ? () => {
@@ -418,11 +435,11 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
               </p>
               <p className="flex items-center gap-2">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#4A4A4A] text-xs text-white">2</span>
-                לוחצים על החבילה (הגוון) הרצויה — כפתור ״מוצרים וקישורים״
+                לוחצים ״עריכת מוצרים וקישורים״ — רשימה אחת לכל הגוונים
               </p>
               <p className="flex items-center gap-2">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#4A4A4A] text-xs text-white">3</span>
-                ב״רשימת קניות וקישורים״ מוסיפים פריט, מדביקים קישור ולוחצים ״פרסום לאתר״
+                מוסיפים מוצר בקטגוריה, מדביקים קישור ולוחצים ״שמירה ופרסום לאתר״
               </p>
               <p className="mt-3 text-xs text-[#8B8B8B]">מוצר שצריך להופיע בכל החבילות של גיל מסוים? ״מוצרים קבועים לפי גיל״ בראש הרשימה.</p>
             </div>
@@ -454,7 +471,11 @@ function ThemePanel({
   onOpenPackage,
   onSave,
   onEditTheme,
+  productCount,
+  onEditProducts,
 }: {
+  productCount: number
+  onEditProducts: () => void
   onEditTheme?: () => void
   themeRef: ThemeRef
   sharedCount: number
@@ -518,12 +539,27 @@ function ThemePanel({
         )}
       </header>
 
-      {/* 1. Packages */}
+      {/* 1. Products — one list for the whole theme */}
+      <button
+        type="button"
+        onClick={onEditProducts}
+        className="flex w-full flex-wrap items-center justify-between gap-3 rounded-sm border border-[#C8B6A6] bg-[#F9F5EF] p-4 text-right transition-colors hover:bg-[#F3EDE5]"
+      >
+        <span>
+          <span className="block text-base font-medium text-[#3C3834]">מוצרים וקישורים של הנושא</span>
+          <span className="block text-sm text-[#5F574F]">
+            {productCount ? `${productCount} מוצרים ברשימה הראשית` : 'אין מוצרים עדיין'} · רשימה אחת לכל הגוונים וסוגי הקיר, עם התאמות לכל גרסה
+          </span>
+        </span>
+        <span className={primaryButton}>
+          <Pencil className="h-3.5 w-3.5" /> עריכת מוצרים וקישורים
+        </span>
+      </button>
+
+      {/* 2. Packages per color: images */}
       <div className={cardClass}>
-        <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">מוצרים וקישורים — החבילות של הנושא</h4>
-        <p className="mb-3 text-sm text-[#5F574F]">
-          חבילה אחת לכל גוון. <b>לוחצים על חבילה</b> כדי להוסיף, לשנות או למחוק מוצרים וקישורי קנייה (וגם תמונות).
-        </p>
+        <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">תמונות והדמיות לפי גוון</h4>
+        <p className="mb-3 text-sm text-[#5F574F]">חבילה אחת לכל גוון. לחיצה פותחת את התמונות וההדמיות של הגוון.</p>
         <p className="mb-3 flex flex-wrap items-center gap-2 rounded-sm bg-[#F3EDE5] px-3 py-2 text-xs text-[#5F574F]">
           <Layers className="h-3.5 w-3.5 text-[#8B7340]" />
           {sharedCount > 0
@@ -534,7 +570,7 @@ function ThemePanel({
           </button>
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
-          {variants.map(({ scale, pkg, saved, items, hasDraft }) => (
+          {variants.map(({ scale, pkg, saved, hasDraft }) => (
             <button
               key={scale.id}
               type="button"
@@ -551,7 +587,7 @@ function ThemePanel({
                   <Swatches scale={scale} />
                 </span>
                 <span className="mt-0.5 block text-xs text-[#8B8B8B]">
-                  {items} פריטים ברשימת הקניות{sharedCount > 0 ? ` + ${sharedCount} קבועים לגיל` : ''}
+                  {scale.colors.slice(0, 3).map((c) => c.name).join(' · ')}
                 </span>
                 <span className="mt-1 flex gap-1">
                   {hasDraft && <span className="rounded-full bg-[#FBF4E6] px-2 py-0.5 text-[10px] text-[#8B6A2B]">טיוטה לא מפורסמת</span>}
@@ -559,7 +595,7 @@ function ThemePanel({
                 </span>
               </span>
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#D9C9B4] bg-white px-2.5 py-1 text-xs text-[#8B7340] group-hover:border-[#8B7340] group-hover:bg-[#F9F5EF]">
-                <Pencil className="h-3.5 w-3.5" /> מוצרים וקישורים
+                <Pencil className="h-3.5 w-3.5" /> תמונות והדמיות
               </span>
             </button>
           ))}

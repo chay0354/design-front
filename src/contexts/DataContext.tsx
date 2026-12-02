@@ -23,7 +23,6 @@ import {
   type AgeSharedCategory,
   type AgeSharedItems,
 } from '../data/ageSharedItems'
-import type { PackageAgeGroupId } from '../data/packageCatalog'
 import { CUSTOM_THEMES_ROW_ID, applyCustomThemes, isCatalogRowId, type CustomTheme } from '../data/customThemes'
 import { buildCollageShareUrl, collageStoragePath } from '../utils/collageShare'
 import {
@@ -37,7 +36,24 @@ import {
   resolveMatchingPackage,
   resolvePackageById,
   resolvePackageGalleryImages,
+  catalogPathForPackageId,
+  parseCatalogVariantId,
+  parseVariantId,
+  resolveCatalogVariant,
 } from '../utils/packageVariants'
+import {
+  deriveThemeProducts,
+  isThemeProductsRowId,
+  normalizeThemeProducts,
+  normalizeWall,
+  regroupCategories,
+  resolveThemeProducts,
+  themeProductsRowId,
+  toShoppingCategories,
+  type ThemeProducts,
+} from '../data/themeProducts'
+import { findCatalogTheme, type CatalogGender, type PackageAgeGroupId } from '../data/packageCatalog'
+import { getThemeColorScaleIds } from '../data/themeColorScales'
 
 const staticBasePackages = staticPackages.filter((pkg) =>
   BASE_PACKAGE_IDS.includes(pkg.id as (typeof BASE_PACKAGE_IDS)[number]),
@@ -63,6 +79,8 @@ async function restGet<T>(path: string): Promise<T> {
 let latestAgeShared: AgeSharedItems = emptyAgeSharedItems()
 /** Admin-added themes (app_packages row "catalog:custom-themes"). */
 let latestCustomThemes: CustomTheme[] = []
+/** Theme product lists (app_packages rows "theme-products:<gender>:<age>:<themeId>"). */
+let latestThemeProducts: Record<string, ThemeProducts> = {}
 
 async function fetchPackagesFromDb(): Promise<ThemePackage[]> {
   const allRows = await restGet<{ id?: string; data: ThemePackage }[]>(
@@ -78,7 +96,16 @@ async function fetchPackagesFromDb(): Promise<ThemePackage[]> {
   const themesRow = allRows.find((row) => row.id === CUSTOM_THEMES_ROW_ID)
   latestCustomThemes = ((themesRow?.data as unknown as { themes?: CustomTheme[] })?.themes ?? [])
   applyCustomThemes(latestCustomThemes)
-  const rows = allRows.filter((row) => !row.id || (!isAgeSharedRowId(row.id) && !isCatalogRowId(row.id)))
+  const themeProducts: Record<string, ThemeProducts> = {}
+  for (const row of allRows) {
+    if (!row.id || !isThemeProductsRowId(row.id)) continue
+    const products = normalizeThemeProducts((row.data as unknown as { products?: unknown })?.products)
+    if (products) themeProducts[row.id] = products
+  }
+  latestThemeProducts = themeProducts
+  const rows = allRows.filter(
+    (row) => !row.id || (!isAgeSharedRowId(row.id) && !isCatalogRowId(row.id) && !isThemeProductsRowId(row.id)),
+  )
   return rows.map((row) => ({
     ...row.data,
     name: row.data.name.replaceAll(' — ', ', ').replaceAll('—', ','),
@@ -130,7 +157,17 @@ interface DataContextValue {
     theme?: string,
     colorPreference?: string,
   ) => ThemePackage[]
-  getPackageContent: (id: string) => PackageContent | null
+  /** Content of one package; `wall` picks the wall version ("paint" / "covering") of its products. */
+  getPackageContent: (id: string, options?: { wall?: string }) => PackageContent | null
+  /** The theme's product list: saved, or built from the per-color lists saved before. */
+  getThemeProducts: (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string) => { products: ThemeProducts; saved: boolean }
+  saveThemeProducts: (
+    gender: CatalogGender,
+    ageId: PackageAgeGroupId,
+    themeId: string,
+    products: ThemeProducts,
+    label: string,
+  ) => Promise<void>
   getColorScaleForPreference: (preference: string) => ColorScale
   savePackage: (pkg: ThemePackage, sortOrder?: number) => Promise<void>
   /** Products shown automatically in every package of an age group. */
@@ -175,6 +212,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [packages, setPackages] = useState<ThemePackage[]>(getStaticVariants())
   const [ageSharedItems, setAgeSharedItems] = useState<AgeSharedItems>(emptyAgeSharedItems())
   const [customThemes, setCustomThemes] = useState<CustomTheme[]>([])
+  const [themeProducts, setThemeProducts] = useState<Record<string, ThemeProducts>>({})
   const [colorScales, setColorScales] = useState<ColorScale[]>(staticColorScales)
   const [loading, setLoading] = useState(true)
   const [persisted, setPersisted] = useState(false)
@@ -192,6 +230,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const [loaded, scalesLoaded] = await Promise.race([fetchData, timeout])
       setAgeSharedItems(latestAgeShared)
       setCustomThemes(latestCustomThemes)
+      setThemeProducts(latestThemeProducts)
 
       if (loaded.length > 0) {
         const scales = scalesLoaded.length > 0 ? scalesLoaded : staticColorScales
@@ -260,8 +299,49 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [packages, colorScales],
   )
 
+  const getThemeProducts = useCallback(
+    (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string) => {
+      const saved = themeProducts[themeProductsRowId(gender, ageId, themeId)]
+      if (saved) return { products: saved, saved: true }
+      const theme = findCatalogTheme(gender, ageId, themeId)
+      const scaleIds = getThemeColorScaleIds(gender, ageId, themeId) ?? colorScales.map((scale) => scale.id)
+      const variants = theme
+        ? scaleIds
+            .filter((scaleId) => colorScales.some((scale) => scale.id === scaleId))
+            .map((scaleId) => {
+              const pkg = resolveCatalogVariant(packages, staticBasePackages, colorScales, theme, gender, ageId, scaleId)
+              return { scaleId, categories: pkg.shoppingCategories ?? [] }
+            })
+        : []
+      return { products: deriveThemeProducts(variants), saved: false }
+    },
+    [themeProducts, packages, colorScales],
+  )
+
+  /** The products of one package version, in the three sections, with the age-wide products. */
+  const shoppingFor = useCallback(
+    (pkg: ThemePackage, id: string, wall: string | undefined) => {
+      const catalog = parseCatalogVariantId(id)
+      const path = catalogPathForPackageId(id)
+      const scaleId = catalog?.colorScaleId ?? parseVariantId(id)?.colorScaleId
+      const base =
+        path && scaleId
+          ? toShoppingCategories(
+              resolveThemeProducts(
+                getThemeProducts(path.gender, path.ageId, path.themeId).products,
+                scaleId,
+                normalizeWall(wall),
+                colorScales.find((scale) => scale.id === scaleId),
+              ),
+            )
+          : regroupCategories(pkg.shoppingCategories)
+      return visibleShoppingCategories(mergeAgeSharedItems(base, ageSharedItems, packageAgeGroup(pkg.ageRange), pkg.gender))
+    },
+    [getThemeProducts, colorScales, ageSharedItems],
+  )
+
   const getPackageContent = useCallback(
-    (id: string): PackageContent | null => {
+    (id: string, options?: { wall?: string }): PackageContent | null => {
       const pkg = resolvePackageById(id, packages, staticBasePackages, colorScales)
       if (!pkg) return null
       const stored = resolvePackageGalleryImages(pkg, packages)
@@ -280,13 +360,27 @@ export function DataProvider({ children }: { children: ReactNode }) {
       return {
         heroImage,
         galleryImages,
-        shoppingCategories: visibleShoppingCategories(
-          mergeAgeSharedItems(pkg.shoppingCategories, ageSharedItems, packageAgeGroup(pkg.ageRange), pkg.gender),
-        ),
+        shoppingCategories: shoppingFor(pkg, id, options?.wall),
         placementGuide: [],
       }
     },
-    [packages, colorScales, ageSharedItems],
+    [packages, colorScales, shoppingFor],
+  )
+
+  const saveThemeProducts = useCallback(
+    async (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string, products: ThemeProducts, label: string) => {
+      const id = themeProductsRowId(gender, ageId, themeId)
+      const { error } = await supabase.from('app_packages').upsert({
+        id,
+        sort_order: 100002,
+        data: { id, name: `רשימת מוצרים · ${label}`, kind: 'theme-products', gender, ageId, themeId, label, products },
+        updated_at: new Date().toISOString(),
+      })
+      if (error) throw error
+      latestThemeProducts = { ...latestThemeProducts, [id]: products }
+      setThemeProducts((current) => ({ ...current, [id]: products }))
+    },
+    [],
   )
 
   const saveCustomThemes = useCallback(async (themes: CustomTheme[]) => {
@@ -518,6 +612,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveAgeSharedItems,
       customThemes,
       saveCustomThemes,
+      getThemeProducts,
+      saveThemeProducts,
       savePackageDraft,
       discardPackageDraft,
       loadPackageDrafts,
@@ -543,6 +639,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveAgeSharedItems,
       customThemes,
       saveCustomThemes,
+      getThemeProducts,
+      saveThemeProducts,
       savePackageDraft,
       discardPackageDraft,
       loadPackageDrafts,

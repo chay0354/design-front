@@ -12,6 +12,8 @@ interface LinkCheck {
   url: string
   status: 'ok' | 'broken' | 'unverified'
   http_status: number | null
+  /** Paid purchases of the package (or theme) the row belongs to. */
+  purchases?: number
   problem: string
   first_failed_at: string | null
   last_checked_at: string | null
@@ -135,6 +137,8 @@ interface LinkGroup {
   status: LinkCheck['status']
   itemNames: string[]
   handled: boolean
+  /** Purchases of all the packages that use the link. */
+  purchases: number
 }
 
 /** Site and product path only — tracking parameters (spm, algo…) are noise to a person. */
@@ -165,9 +169,11 @@ function groupByUrl(links: LinkCheck[]): LinkGroup[] {
         status: rep.status,
         itemNames: [...new Set(rows.map((r) => r.item_name).filter(Boolean))],
         handled: rows.every((r) => r.handled_at),
+        purchases: rows.reduce((sum, r) => sum + (r.purchases ?? 0), 0),
       }
     })
-    .sort((a, b) => STATUS_RANK[b.status] - STATUS_RANK[a.status] || b.rows.length - a.rows.length)
+    // Worst status first; among them, links in packages customers already bought.
+    .sort((a, b) => STATUS_RANK[b.status] - STATUS_RANK[a.status] || b.purchases - a.purchases || b.rows.length - a.rows.length)
 }
 
 function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void }) {
@@ -227,6 +233,7 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
           <Badge>טרם נבדק</Badge>
         )}
         {group.handled && <Badge>סומן כטופל</Badge>}
+        {group.purchases > 0 && group.status !== 'ok' && <Badge tone="bad">נרכש ע״י {group.purchases} לקוחות — דחוף</Badge>}
         <span className="font-medium text-[#3C3834]">{group.itemNames.join(' / ') || 'פריט ללא שם'}</span>
         <a href={group.url} target="_blank" rel="noreferrer" className="text-[#8B7340]" aria-label="פתיחת הקישור">
           <ExternalLink className="h-3.5 w-3.5" />

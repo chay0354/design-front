@@ -9,6 +9,8 @@ export interface ChildInfo {
   gender?: string
   theme?: string
   colorPreference?: string
+  /** "paint" or "covering" — picks the wall version of the products. */
+  wallDesignOption?: string
   /** The room this package was bought for (orders since the room model). */
   roomId?: string
   orderItemId?: string

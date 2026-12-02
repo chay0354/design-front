@@ -1,3 +1,4 @@
+import type { ThemePackage } from '../data/themePackages'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { OrderRoomRequest } from '../contexts/AuthContext'
 import { apiFetch, ApiError } from '../utils/backend'
@@ -298,6 +299,13 @@ export function CheckoutPage() {
   const navigate = useNavigate()
   const { user, loading, submitOrder } = useAuth()
   const { getPackageById, getPackageContent, findMatchingPackages, loading: dataLoading } = useData()
+  /** The package as bought: its products for the chosen wall type (the server uses its own copy when it has one). */
+  const snapshotFor = (pkg: ThemePackage, wall: string) => ({
+    ...pkg,
+    shoppingCategories: getPackageContent(pkg.id, { wall })?.shoppingCategories ?? pkg.shoppingCategories,
+    // The list above already includes the age-wide products.
+    ageSharedMerged: true,
+  })
 
   const rooms = parseRoomsParam(searchParams.get('rooms'))
 
@@ -562,7 +570,7 @@ export function CheckoutPage() {
               ageChoice: room.ageChoice,
               packageId: pkg.id,
               packageName: pkg.name,
-              packageSnapshot: pkg,
+              packageSnapshot: snapshotFor(pkg, room.wallDesignOption),
               theme: room.theme,
               colorPreference: room.colorPreference,
               wallDesignOption: room.wallDesignOption,
@@ -581,7 +589,7 @@ export function CheckoutPage() {
             ageTrack: 'child' as const,
             packageId: entry.pkg.id,
             packageName: entry.pkg.name,
-            packageSnapshot: entry.pkg,
+            packageSnapshot: snapshotFor(entry.pkg, entry.wallDesignOption),
             theme: entry.theme,
             colorPreference: entry.colorPreference,
             wallDesignOption: entry.wallDesignOption,

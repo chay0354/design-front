@@ -393,8 +393,17 @@ function PackageEditor({
     }
   }
 
+  // Catalog packages take their products from the theme list (admin › a theme › מוצרים וקישורים).
+  const themeManaged = Boolean(catalogPathForPackageId(draft.id))
+
   return (
     <div className="space-y-5">
+      {themeManaged ? (
+        <p className="rounded-sm border border-[#D9C9B4] bg-[#F9F5EF] px-4 py-3 text-sm text-[#5F4E2E]">
+          <b>המוצרים והקישורים מנוהלים ברמת הנושא</b> — רשימה אחת לכל הגוונים וסוגי הקיר. לעריכה: ״חזרה לנושא״ ← ״עריכת מוצרים וקישורים״.
+          כאן עורכים את התמונות וההדמיות של הגוון הזה.
+        </p>
+      ) : (
       <button
         type="button"
         onClick={() => document.getElementById('shopping-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
@@ -405,6 +414,7 @@ function PackageEditor({
         </span>
         <span className="shrink-0 underline underline-offset-2">מעבר לרשימה ↓</span>
       </button>
+      )}
       <div className={cardClass}>
         <h3 className="mb-4 text-lg font-normal text-[#4A4A4A]">פרטי חבילה</h3>
         <HierarchyPath packageId={draft.id} colorScales={colorScales} />
@@ -550,6 +560,7 @@ function PackageEditor({
 
       <PackageImagesEditor draft={draft} update={update} onUpload={onUploadPackageImage} />
 
+      {!themeManaged && (
       <div id="shopping-list" className={`${cardClass} scroll-mt-24`}>
         <div className="mb-4 flex items-center justify-between">
           <div>
@@ -771,6 +782,7 @@ function PackageEditor({
           ))}
         </div>
       </div>
+      )}
 
       {draftSavedAt && (
         <p className="rounded-sm border border-[#F0DFC0] bg-[#FBF3E3] px-4 py-2 text-sm text-[#8B6A2B]">
