@@ -39,6 +39,20 @@ const ink = '#3C3834'
 const body = '#5F5852'
 const olive = '#6E7257'
 
+/**
+ * One smooth scroll to the start of a section, below the fixed header, so its heading shows whole.
+ * The URL hash is not changed (no second jump), and a reduced-motion preference is respected.
+ */
+function scrollToSection(id: string) {
+  const target = document.getElementById(id)
+  if (!target) return
+  const header = document.querySelector('header')
+  const offset = header ? header.getBoundingClientRect().height : 0
+  const top = target.getBoundingClientRect().top + window.scrollY - offset
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
+}
+
 function Divider() {
   return (
     <div className="mx-auto my-5 flex w-32 items-center gap-3" aria-hidden="true">
@@ -51,7 +65,7 @@ function Divider() {
 
 function Section({ id, tone = 'light', label, title, children }: { id: string; tone?: 'light' | 'muted'; label: string; title: string; children: ReactNode }) {
   return (
-    <section className={`${tone === 'muted' ? 'bg-[#EFECE7]' : 'bg-[#F8F6F2]'} px-5 py-14 sm:py-20`} aria-labelledby={`${id}-title`}>
+    <section id={`section-${id}`} className={`${tone === 'muted' ? 'bg-[#EFECE7]' : 'bg-[#F8F6F2]'} px-5 py-14 sm:py-20`} aria-labelledby={`${id}-title`}>
       <div className="mx-auto max-w-2xl text-center">
         <EditableText k={`home.${id}.label`} as="p" className="text-[10.5px] tracking-[0.28em] text-[#A39A8F] uppercase [direction:ltr]">
           {label}
@@ -63,6 +77,33 @@ function Section({ id, tone = 'light', label, title, children }: { id: string; t
         {children}
       </div>
     </section>
+  )
+}
+
+/** A sub-heading inside a section: a soft rectangle behind it sets it apart from the text around it. */
+function SubHeading({ k, children }: { k: string; children: string }) {
+  return (
+    <div className="mx-auto mt-9 max-w-md rounded-[2px] bg-[#E6DFD5] px-5 py-3">
+      <EditableText k={k} as="p" className="text-[14px] tracking-[0.04em] text-[#5F5852] sm:text-[15px]">
+        {children}
+      </EditableText>
+    </div>
+  )
+}
+
+/** The key line under a sub-heading, marked with a slim olive bar. */
+function Statement({ children, big = false }: { children: ReactNode; big?: boolean }) {
+  return (
+    <div className="mt-6 flex justify-center">
+      <p
+        className={`border-r-[5px] border-[#A9AE96] pr-4 text-right ${
+          big ? 'text-[2.3rem] leading-tight font-bold sm:text-[2.8rem]' : 'text-[1.1rem] leading-8 font-bold sm:text-xl'
+        }`}
+        style={{ color: ink }}
+      >
+        {children}
+      </p>
+    </div>
   )
 }
 
@@ -150,7 +191,11 @@ export function LandingPage() {
             <Para k="home.hero.p1">{'חבילות עיצוב מקצועיות לחדרי ילדים, המשלבות פריטי הלבשה שנבחרו בקפידה מאתרי אונליין בחו״ל.'}</Para>
             <Para k="home.hero.p2">{'בלי להחליף את הריהוט הקיים, בלי חיפושים אינסופיים ובלי הוצאות גדולות.'}</Para>
             <a
-              href="#grow-title"
+              href="#section-grow"
+              onClick={(e) => {
+                e.preventDefault()
+                scrollToSection('section-grow')
+              }}
               className="mx-auto mt-8 flex w-full max-w-sm items-center justify-between rounded-full px-7 py-4 text-[15px] text-white shadow-sm transition-opacity hover:opacity-90"
               style={{ backgroundColor: olive }}
             >
@@ -187,21 +232,17 @@ export function LandingPage() {
         {/* 04 */}
         <Section id="smart" tone="muted" label="04 | SMART DESIGN. SMART CHOICES." title={'עיצוב חכם.\nבחירות חכמות.'}>
           <Para k="home.smart.p1">{'עיצוב איכותי אינו נמדד במחיר הפריטים, אלא בבחירה שלהם ובחיבור ביניהם.'}</Para>
-          <EditableText k="home.smart.label1" as="p" className="mt-8 text-[11px] tracking-[0.2em] text-[#A39A8F]">
-            {'01 | מומחיות בעלות נגישה'}
-          </EditableText>
-          <Para k="home.smart.p2" strong>
-            {'מומחיות של סטודיו לעיצוב.\nבמחיר נגיש הרבה יותר.'}
-          </Para>
+          <SubHeading k="home.smart.label1">{'01 | מומחיות בעלות נגישה'}</SubHeading>
+          <Statement>
+            <EditableText k="home.smart.p2">{'מומחיות של סטודיו לעיצוב.\nבמחיר נגיש הרבה יותר.'}</EditableText>
+          </Statement>
           <Para k="home.smart.p3">{'הסטודיו הוקם ומובל על ידי מעצבת פנים בעלת תואר שני בעיצוב מאיטליה ולמעלה מ־15 שנות ניסיון בתכנון ועיצוב בתים ודירות בארץ ובעולם.'}</Para>
           <Para k="home.smart.p4">{'עיצוב מקצועי ומוקפד בשבריר מעלות שירות הלבשת חדר פרטני, שעשויה להגיע ל־2,500–3,000 ₪ ואף יותר.'}</Para>
           <Divider />
-          <EditableText k="home.smart.label2" as="p" className="text-[11px] tracking-[0.2em] text-[#A39A8F]">
-            {'02 | חיסכון בעלות הפריטים'}
-          </EditableText>
-          <p className="mt-3 text-[2.4rem] leading-tight font-normal sm:text-[3rem]" style={{ color: ink }}>
+          <SubHeading k="home.smart.label2">{'02 | חיסכון בעלות הפריטים'}</SubHeading>
+          <Statement big>
             <EditableText k="home.smart.big">{'עד 70% חיסכון'}</EditableText>
-          </p>
+          </Statement>
           <Pair k="smart" a={IMG.saveA} b={IMG.saveB} />
           <Para k="home.smart.p5">{'פריטי הלבשה שנבחרו בקפידה מאתרים כמו AliExpress, ברכישה ישירה ובחיסכון של מאות שקלים לעומת פריטים מקבילים בארץ.'}</Para>
           <Para k="home.smart.p6" strong>
