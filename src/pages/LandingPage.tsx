@@ -2,6 +2,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Header } from '../components/Header'
+import { useAuth } from '../contexts/AuthContext'
 import { EditableText } from '../components/EditableText'
 import { EditableImage } from '../components/EditableImage'
 
@@ -168,10 +169,10 @@ const FOOTER_LINKS: { to: string; label: string }[] = [
   { to: '/about', label: 'אודות הסטודיו' },
   { to: '/faq', label: 'לפני שרוכשים' },
   { to: '/gift', label: 'שובר מתנה' },
-  { to: '/login', label: 'התחברות לאזור האישי' },
 ]
 
 export function LandingPage() {
+  const { user } = useAuth()
   return (
     <div className="min-h-screen bg-[#F8F6F2]" style={{ color: body }}>
       <Header />
@@ -359,6 +360,15 @@ export function LandingPage() {
               {l.label}
             </Link>
           ))}
+          {user ? (
+            <Link to="/account" className="hover:underline">
+              האזור האישי
+            </Link>
+          ) : (
+            <Link to="/login" className="hover:underline">
+              התחברות לאזור האישי
+            </Link>
+          )}
           <a href="mailto:studio@petite-dreams.com" className="hover:underline">
             יצירת קשר
           </a>

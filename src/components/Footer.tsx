@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom'
 import { Heart, Mail } from 'lucide-react'
 import { EditableText } from './EditableText'
+import { useAuth } from '../contexts/AuthContext'
 
 export function Footer() {
+  const { user } = useAuth()
   return (
     <footer className="mt-auto border-t border-[#E8DED2] bg-white">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -21,7 +23,7 @@ export function Footer() {
                 ['/', 'בית'],
                 ['/about', 'אודות'],
                 ['/questionnaire', 'התחל'],
-                ['/account', 'החשבון שלי'],
+                user ? ['/account', 'האזור האישי'] : ['/login', 'התחברות לאזור האישי'],
                 ['/faq', 'לפני שרוכשים'],
               ].map(([to, label]) => (
                 <li key={to}>

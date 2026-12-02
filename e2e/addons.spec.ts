@@ -1662,3 +1662,46 @@ test('personal area: extra packages the family has not bought, picked by the adm
   await expect(box.getByText('מושלם לחובבי כוכבים')).toBeVisible()
   await expect(box.getByText('דינוזאורים')).toHaveCount(0) // already bought
 })
+
+test('mobile menus: X closes, outside tap closes without moving the page, user menu and login', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  // Not logged in: the user icon goes straight to login.
+  await page.goto('/about')
+  await page.locator('header').getByRole('link', { name: 'התחברות לאזור האישי' }).first().click()
+  await expect(page).toHaveURL(/\/login$/)
+
+  await signIn(page, { purchased_packages: [], children: [] })
+  await page.goto('/')
+  await page.evaluate(() => window.scrollTo(0, 1200))
+  await page.waitForTimeout(200)
+  const scrolled = await page.evaluate(() => window.scrollY)
+
+  // Hamburger: X while open, the questionnaire item right under Home, logout inside, outside tap closes.
+  await page.getByRole('button', { name: 'תפריט', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'סגירת התפריט' }).first()).toBeVisible()
+  const items = await page.locator('header nav.relative').getByRole('link').allInnerTexts()
+  expect(items.slice(0, 2).map((t) => t.trim())).toEqual(['בית', 'העיצוב מתחיל כאן'])
+  expect(items.map((t) => t.trim())).toContain('האזור האישי')
+  await expect(page.locator('header nav.relative').getByRole('button', { name: 'התנתקות' })).toBeVisible()
+  await page.mouse.click(200, 700)
+  await expect(page.locator('header nav.relative')).toHaveCount(0)
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+  await expect(page).toHaveURL(/127\.0\.0\.1:5174\/$/)
+
+  // The X itself closes it too.
+  await page.getByRole('button', { name: 'תפריט', exact: true }).click()
+  await page.locator('header').getByRole('button', { name: 'סגירת התפריט' }).first().click()
+  await expect(page.locator('header nav.relative')).toHaveCount(0)
+
+  // Logged in: the user icon opens a small menu.
+  await page.getByRole('button', { name: 'מחובר, תפריט האזור האישי' }).click()
+  const menu = page.getByRole('menu')
+  await expect(menu.getByRole('menuitem', { name: 'האזור האישי' })).toBeVisible()
+  await expect(menu.getByRole('menuitem', { name: 'התנתקות' })).toBeVisible()
+  await page.mouse.click(200, 700)
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+  await page.getByRole('button', { name: 'מחובר, תפריט האזור האישי' }).click()
+  await page.getByRole('menuitem', { name: 'האזור האישי' }).click()
+  await expect(page).toHaveURL(/\/account$/)
+})

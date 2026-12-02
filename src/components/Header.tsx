@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Check, Gift, Grid3X3, Home, LogOut, Settings, ShoppingBag, User } from 'lucide-react'
+import { ArrowLeft, Check, Gift, Grid3X3, Home, LogOut, Settings, ShoppingBag, User, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 
 function MenuIcon() {
@@ -18,12 +18,27 @@ export function Header() {
   const location = useLocation()
   const { user, logout } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const closeMenus = () => {
+    setMenuOpen(false)
+    setUserMenuOpen(false)
+  }
 
   useEffect(() => {
     setMenuOpen(false)
+    setUserMenuOpen(false)
   }, [location.pathname])
 
+  // Escape closes an open menu.
+  useEffect(() => {
+    if (!menuOpen && !userMenuOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeMenus()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen, userMenuOpen])
+
   const handleLogout = async () => {
+    closeMenus()
     const wasAdmin = user?.isAdmin
     await logout()
     navigate(wasAdmin ? '/login' : '/')
@@ -71,7 +86,7 @@ export function Header() {
               className="flex items-center gap-2 rounded-sm px-3 py-2 text-[#6B6B6B] transition-colors hover:bg-[#F9F7F4]"
             >
               <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">התנתק</span>
+              <span className="hidden sm:inline">התנתקות</span>
             </button>
           </nav>
         </div>
@@ -107,7 +122,7 @@ export function Header() {
       {user && (
         <NavLink to="/account" className={navLink} onClick={() => setMenuOpen(false)}>
           <User className="h-4 w-4" strokeWidth={1.5} />
-          החשבון שלי
+          האזור האישי
         </NavLink>
       )}
       <NavLink to="/gift" className={navLink} onClick={() => setMenuOpen(false)}>
@@ -126,7 +141,7 @@ export function Header() {
           onClick={handleLogout}
           className="whitespace-nowrap rounded-md bg-[#B39A86] px-4 py-1.5 text-sm text-white transition-colors hover:bg-[#A28A76]"
         >
-          התנתק
+          התנתקות
         </button>
       ) : (
         <Link
@@ -134,7 +149,7 @@ export function Header() {
           onClick={() => setMenuOpen(false)}
           className="whitespace-nowrap rounded-md bg-[#B39A86] px-4 py-1.5 text-sm text-white transition-colors hover:bg-[#A28A76]"
         >
-          התחבר
+          התחברות לאזור האישי
         </Link>
       )}
     </>
@@ -155,11 +170,14 @@ export function Header() {
         <button
           type="button"
           className="text-[#4A403A] sm:hidden"
-          aria-label="תפריט"
+          aria-label={menuOpen ? 'סגירת התפריט' : 'תפריט'}
           aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((open) => !open)}
+          onClick={() => {
+            setUserMenuOpen(false)
+            setMenuOpen((open) => !open)
+          }}
         >
-          <MenuIcon />
+          {menuOpen ? <X className="h-6 w-7" strokeWidth={1.5} /> : <MenuIcon />}
         </button>
 
         <Link
@@ -170,18 +188,42 @@ export function Header() {
           <img src="/assets/logo-header.png?v=6" alt="" className="h-11 w-auto sm:h-12" />
         </Link>
 
-        <Link
-          to={user ? '/account' : '/login'}
-          aria-label={user ? 'מחובר, לאזור האישי' : 'לא מחובר, להתחברות'}
-          className="relative text-[#5A544E] hover:text-[#3C3834] sm:hidden"
-        >
-          <User className="h-5 w-5" strokeWidth={1.6} />
-          {user && (
-            <span className="absolute -bottom-1 -left-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white text-[#5A544E]">
-              <Check className="h-2.5 w-2.5" strokeWidth={3} />
-            </span>
-          )}
-        </Link>
+        {user ? (
+          <div className="relative sm:hidden">
+            <button
+              type="button"
+              aria-label="מחובר, תפריט האזור האישי"
+              aria-expanded={userMenuOpen}
+              aria-haspopup="menu"
+              onClick={() => {
+                setMenuOpen(false)
+                setUserMenuOpen((open) => !open)
+              }}
+              className="relative text-[#5A544E] hover:text-[#3C3834]"
+            >
+              <User className="h-5 w-5" strokeWidth={1.6} />
+              <span className="absolute -bottom-1 -left-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white text-[#5A544E]">
+                <Check className="h-2.5 w-2.5" strokeWidth={3} />
+              </span>
+            </button>
+            {userMenuOpen && (
+              <div role="menu" className="absolute top-9 left-0 z-50 w-44 overflow-hidden rounded-md border border-[#EFEAE4] bg-white py-1 text-sm shadow-[0_6px_20px_rgba(60,56,52,0.10)]">
+                <Link role="menuitem" to="/account" onClick={closeMenus} className="flex items-center gap-2 px-4 py-2.5 text-[#4A4540] hover:bg-[#F9F7F4]">
+                  <User className="h-4 w-4" strokeWidth={1.5} />
+                  האזור האישי
+                </Link>
+                <button role="menuitem" type="button" onClick={handleLogout} className="flex w-full items-center gap-2 px-4 py-2.5 text-right text-[#4A4540] hover:bg-[#F9F7F4]">
+                  <LogOut className="h-4 w-4" strokeWidth={1.5} />
+                  התנתקות
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <Link to="/login" aria-label="התחברות לאזור האישי" className="text-[#5A544E] hover:text-[#3C3834] sm:hidden">
+            <User className="h-5 w-5" strokeWidth={1.6} />
+          </Link>
+        )}
 
         <nav className="hidden items-center gap-7 text-sm sm:flex">
           {links}
@@ -190,9 +232,19 @@ export function Header() {
       </div>
 
       {menuOpen && (
-        <nav className="flex flex-col items-start gap-4 border-t border-[#EFEAE4] px-5 py-4 text-sm sm:hidden">
+        <nav className="relative z-50 flex flex-col items-start gap-4 border-t border-[#EFEAE4] bg-white px-5 py-4 text-sm sm:hidden">
           {links}
         </nav>
+      )}
+      {(menuOpen || userMenuOpen) && (
+        // Tapping anywhere outside closes the menu; the page and its scroll stay as they are.
+        <button
+          type="button"
+          aria-label="סגירת התפריט"
+          tabIndex={-1}
+          onClick={closeMenus}
+          className="fixed inset-0 top-16 z-40 cursor-default bg-[#3C3834]/10 sm:hidden"
+        />
       )}
     </header>
   )
