@@ -352,7 +352,7 @@ export function LandingPage() {
       </main>
 
       <footer className="bg-[#ECE8E2] px-5 pt-6 pb-10 text-center">
-        <Logo className="w-56 rounded-sm bg-[#E6E1DA] px-6 py-3" />
+        <Logo className="w-56" />
         <nav aria-label="קישורים" className="mt-8 flex flex-col items-center gap-4 text-[15px]" style={{ color: ink }}>
           {FOOTER_LINKS.map((l) => (
             <Link key={l.to + l.label} to={l.to} className="hover:underline">
@@ -372,7 +372,7 @@ export function LandingPage() {
             </Link>
           </span>
         </nav>
-        <p className="mt-8 text-[11px] tracking-[0.2em] text-[#A39A8F]">© Petite Dreams</p>
+        <p className="mt-8 text-[11px] tracking-[0.2em] text-[#7E7469]">© Petite Dreams</p>
       </footer>
     </div>
   )
