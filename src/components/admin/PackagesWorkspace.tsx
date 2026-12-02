@@ -140,8 +140,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
     const key = themeCatalogKey(theme.gender, theme.ageId, theme.id)
     if (scaleIds) await persist({ overrides: { ...overrides, [key]: scaleIds } })
     else await reload()
-    if (theme.hidden) selectTheme(null)
-    else selectTheme(key)
+    selectTheme(key)
   }
 
   const deleteTheme = async (theme: CustomTheme) => {
@@ -188,6 +187,18 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
           products: count === 0 ? 'missing' : products.wallItems[wallItemKey(scale.id, 'covering')] ? 'done' : 'no-covering',
         }
       })
+  }
+
+  /** What blocks publishing a draft: products and a paint visualization in every color scale. */
+  const missingForPublish = (theme: CustomTheme): string[] => {
+    const ref = ALL_THEMES.find((r) => r.theme.id === theme.id && r.gender === theme.gender && r.ageId === theme.ageId)
+    if (!ref) return []
+    const rows = readinessFor(ref)
+    const missing: string[] = []
+    if (rows.some((r) => r.products === 'missing')) missing.push('מוצרים ברשימת המוצרים')
+    const noPaint = rows.filter((r) => !r.paint).map((r) => r.scale.name)
+    if (noPaint.length) missing.push(`הדמיית צביעה: ${noPaint.join(', ')}`)
+    return missing
   }
 
   const productCountFor = (ref: ThemeRef) => masterCount(getThemeProducts(ref.gender, ref.ageId, ref.theme.id).products)
@@ -273,18 +284,6 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
           >
             <Plus className="h-4 w-4" /> נושא חדש
           </button>
-          {customThemes.some((t) => t.hidden) && (
-            <div className="rounded-sm border border-dashed border-[#E8DED2] bg-white px-3 py-2 text-xs text-[#8B8B8B]">
-              <p className="mb-1">נושאים מוסתרים מהאתר:</p>
-              <div className="flex flex-wrap gap-1.5">
-                {customThemes.filter((t) => t.hidden).map((t) => (
-                  <button key={t.id} type="button" className="rounded-full border border-[#E8DED2] px-2 py-0.5 hover:bg-[#FBF8F4]" onClick={() => setThemeForm({ theme: t })}>
-                    {t.name} · {GENDER_LABEL[t.gender]} {t.ageId}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
           <button
             type="button"
             onClick={() => {
@@ -357,6 +356,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
                               <span className="flex items-center gap-1.5 truncate text-sm text-[#3C3834]">
                                 {ref.theme.name}
                                 {ref.theme.custom && <span className="rounded-full bg-[#EEF3E8] px-1.5 text-[10px] text-[#55634A]">נוסף ידנית</span>}
+                                {ref.theme.hidden && <span className="rounded-full bg-[#FBF4E6] px-1.5 text-[10px] text-[#8B6A2B]">טיוטה</span>}
                               </span>
                               <span className={`mt-0.5 block text-[11px] ${count ? 'text-[#8B8B8B]' : 'text-[#B07A4F]'}`}>
                                 {count ? `${count} מוצרים בחבילה` : 'אין מוצרים עדיין'}
@@ -399,6 +399,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
               onSave={saveTheme}
               onDelete={deleteTheme}
               onCancel={() => setThemeForm(null)}
+              missing={themeForm.theme ? missingForPublish(themeForm.theme) : []}
             />
           ) : showAgeItems ? (
             <AgeSharedItemsPanel />
@@ -589,7 +590,7 @@ function ThemePanel({
         </div>
         {onEditTheme && (
           <button type="button" className={secondaryButton} onClick={onEditTheme}>
-            <Pencil className="h-3.5 w-3.5" /> עריכת שם, קונספט או הסתרה
+            <Pencil className="h-3.5 w-3.5" /> שם, קונספט ופרסום
           </button>
         )}
         {onRename && renaming === null && (

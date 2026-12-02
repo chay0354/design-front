@@ -28,6 +28,9 @@ export interface InspectedProduct {
   currency: string
   available: boolean | null
   supplier: string
+  /** Colors / sizes the product is offered in, and its dimensions (when the page lists them). */
+  variants?: string[]
+  dimensions?: string
   problem: string
   suggestedName: string
   suggestedSection: SectionId | ''
@@ -149,7 +152,9 @@ export function ProductIntake({
       .filter((row) => row.include && row.name.trim())
       .map((row) => {
         const base = row.useExisting && row.existing ? row.existing.item : null
-        const notes = [base?.notes, !base && row.product.price ? `מחיר בזמן ההוספה: ${row.product.price} ${row.product.currency}`.trim() : ''].filter(Boolean)[0] ?? ''
+        const notes =
+          base?.notes ||
+          [row.product.dimensions, row.product.price ? `מחיר בזמן ההוספה: ${row.product.price} ${row.product.currency}`.trim() : ''].filter(Boolean).join(' · ')
         return {
           section: row.section,
           item: {
@@ -237,7 +242,11 @@ export function ProductIntake({
                             )}
                             {row.product.available === false && <span className="text-[#A05A5A]">אזל מהמלאי / לא זמין</span>}
                             {row.product.supplier && <span>ספק: {row.product.supplier}</span>}
+                            {row.product.dimensions && <span>{row.product.dimensions}</span>}
                           </p>
+                          {row.product.variants && row.product.variants.length > 0 && (
+                            <p className="truncate text-[11px] text-[#6B6B6B]">גרסאות זמינות: {row.product.variants.join(' · ')}</p>
+                          )}
                           {row.product.problem && (
                             <p className="flex items-center gap-1 text-[11px] text-[#8B6A2B]">
                               <AlertCircle className="h-3 w-3" /> {row.product.problem}

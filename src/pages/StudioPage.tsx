@@ -410,11 +410,12 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
               colorScaleIds={colorScales.map((s) => s.id)}
               colorScaleNames={Object.fromEntries(colorScales.map((s) => [s.id, s.name]))}
               onSave={async (input) => {
-                const theme = { id: newCustomThemeId(), ...input.theme }
+                // Starts as a draft: published from the admin once products and visualizations are in.
+                const theme = { id: newCustomThemeId(), ...input.theme, hidden: true }
                 await saveCustomThemes([...customThemes, theme])
                 const settings = await apiFetch<{ themeColorScales?: Record<string, string[]> }>('/api/admin/settings')
                 await apiFetch('/api/admin/settings', { method: 'PUT', body: { themeColorScales: { ...(settings.themeColorScales ?? {}), [themeCatalogKey(theme.gender, theme.ageId, theme.id)]: input.scales } } })
-                flash('החבילה נוצרה')
+                flash('החבילה נוצרה כטיוטה')
                 go('package', themeCatalogKey(theme.gender, theme.ageId, theme.id))
               }}
             />
@@ -545,6 +546,7 @@ function SaveProduct({
       setInfo(found ?? null)
       if (found) {
         setTitle((t) => t || found.suggestedName || found.title)
+        if (found.dimensions) setNote((n) => n || found.dimensions || '')
         if (found.suggestedSection) setSection(found.suggestedSection)
       }
     } catch {
@@ -607,6 +609,8 @@ function SaveProduct({
                 </p>
               )}
               {info.available === false && <p className="text-[#A05A5A]">אזל מהמלאי</p>}
+              {info.dimensions && <p>{info.dimensions}</p>}
+              {info.variants && info.variants.length > 0 && <p className="line-clamp-2">גרסאות: {info.variants.join(' · ')}</p>}
               {info.problem && <p className="text-[#8B6A2B]">{info.problem}</p>}
             </div>
           </div>

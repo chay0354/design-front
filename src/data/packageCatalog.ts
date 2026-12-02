@@ -10,6 +10,8 @@ export interface CatalogTheme {
   custom?: boolean
   /** Earlier names of a renamed theme — purchases and saved answers still use them. */
   aliases?: string[]
+  /** A draft: editable in the admin, not offered in the questionnaire yet. */
+  hidden?: boolean
 }
 
 export interface PackageAgeGroup {
@@ -129,7 +131,8 @@ export function getQuestionnaireThemesForChild(
   gender: CatalogGender,
   age: number,
 ): CatalogTheme[] {
-  return getCatalogThemes(gender, getAgeGroupIdForAge(age))
+  // Drafts are not offered to families.
+  return getCatalogThemes(gender, getAgeGroupIdForAge(age)).filter((theme) => !theme.hidden)
 }
 
 export function findCatalogThemeByName(

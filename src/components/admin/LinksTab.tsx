@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
 import { CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Loader2, Mail, RefreshCw, Wand2 } from 'lucide-react'
 import { apiFetch } from '../../utils/backend'
+import { THEME_CATALOG, findCatalogTheme, type CatalogGender, type PackageAgeGroupId } from '../../data/packageCatalog'
+import { getThemeColorScaleIds } from '../../data/themeColorScales'
+import { catalogPathForPackageId, parseCatalogVariantId, parseVariantId } from '../../utils/packageVariants'
 import { Badge, LoadingState, cardClass, formatDate, inputClass, primaryButton, secondaryButton, useAdminData } from './shared'
 
 interface LinkCheck {
@@ -185,12 +188,28 @@ const recentlyChanged = (link: LinkCheck) => Boolean(link.status_changed_at && D
  * Handling order: broken in bought packages, out of stock in bought packages,
  * broken, out of stock, cannot verify, then working links.
  */
-function priorityOf(group: { status: LinkCheck['status']; purchases: number; rep: LinkCheck }) {
+/** Is the package offered on the site? (theme exists and is shown, color scale still offered) */
+function isActivePackage(packageId: string): boolean {
+  if (packageId.startsWith('age-shared:')) return true
+  if (packageId.startsWith('theme-products:')) {
+    const [gender, ageId, themeId] = packageId.slice('theme-products:'.length).split(':')
+    return Boolean(THEME_CATALOG[gender as CatalogGender]?.[ageId as PackageAgeGroupId]?.some((t) => t.id === themeId))
+  }
+  const path = catalogPathForPackageId(packageId)
+  if (!path) return false
+  const scaleId = parseCatalogVariantId(packageId)?.colorScaleId ?? parseVariantId(packageId)?.colorScaleId
+  const scales = getThemeColorScaleIds(path.gender, path.ageId, path.themeId)
+  return Boolean(findCatalogTheme(path.gender, path.ageId, path.themeId)) && (!scales || !scaleId || scales.includes(scaleId))
+}
+
+function priorityOf(group: { status: LinkCheck['status']; purchases: number; rep: LinkCheck; rows: LinkCheck[] }) {
   const bought = group.purchases > 0
+  // Links only in packages that are not offered come last among the problems.
+  if (group.status !== 'ok' && !bought && !group.rows.some((r) => isActivePackage(r.package_id))) return 5
   if (group.status === 'broken' && !availabilityProblem(group.rep)) return bought ? 0 : 2
   if (group.status === 'broken') return bought ? 1 : 3
   if (group.status === 'unverified') return 4
-  return 5
+  return 6
 }
 
 function groupByUrl(links: LinkCheck[]): LinkGroup[] {
@@ -320,6 +339,7 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
           <Badge>טרם נבדק</Badge>
         )}
         {group.handled && <Badge>סומן כטופל</Badge>}
+        {!group.rows.some((r) => isActivePackage(r.package_id)) && <Badge>בחבילות שאינן פעילות</Badge>}
         {recentlyChanged(link) && <Badge tone="warn">שינה סטטוס{link.previous_problem ? ` (היה: ${link.previous_problem === 'ok' ? 'תקין' : link.previous_problem})` : ''}</Badge>}
         {group.purchases > 0 && group.status !== 'ok' && <Badge tone="bad">נרכש ע״י {group.purchases} לקוחות — דחוף</Badge>}
         <span className="font-medium text-[#3C3834]">{group.itemNames.join(' / ') || 'פריט ללא שם'}</span>

@@ -14,19 +14,23 @@ export function CustomThemeForm({
   onSave,
   onDelete,
   onCancel,
+  missing = [],
 }: {
   theme?: CustomTheme
   colorScales: ColorScale[]
   onSave: (theme: CustomTheme, scaleIds?: string[]) => Promise<void>
   onDelete: (theme: CustomTheme) => Promise<void>
   onCancel: () => void
+  /** What the theme still lacks for publishing (empty = ready). */
+  missing?: string[]
 }) {
   const isNew = !theme
   const [gender, setGender] = useState<CatalogGender>(theme?.gender ?? 'boy')
   const [ageId, setAgeId] = useState<PackageAgeGroupId>(theme?.ageId ?? '0-2')
   const [name, setName] = useState(theme?.name ?? '')
   const [concept, setConcept] = useState(theme?.concept ?? '')
-  const [hidden, setHidden] = useState(Boolean(theme?.hidden))
+  // A new theme starts as a draft: editable here, offered to families only once published.
+  const [hidden, setHidden] = useState(theme ? Boolean(theme.hidden) : true)
   const [scales, setScales] = useState<string[]>(() => {
     const defaults = DEFAULT_SCALES.filter((id) => colorScales.some((s) => s.id === id))
     return defaults.length ? defaults : colorScales.slice(0, 4).map((s) => s.id)
@@ -163,13 +167,30 @@ export function CustomThemeForm({
         </div>
       )}
 
-      {!isNew && (
+      {isNew ? (
+        <p className="rounded-sm bg-[#FBF4E6] px-3 py-2 text-xs text-[#8B6A2B]">הנושא נשמר כטיוטה: ממלאים מוצרים והדמיות, ומפרסמים כשהכל מוכן.</p>
+      ) : (
         <div className={cardClass}>
-          <button type="button" className="flex items-center gap-2 text-sm text-[#4A4A4A]" onClick={() => setHidden((v) => !v)}>
+          <button
+            type="button"
+            className="flex items-center gap-2 text-sm text-[#4A4A4A] disabled:opacity-50"
+            disabled={hidden && missing.length > 0}
+            onClick={() => setHidden((v) => !v)}
+          >
             {hidden ? <EyeOff className="h-4 w-4 text-[#A05A5A]" /> : <Eye className="h-4 w-4 text-[#55634A]" />}
-            {hidden ? 'מוסתר מהאתר — לחצו כדי להציג שוב' : 'מוצג באתר — לחצו כדי להסתיר זמנית'}
+            {hidden ? 'טיוטה — לא מוצע באתר. לחצו כדי לפרסם' : 'מפורסם באתר — לחצו כדי להחזיר לטיוטה'}
           </button>
-          <p className="mt-1 text-xs text-[#8B8B8B]">נושא מוסתר נשמר עם כל המוצרים שלו, רק לא מוצע בשאלון.</p>
+          {hidden && missing.length > 0 && (
+            <div className="mt-2 text-xs text-[#A05A5A]">
+              <p>אי אפשר לפרסם עדיין — חסר:</p>
+              <ul className="list-disc pr-5">
+                {missing.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className="mt-1 text-xs text-[#8B8B8B]">טיוטה נשמרת עם כל המוצרים וההדמיות שלה, רק לא מוצעת בשאלון.</p>
         </div>
       )}
 

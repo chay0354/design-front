@@ -72,6 +72,12 @@ export function WallLibraryTab() {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState('')
   const dirty = JSON.stringify(draft) !== savedJson
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
 
   // The library may load after the tab opens: follow it as long as nothing was changed here.
   const [syncedJson, setSyncedJson] = useState(savedJson)

@@ -187,12 +187,14 @@ export function PackageDetailPage() {
   }
 
   const justPurchased = searchParams.get('purchased') === 'true'
-  if (!hasPurchased(user, pkg.id) && !justPurchased) {
+  // The admin can preview any package as customers see it (?preview=1&wall=paint|covering), without an order.
+  const adminPreview = user.isAdmin && searchParams.get('preview') === '1'
+  if (!hasPurchased(user, pkg.id) && !justPurchased && !adminPreview) {
     return <Navigate to="/account" replace />
   }
 
   // The products follow the wall the family chose (paint or decorative covering).
-  const liveContent = getPackageContent(pkg.id, { wall: entry?.wallDesignOption || orderWall })
+  const liveContent = getPackageContent(pkg.id, { wall: (adminPreview && searchParams.get('wall')) || entry?.wallDesignOption || orderWall })
   const content =
     liveContent && snapshot
       ? {
@@ -229,6 +231,11 @@ export function PackageDetailPage() {
       <Header />
 
       <main className="mx-auto max-w-[760px] space-y-4 px-4 py-5 sm:px-6">
+        {adminPreview && (
+          <p className="rounded-xl bg-[#FBF4E6] px-4 py-2 text-center text-sm text-[#8B6A2B]">
+            תצוגה מקדימה למנהלת — כך הלקוח יראה את החבילה באזור האישי ({searchParams.get('wall') === 'covering' ? 'חיפוי קיר' : 'קיר בצביעה'})
+          </p>
+        )}
         <button
           type="button"
           onClick={() => navigate('/account')}

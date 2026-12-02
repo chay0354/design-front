@@ -377,7 +377,43 @@ export function ThemeMediaEditor({
             return (
               <div key={scale.id} className="contents">
                 <span className="self-center text-right text-sm text-[#3C3834]">{scale.name}</span>
-                <Cell target={`teaser:${scale.id}`} url={draft.teasers[scale.id] ?? ''} bundled={bundled.teaser} />
+                <div className="space-y-1">
+                  <Cell target={`teaser:${scale.id}`} url={draft.teasers[scale.id] ?? ''} bundled={bundled.teaser} />
+                  {/* By default both wall types share the teaser; a covering-only one is optional. */}
+                  {draft.teasers[`${scale.id}:covering`] ? (
+                    <div className="flex items-center gap-1 text-[11px] text-[#6B6B6B]">
+                      <img src={draft.teasers[`${scale.id}:covering`]} alt="" className="h-8 w-8 rounded-sm object-cover" /> טיזר נפרד לחיפוי
+                      <button
+                        type="button"
+                        className="text-[#A05A5A] hover:underline"
+                        onClick={() => {
+                          const next = structuredClone(draft)
+                          delete next.teasers[`${scale.id}:covering`]
+                          void persist(next, 'הטיזר הנפרד לחיפוי הוסר')
+                        }}
+                      >
+                        הסרה
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="block cursor-pointer text-[11px] text-[#8B7340] hover:underline">
+                      + טיזר נפרד לגרסת החיפוי (לא חובה)
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0]
+                          if (!file) return
+                          const url = await uploadImage(file, 'package-gallery')
+                          const next = structuredClone(draft)
+                          next.teasers[`${scale.id}:covering`] = url
+                          await persist(next, 'טיזר נפרד לחיפוי נשמר')
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
                 {WALL_TYPES.map((wall) => {
                   const slot = draft.renders[renderKey(scale.id, wall)]
                   return (

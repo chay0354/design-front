@@ -1,4 +1,4 @@
-import { useMemo, useState, type DragEvent } from 'react'
+import { useEffect, useMemo, useState, type DragEvent } from 'react'
 import {
   AlertCircle,
   ArrowDown,
@@ -17,6 +17,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { useData } from '../../contexts/DataContext'
+import { buildCatalogVariantId } from '../../utils/packageVariants'
 import { apiFetch } from '../../utils/backend'
 import type { ColorScale } from '../../data/colorScales'
 import type { CatalogGender, CatalogTheme, PackageAgeGroupId } from '../../data/packageCatalog'
@@ -216,6 +217,13 @@ export function ThemeProductsEditor({
   const scaleById = new Map(colorScales.map((scale) => [scale.id, scale]))
   const scaleName = (id: string) => scaleById.get(id)?.name ?? id
   const dirty = JSON.stringify(draft) !== savedJson
+  // Leaving the page (closing the tab, reloading) with unsaved changes asks first.
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
   const upload = (file: File) => uploadImage(file, 'product')
   const change = (mutate: (next: ThemeProducts) => void) => {
     setDraft((current) => {
@@ -656,11 +664,54 @@ export function ThemeProductsEditor({
     )
   }
 
+  /**
+   * A product changed both for this color scale and for this wall type, in
+   * different ways, with no decision for this version yet: show it and let the
+   * admin choose which one this version shows.
+   */
+  const conflictFor = (r: ResolvedItem) => {
+    if (!version || !r.masterItem) return null
+    const id = r.masterItem.id
+    const describe = (layer?: ProductLayer) =>
+      !layer ? null : layer.removed.includes(id) ? { kind: 'removed' as const } : layer.replaced[id] ? { kind: 'replaced' as const, item: layer.replaced[id] } : null
+    const wallAdj = describe(draft.layers[`wall:${version.wall}`])
+    const scaleAdj = describe(draft.layers[scaleLayerKey(version.scaleId)])
+    const own = describe(draft.layers[variantLayerKey(version.scaleId, version.wall)])
+    if (!wallAdj || !scaleAdj || own) return null
+    if (wallAdj.kind === scaleAdj.kind && (wallAdj.kind === 'removed' || wallAdj.item?.link === scaleAdj.item?.link)) return null
+    return { id, wallAdj, scaleAdj }
+  }
+  const decide = (id: string, choice: { kind: 'removed' | 'replaced'; item?: ProductItem }) =>
+    change((next) => {
+      if (!version) return
+      const layer = layerOf(next, variantLayerKey(version.scaleId, version.wall))
+      if (choice.kind === 'removed') {
+        if (!layer.removed.includes(id)) layer.removed.push(id)
+      } else if (choice.item) layer.replaced[id] = { ...choice.item, id }
+    })
+
   const SOURCE_BADGE: Record<string, { text: (r: ResolvedItem) => string; className: string }> = {
     master: { text: () => 'מהרשימה הראשית', className: 'bg-[#F3EEE8] text-[#6B6158]' },
     replaced: { text: (r) => `הוחלף ${scopeLabel(r.layer)}`, className: 'bg-[#E8F0F7] text-[#4F6377]' },
     removed: { text: (r) => `הוסר ${scopeLabel(r.layer)}`, className: 'bg-[#F7ECEC] text-[#A05A5A]' },
     added: { text: (r) => `נוסף ${scopeLabel(r.layer)}`, className: 'bg-[#EEF3E8] text-[#55634A]' },
+  }
+
+  /** The pre-purchase preview, as a family that chose this theme, scale and wall would see it. */
+  const customerPreviewUrl = (scaleId: string, wall: WallType) => {
+    const scale = scaleById.get(scaleId)
+    const age = Number(ageId.split('-')[0]) + 1
+    const rooms = [
+      {
+        children: [{ name: 'תצוגה', gender: gender === 'unisex' ? 'boy' : gender, age }],
+        designGender: gender,
+        ageChoice: null,
+        theme: theme.name,
+        colorPreference: scale?.questionnaireKeywords[0] || scale?.name || '',
+        wallDesignOption: wall,
+      },
+    ]
+    return `/preview/recommended?rooms=${encodeURIComponent(JSON.stringify(rooms))}`
   }
 
   const wallKey = version ? wallItemKey(version.scaleId, version.wall) : ''
@@ -674,6 +725,18 @@ export function ThemeProductsEditor({
           {scaleName(version.scaleId)} · {WALL_LABEL[version.wall]}
         </b>{' '}
         — כל המוצרים מגיעים מהרשימה הראשית. כאן מחליפים, מסירים או מוסיפים רק מה ששונה בגרסה הזו. השאר ממשיכים להתעדכן מהרשימה הראשית.
+        <a
+          href={`/package/${buildCatalogVariantId(theme.id, gender, ageId, version.scaleId)}?preview=1&wall=${version.wall}`}
+          target="_blank"
+          rel="noreferrer"
+          className="mr-2 inline-flex items-center gap-1 text-[#8B7340] underline underline-offset-2"
+        >
+          תצוגה כלקוח (אזור אישי)
+        </a>
+        <a href={customerPreviewUrl(version.scaleId, version.wall)} target="_blank" rel="noreferrer" className="mr-2 inline-flex items-center gap-1 text-[#8B7340] underline underline-offset-2">
+          תצוגה לפני רכישה
+        </a>
+        {dirty && <span className="mr-2 text-[11px] text-[#8B6A2B]">(התצוגה מראה את מה שנשמר)</span>}
       </p>
 
       <section className={cardClass}>
@@ -747,6 +810,26 @@ export function ThemeProductsEditor({
                         )}
                       </div>
                     </div>
+                    {(() => {
+                      const conflict = conflictFor(r)
+                      if (!conflict) return null
+                      const text = (a: { kind: 'removed' | 'replaced'; item?: ProductItem }) => (a.kind === 'removed' ? 'מוסר' : `מוחלף ב״${a.item?.name}״`)
+                      return (
+                        <div className="mt-2 rounded-sm border border-[#E9D3A8] bg-[#FFFBF3] p-2 text-[11px] text-[#8B6A2B]">
+                          <p>
+                            התנגשות: בהתאמת {scaleName(version!.scaleId)} המוצר {text(conflict.scaleAdj)}, ובהתאמת {WALL_LABEL[version!.wall]} הוא {text(conflict.wallAdj)}. כרגע מוצגת התאמת הסקאלה. מה להציג בגרסה הזו?
+                          </p>
+                          <div className="mt-1 flex flex-wrap gap-1.5">
+                            <button type="button" className={secondaryButton} onClick={() => decide(conflict.id, conflict.scaleAdj)}>
+                              התאמת הסקאלה
+                            </button>
+                            <button type="button" className={secondaryButton} onClick={() => decide(conflict.id, conflict.wallAdj)}>
+                              התאמת סוג הקיר
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    })()}
                     {r.source === 'replaced' && r.masterItem && (
                       <p className="mt-1 text-[11px] text-[#8B8B8B]">במקום: {r.masterItem.name}</p>
                     )}

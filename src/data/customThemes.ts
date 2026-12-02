@@ -37,10 +37,10 @@ export function applyCustomThemes(themes: CustomTheme[] | null | undefined) {
     }
   }
   for (const theme of current) {
-    if (theme.hidden) continue
     const list = THEME_CATALOG[theme.gender]?.[theme.ageId]
     if (!list || list.some((t) => t.id === theme.id)) continue
-    list.push({ id: theme.id, name: theme.name, custom: true } satisfies CatalogTheme)
+    // Drafts (hidden) stay in the catalog for the admin; the questionnaire leaves them out.
+    list.push({ id: theme.id, name: theme.name, custom: true, ...(theme.hidden ? { hidden: true } : {}) } satisfies CatalogTheme)
   }
 }
 

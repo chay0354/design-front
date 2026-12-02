@@ -1,4 +1,6 @@
 import { convertForItems } from '../../utils/affiliate'
+import { HistoryPanel, logHistory } from './HistoryPanel'
+import { ageSharedRowData, ageSharedRowId } from '../../data/ageSharedItems'
 import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, ArrowDown, ArrowUp, Check, Eye, EyeOff, ImageIcon, Loader2, Plus, Trash2, Upload } from 'lucide-react'
 import { useData } from '../../contexts/DataContext'
@@ -31,7 +33,7 @@ function packagesReached(ageId: PackageAgeGroupId, genders: CatalogGender[] | un
  * automatically (merged into its shopping list on the site).
  */
 export function AgeSharedItemsPanel() {
-  const { ageSharedItems, saveAgeSharedItems, uploadImage, colorScales } = useData()
+  const { ageSharedItems, saveAgeSharedItems, uploadImage, colorScales, reload } = useData()
   const [ageId, setAgeId] = useState<PackageAgeGroupId>('0-2')
   const [categories, setCategories] = useState<AgeSharedCategory[]>(ageSharedItems[ageId] ?? [])
   const [saving, setSaving] = useState(false)
@@ -86,7 +88,10 @@ export function AgeSharedItemsPanel() {
       } catch {
         // Saved without conversion; the next save (or "המרת כל הלינקים") converts them.
       }
+      const before = ageSharedItems[ageId] ?? []
       await saveAgeSharedItems(ageId, toSave)
+      // History, so the change can be undone (admin › היסטוריית שינויים).
+      void logHistory(ageSharedRowId(ageId), 'age_shared_saved', `מוצרים קבועים · גילאי ${ageId}`, ageSharedRowData(ageId, before), ageSharedRowData(ageId, toSave))
       setMessage({ ok: true, text: 'נשמר — המוצרים מופיעים עכשיו בכל חבילות הגיל' })
     } catch (err) {
       setMessage({ ok: false, text: err instanceof Error ? err.message : 'השמירה נכשלה' })
@@ -193,6 +198,9 @@ export function AgeSharedItemsPanel() {
         <button type="button" className={primaryButton} disabled={!dirty || saving} onClick={save}>
           {saving ? 'שומרים...' : `שמירה לכל חבילות גילאי ${ageId}`}
         </button>
+        <span className="mr-auto">
+          <HistoryPanel entityId={ageSharedRowId(ageId)} onRestored={() => void reload()} />
+        </span>
         {dirty && (
           <button type="button" className={secondaryButton} onClick={() => setCategories(structuredClone(ageSharedItems[ageId] ?? []))}>
             ביטול שינויים

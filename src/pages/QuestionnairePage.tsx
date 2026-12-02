@@ -467,9 +467,8 @@ export function QuestionnairePage() {
       .sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate))[0]
     return entry ? [entry] : []
   })
-  const [rooms, setRooms] = useState<QuestionnaireRoom[]>(() => {
-    if (redesignEntries.length === 0) return [emptyRoom()]
-    return redesignEntries.map((entry) => {
+  const roomsFromEntries = (entries: typeof redesignEntries): QuestionnaireRoom[] =>
+    entries.map((entry) => {
       const years = Math.floor(getYearsSincePurchase(entry.purchaseDate))
       return normalizeRoom({
         ...emptyRoom(),
@@ -481,7 +480,17 @@ export function QuestionnairePage() {
         })),
       })
     })
-  })
+  const [rooms, setRooms] = useState<QuestionnaireRoom[]>(() => (redesignEntries.length ? roomsFromEntries(redesignEntries) : [emptyRoom()]))
+
+  // Opened directly (e.g. after a refresh) the account may load after the first render:
+  // fill the rooms being redesigned once it arrives, unless the family already started typing.
+  const filledFromAccount = useRef(redesignEntries.length > 0)
+  useEffect(() => {
+    if (filledFromAccount.current || redesignEntries.length === 0) return
+    filledFromAccount.current = true
+    setRooms((current) => (current.length === 1 && current[0].children.every((c) => !c.name.trim()) ? roomsFromEntries(redesignEntries) : current))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [redesignEntries.length])
 
   const trackedStart = useRef(false)
   useEffect(() => {

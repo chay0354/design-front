@@ -268,19 +268,27 @@ test('checkout: coupon errors, coupon applied, and the order goes to the server'
     },
   ]
   await page.goto(`/checkout/x?rooms=${encodeURIComponent(JSON.stringify(rooms))}`)
-  await expect(page.getByRole('heading', { name: 'תשלום מאובטח' })).toBeVisible()
+  // Step 1: contact details.
+  await expect(page.getByRole('heading', { name: 'פרטי קשר' })).toBeVisible()
+  await page.getByPlaceholder('לדוגמה: הגר ברגיל').fill('דנה לוי')
+  await page.getByPlaceholder('050-1234567').fill('0501234567')
+  await page.getByRole('button', { name: /המשך לתשלום/ }).click()
 
-  await page.getByRole('button', { name: 'יש לך קוד קופון?' }).click()
+  // Step 2: payment — coupon errors, then a valid coupon.
+  await expect(page.getByRole('heading', { name: 'פרטי תשלום' })).toBeVisible()
+  await page.getByRole('button', { name: /יש לכם קוד קופון/ }).click()
   await page.getByPlaceholder('קוד קופון').fill('wrong')
-  await page.getByRole('button', { name: 'הפעלת הקוד' }).first().click()
+  await page.getByRole('button', { name: 'החל', exact: true }).first().click()
   await expect(page.getByText('קוד הקופון לא קיים')).toBeVisible()
 
   await page.getByPlaceholder('קוד קופון').fill('maya15')
-  await page.getByRole('button', { name: 'הפעלת הקוד' }).first().click()
-  await expect(page.getByText('קוד MAYA15 הוחל — 15% הנחה')).toBeVisible()
+  await page.getByRole('button', { name: 'החל', exact: true }).first().click()
+  await expect(page.getByText('MAYA15', { exact: true })).toBeVisible()
 
+  // Step 3: summary, both confirmations, then the order goes to the server.
+  await page.getByRole('button', { name: /המשך לסיכום הזמנה/ }).click()
   for (const box of await page.getByRole('checkbox').all()) await box.check()
-  await page.getByRole('button', { name: 'השלימי רכישה' }).click()
+  await page.getByRole('button', { name: /לתשלום ואישור ההזמנה/ }).click()
 
   await expect.poll(() => order).not.toBeNull()
   expect(order).toMatchObject({
@@ -450,7 +458,7 @@ async function openRoomRedesign(page: Page, ages: [number, number]) {
   await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
   await page.goto(`/questionnaire?roomId=${roomId}`)
   await expect(page.getByText(/עיצוב חדש לחדר של נועה ואייר/)).toBeVisible()
-  await expect(page.getByText(/20% הנחה על כל חדר/)).toBeVisible()
+  await expect(page.getByText(/20% הנחה על כל חדר/).first()).toBeVisible()
 }
 
 test('shared room, neighbouring ages: family picks whose age the design follows', async ({ page }) => {
@@ -541,8 +549,9 @@ test('personal area groups several children into one room card', async ({ page }
 
   await page.getByRole('button', { name: /כניסה לחבילה/ }).first().click()
   await expect(page).toHaveURL(/\/package\//)
-  await expect(page.getByRole('heading', { name: /החדר של/ })).toBeVisible()
+  // Wait for the package page itself (the room cards of the account page may still be on screen for a moment).
   await expect(page.getByRole('heading', { name: 'הקונספט העיצובי' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'החדר של אייר וטל', level: 1 })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'רשימת הקניות שלכם' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'עד הפעם הבאה.' })).toBeVisible()
   await page.getByRole('button', { name: /חזרה לחדרים שלי/ }).click()
