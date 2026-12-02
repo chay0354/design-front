@@ -84,7 +84,7 @@ interface Props {
  * scales (what the questionnaire offers) and its packages, each opening the editor.
  */
 export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onThemeChange }: Props) {
-  const { packages, colorScales, getPackageContent, reload, ageSharedItems, customThemes, saveCustomThemes, getThemeProducts } = useData()
+  const { packages, colorScales, getPackageContent, reload, ageSharedItems, customThemes, saveCustomThemes, getThemeProducts, renameTheme } = useData()
   // Rebuilt when the admin adds a theme.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ALL_THEMES = useMemo(buildAllThemes, [customThemes])
@@ -404,6 +404,9 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
               imageFor={(pkg) => getPackageContent(pkg.id)?.heroImage || pkg.heroImage}
               onOpenPackage={onOpenPackage}
               productCount={productCountFor(selected)}
+              onRename={
+                selected.theme.custom ? undefined : (name) => renameTheme(selected.gender, selected.ageId, selected.theme.id, name)
+              }
               onEditProducts={() => setProductsKey(selected.key)}
               onEditTheme={
                 selected.theme.custom
@@ -473,7 +476,9 @@ function ThemePanel({
   onEditTheme,
   productCount,
   onEditProducts,
+  onRename,
 }: {
+  onRename?: (name: string) => Promise<void>
   productCount: number
   onEditProducts: () => void
   onEditTheme?: () => void
@@ -493,6 +498,9 @@ function ThemePanel({
   const [scales, setScales] = useState<string[]>(scaleIds)
   const [editingScales, setEditingScales] = useState(false)
   const [showMapping, setShowMapping] = useState(false)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [renameError, setRenameError] = useState('')
+  const [renameSaving, setRenameSaving] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -537,7 +545,54 @@ function ThemePanel({
             <Pencil className="h-3.5 w-3.5" /> עריכת שם, קונספט או הסתרה
           </button>
         )}
+        {onRename && renaming === null && (
+          <button type="button" className={secondaryButton} onClick={() => setRenaming(themeRef.theme.name)}>
+            <Pencil className="h-3.5 w-3.5" /> שינוי שם הנושא
+          </button>
+        )}
       </header>
+      {onRename && renaming !== null && (
+        <div className={`${cardClass} space-y-2`}>
+          <label className="block">
+            <span className={labelClass}>שם חדש לנושא — מתעדכן בשאלון, בעמודי החבילה, בתשלום ובאזור האישי</span>
+            <input className={inputClass} value={renaming} onChange={(e) => setRenaming(e.target.value)} autoFocus />
+          </label>
+          {themeRef.theme.aliases && themeRef.theme.aliases.length > 0 && (
+            <p className="text-xs text-[#8B8B8B]">שמות קודמים (רכישות ישנות ממשיכות להיות מזוהות לפיהם): {themeRef.theme.aliases.join(', ')}</p>
+          )}
+          {renameError && <p className="text-xs text-[#A05A5A]">{renameError}</p>}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={primaryButton}
+              disabled={renameSaving || !renaming.trim() || renaming.trim() === themeRef.theme.name}
+              onClick={async () => {
+                const name = renaming.trim()
+                const taken = THEME_CATALOG[themeRef.gender][themeRef.ageId].some((t) => t.id !== themeRef.theme.id && t.name.trim() === name)
+                if (taken) {
+                  setRenameError(`כבר יש נושא בשם "${name}" ב${GENDER_LABEL[themeRef.gender]} ${themeRef.ageId}`)
+                  return
+                }
+                setRenameSaving(true)
+                setRenameError('')
+                try {
+                  await onRename(name)
+                  setRenaming(null)
+                } catch (err) {
+                  setRenameError(err instanceof Error ? `השמירה נכשלה: ${err.message}` : 'השמירה נכשלה')
+                } finally {
+                  setRenameSaving(false)
+                }
+              }}
+            >
+              {renameSaving ? 'שומרים...' : 'שמירת השם'}
+            </button>
+            <button type="button" className={secondaryButton} onClick={() => { setRenaming(null); setRenameError('') }}>
+              ביטול
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 1. Products — one list for the whole theme */}
       <button

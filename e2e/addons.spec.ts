@@ -1027,3 +1027,46 @@ test('package page: products in three sections, for the wall the family chose', 
   await expect(page.getByText('שטיח דינוזאורים')).toBeVisible()
   await expect(page.getByText('מדבקות קיר')).toHaveCount(0)
 })
+
+test('admin: a built-in theme is renamed everywhere; the old name still matches', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/settings', (route) => route.fulfill({ json: { packageMapping: null, themeColorScales: {} } }))
+  const upserts: { id: string; data: { names?: Record<string, { name: string; aliases: string[] }> } }[] = []
+  let namesRow: unknown = null
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON()
+      for (const row of Array.isArray(body) ? body : [body]) {
+        upserts.push(row)
+        if (row.id === 'catalog:theme-names') namesRow = row
+      }
+      return route.fulfill({ status: 201, json: [] })
+    }
+    return route.fulfill({ json: namesRow ? [namesRow] : [] })
+  })
+
+  await page.goto('/admin?tab=packages')
+  await page.getByRole('button', { name: /^ספארי/ }).first().click()
+  await page.getByRole('button', { name: 'שינוי שם הנושא' }).click()
+  await page.locator('input[value="ספארי"]').fill('ספארי בטבע')
+  await page.getByRole('button', { name: 'שמירת השם' }).click()
+  await expect(page.getByRole('heading', { name: 'ספארי בטבע' })).toBeVisible()
+  const names = upserts.find((row) => row.id === 'catalog:theme-names')!.data.names!
+  expect(names['boy:0-2:safari']).toEqual({ name: 'ספארי בטבע', aliases: ['ספארי'] })
+  await expect(page.getByRole('button', { name: /^ספארי בטבע/ }).first()).toBeVisible()
+})
+
+test('a renamed theme: old purchases show the new name and still open their package', async ({ page }) => {
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
+    route.fulfill({ json: [{ id: 'catalog:theme-names', data: { names: { 'boy:3-5:dinosaurs': { name: 'עולם הדינוזאורים', aliases: ['דינוזאורים'] } } } }] }),
+  )
+  await page.route('**/api/checkout/quote', (route) => route.fulfill({ json: { total: 540 } }))
+  await page.addInitScript(() => localStorage.setItem('pd_cookie_consent', 'accepted'))
+  // A questionnaire answer saved with the old name still finds the theme.
+  const rooms = [
+    { children: [{ name: 'ארד', gender: 'boy', age: 4 }], designGender: 'boy', ageChoice: null, theme: 'דינוזאורים', colorPreference: 'חמים טבעיים', wallDesignOption: 'paint' },
+  ]
+  await page.goto(`/preview/recommended?rooms=${encodeURIComponent(JSON.stringify(rooms))}`)
+  await expect(page.getByText('חבילת עולם הדינוזאורים לגיל 4')).toBeVisible()
+})

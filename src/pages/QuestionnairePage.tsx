@@ -1,3 +1,4 @@
+import { themeHasName } from '../data/packageCatalog'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
@@ -194,7 +195,7 @@ function ThemePicker({
       )}
       <div className="grid grid-cols-2 gap-3">
         {themes.map((theme) => {
-          const isSelected = value === theme.name
+          const isSelected = themeHasName(theme, value)
           return (
             <button
               key={theme.id}

@@ -1,3 +1,4 @@
+import { currentThemeName } from '../data/packageCatalog'
 import { useState, type ReactNode } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import {
@@ -545,7 +546,7 @@ export function AccountRoomsPage() {
                           {restoreOptions.map(({ child, pkg }) =>
                             child.orderItemId ? (
                               <option key={child.orderItemId} value={child.orderItemId}>
-                                חבילת {child.theme || pkg.name} · נרכשה ב־
+                                חבילת {child.theme ? currentThemeName(child.theme) : pkg.name} · נרכשה ב־
                                 {new Date(child.purchaseDate).toLocaleDateString('he-IL')}
                               </option>
                             ) : null,

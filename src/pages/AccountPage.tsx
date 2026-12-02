@@ -1,3 +1,4 @@
+import { currentThemeName } from '../data/packageCatalog'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import {
@@ -542,7 +543,7 @@ function ArchiveView({
                 >
                   <img src={imageFor(pkg)} alt="" className="h-20 w-24 shrink-0 rounded-xl object-cover" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-[#3B302A]">{child.theme ? `חבילת ${child.theme}` : pkg.name}</p>
+                    <p className="text-[#3B302A]">{child.theme ? `חבילת ${currentThemeName(child.theme)}` : pkg.name}</p>
                     <p className="text-xs text-[#A39A8F]">
                       נרכשה ב־{formatDate(child.purchaseDate)} · הועברה לארכיון ב־{formatDate(child.archivedAt)}
                     </p>

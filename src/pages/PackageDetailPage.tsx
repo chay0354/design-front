@@ -1,3 +1,4 @@
+import { currentThemeName } from '../data/packageCatalog'
 import { regroupCategories } from '../data/themeProducts'
 import { supabase } from '../lib/supabase'
 import { displayColorScaleName } from '../data/colorScales'
@@ -210,7 +211,7 @@ export function PackageDetailPage() {
   }
 
   const title = kids.length > 0 ? `החדר של ${formatRoomNames(kids)}` : pkg.name
-  const themeName = entry?.theme || pkg.name
+  const themeName = entry?.theme ? currentThemeName(entry.theme) : pkg.name
   const scaleName = displayColorScaleName(colorPreference)
   const paletteColors =
     colorScale.colors.length > 0

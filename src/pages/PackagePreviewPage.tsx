@@ -1,3 +1,4 @@
+import { currentThemeName } from '../data/packageCatalog'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, CirclePlay, Gift, Infinity as InfinityIcon, ShoppingBag, Sofa, Tag, Wallet } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -69,7 +70,7 @@ function RoomPreview({ card }: { card: RoomCard }) {
   const content = getPackageContent(card.package.id)
   const colorScale = getColorScaleForPreference(card.colorPreference)
   const design = resolveDesignPackageImagesForSelection(card.gender, card.age, card.theme, colorScale.id)
-  const themeName = card.theme || card.package.theme || card.package.name
+  const themeName = card.theme ? currentThemeName(card.theme) : card.package.theme || card.package.name
   const description = colorScaleDescription(colorScale)
   const scaleName = displayColorScaleName(card.colorPreference) || colorScale.name
   const roomImage = previewRoomImage(design) || content?.heroImage || card.package.heroImage

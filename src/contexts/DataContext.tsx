@@ -52,7 +52,14 @@ import {
   toShoppingCategories,
   type ThemeProducts,
 } from '../data/themeProducts'
-import { findCatalogTheme, type CatalogGender, type PackageAgeGroupId } from '../data/packageCatalog'
+import {
+  THEME_NAMES_ROW_ID,
+  applyThemeNames,
+  findCatalogTheme,
+  type CatalogGender,
+  type PackageAgeGroupId,
+  type ThemeNames,
+} from '../data/packageCatalog'
 import { getThemeColorScaleIds } from '../data/themeColorScales'
 
 const staticBasePackages = staticPackages.filter((pkg) =>
@@ -81,6 +88,8 @@ let latestAgeShared: AgeSharedItems = emptyAgeSharedItems()
 let latestCustomThemes: CustomTheme[] = []
 /** Theme product lists (app_packages rows "theme-products:<gender>:<age>:<themeId>"). */
 let latestThemeProducts: Record<string, ThemeProducts> = {}
+/** Admin renames of built-in themes (app_packages row "catalog:theme-names"). */
+let latestThemeNames: ThemeNames = {}
 
 async function fetchPackagesFromDb(): Promise<ThemePackage[]> {
   const allRows = await restGet<{ id?: string; data: ThemePackage }[]>(
@@ -96,6 +105,8 @@ async function fetchPackagesFromDb(): Promise<ThemePackage[]> {
   const themesRow = allRows.find((row) => row.id === CUSTOM_THEMES_ROW_ID)
   latestCustomThemes = ((themesRow?.data as unknown as { themes?: CustomTheme[] })?.themes ?? [])
   applyCustomThemes(latestCustomThemes)
+  latestThemeNames = ((allRows.find((row) => row.id === THEME_NAMES_ROW_ID)?.data as unknown as { names?: ThemeNames })?.names ?? {})
+  applyThemeNames(latestThemeNames)
   const themeProducts: Record<string, ThemeProducts> = {}
   for (const row of allRows) {
     if (!row.id || !isThemeProductsRowId(row.id)) continue
@@ -176,6 +187,8 @@ interface DataContextValue {
   /** Themes the admin added (merged into the catalog). */
   customThemes: CustomTheme[]
   saveCustomThemes: (themes: CustomTheme[]) => Promise<void>
+  /** Renames a built-in theme everywhere; its earlier names keep matching old purchases. */
+  renameTheme: (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string, name: string) => Promise<void>
   /** Saves admin edits without publishing them to customers. */
   savePackageDraft: (pkg: ThemePackage) => Promise<void>
   discardPackageDraft: (id: string) => Promise<void>
@@ -365,6 +378,50 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
     },
     [packages, colorScales, shoppingFor],
+  )
+
+  const renameTheme = useCallback(
+    async (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string, name: string) => {
+      const theme = findCatalogTheme(gender, ageId, themeId)
+      if (!theme) throw new Error('הנושא לא נמצא')
+      const key = `${gender}:${ageId}:${themeId}`
+      const oldName = theme.name
+      const previous = latestThemeNames[key]
+      const names: ThemeNames = {
+        ...latestThemeNames,
+        [key]: { name: name.trim(), aliases: [...new Set([...(previous?.aliases ?? []), oldName])].filter((a) => a !== name.trim()) },
+      }
+      const { error } = await supabase.from('app_packages').upsert({
+        id: THEME_NAMES_ROW_ID,
+        sort_order: 100003,
+        data: { id: THEME_NAMES_ROW_ID, name: 'שמות נושאים ששונו בלוח הניהול', names },
+        updated_at: new Date().toISOString(),
+      })
+      if (error) throw error
+      // The theme's saved packages carry the name too (package name, theme, questionnaire theme).
+      const prefix = `${themeId}-${gender}-${ageId}-`
+      const legacyIds = theme.legacyBaseId && gender === 'boy' && ageId === '0-2' ? `${theme.legacyBaseId}-boy-` : null
+      const rows = packages
+        .filter((pkg) => pkg.id.startsWith(prefix) || (legacyIds && pkg.id.startsWith(legacyIds)))
+        .map((pkg) => ({
+          id: pkg.id,
+          data: {
+            ...pkg,
+            name: pkg.name.split(oldName).join(name.trim()),
+            theme: pkg.theme === oldName ? name.trim() : pkg.theme,
+            questionnaireTheme: pkg.questionnaireTheme === oldName ? name.trim() : pkg.questionnaireTheme,
+          },
+          updated_at: new Date().toISOString(),
+        }))
+      if (rows.length) {
+        const { error: rowsError } = await supabase.from('app_packages').upsert(rows)
+        if (rowsError) throw rowsError
+      }
+      latestThemeNames = names
+      applyThemeNames(names)
+      await reload()
+    },
+    [packages, reload],
   )
 
   const saveThemeProducts = useCallback(
@@ -612,6 +669,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveAgeSharedItems,
       customThemes,
       saveCustomThemes,
+      renameTheme,
       getThemeProducts,
       saveThemeProducts,
       savePackageDraft,
@@ -639,6 +697,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveAgeSharedItems,
       customThemes,
       saveCustomThemes,
+      renameTheme,
       getThemeProducts,
       saveThemeProducts,
       savePackageDraft,

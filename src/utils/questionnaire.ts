@@ -3,6 +3,7 @@ import {
   getAgeGroup,
   getAgeGroupIdForAge,
   getQuestionnaireThemesForChild,
+  themeHasName,
   PACKAGE_AGE_GROUPS,
   type CatalogGender,
   type PackageAgeGroupId,
@@ -136,9 +137,7 @@ export function roomDesignProfile(room: QuestionnaireRoom): { gender: CatalogGen
 export function roomThemeStillValid(room: QuestionnaireRoom): boolean {
   if (!room.theme) return false
   const profile = roomDesignProfile(room)
-  return getQuestionnaireThemesForChild(profile.gender, profile.age).some(
-    (theme) => theme.name === room.theme,
-  )
+  return getQuestionnaireThemesForChild(profile.gender, profile.age).some((theme) => themeHasName(theme, room.theme))
 }
 
 export function formatRoomNames(children: { name: string }[]): string {

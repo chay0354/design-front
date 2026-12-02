@@ -8,6 +8,8 @@ export interface CatalogTheme {
   legacyBaseId?: string
   /** Added by the admin (see customThemes.ts), not built in. */
   custom?: boolean
+  /** Earlier names of a renamed theme — purchases and saved answers still use them. */
+  aliases?: string[]
 }
 
 export interface PackageAgeGroup {
@@ -136,7 +138,59 @@ export function findCatalogThemeByName(
   themeName: string,
 ): CatalogTheme | undefined {
   const ageId = getAgeGroupIdForAge(age)
-  return getCatalogThemes(gender, ageId).find((theme) => theme.name === themeName)
+  return getCatalogThemes(gender, ageId).find((theme) => themeHasName(theme, themeName))
+}
+
+/** The theme's current name, or one of its earlier names. */
+export const themeHasName = (theme: CatalogTheme, name: string) => {
+  const value = String(name || '').trim()
+  return Boolean(value) && (theme.name.trim() === value || (theme.aliases ?? []).some((alias) => alias.trim() === value))
+}
+
+/** Today's name for a theme name saved earlier (e.g. on a purchase); unchanged when unknown. */
+export function currentThemeName(name: string): string {
+  for (const byAge of Object.values(THEME_CATALOG)) {
+    for (const themes of Object.values(byAge)) {
+      const theme = themes.find((t) => themeHasName(t, name))
+      if (theme) return theme.name
+    }
+  }
+  return name
+}
+
+/** The id of the theme with this name (current or earlier), in any gender or age. */
+export function themeIdForName(name: string): string | undefined {
+  for (const byAge of Object.values(THEME_CATALOG)) {
+    for (const themes of Object.values(byAge)) {
+      const theme = themes.find((t) => themeHasName(t, name))
+      if (theme) return theme.id
+    }
+  }
+  return undefined
+}
+
+/**
+ * Admin renames of built-in themes (app_packages row "catalog:theme-names"):
+ * "gender:age:themeId" → { name, aliases }. The built-in name always stays an alias.
+ */
+export type ThemeNames = Record<string, { name: string; aliases?: string[] }>
+export const THEME_NAMES_ROW_ID = 'catalog:theme-names'
+const BUILT_IN_NAMES = new Map<CatalogTheme, string>()
+
+export function applyThemeNames(names: ThemeNames | null | undefined) {
+  for (const gender of CATALOG_GENDERS) {
+    for (const group of PACKAGE_AGE_GROUPS) {
+      for (const theme of THEME_CATALOG[gender.id][group.id]) {
+        if (theme.custom) continue
+        if (!BUILT_IN_NAMES.has(theme)) BUILT_IN_NAMES.set(theme, theme.name)
+        const builtIn = BUILT_IN_NAMES.get(theme)!
+        const rename = names?.[`${gender.id}:${group.id}:${theme.id}`]
+        const name = rename?.name?.trim()
+        theme.name = name || builtIn
+        theme.aliases = name ? [...new Set([builtIn, ...(rename?.aliases ?? [])].filter((a) => a && a !== name))] : []
+      }
+    }
+  }
 }
 
 export function allCatalogThemeNames(): string[] {

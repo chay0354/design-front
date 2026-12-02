@@ -1,4 +1,4 @@
-import { THEME_CATALOG, PACKAGE_AGE_GROUPS, CATALOG_GENDERS } from './packageCatalog'
+import { THEME_CATALOG, PACKAGE_AGE_GROUPS, CATALOG_GENDERS, themeIdForName } from './packageCatalog'
 import { customThemeConcept } from './customThemes'
 
 /**
@@ -134,7 +134,7 @@ const IDS_BY_LENGTH = Object.keys(THEME_CONCEPTS).sort((a, b) => b.length - a.le
 export function themeConcept({ themeName = '', packageId = '' }: { themeName?: string; packageId?: string }, fallback = ''): string {
   const custom = customThemeConcept({ themeName, packageId })
   if (custom) return custom
-  const byName = ID_BY_NAME[normalize(themeName)]
+  const byName = ID_BY_NAME[normalize(themeName)] ?? themeIdForName(themeName)
   if (byName && THEME_CONCEPTS[byName]) return THEME_CONCEPTS[byName]
   const byId = IDS_BY_LENGTH.find((id) => packageId === id || packageId.startsWith(`${id}-`))
   if (byId) return THEME_CONCEPTS[byId]
