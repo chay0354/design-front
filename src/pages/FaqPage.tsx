@@ -4,6 +4,8 @@ import { Heart, Home, Leaf, Minus, Plus, ShoppingBag, Sparkles, User } from 'luc
 import { BrushMark } from '../components/BrushTitle'
 import { Footer } from '../components/Footer'
 import { Header } from '../components/Header'
+import { EditableText } from '../components/EditableText'
+import { useSiteTexts } from '../data/siteTexts'
 
 type FaqSectionId = 'package' | 'purchase' | 'service'
 
@@ -167,6 +169,7 @@ const PROMISES = [
 export function FaqPage() {
   const [activeTab, setActiveTab] = useState<FaqSectionId>('package')
   const [openKey, setOpenKey] = useState<string | null>(null)
+  const { text, editing } = useSiteTexts()
 
   const jumpTo = (id: FaqSectionId) => {
     setActiveTab(id)
@@ -182,10 +185,9 @@ export function FaqPage() {
           <div className="px-5 py-10 text-center sm:px-10 md:py-14">
             <h1 className="mb-2 text-4xl font-normal text-[#2F2B28] sm:text-5xl">שאלות ותשובות</h1>
             <p className="mb-4 text-lg text-[#3C3834] sm:text-xl">כל מה שכדאי לדעת לפני שמתחילים</p>
-            <p className="mx-auto mb-8 max-w-lg text-sm leading-7 text-[#3C3834]">
-              ריכזנו כאן את כל מה שחשוב לדעת על חבילות העיצוב של PETITE DREAMS, איך הן עובדות, מה
-              תקבלו ואיך תוכלו לקחת את הקונספט שבחרתם ולהפוך אותו לחדר משלכם.
-            </p>
+            <EditableText k="faq.intro" as="p" className="mx-auto mb-8 block max-w-lg text-sm leading-7 text-[#3C3834]">
+              {'ריכזנו כאן את כל מה שחשוב לדעת על חבילות העיצוב של PETITE DREAMS, איך הן עובדות, מה תקבלו ואיך תוכלו לקחת את הקונספט שבחרתם ולהפוך אותו לחדר משלכם.'}
+            </EditableText>
             <div className="mx-auto grid max-w-xl grid-cols-3 overflow-hidden rounded-md border border-[#E3D8CC] bg-white">
               {SECTIONS.map(({ id, tab, icon: Icon }, index) => {
                 const active = activeTab === id
@@ -221,28 +223,37 @@ export function FaqPage() {
               <BrushMark className="px-3">{title}</BrushMark>
             </h2>
             <div className="space-y-2">
-              {items.map((item) => {
+              {items.map((item, itemIndex) => {
                 const key = `${id}:${item.q}`
-                const open = openKey === key
+                const open = editing || openKey === key
+                const textKey = `faq.${id}.${itemIndex}`
                 return (
                   <div key={key} className="rounded-md border border-[#ECE6DF] bg-white">
-                    <button
-                      type="button"
-                      onClick={() => setOpenKey(open ? null : key)}
-                      aria-expanded={open}
-                      className="flex w-full items-center justify-between gap-4 px-5 py-3 text-right text-sm text-[#2F2B28]"
-                    >
-                      {item.q}
-                      {open ? (
-                        <Minus className="h-4 w-4 shrink-0 text-[#5A544E]" />
-                      ) : (
-                        <Plus className="h-4 w-4 shrink-0 text-[#5A544E]" />
-                      )}
-                    </button>
+                    {editing ? (
+                      <div className="px-5 py-3 text-sm text-[#2F2B28]">
+                        <EditableText k={`${textKey}.q`}>{item.q}</EditableText>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setOpenKey(open ? null : key)}
+                        aria-expanded={open}
+                        className="flex w-full items-center justify-between gap-4 px-5 py-3 text-right text-sm text-[#2F2B28]"
+                      >
+                        {text(`${textKey}.q`, item.q)}
+                        {open ? (
+                          <Minus className="h-4 w-4 shrink-0 text-[#5A544E]" />
+                        ) : (
+                          <Plus className="h-4 w-4 shrink-0 text-[#5A544E]" />
+                        )}
+                      </button>
+                    )}
                     {open && (
                       <div className="space-y-2 px-5 pb-4 text-sm leading-7 text-[#5A544E]">
-                        {item.a.map((paragraph) => (
-                          <p key={paragraph}>{paragraph}</p>
+                        {item.a.map((paragraph, paragraphIndex) => (
+                          <EditableText key={paragraph} k={`${textKey}.a${paragraphIndex}`} as="p">
+                            {paragraph}
+                          </EditableText>
                         ))}
                       </div>
                     )}

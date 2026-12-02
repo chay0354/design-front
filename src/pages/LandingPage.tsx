@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { BrushMark, Sparkle } from '../components/BrushTitle'
 import { Footer } from '../components/Footer'
 import { Header } from '../components/Header'
+import { EditableText } from '../components/EditableText'
 
 const heroPhoto = '/assets/hero-room.jpg?v=3'
 const ink = '#4A403A'
@@ -206,15 +207,8 @@ export function LandingPage() {
 
         <section className="mx-auto max-w-xl px-4 pt-8 pb-8 text-center sm:pt-14 sm:pb-12 lg:max-w-3xl lg:pt-20 lg:pb-16 lg:[&_p]:text-[17px] lg:[&_p]:leading-8">
           <SectionTitle>ברוכים הבאים ל־Petite Dreams</SectionTitle>
-          <p className="mt-3 text-[13.5px] leading-6 font-medium text-[#3C3631] sm:text-[15px] sm:leading-7">
-            בואו נהפוך את חדר הילדים למקום מלא צבע, חמימות ואופי. חדר נעים ומעוצב, שכיף לשחק, לחלום
-            ולגדול בו.
-          </p>
-          <p className="mt-2 text-[13.5px] leading-6 font-medium text-[#3C3631] sm:text-[15px] sm:leading-7">
-            ב־Petite Dreams יצרנו חבילות עיצוב מקצועיות שבהן הצבעים, הפריטים והשילובים כבר נבחרו
-            בקפידה. אתם בוחרים את הסגנון שאתם אוהבים, ומקבלים את כל מה שצריך כדי להעניק לחדר מראה
-            חדש ומלא קסם.
-          </p>
+          <EditableText k="home.1" as="p" className="mt-3 text-[13.5px] leading-6 font-medium text-[#3C3631] sm:text-[15px] sm:leading-7">{"בואו נהפוך את חדר הילדים למקום מלא צבע, חמימות ואופי. חדר נעים ומעוצב, שכיף לשחק, לחלום ולגדול בו."}</EditableText>
+          <EditableText k="home.2" as="p" className="mt-2 text-[13.5px] leading-6 font-medium text-[#3C3631] sm:text-[15px] sm:leading-7">{"ב־Petite Dreams יצרנו חבילות עיצוב מקצועיות שבהן הצבעים, הפריטים והשילובים כבר נבחרו בקפידה. אתם בוחרים את הסגנון שאתם אוהבים, ומקבלים את כל מה שצריך כדי להעניק לחדר מראה חדש ומלא קסם."}</EditableText>
           <div className="mt-4">
             <StartLink>בואו נתחיל!</StartLink>
           </div>
@@ -249,8 +243,8 @@ export function LandingPage() {
           </ol>
           <div className="mx-auto mt-5 flex max-w-md items-center gap-2.5 rounded-full bg-[#EFEAE5] px-4 py-3 sm:gap-4 sm:px-6 lg:mt-8 lg:max-w-xl lg:px-8 lg:py-4">
             <p className="min-w-0 flex-1 text-[11.5px] leading-5 text-[#2F2A26] sm:text-[15px] sm:leading-6">
-              <span className="block whitespace-nowrap font-bold">מעצבים גם את החדר של האח או האחות?</span>
-              <span className="block whitespace-nowrap font-medium">תקבלו 20% הנחה על החבילה הנוספת.</span>
+              <EditableText k="home.3" as="span" className="block whitespace-nowrap font-bold">{"מעצבים גם את החדר של האח או האחות?"}</EditableText>
+              <EditableText k="home.4" as="span" className="block whitespace-nowrap font-medium">{"תקבלו 20% הנחה על החבילה הנוספת."}</EditableText>
             </p>
             <Heart className="h-6 w-6 shrink-0 text-[#4A403A] sm:h-8 sm:w-8" strokeWidth={1.2} />
           </div>
@@ -297,19 +291,13 @@ export function LandingPage() {
                 לא צריך להחליף את הרהיטים!
                 <Check className="h-4 w-4 text-[#4A403A]" strokeWidth={2.2} />
               </h2>
-              <p className="mt-1 text-[12.5px] leading-5 font-medium text-[#3C3631] sm:text-[14px] sm:leading-6">
-                החבילה מתמקדת בסטיילינג ובהלבשת הקירות, הרצפה והתקרה, כך שתוכלו לשדרג את החדר גם עם
-                הרהיטים הקיימים שלכם.
-              </p>
+              <EditableText k="home.5" as="p" className="mt-1 text-[12.5px] leading-5 font-medium text-[#3C3631] sm:text-[14px] sm:leading-6">{"החבילה מתמקדת בסטיילינג ובהלבשת הקירות, הרצפה והתקרה, כך שתוכלו לשדרג את החדר גם עם הרהיטים הקיימים שלכם."}</EditableText>
             </div>
             <BedIllustration />
           </div>
           <div className="mt-3 text-center">
-            <h3 className="text-[16px] font-bold text-[#2F2A26] sm:text-[18px]">ובכל זאת רוצים להתחדש ברהיטים?</h3>
-            <p className="mx-auto mt-0.5 max-w-xl text-[12.5px] leading-5 font-medium text-[#3C3631] sm:text-[14px] sm:leading-6">
-              באזור האישי תמצאו גם טיפים מקצועיים ממעצבת פנים לבחירת מיטות, ארונות ורהיטים גדולים, תוך
-              שמירה על השפה העיצובית של החדר.
-            </p>
+            <EditableText k="home.6" as="h3" className="text-[16px] font-bold text-[#2F2A26] sm:text-[18px]">{"ובכל זאת רוצים להתחדש ברהיטים?"}</EditableText>
+            <EditableText k="home.7" as="p" className="mx-auto mt-0.5 max-w-xl text-[12.5px] leading-5 font-medium text-[#3C3631] sm:text-[14px] sm:leading-6">{"באזור האישי תמצאו גם טיפים מקצועיים ממעצבת פנים לבחירת מיטות, ארונות ורהיטים גדולים, תוך שמירה על השפה העיצובית של החדר."}</EditableText>
           </div>
         </section>
 
@@ -325,12 +313,9 @@ export function LandingPage() {
               className="h-12 w-12 shrink-0 object-contain sm:h-14 sm:w-14"
             />
             <div className="flex-1">
-              <h2 className="text-[1.35rem] leading-tight font-bold text-[#2F2A26] sm:text-[1.7rem]">שובר מתנה</h2>
-              <p className="mt-0.5 text-[13px] font-medium text-[#A88A72] sm:text-[14px]">מתנה קטנה, חלומות גדולים</p>
-              <p className="mt-1.5 text-[13px] leading-5 text-[#3C3631] sm:text-[14.5px] sm:leading-6">
-                יש מתנות שנשארות הרבה מעבר לרגע שבו מקבלים אותן. העניקו מתנה עיצוב לחדר הילדים, מקום לגדול
-                בו, לחלום בו וליצור זיכרונות יפים.
-              </p>
+              <EditableText k="home.8" as="h2" className="text-[1.35rem] leading-tight font-bold text-[#2F2A26] sm:text-[1.7rem]">{"שובר מתנה"}</EditableText>
+              <EditableText k="home.9" as="p" className="mt-0.5 text-[13px] font-medium text-[#A88A72] sm:text-[14px]">{"מתנה קטנה, חלומות גדולים"}</EditableText>
+              <EditableText k="home.10" as="p" className="mt-1.5 text-[13px] leading-5 text-[#3C3631] sm:text-[14.5px] sm:leading-6">{"יש מתנות שנשארות הרבה מעבר לרגע שבו מקבלים אותן. העניקו מתנה עיצוב לחדר הילדים, מקום לגדול בו, לחלום בו וליצור זיכרונות יפים."}</EditableText>
             </div>
             <Link
               to="/gift"
@@ -342,10 +327,8 @@ export function LandingPage() {
         </section>
 
         <section className="relative mx-auto w-full max-w-5xl px-4 pt-4 pb-5 text-center sm:pt-8">
-          <h2 className="text-[1.75rem] leading-tight font-bold text-[#2F2A26] sm:text-[2.3rem]">אז איך ייראה החדר שלכם?</h2>
-          <p className="mx-auto mt-2 max-w-md text-[13.5px] leading-6 font-medium text-[#3C3631] sm:text-[15px]">
-            בחרו את הסגנון שאתם אוהבים וגלו את חבילת העיצוב שמחכה לכם.
-          </p>
+          <EditableText k="home.11" as="h2" className="text-[1.75rem] leading-tight font-bold text-[#2F2A26] sm:text-[2.3rem]">{"אז איך ייראה החדר שלכם?"}</EditableText>
+          <EditableText k="home.12" as="p" className="mx-auto mt-2 max-w-md text-[13.5px] leading-6 font-medium text-[#3C3631] sm:text-[15px]">{"בחרו את הסגנון שאתם אוהבים וגלו את חבילת העיצוב שמחכה לכם."}</EditableText>
           <div className="mt-4">
             <StartLink>בואו נמצא את העיצוב שלכם!</StartLink>
           </div>

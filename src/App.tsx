@@ -19,6 +19,7 @@ import { QuestionnairePage } from './pages/QuestionnairePage'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { TermsPage } from './pages/TermsPage'
 import { TipsPage } from './pages/TipsPage'
+import { SiteTextsBar } from './components/SiteTextsBar'
 import { BlockAdmin, RequireAdmin, RequireUser } from './components/RouteGuards'
 import { ConsentBanner } from './components/ConsentBanner'
 import { GiftVoucherPage } from './pages/GiftVoucherPage'
@@ -45,6 +46,7 @@ export default function App() {
       <DataProvider>
         <BrowserRouter>
           <ScrollToTop />
+          <SiteTextsBar />
           <div className="min-h-screen bg-[#FDFCFB] text-[#4A4A4A]">
             <Routes>
             <Route

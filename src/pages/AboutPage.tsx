@@ -1,6 +1,7 @@
 import { Sparkle } from '../components/BrushTitle'
 import { Footer } from '../components/Footer'
 import { Header } from '../components/Header'
+import { EditableText } from '../components/EditableText'
 
 export function AboutPage() {
   return (
@@ -12,9 +13,7 @@ export function AboutPage() {
           <div className="order-2 px-2 pb-4 text-center lg:order-1 lg:px-4 lg:pb-0">
             <p className="text-[15px] tracking-[0.18em] text-[#4A403A]">PETITE DREAMS</p>
             <h1 className="mt-3 text-[1.6rem] font-medium leading-[1.35] text-[#3B302A] sm:text-[2rem] lg:whitespace-nowrap">
-              עיצוב חדרי ילדים עם חשיבה גדולה
-              <br />
-              על הקטנים.
+              <EditableText k="about.title">{'עיצוב חדרי ילדים עם חשיבה גדולה\nעל הקטנים.'}</EditableText>
             </h1>
 
             <div className="mx-auto mt-4 flex max-w-[220px] items-center gap-3" aria-hidden="true">
@@ -23,14 +22,12 @@ export function AboutPage() {
               <span className="h-px flex-1 bg-[#D9CBBE]" />
             </div>
 
-            <p className="mx-auto mt-5 max-w-md text-[15px] leading-8 text-[#3C3631] sm:text-base">
-              סטודיו לעיצוב חדרי ילדים, שמביא את הידע, הניסיון והאהבה לעיצוב פנים – אל תוך פתרון פשוט, נגיש ומעורר
-              השראה.
-            </p>
-            <p className="mx-auto mt-4 max-w-md text-[15px] leading-8 text-[#3C3631] sm:text-base">
-              מאחורי הסטודיו ניסיון של למעלה מ-15 שנה בעיצוב חללים, עם רקע אקדמי בעיצוב באיטליה וצוות שחי את הפרטים
-              הקטנים שהופכים חדר לסביבה נעימה, מעצבת ומלאת דמיון.
-            </p>
+            <EditableText k="about.intro" as="p" className="mx-auto mt-5 max-w-md text-[15px] leading-8 text-[#3C3631] sm:text-base">
+              {'סטודיו לעיצוב חדרי ילדים, שמביא את הידע, הניסיון והאהבה לעיצוב פנים – אל תוך פתרון פשוט, נגיש ומעורר השראה.'}
+            </EditableText>
+            <EditableText k="about.story" as="p" className="mx-auto mt-4 max-w-md text-[15px] leading-8 text-[#3C3631] sm:text-base">
+              {'מאחורי הסטודיו ניסיון של למעלה מ-15 שנה בעיצוב חללים, עם רקע אקדמי בעיצוב באיטליה וצוות שחי את הפרטים הקטנים שהופכים חדר לסביבה נעימה, מעצבת ומלאת דמיון.'}
+            </EditableText>
 
             <div className="relative mx-auto mt-8 inline-block px-10 py-3">
               <img
@@ -43,9 +40,7 @@ export function AboutPage() {
                 className="relative text-[1.9rem] leading-[1.25] text-[#3B302A] sm:text-[2.2rem]"
                 style={{ fontFamily: "'Amatic SC', cursive" }}
               >
-                כל המחשבה מאחורי חדר מעוצב.
-                <br />
-                כל הקסם, בלי כל המאמץ.
+                <EditableText k="about.slogan">{'כל המחשבה מאחורי חדר מעוצב.\nכל הקסם, בלי כל המאמץ.'}</EditableText>
               </p>
             </div>
           </div>

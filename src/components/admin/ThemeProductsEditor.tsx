@@ -14,7 +14,6 @@ import {
   RotateCcw,
   Save,
   Trash2,
-  Upload,
 } from 'lucide-react'
 import { useData } from '../../contexts/DataContext'
 import { buildCatalogVariantId } from '../../utils/packageVariants'
@@ -45,6 +44,7 @@ import {
 } from '../../data/themeProducts'
 import { cardClass, inputClass, labelClass, primaryButton, secondaryButton } from './shared'
 import { ProductIntake, inspectLinks } from './ProductIntake'
+import { ProductImages } from './ProductImages'
 import { productKey } from '../../utils/productKey'
 import { AFFILIATE_LABEL, affiliateStateOf, convertForItems } from '../../utils/affiliate'
 import { HistoryPanel, logHistory } from './HistoryPanel'
@@ -86,7 +86,6 @@ function ItemFields({
   onChange: (item: ProductItem) => void
   onUpload: (file: File) => Promise<string>
 }) {
-  const [uploading, setUploading] = useState(false)
   const [fetching, setFetching] = useState(false)
   /** Fills the empty name / image from the product page. */
   const fetchDetails = async () => {
@@ -102,30 +101,8 @@ function ItemFields({
     }
   }
   return (
+    <div className="space-y-3">
     <div className="flex items-start gap-3">
-      <label className="relative h-16 w-16 shrink-0 cursor-pointer overflow-hidden rounded-sm border border-[#E8DED2] bg-white" title="העלאת תמונת מוצר">
-        <img src={item.image || PLACEHOLDER} alt="" className="h-full w-full object-cover" />
-        <span className="absolute inset-x-0 bottom-0 flex justify-center bg-white/80 py-0.5 text-[#8B7340]">
-          {uploading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
-        </span>
-        <input
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={async (e) => {
-            const file = e.target.files?.[0]
-            if (!file) return
-            setUploading(true)
-            try {
-              onChange({ ...item, image: await onUpload(file) })
-            } catch {
-              alert('העלאת התמונה נכשלה')
-            } finally {
-              setUploading(false)
-            }
-          }}
-        />
-      </label>
       <div className="grid flex-1 gap-2 sm:grid-cols-2">
         <input className={inputClass} value={item.name} onChange={(e) => onChange({ ...item, name: e.target.value })} placeholder="שם המוצר" />
         <input
@@ -147,6 +124,8 @@ function ItemFields({
           placeholder="הערה ללקוח (מידה, כמות, גוון…) — לא חובה"
         />
       </div>
+    </div>
+    <ProductImages item={item} onChange={onChange} onUpload={onUpload} />
     </div>
   )
 }
@@ -255,7 +234,11 @@ export function ThemeProductsEditor({
       let withImages = draft
       try {
         const external = new Set<string>()
-        mapAllItems(draft, (item) => (item.image && /^https?:\/\//.test(item.image) && !/\/storage\/v1\/object\/public\/package-images\//.test(item.image) && external.add(item.image), item))
+        const isExternal = (src?: string) => Boolean(src && /^https?:\/\//.test(src) && !/\/storage\/v1\/object\/public\/package-images\//.test(src))
+        mapAllItems(draft, (item) => {
+          for (const src of [item.image, ...(item.images ?? [])]) if (isExternal(src)) external.add(src)
+          return item
+        })
         const stored = new Map<string, string>()
         const list = [...external]
         for (let i = 0; i < list.length; i += 4) {
@@ -270,7 +253,11 @@ export function ThemeProductsEditor({
             }),
           )
         }
-        if (stored.size) withImages = mapAllItems(draft, (item) => (stored.has(item.image) ? { ...item, image: stored.get(item.image)! } : item))
+        if (stored.size) withImages = mapAllItems(draft, (item) => ({
+            ...item,
+            image: stored.get(item.image) ?? item.image,
+            ...(item.images ? { images: item.images.map((src) => stored.get(src) ?? src) } : {}),
+          }))
       } catch {
         // images stay as they are
       }

@@ -22,7 +22,7 @@ import { Sparkle } from '../components/BrushTitle'
 import { themeConcept } from '../data/themeConcepts'
 import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
-import { ProductImage } from '../components/ProductImage'
+import { ProductGallery } from '../components/ProductGallery'
 import { RoomVisualizer } from '../components/RoomVisualizer'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
@@ -388,8 +388,8 @@ export function PackageDetailPage() {
                               )}
                             </div>
                           </div>
-                          <ProductImage
-                            src={item.image}
+                          <ProductGallery
+                            images={[item.image, ...(item.images ?? [])]}
                             alt={item.name}
                             className="h-14 w-20 shrink-0 rounded-lg bg-white object-cover sm:h-16 sm:w-24"
                           />

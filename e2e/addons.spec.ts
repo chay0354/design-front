@@ -1530,3 +1530,124 @@ test('studio: the app can be installed and receives shares', async ({ page }) =>
   expect(manifest.icons.length).toBeGreaterThanOrEqual(2)
   expect((await page.request.get('/studio-sw.js')).ok()).toBe(true)
 })
+
+test('product with several images: customers open them all, in the admin order', async ({ page }) => {
+  const packageId = 'dinosaurs-boy-3-5-fresh-greens'
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [{ name: 'יהלי', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', wallDesignOption: 'paint', roomId: '55555555-5555-4555-8555-555555555555', roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy' }] }],
+  })
+  const item = (name: string, extra = {}) => ({ id: name, name, link: 'https://www.aliexpress.com/item/1.html', notes: '', image: '/assets/hero-room.jpg?main', ...extra })
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'theme-products:boy:3-5:dinosaurs',
+          data: { products: { master: { base: [item('מנורת קיר', { images: ['/assets/hero-room.jpg?second', '/assets/hero-room.jpg?third'] })], magic: [], furniture: [] }, layers: {} } },
+        },
+      ],
+    }),
+  )
+  await page.goto(`/package/${packageId}`)
+  await page.getByRole('button', { name: '3 תמונות: מנורת קיר' }).click()
+  const dialog = page.getByRole('dialog', { name: 'מנורת קיר' })
+  await expect(dialog.getByText('1 / 3')).toBeVisible()
+  await expect(dialog.locator('img')).toHaveAttribute('src', '/assets/hero-room.jpg?main')
+  await dialog.getByRole('button', { name: 'הבאה' }).click()
+  await expect(dialog.locator('img')).toHaveAttribute('src', '/assets/hero-room.jpg?second')
+})
+
+test('admin: product images — add from the product gallery and choose the main image', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/settings', (route) => route.fulfill({ json: { packageMapping: null, themeColorScales: {} } }))
+  await page.route('**/api/admin/products/gallery**', (route) => route.fulfill({ json: { images: ['/assets/hero-room.jpg?g1', '/assets/hero-room.jpg?g2'] } }))
+  let saved: { data: { products: { master: Record<string, { name: string; image: string; images?: string[] }[]> } } } | null = null
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON()
+      if (String(body.id).startsWith('theme-products:')) saved = body
+      return route.fulfill({ status: 201, json: [] })
+    }
+    return route.fulfill({
+      json: [
+        {
+          id: 'theme-products:boy:3-5:dinosaurs',
+          data: { products: { master: { base: [{ id: 'x', name: 'מנורה', link: 'https://www.aliexpress.com/item/1.html', notes: '', image: '/assets/hero-room.jpg?main' }], magic: [], furniture: [] }, layers: {} } },
+        },
+      ],
+    })
+  })
+  await page.goto('/admin?tab=packages')
+  await page.getByRole('button', { name: /^דינוזאורים/ }).first().click()
+  await expect(page.locator('[data-setup-steps]')).toBeVisible()
+  await page.locator('[data-setup-steps]').getByRole('button', { name: /מוצרים וקישורים/ }).click()
+  const images = page.locator('[data-product-images]').first()
+  await images.getByRole('button', { name: 'מהגלריה' }).click()
+  await images.locator('button:has(img[src="/assets/hero-room.jpg?g2"])').click()
+  await images.getByRole('button', { name: 'תמונה ראשית' }).last().click()
+  await page.getByRole('button', { name: /שמירה ופרסום/ }).first().click()
+  await expect.poll(() => saved?.data.products.master.base[0].image).toBe('/assets/hero-room.jpg?g2')
+  expect(saved!.data.products.master.base[0].images).toEqual(['/assets/hero-room.jpg?main'])
+  // The setup steps stay on top: straight to the visualizations.
+  await page.locator('[data-setup-steps]').getByRole('button', { name: /הדמיות וטיזרים/ }).click()
+  await expect(page.locator('[data-setup-steps] [aria-current="step"]')).toContainText('הדמיות וטיזרים')
+})
+
+test('admin: site texts are edited on the page itself and customers see them', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  let textsRow: { id: string; data: { texts: Record<string, string> } } | null = null
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON()
+      if (body.id === 'catalog:site-texts') textsRow = body
+      return route.fulfill({ status: 201, json: [] })
+    }
+    return route.fulfill({ json: textsRow ? [textsRow] : [] })
+  })
+  await page.goto('/admin?tab=texts')
+  await page.getByRole('button', { name: /אודות/ }).click()
+  await expect(page).toHaveURL(/\/about$/)
+  const intro = page.locator('[data-site-text="about.intro"]')
+  await intro.click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('סטודיו קטן עם לב גדול.')
+  await page.locator('[data-site-text="about.story"]').click()
+  await page.getByRole('button', { name: /שמירה \(1\)/ }).click()
+  await expect.poll(() => textsRow?.data.texts['about.intro']).toBe('סטודיו קטן עם לב גדול.')
+  await page.getByRole('button', { name: 'יציאה' }).click()
+  await expect(page.locator('[data-site-text-row="about.intro"]')).toContainText('סטודיו קטן עם לב גדול.')
+})
+
+test('site texts: customers see the saved text', async ({ page }) => {
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
+    route.fulfill({ json: [{ id: 'catalog:site-texts', data: { texts: { 'about.intro': 'טקסט חדש מהאדמין', 'faq.package.0.q': 'מה בחבילה?' } } }] }),
+  )
+  await page.goto('/about')
+  await expect(page.getByText('טקסט חדש מהאדמין')).toBeVisible()
+  await expect(page.locator('[data-site-text]')).toHaveCount(0)
+  await page.goto('/faq')
+  await expect(page.getByRole('button', { name: 'מה בחבילה?' })).toBeVisible()
+})
+
+test('personal area: extra packages the family has not bought, picked by the admin first', async ({ page }) => {
+  const packageId = 'dinosaurs-boy-3-5-fresh-greens'
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [{ name: 'יהלי', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', roomId: '55555555-5555-4555-8555-555555555555', roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy' }] }],
+  })
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
+    route.fulfill({
+      json: [
+        { id: 'catalog:extra-packages', data: { picks: [{ gender: 'boy', ageId: '3-5', themeId: 'dinosaurs' }, { gender: 'boy', ageId: '3-5', themeId: 'space', note: 'מושלם לחובבי כוכבים' }] } },
+      ],
+    }),
+  )
+  await page.goto('/account')
+  const box = page.locator('[data-extra-suggestions]')
+  await expect(box).toBeVisible()
+  await expect(box.getByText('מומלץ').first()).toBeVisible()
+  await expect(box.getByText('מושלם לחובבי כוכבים')).toBeVisible()
+  await expect(box.getByText('דינוזאורים')).toHaveCount(0) // already bought
+})

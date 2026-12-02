@@ -13,6 +13,7 @@ import {
 import { useAuth } from '../contexts/AuthContext'
 import { apiFetch, ApiError } from '../utils/backend'
 import { SHOW_PACKAGE_PRICE } from '../utils/questionnaire'
+import { EditableText } from '../components/EditableText'
 
 const DRAFT_KEY = 'pd_gift_draft'
 
@@ -320,11 +321,11 @@ export function GiftVoucherPage() {
       <div className="min-h-screen bg-[#FAF7F2]">
         <Header />
         <main className="mx-auto max-w-md px-4 py-8">
-          <h1 className="text-center text-[22px] font-medium text-[#2F2A26]">סיכום הזמנה</h1>
+          <EditableText k="gift.1" as="h1" className="text-center text-[22px] font-medium text-[#2F2A26]">{"סיכום הזמנה"}</EditableText>
           <div className="mt-6 space-y-4">
             <section className="rounded-[18px] border border-[#EEE6DC] bg-white p-4">
               <div className="flex items-baseline justify-between gap-3">
-                <h2 className="text-[16px] font-medium text-[#2F2A26]">שובר מתנה</h2>
+                <EditableText k="gift.2" as="h2" className="text-[16px] font-medium text-[#2F2A26]">{"שובר מתנה"}</EditableText>
                 {SHOW_PACKAGE_PRICE && price ? <span className="text-[16px] text-[#2F2A26]">₪{price}</span> : null}
               </div>
               <p className="mt-1 text-[14px] leading-6 text-[#5F574F]">
@@ -346,14 +347,14 @@ export function GiftVoucherPage() {
               </dl>
               {SHOW_PACKAGE_PRICE && price ? (
                 <div className="mt-3 flex justify-between border-t border-[#F0E9E0] pt-3 text-[15px] text-[#2F2A26]">
-                  <span>סה״כ לתשלום</span>
+                  <EditableText k="gift.3" as="span">{"סה״כ לתשלום"}</EditableText>
                   <span>₪{price}</span>
                 </div>
               ) : null}
             </section>
 
             <aside>
-              <p className="mb-3 text-center text-[13px] text-[#6F665D]">כך ייראה השובר</p>
+              <EditableText k="gift.4" as="p" className="mb-3 text-center text-[13px] text-[#6F665D]">{"כך ייראה השובר"}</EditableText>
               <VoucherCard {...draft} />
             </aside>
 
@@ -415,18 +416,13 @@ export function GiftVoucherPage() {
       <Header />
       <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
         <BrushTitle as="h1">שובר מתנה</BrushTitle>
-        <p className="mx-auto mt-3 max-w-lg text-center text-sm leading-6 text-[#6F6A64]">
-          יש מתנות שנשארות הרבה מעבר לרגע שבו מקבלים אותן. העניקו מתנה עיצוב לחדר הילדים, מקום לגדול בו,
-          לחלום בו וליצור זיכרונות יפים.
-        </p>
+        <EditableText k="gift.5" as="p" className="mx-auto mt-3 max-w-lg text-center text-sm leading-6 text-[#6F6A64]">{"יש מתנות שנשארות הרבה מעבר לרגע שבו מקבלים אותן. העניקו מתנה עיצוב לחדר הילדים, מקום לגדול בו, לחלום בו וליצור זיכרונות יפים."}</EditableText>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_380px]">
           <form onSubmit={handleSubmit} className="space-y-6 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
             <section className="space-y-3">
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E7E1D8] bg-[#FBF9F6] px-3 py-3">
-                <p className="min-w-0 flex-1 text-sm leading-5 text-[#4A4540]">
-                  כמה חבילות עיצוב תרצו להעניק במתנה?
-                </p>
+                <EditableText k="gift.6" as="p" className="min-w-0 flex-1 text-sm leading-5 text-[#4A4540]">{"כמה חבילות עיצוב תרצו להעניק במתנה?"}</EditableText>
                 <div className="flex shrink-0 items-center gap-2" dir="ltr">
                   <button
                     type="button"
@@ -467,7 +463,7 @@ export function GiftVoucherPage() {
               <div className="flex items-center gap-3 rounded-2xl bg-[#FBF6EE] px-4 py-2.5 text-sm text-[#6F6254]">
                 <img src="/assets/gift-icon.png" alt="" className="h-10 w-10 object-contain" />
                 <p>
-                  <span className="font-medium">מוסיפים חדר נוסף</span>
+                  <EditableText k="gift.7" as="span" className="font-medium">{"מוסיפים חדר נוסף"}</EditableText>
                   <br />
                   ונהנים מ־20% הנחה
                   <br />
@@ -477,7 +473,7 @@ export function GiftVoucherPage() {
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-lg text-[#3C3834]">למי המתנה?</h2>
+              <EditableText k="gift.8" as="h2" className="text-lg text-[#3C3834]">{"למי המתנה?"}</EditableText>
               <input
                 className={inputClass}
                 placeholder="שם או שמות מקבלי המתנה"
@@ -506,7 +502,7 @@ export function GiftVoucherPage() {
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-lg text-[#3C3834]">ממי?</h2>
+              <EditableText k="gift.9" as="h2" className="text-lg text-[#3C3834]">{"ממי?"}</EditableText>
               <input
                 className={inputClass}
                 placeholder="שם מעניק המתנה, למשל: סבא וסבתא"
@@ -522,12 +518,12 @@ export function GiftVoucherPage() {
                   onChange={(e) => update({ personalMessage: e.target.value })}
                   maxLength={600}
                 />
-                <p className="mt-1.5 text-xs text-[#8A847C]">אפשר לערוך את הברכה או להשאיר כמו שהיא.</p>
+                <EditableText k="gift.10" as="p" className="mt-1.5 text-xs text-[#8A847C]">{"אפשר לערוך את הברכה או להשאיר כמו שהיא."}</EditableText>
               </div>
             </section>
 
             <section>
-              <h2 className="mb-3 text-lg text-[#3C3834]">איך למסור את המתנה?</h2>
+              <EditableText k="gift.11" as="h2" className="mb-3 text-lg text-[#3C3834]">{"איך למסור את המתנה?"}</EditableText>
               <div className="space-y-2">
                 {deliveryOptions.map((option) => {
                   const Icon = option.icon
@@ -560,14 +556,11 @@ export function GiftVoucherPage() {
             >
               {user ? 'המשך לתשלום' : 'התחברות והמשך לתשלום'}
             </button>
-            <p className="text-center text-xs text-[#8A847C]">
-              התשלום מתבצע במערכת התשלום של האתר. השובר נוצר ונשלח רק אחרי אישור התשלום, והחשבונית תונפק על
-              שמך.
-            </p>
+            <EditableText k="gift.12" as="p" className="text-center text-xs text-[#8A847C]">{"התשלום מתבצע במערכת התשלום של האתר. השובר נוצר ונשלח רק אחרי אישור התשלום, והחשבונית תונפק על שמך."}</EditableText>
           </form>
 
           <aside className="lg:sticky lg:top-6 lg:self-start">
-            <p className="mb-3 text-center text-sm text-[#8A847C]">תצוגה מקדימה</p>
+            <EditableText k="gift.13" as="p" className="mb-3 text-center text-sm text-[#8A847C]">{"תצוגה מקדימה"}</EditableText>
             <VoucherCard {...draft} />
           </aside>
         </div>

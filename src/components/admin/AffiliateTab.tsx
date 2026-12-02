@@ -4,6 +4,7 @@ import { apiFetch } from '../../utils/backend'
 import { AFFILIATE_LABEL, affiliateStateOf, type AffiliateStatus } from '../../utils/affiliate'
 import { productKey } from '../../utils/productKey'
 import { useProductLibrary } from './ProductIntake'
+import { useData } from '../../contexts/DataContext'
 import { BarList, LoadingState, cardClass, formatDate, inputClass, primaryButton, secondaryButton, toDateInput, useAdminData } from './shared'
 
 /**
@@ -30,6 +31,8 @@ interface AffiliateOrder {
   currency: string
   paidAt: string | null
   settled: boolean
+  /** The package the buyer came from (last click on this product before paying), when known. */
+  packageId?: string | null
 }
 
 interface Report {
@@ -66,6 +69,8 @@ export function AffiliateTab() {
   const [from, setFrom] = useState(toDateInput(new Date(Date.now() - 29 * 86400000)))
   const { data, loading, error, reload } = useAdminData<Report>(`/api/admin/affiliate/report?from=${from}&to=${to}`)
   const library = useProductLibrary()
+  const { getPackageById } = useData()
+  const packageLabel = (id: string) => getPackageById(id)?.name || id
   const [converting, setConverting] = useState(false)
   const [convertResult, setConvertResult] = useState<ConvertSummary | null>(null)
   const [convertError, setConvertError] = useState('')
@@ -112,7 +117,8 @@ export function AffiliateTab() {
   const themesFor = (productId: string) => library.get(`aliexpress:${productId}`)?.usedIn ?? []
   const revenueByTheme = Object.entries(
     orders.reduce<Record<string, number>>((m, o) => {
-      for (const theme of themesFor(o.productId)) m[theme] = (m[theme] || 0) + o.estimatedCommission
+      // Exact package from the click when known; otherwise every theme that uses the product.
+      for (const theme of o.packageId ? [packageLabel(o.packageId)] : themesFor(o.productId)) m[theme] = (m[theme] || 0) + o.estimatedCommission
       return m
     }, {}),
   )
@@ -262,6 +268,7 @@ export function AffiliateTab() {
                         <span className="min-w-0 flex-1 truncate text-[#3C3834]">{o.productTitle || o.productId}</span>
                         <span>{money(o.paidAmount, o.currency)}</span>
                         <span className="text-[#55634A]">עמלה {money(o.estimatedCommission, o.currency)}</span>
+                        <span className="text-[#8B6A2B]">{o.packageId ? `מחבילה: ${packageLabel(o.packageId)}` : 'חבילה לא ידועה'}</span>
                         <span className="text-[#8B8B8B]">{o.status}</span>
                       </li>
                     ))}

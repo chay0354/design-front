@@ -1,3 +1,5 @@
+import { SiteTextsTab } from '../components/admin/SiteTextsTab'
+import { isEditingTexts, setEditingTexts } from '../data/siteTexts'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
@@ -900,7 +902,7 @@ function SharedItemsNote({ pkg }: { pkg: ThemePackage }) {
   )
 }
 
-type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'studio' | 'packages' | 'mapping' | 'colors' | 'walls' | 'settings'
+type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'studio' | 'packages' | 'mapping' | 'colors' | 'walls' | 'texts' | 'settings'
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: 'dashboard', label: 'דאשבורד' },
@@ -913,6 +915,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'packages', label: 'חבילות, מוצרים וקישורים' },
   { id: 'colors', label: 'סקלות צבעים' },
   { id: 'walls', label: 'צבעים וחיפויים' },
+  { id: 'texts', label: 'טקסטים באתר' },
   { id: 'settings', label: 'הגדרות' },
 ]
 
@@ -933,6 +936,10 @@ export function AdminPage() {
   } = useData()
 
   const [searchParams, setSearchParams] = useSearchParams()
+  // Back from editing site texts: the admin panel is not a page with site texts.
+  useEffect(() => {
+    if (isEditingTexts()) setEditingTexts(false)
+  }, [])
   const tab = (TABS.some((t) => t.id === searchParams.get('tab')) ? searchParams.get('tab') : 'dashboard') as AdminTab
   const setTab = (next: AdminTab) => setSearchParams({ tab: next }, { replace: true })
   const [ordersFilter, setOrdersFilter] = useState<OrdersFilter>({})
@@ -1134,6 +1141,7 @@ export function AdminPage() {
 
         {tab === 'colors' && <ColorScalesTab />}
         {tab === 'walls' && <WallLibraryTab />}
+        {tab === 'texts' && <SiteTextsTab />}
         {tab === 'studio' && <StudioApp embedded />}
       </div>
     </div>

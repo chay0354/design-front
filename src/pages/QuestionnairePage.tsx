@@ -66,6 +66,8 @@ import {
   type RoomChild,
 } from '../utils/questionnaire'
 import { getAgeGroup } from '../data/packageCatalog'
+import { themeBought } from '../data/extraPackages'
+import type { CatalogTheme } from '../data/packageCatalog'
 
 const genderOptions = [
   { value: 'boy' as const, label: 'בן' },
@@ -168,6 +170,7 @@ function ThemePicker({
   value,
   onChange,
   crossAge,
+  isBought,
 }: {
   title: ReactNode
   gender: CatalogGender
@@ -175,8 +178,11 @@ function ThemePicker({
   value: string
   onChange: (theme: string) => void
   crossAge?: boolean
+  /** Themes this room already had: shown last, marked, still selectable. */
+  isBought?: (theme: CatalogTheme) => boolean
 }) {
-  const themes = getQuestionnaireThemesForChild(gender, age)
+  const all = getQuestionnaireThemesForChild(gender, age)
+  const themes = isBought ? [...all.filter((t) => !isBought(t)), ...all.filter((t) => isBought(t))] : all
   const ageGroup = getAgeGroup(getAgeGroupIdForAge(age))
 
   return (
@@ -209,6 +215,7 @@ function ThemePicker({
             >
               <ThemeGlyph themeId={theme.id} />
               <span className="text-[15px] text-[#4A4540]">{theme.name}</span>
+              {isBought?.(theme) && <span className="rounded-full bg-[#F4E7DB] px-2 py-0.5 text-[11px] text-[#8A6A52]">כבר עיצבתם בנושא הזה</span>}
             </button>
           )
         })}
@@ -672,6 +679,11 @@ export function QuestionnairePage() {
               age={roomDesignProfile(rooms[current.roomIndex]).age}
               value={rooms[current.roomIndex].theme}
               onChange={(theme) => applyTheme(current.roomIndex, theme)}
+              isBought={
+                rooms[current.roomIndex].roomId
+                  ? (theme) => themeBought(user?.children ?? [], theme, rooms[current.roomIndex].roomId)
+                  : undefined
+              }
             />
           )}
 

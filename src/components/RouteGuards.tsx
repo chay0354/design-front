@@ -2,12 +2,15 @@ import { Navigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { PageLoading } from './PageLoading'
 import { useAuth } from '../contexts/AuthContext'
+import { useSiteTexts } from '../data/siteTexts'
 
 /** Customer-facing routes — logged-in admins are sent to the admin panel. */
 export function BlockAdmin({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
+  const { editing } = useSiteTexts()
 
-  if (!loading && user?.isAdmin) {
+  // Admins see customer pages only while editing the site texts.
+  if (!loading && user?.isAdmin && !editing) {
     return <Navigate to="/admin" replace />
   }
 

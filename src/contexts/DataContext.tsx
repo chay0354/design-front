@@ -62,6 +62,8 @@ import {
   type ThemeNames,
 } from '../data/packageCatalog'
 import { getThemeColorScaleIds } from '../data/themeColorScales'
+import { SITE_TEXTS_ROW_ID, applySiteTexts } from '../data/siteTexts'
+import { EXTRA_PACKAGES_ROW_ID, applyExtraPackages } from '../data/extraPackages'
 import { WALL_LIBRARY_ROW_ID, normalizeWallLibrary, type WallLibrary } from '../data/wallLibrary'
 import { isThemeMediaRowId, normalizeThemeMedia, setThemeMedia, themeMediaRowId, type ThemeMedia } from '../data/themeMedia'
 
@@ -128,6 +130,8 @@ async function fetchPackagesFromDb(): Promise<ThemePackage[]> {
   latestThemeMedia = themeMedia
   setThemeMedia(themeMedia)
   latestWallLibrary = normalizeWallLibrary((allRows.find((row) => row.id === WALL_LIBRARY_ROW_ID)?.data as unknown as { library?: unknown })?.library)
+  applyExtraPackages((allRows.find((row) => row.id === EXTRA_PACKAGES_ROW_ID)?.data as unknown as { picks?: unknown })?.picks)
+  applySiteTexts((allRows.find((row) => row.id === SITE_TEXTS_ROW_ID)?.data as unknown as { texts?: unknown })?.texts)
   const rows = allRows.filter(
     (row) =>
       !row.id || (!isAgeSharedRowId(row.id) && !isCatalogRowId(row.id) && !isThemeProductsRowId(row.id) && !isThemeMediaRowId(row.id)),

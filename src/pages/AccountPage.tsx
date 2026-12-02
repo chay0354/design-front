@@ -26,6 +26,7 @@ import { useData } from '../contexts/DataContext'
 import { displayColorScaleName } from '../data/colorScales'
 import type { ThemePackage } from '../data/themePackages'
 import { DEFAULT_APPLICATION_GUIDES, useApplicationGuides, useGuideVideos, videoEmbed } from '../utils/guideVideos'
+import { ExtraSuggestions } from '../components/ExtraSuggestions'
 import { getChildPackageEntries, getPackageStatusForChild, hasPurchased, type ChildInfo } from '../utils/auth'
 import {
   getAccountRooms,
@@ -694,6 +695,8 @@ export function AccountPage() {
                 ))}
               </section>
             )}
+
+            {rooms.length > 0 && user && <ExtraSuggestions user={user} />}
 
             {rooms.length > 0 && (
               <ActionCard

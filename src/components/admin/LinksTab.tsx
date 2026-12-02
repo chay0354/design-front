@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Loader2, Mail, RefreshCw, Wand2 } from 'lucide-react'
 import { apiFetch } from '../../utils/backend'
 import { THEME_CATALOG, findCatalogTheme, type CatalogGender, type PackageAgeGroupId } from '../../data/packageCatalog'
@@ -93,6 +93,7 @@ interface Suggestion {
   matchScore?: number | null
   rating?: number | null
   sold?: number | null
+  storeRating?: number | null
   price?: string
   shipping?: 'ok' | 'none' | 'unknown'
   shippingCost?: string
@@ -465,6 +466,8 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] text-[#5F574F]">
                         <dt className="text-[#8B8B8B]">דירוג</dt>
                         <dd>{suggestion.rating ? `${suggestion.rating} ★` : '—'}</dd>
+                        <dt className="text-[#8B8B8B]">דירוג החנות</dt>
+                        <dd>{suggestion.storeRating ? `${suggestion.storeRating}% משוב חיובי` : '—'}</dd>
                         <dt className="text-[#8B8B8B]">נמכרו</dt>
                         <dd>{suggestion.sold ? suggestion.sold.toLocaleString('he-IL') : '—'}</dd>
                         <dt className="text-[#8B8B8B]">מחיר</dt>
@@ -504,6 +507,7 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
                       ))}
                     </div>
                   )}
+                  {picking.suggestion.source !== 'variant' && <VisualMatch checkId={link.id} image={picking.chosen || picking.suggestion.image || ''} title={picking.suggestion.title} />}
                   <div className="flex gap-2">
                     <button type="button" className={secondaryButton} disabled={busy} onClick={() => void finishReplace()}>
                       {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
@@ -851,6 +855,50 @@ function WatchedProducts({ onChanged }: { onChanged: () => void }) {
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+interface VisualMatchResult {
+  score: number | null
+  reason: string
+  render?: string
+}
+
+/** Before replacing in bought packages: the alternative next to the package visualization, with an AI fit score. */
+function VisualMatch({ checkId, image, title }: { checkId: string; image: string; title?: string }) {
+  const [result, setResult] = useState<VisualMatchResult | null>(null)
+  const [loading, setLoading] = useState(false)
+  useEffect(() => {
+    if (!image) return
+    let cancelled = false
+    setLoading(true)
+    setResult(null)
+    apiFetch<VisualMatchResult>(`/api/admin/links/${checkId}/visual-match`, { body: { image, title } })
+      .then((r) => !cancelled && setResult(r))
+      .catch(() => !cancelled && setResult({ score: null, reason: 'הבדיקה נכשלה' }))
+      .finally(() => !cancelled && setLoading(false))
+    return () => {
+      cancelled = true
+    }
+  }, [checkId, image, title])
+  const tone = result?.score == null ? 'text-[#8B8B8B]' : result.score >= 75 ? 'text-[#55634A]' : result.score >= 55 ? 'text-[#8B6A2B]' : 'text-[#A05A5A]'
+  return (
+    <div className="flex items-start gap-3 rounded-sm bg-[#FBF8F4] p-2" data-visual-match>
+      {result?.render && <img src={result.render} alt="ההדמיה של החבילה" className="h-20 w-28 shrink-0 rounded-sm object-cover" />}
+      {image && <img src={image} alt="המוצר החלופי" className="h-20 w-20 shrink-0 rounded-sm object-cover" />}
+      <div className="text-xs">
+        <p className="font-medium text-[#3C3834]">התאמה להדמיה</p>
+        {loading ? (
+          <Loader2 className="mt-1 h-3.5 w-3.5 animate-spin" />
+        ) : result ? (
+          <p className={tone}>
+            {result.score != null ? `${result.score}% — ` : ''}
+            {result.reason}
+            {result.score != null && result.score < 55 ? ' · כדאי לשקול חלופה אחרת או לעדכן את ההדמיה' : ''}
+          </p>
+        ) : null}
+      </div>
     </div>
   )
 }

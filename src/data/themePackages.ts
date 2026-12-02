@@ -7,6 +7,8 @@ export interface ThemeShoppingItem {
   notes?: string
   room?: string
   image: string
+  /** More images after the main one, in display order. */
+  images?: string[]
   /** Hidden from customers without deleting it. */
   hidden?: boolean
   /** Affiliate link made for `affiliateFor` (the link at the time); customers get it instead of `link`. */

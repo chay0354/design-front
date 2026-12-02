@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertCircle, ArrowLeft, Check, Layers, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Check, Layers, Pencil, Plus, Search, Star, Trash2, X } from 'lucide-react'
 import { apiFetch } from '../../utils/backend'
 import { useData } from '../../contexts/DataContext'
 import type { ColorScale } from '../../data/colorScales'
@@ -43,6 +43,7 @@ import { renderKey } from '../../data/themeMedia'
 import { bundledDesignImages } from '../../data/designPackageImages'
 import { countSharedItemsFor } from '../../data/ageSharedItems'
 import { LoadingState, cardClass, inputClass, labelClass, primaryButton, secondaryButton } from './shared'
+import { isExtraPick, toggleExtraPick, useExtraPicks } from '../../data/extraPackages'
 
 interface ThemeRef {
   gender: CatalogGender
@@ -391,6 +392,28 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
         </aside>
 
         <section>
+          {selected && !showAgeItems && !showExtras && (!themeForm || themeForm.theme?.id === selected.theme.id) && (
+            <ThemeSetupSteps
+              active={themeForm ? 'details' : mediaKey === selected.key ? 'media' : productsKey === selected.key ? 'products' : 'overview'}
+              readiness={readinessFor(selected)}
+              productCount={productCountFor(selected)}
+              draft={Boolean(customThemes.find((t) => t.id === selected.theme.id)?.hidden)}
+              custom={Boolean(selected.theme.custom)}
+              onGo={(step) => {
+                setThemeForm(null)
+                setMediaKey(null)
+                setProductsKey(null)
+                if (step === 'products') {
+                  setProductsVersion(undefined)
+                  setProductsKey(selected.key)
+                } else if (step === 'media') setMediaKey(selected.key)
+                else if (step === 'details') {
+                  const theme = customThemes.find((t) => t.id === selected.theme.id)
+                  if (theme) setThemeForm({ theme })
+                }
+              }}
+            />
+          )}
           {themeForm ? (
             <CustomThemeForm
               key={themeForm.theme?.id ?? 'new'}
@@ -593,6 +616,7 @@ function ThemePanel({
             <Pencil className="h-3.5 w-3.5" /> שם, קונספט ופרסום
           </button>
         )}
+        <ExtraPickToggle gender={themeRef.gender} ageId={themeRef.ageId} themeId={themeRef.theme.id} />
         {onRename && renaming === null && (
           <button type="button" className={secondaryButton} onClick={() => setRenaming(themeRef.theme.name)}>
             <Pencil className="h-3.5 w-3.5" /> שינוי שם הנושא
@@ -1063,5 +1087,88 @@ function ReadinessTable({
         </table>
       </div>
     </div>
+  )
+}
+
+/** Admin: suggest this theme as an "extra package" to families who did not buy it yet. */
+function ExtraPickToggle({ gender, ageId, themeId }: { gender: CatalogGender; ageId: PackageAgeGroupId; themeId: string }) {
+  useExtraPicks()
+  const [busy, setBusy] = useState(false)
+  const on = isExtraPick(gender, ageId, themeId)
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      disabled={busy}
+      title="מוצג ללקוחות שעוד לא רכשו את הנושא, באזור האישי"
+      className={`${secondaryButton} ${on ? '!border-[#C08A2B] !bg-[#FFF6E0]' : ''}`}
+      onClick={async () => {
+        setBusy(true)
+        try {
+          await toggleExtraPick({ gender, ageId, themeId })
+        } catch (err) {
+          alert(err instanceof Error ? err.message : 'השמירה נכשלה')
+        } finally {
+          setBusy(false)
+        }
+      }}
+    >
+      <Star className={`h-3.5 w-3.5 ${on ? 'fill-[#C08A2B] text-[#C08A2B]' : ''}`} /> {on ? 'מוצע כחבילת אקסטרה' : 'להציע כחבילת אקסטרה'}
+    </button>
+  )
+}
+
+type SetupStep = 'overview' | 'details' | 'products' | 'media'
+
+/** One place to set up a theme: the steps stay on top, with what is done and what is missing. */
+function ThemeSetupSteps({
+  active,
+  readiness,
+  productCount,
+  draft,
+  custom,
+  onGo,
+}: {
+  active: SetupStep
+  readiness: ReadinessRow[]
+  productCount: number
+  draft: boolean
+  custom: boolean
+  onGo: (step: SetupStep) => void
+}) {
+  const mediaDone = readiness.length > 0 && readiness.every((r) => r.teaser && r.paint)
+  const productsDone = productCount > 0 && readiness.every((r) => r.products !== 'missing')
+  const steps: { id: SetupStep; label: string; done: boolean; hint: string }[] = [
+    { id: 'overview', label: 'סקירה ומוכנות', done: productsDone && mediaDone, hint: 'מה מוכן בכל גוון' },
+    ...(custom ? [{ id: 'details' as const, label: 'שם, קונספט ופרסום', done: !draft, hint: draft ? 'טיוטה' : 'מפורסם' }] : []),
+    { id: 'products', label: 'מוצרים וקישורים', done: productsDone, hint: productCount ? `${productCount} מוצרים` : 'עוד אין מוצרים' },
+    { id: 'media', label: 'הדמיות וטיזרים', done: mediaDone, hint: `${readiness.filter((r) => r.teaser && r.paint).length}/${readiness.length} גוונים` },
+  ]
+  return (
+    <nav aria-label="הקמת החבילה" className="mb-4 grid gap-1.5 sm:grid-flow-col sm:auto-cols-fr" data-setup-steps>
+      {steps.map((step, index) => (
+        <button
+          key={step.id}
+          type="button"
+          aria-current={active === step.id ? 'step' : undefined}
+          onClick={() => onGo(step.id)}
+          className={`flex items-center gap-2 rounded-sm border px-3 py-2 text-right text-sm ${
+            active === step.id ? 'border-[#4A4A4A] bg-[#4A4A4A] text-white' : 'border-[#E8DED2] bg-white text-[#4A4A4A] hover:bg-[#F9F7F4]'
+          }`}
+        >
+          <span
+            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ${
+              step.done ? 'bg-[#55634A] text-white' : active === step.id ? 'bg-white text-[#4A4A4A]' : 'bg-[#F3EDE5] text-[#8B7340]'
+            }`}
+          >
+            {step.done ? <Check className="h-3 w-3" /> : index + 1}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate">{step.label}</span>
+            <span className={`block text-[11px] ${active === step.id ? 'text-white/70' : 'text-[#8B8B8B]'}`}>{step.hint}</span>
+          </span>
+        </button>
+      ))}
+    </nav>
   )
 }
