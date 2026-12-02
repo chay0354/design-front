@@ -37,7 +37,10 @@ import { AgeSharedItemsPanel } from './AgeSharedItemsPanel'
 import { CustomThemeForm } from './CustomThemeForm'
 import type { CustomTheme } from '../../data/customThemes'
 import { ThemeProductsEditor } from './ThemeProductsEditor'
-import { masterCount } from '../../data/themeProducts'
+import { masterCount, wallItemKey, WALL_LABEL, type WallType } from '../../data/themeProducts'
+import { ThemeMediaEditor } from './ThemeMediaEditor'
+import { renderKey } from '../../data/themeMedia'
+import { bundledDesignImages } from '../../data/designPackageImages'
 import { countSharedItemsFor } from '../../data/ageSharedItems'
 import { LoadingState, cardClass, inputClass, labelClass, primaryButton, secondaryButton } from './shared'
 
@@ -84,7 +87,7 @@ interface Props {
  * scales (what the questionnaire offers) and its packages, each opening the editor.
  */
 export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onThemeChange }: Props) {
-  const { packages, colorScales, getPackageContent, reload, ageSharedItems, customThemes, saveCustomThemes, getThemeProducts, renameTheme } = useData()
+  const { packages, colorScales, getPackageContent, reload, ageSharedItems, customThemes, saveCustomThemes, getThemeProducts, renameTheme, getThemeMediaFor } = useData()
   // Rebuilt when the admin adds a theme.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ALL_THEMES = useMemo(buildAllThemes, [customThemes])
@@ -98,6 +101,9 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
   const [themeForm, setThemeForm] = useState<{ theme?: CustomTheme } | null>(null)
   /** The theme whose product list is open. */
   const [productsKey, setProductsKey] = useState<string | null>(null)
+  const [productsVersion, setProductsVersion] = useState<{ scaleId: string; wall: WallType } | undefined>(undefined)
+  /** The theme whose visualizations and teasers are open. */
+  const [mediaKey, setMediaKey] = useState<string | null>(null)
   const [gender, setGender] = useState<'all' | CatalogGender>('all')
   const [contentFilter, setContentFilter] = useState<'all' | 'empty'>('all')
   const [query, setQuery] = useState('')
@@ -124,6 +130,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
     setShowAgeItems(false)
     setThemeForm(null)
     setProductsKey(null)
+    setMediaKey(null)
     onThemeChange?.(key)
   }
 
@@ -163,6 +170,26 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
       })
 
   /** Products really in the theme's packages (the fullest color), not the bookmark notes. */
+  /** What each color scale of a theme has, for the readiness table. */
+  const readinessFor = (ref: ThemeRef): ReadinessRow[] => {
+    const media = getThemeMediaFor(ref.gender, ref.ageId, ref.theme.id)
+    const products = getThemeProducts(ref.gender, ref.ageId, ref.theme.id).products
+    const count = masterCount(products)
+    return scaleIdsFor(ref.key)
+      .map((id) => scaleById.get(id))
+      .filter((scale): scale is ColorScale => Boolean(scale))
+      .map((scale) => {
+        const bundled = bundledDesignImages(ref.gender, ref.ageId, ref.theme.id, scale.id)
+        return {
+          scale,
+          teaser: Boolean(media.teasers[scale.id] || bundled.teaser),
+          paint: Boolean(media.renders[renderKey(scale.id, 'paint')]?.hero || (bundled.hero && bundled.hero !== bundled.teaser)),
+          covering: Boolean(media.renders[renderKey(scale.id, 'covering')]?.hero),
+          products: count === 0 ? 'missing' : products.wallItems[wallItemKey(scale.id, 'covering')] ? 'done' : 'no-covering',
+        }
+      })
+  }
+
   const productCountFor = (ref: ThemeRef) => masterCount(getThemeProducts(ref.gender, ref.ageId, ref.theme.id).products)
 
   if (!mapping) {
@@ -377,9 +404,20 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
             <AgeSharedItemsPanel />
           ) : showExtras ? (
             <ExtrasPanel extras={mapping.extras} onSave={(extras) => persist({ mapping: { ...mapping, extras } })} />
+          ) : selected && mediaKey === selected.key ? (
+            <ThemeMediaEditor
+              key={selected.key}
+              gender={selected.gender}
+              ageId={selected.ageId}
+              theme={selected.theme}
+              scaleIds={scaleIdsFor(selected.key).filter((id) => scaleById.has(id))}
+              colorScales={colorScales}
+              onClose={() => setMediaKey(null)}
+            />
           ) : selected && productsKey === selected.key ? (
             <ThemeProductsEditor
-              key={selected.key}
+              key={`${selected.key}:${productsVersion ? `${productsVersion.scaleId}:${productsVersion.wall}` : 'master'}`}
+              initialVersion={productsVersion}
               gender={selected.gender}
               ageId={selected.ageId}
               theme={selected.theme}
@@ -407,7 +445,12 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
               onRename={
                 selected.theme.custom ? undefined : (name) => renameTheme(selected.gender, selected.ageId, selected.theme.id, name)
               }
-              onEditProducts={() => setProductsKey(selected.key)}
+              onEditProducts={(version) => {
+                setProductsVersion(version)
+                setProductsKey(selected.key)
+              }}
+              onEditMedia={() => setMediaKey(selected.key)}
+              readiness={readinessFor(selected)}
               onEditTheme={
                 selected.theme.custom
                   ? () => {
@@ -477,10 +520,14 @@ function ThemePanel({
   productCount,
   onEditProducts,
   onRename,
+  onEditMedia,
+  readiness,
 }: {
+  onEditMedia: () => void
+  readiness: ReadinessRow[]
   onRename?: (name: string) => Promise<void>
   productCount: number
-  onEditProducts: () => void
+  onEditProducts: (version?: { scaleId: string; wall: WallType }) => void
   onEditTheme?: () => void
   themeRef: ThemeRef
   sharedCount: number
@@ -595,9 +642,11 @@ function ThemePanel({
       )}
 
       {/* 1. Products — one list for the whole theme */}
+      <ReadinessTable rows={readiness} onMedia={onEditMedia} onProducts={onEditProducts} />
+
       <button
         type="button"
-        onClick={onEditProducts}
+        onClick={() => onEditProducts()}
         className="flex w-full flex-wrap items-center justify-between gap-3 rounded-sm border border-[#C8B6A6] bg-[#F9F5EF] p-4 text-right transition-colors hover:bg-[#F3EDE5]"
       >
         <span>
@@ -611,10 +660,24 @@ function ThemePanel({
         </span>
       </button>
 
-      {/* 2. Packages per color: images */}
+      <button
+        type="button"
+        onClick={onEditMedia}
+        className="flex w-full flex-wrap items-center justify-between gap-3 rounded-sm border border-[#C8B6A6] bg-[#F9F5EF] p-4 text-right transition-colors hover:bg-[#F3EDE5]"
+      >
+        <span>
+          <span className="block text-base font-medium text-[#3C3834]">הדמיות וטיזרים</span>
+          <span className="block text-sm text-[#5F574F]">טיזר לכל גוון והדמיה לכל גוון × סוג קיר · כולל העלאה מרוכזת עם שיוך אוטומטי</span>
+        </span>
+        <span className={primaryButton}>
+          <Pencil className="h-3.5 w-3.5" /> ניהול הדמיות וטיזרים
+        </span>
+      </button>
+
+      {/* 2. Packages per color: details */}
       <div className={cardClass}>
-        <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">תמונות והדמיות לפי גוון</h4>
-        <p className="mb-3 text-sm text-[#5F574F]">חבילה אחת לכל גוון. לחיצה פותחת את התמונות וההדמיות של הגוון.</p>
+        <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">פרטי החבילה לפי גוון</h4>
+        <p className="mb-3 text-sm text-[#5F574F]">חבילה אחת לכל גוון: שם, מחיר, תיאור ותמונות נוספות.</p>
         <p className="mb-3 flex flex-wrap items-center gap-2 rounded-sm bg-[#F3EDE5] px-3 py-2 text-xs text-[#5F574F]">
           <Layers className="h-3.5 w-3.5 text-[#8B7340]" />
           {sharedCount > 0
@@ -650,7 +713,7 @@ function ThemePanel({
                 </span>
               </span>
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#D9C9B4] bg-white px-2.5 py-1 text-xs text-[#8B7340] group-hover:border-[#8B7340] group-hover:bg-[#F9F5EF]">
-                <Pencil className="h-3.5 w-3.5" /> תמונות והדמיות
+                <Pencil className="h-3.5 w-3.5" /> פרטי החבילה
               </span>
             </button>
           ))}
@@ -926,6 +989,77 @@ function ExtrasPanel({ extras, onSave }: { extras: ExtraBookmark[]; onSave: (ext
           </button>
         )}
         {message && <span className="text-sm text-[#6B6B6B]">{message}</span>}
+      </div>
+    </div>
+  )
+}
+
+interface ReadinessRow {
+  scale: ColorScale
+  teaser: boolean
+  paint: boolean
+  covering: boolean
+  products: 'done' | 'no-covering' | 'missing'
+}
+
+/** One row per color scale: what is ready for publishing and what is missing; a cell opens its editor. */
+function ReadinessTable({
+  rows,
+  onMedia,
+  onProducts,
+}: {
+  rows: ReadinessRow[]
+  onMedia: () => void
+  onProducts: (version?: { scaleId: string; wall: WallType }) => void
+}) {
+  const cell = (ok: boolean, text: string, onClick: () => void) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`w-full rounded-sm px-2 py-1.5 text-xs transition-colors ${ok ? 'bg-[#F1F6EE] text-[#4F6B47] hover:bg-[#E6EFE1]' : 'bg-[#FBF4E6] text-[#8B6A2B] hover:bg-[#F6EAD2]'}`}
+    >
+      {text}
+    </button>
+  )
+  const complete = rows.filter((r) => r.teaser && r.paint && r.covering && r.products === 'done').length
+  return (
+    <div className={cardClass}>
+      <h4 className="mb-1 flex items-center justify-between text-base font-medium text-[#4A4A4A]">
+        מוכנות לפרסום
+        <span className="text-xs font-normal text-[#8B8B8B]">
+          {complete} מתוך {rows.length} גוונים מוכנים
+        </span>
+      </h4>
+      <p className="mb-3 text-xs text-[#8B8B8B]">לחיצה על תא פותחת את המקום שבו משלימים אותו.</p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[30rem] border-separate border-spacing-1 text-center text-xs">
+          <thead>
+            <tr className="text-[#6B6B6B]">
+              <th className="text-right font-normal">גוון</th>
+              <th className="font-normal">טיזר</th>
+              <th className="font-normal">הדמיה · {WALL_LABEL.paint}</th>
+              <th className="font-normal">הדמיה · {WALL_LABEL.covering}</th>
+              <th className="font-normal">מוצרים ולינקים</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.scale.id}>
+                <td className="text-right text-sm text-[#3C3834]">{row.scale.name}</td>
+                <td>{cell(row.teaser, row.teaser ? 'קיים' : 'חסר', onMedia)}</td>
+                <td>{cell(row.paint, row.paint ? 'קיים' : 'חסר', onMedia)}</td>
+                <td>{cell(row.covering, row.covering ? 'קיים' : 'חסר', onMedia)}</td>
+                <td>
+                  {cell(
+                    row.products === 'done',
+                    row.products === 'done' ? 'הושלם' : row.products === 'missing' ? 'אין מוצרים' : 'חסר פריט חיפוי',
+                    () => onProducts(row.products === 'no-covering' ? { scaleId: row.scale.id, wall: 'covering' } : undefined),
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   )

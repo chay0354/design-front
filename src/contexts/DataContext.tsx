@@ -50,6 +50,7 @@ import {
   resolveThemeProducts,
   themeProductsRowId,
   toShoppingCategories,
+  adjustAgeShared,
   type ThemeProducts,
 } from '../data/themeProducts'
 import {
@@ -61,6 +62,7 @@ import {
   type ThemeNames,
 } from '../data/packageCatalog'
 import { getThemeColorScaleIds } from '../data/themeColorScales'
+import { isThemeMediaRowId, normalizeThemeMedia, setThemeMedia, themeMediaRowId, type ThemeMedia } from '../data/themeMedia'
 
 const staticBasePackages = staticPackages.filter((pkg) =>
   BASE_PACKAGE_IDS.includes(pkg.id as (typeof BASE_PACKAGE_IDS)[number]),
@@ -90,6 +92,8 @@ let latestCustomThemes: CustomTheme[] = []
 let latestThemeProducts: Record<string, ThemeProducts> = {}
 /** Admin renames of built-in themes (app_packages row "catalog:theme-names"). */
 let latestThemeNames: ThemeNames = {}
+/** Visualizations and teasers per theme (app_packages rows "theme-media:…"). */
+let latestThemeMedia: Record<string, ThemeMedia> = {}
 
 async function fetchPackagesFromDb(): Promise<ThemePackage[]> {
   const allRows = await restGet<{ id?: string; data: ThemePackage }[]>(
@@ -114,8 +118,15 @@ async function fetchPackagesFromDb(): Promise<ThemePackage[]> {
     if (products) themeProducts[row.id] = products
   }
   latestThemeProducts = themeProducts
+  const themeMedia: Record<string, ThemeMedia> = {}
+  for (const row of allRows) {
+    if (row.id && isThemeMediaRowId(row.id)) themeMedia[row.id] = normalizeThemeMedia((row.data as unknown as { media?: unknown })?.media)
+  }
+  latestThemeMedia = themeMedia
+  setThemeMedia(themeMedia)
   const rows = allRows.filter(
-    (row) => !row.id || (!isAgeSharedRowId(row.id) && !isCatalogRowId(row.id) && !isThemeProductsRowId(row.id)),
+    (row) =>
+      !row.id || (!isAgeSharedRowId(row.id) && !isCatalogRowId(row.id) && !isThemeProductsRowId(row.id) && !isThemeMediaRowId(row.id)),
   )
   return rows.map((row) => ({
     ...row.data,
@@ -172,6 +183,9 @@ interface DataContextValue {
   getPackageContent: (id: string, options?: { wall?: string }) => PackageContent | null
   /** The theme's product list: saved, or built from the per-color lists saved before. */
   getThemeProducts: (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string) => { products: ThemeProducts; saved: boolean }
+  /** Visualizations and teasers of a theme (uploaded in the admin). */
+  getThemeMediaFor: (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string) => ThemeMedia
+  saveThemeMedia: (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string, media: ThemeMedia, label: string) => Promise<void>
   saveThemeProducts: (
     gender: CatalogGender,
     ageId: PackageAgeGroupId,
@@ -226,6 +240,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [ageSharedItems, setAgeSharedItems] = useState<AgeSharedItems>(emptyAgeSharedItems())
   const [customThemes, setCustomThemes] = useState<CustomTheme[]>([])
   const [themeProducts, setThemeProducts] = useState<Record<string, ThemeProducts>>({})
+  const [themeMediaRows, setThemeMediaRows] = useState<Record<string, ThemeMedia>>({})
   const [colorScales, setColorScales] = useState<ColorScale[]>(staticColorScales)
   const [loading, setLoading] = useState(true)
   const [persisted, setPersisted] = useState(false)
@@ -244,6 +259,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setAgeSharedItems(latestAgeShared)
       setCustomThemes(latestCustomThemes)
       setThemeProducts(latestThemeProducts)
+      setThemeMediaRows(latestThemeMedia)
 
       if (loaded.length > 0) {
         const scales = scalesLoaded.length > 0 ? scalesLoaded : staticColorScales
@@ -337,6 +353,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const catalog = parseCatalogVariantId(id)
       const path = catalogPathForPackageId(id)
       const scaleId = catalog?.colorScaleId ?? parseVariantId(id)?.colorScaleId
+      const themeList = path && scaleId ? getThemeProducts(path.gender, path.ageId, path.themeId).products : undefined
       const base =
         path && scaleId
           ? toShoppingCategories(
@@ -348,7 +365,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
               ),
             )
           : regroupCategories(pkg.shoppingCategories)
-      return visibleShoppingCategories(mergeAgeSharedItems(base, ageSharedItems, packageAgeGroup(pkg.ageRange), pkg.gender))
+      // The theme can remove or replace age-wide products for itself.
+      const ageId = packageAgeGroup(pkg.ageRange)
+      const shared = { ...ageSharedItems, [ageId]: adjustAgeShared(ageSharedItems[ageId] ?? [], themeList) }
+      return visibleShoppingCategories(mergeAgeSharedItems(base, shared, ageId, pkg.gender))
     },
     [getThemeProducts, colorScales, ageSharedItems],
   )
@@ -362,6 +382,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         gender: pkg.gender,
         age: pkg.ageRange[0],
         themeName: pkg.questionnaireTheme || pkg.theme,
+        wall: options?.wall,
       })
       const designHero = previewRoomImage(design)
       const designGallery = design.gallery.filter((url) => url && url !== designHero && !/\/teaser-/.test(url))
@@ -377,7 +398,32 @@ export function DataProvider({ children }: { children: ReactNode }) {
         placementGuide: [],
       }
     },
-    [packages, colorScales, shoppingFor],
+    // themeMediaRows: uploaded images change the result through the media module.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [packages, colorScales, shoppingFor, themeMediaRows],
+  )
+
+  const getThemeMediaFor = useCallback(
+    (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string) =>
+      themeMediaRows[themeMediaRowId(gender, ageId, themeId)] ?? { teasers: {}, renders: {} },
+    [themeMediaRows],
+  )
+
+  const saveThemeMedia = useCallback(
+    async (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string, media: ThemeMedia, label: string) => {
+      const id = themeMediaRowId(gender, ageId, themeId)
+      const { error } = await supabase.from('app_packages').upsert({
+        id,
+        sort_order: 100004,
+        data: { id, name: `הדמיות וטיזרים · ${label}`, kind: 'theme-media', gender, ageId, themeId, label, media },
+        updated_at: new Date().toISOString(),
+      })
+      if (error) throw error
+      latestThemeMedia = { ...latestThemeMedia, [id]: media }
+      setThemeMedia(latestThemeMedia)
+      setThemeMediaRows(latestThemeMedia)
+    },
+    [],
   )
 
   const renameTheme = useCallback(
@@ -672,6 +718,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       renameTheme,
       getThemeProducts,
       saveThemeProducts,
+      getThemeMediaFor,
+      saveThemeMedia,
       savePackageDraft,
       discardPackageDraft,
       loadPackageDrafts,
@@ -700,6 +748,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       renameTheme,
       getThemeProducts,
       saveThemeProducts,
+      getThemeMediaFor,
+      saveThemeMedia,
       savePackageDraft,
       discardPackageDraft,
       loadPackageDrafts,

@@ -61,6 +61,8 @@ interface RoomCard {
   ageLabel: string
   theme: string
   colorPreference: string
+  /** "paint" / "covering": picks the visualization of that wall type. */
+  wall?: string
   package: ThemePackage
   index: number
 }
@@ -69,7 +71,7 @@ function RoomPreview({ card }: { card: RoomCard }) {
   const { getPackageContent, getColorScaleForPreference } = useData()
   const content = getPackageContent(card.package.id)
   const colorScale = getColorScaleForPreference(card.colorPreference)
-  const design = resolveDesignPackageImagesForSelection(card.gender, card.age, card.theme, colorScale.id)
+  const design = resolveDesignPackageImagesForSelection(card.gender, card.age, card.theme, colorScale.id, card.wall)
   const themeName = card.theme ? currentThemeName(card.theme) : card.package.theme || card.package.name
   const description = colorScaleDescription(colorScale)
   const scaleName = displayColorScaleName(card.colorPreference) || colorScale.name
@@ -163,10 +165,11 @@ export function PackagePreviewPage() {
           ageLabel: ageLabelFor(profile.age, room.children.length === 1, isCrossAgeRoom(room)),
           theme: room.theme,
           colorPreference: room.colorPreference,
+          wall: room.wallDesignOption,
         }
       })
     : [
-        { name: childName, gender, age, ageLabel: `לגיל ${age}`, theme, colorPreference },
+        { name: childName, gender, age, ageLabel: `לגיל ${age}`, theme, colorPreference, wall: wallDesignOption },
         ...additionalChildren.map((child) => ({
           name: child.name,
           gender: child.gender,

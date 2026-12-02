@@ -48,6 +48,8 @@ export interface ThemeProducts {
   layers: Record<string, ProductLayer>
   /** `${scaleId}:${wall}` → the wall item for that version. */
   wallItems: Record<string, ProductItem>
+  /** This theme's changes to the age-wide products (admin › מוצרים קבועים לפי גיל). */
+  ageShared?: { removed: string[]; replaced: Record<string, ProductItem> }
 }
 
 export const THEME_PRODUCTS_PREFIX = 'theme-products:'
@@ -244,6 +246,26 @@ export function localAdjustments(products: ThemeProducts, itemId: string, except
     .map(([key]) => key)
 }
 
+/** The key of an age-wide product inside a theme's adjustments. */
+export const ageSharedKey = (item: ThemeShoppingItem) => (item.link?.trim() ? `link:${item.link.trim()}` : `name:${item.name.trim()}`)
+
+/** Age-wide products as this theme shows them: some removed, some replaced. */
+export function adjustAgeShared<T extends { category: string; items: ThemeShoppingItem[] }>(categories: T[], products: ThemeProducts | undefined): T[] {
+  const adjust = products?.ageShared
+  if (!adjust || (!adjust.removed.length && !Object.keys(adjust.replaced).length)) return categories
+  return categories.map((category) => ({
+    ...category,
+    items: category.items
+      .filter((item) => !adjust.removed.includes(ageSharedKey(item)))
+      .map((item) => {
+        const replacement = adjust.replaced[ageSharedKey(item)]
+        if (!replacement) return item
+        const { id: _id, ...rest } = replacement
+        return { ...item, ...rest }
+      }),
+  }))
+}
+
 export function normalizeThemeProducts(value: unknown): ThemeProducts | null {
   if (!value || typeof value !== 'object') return null
   const raw = value as Partial<ThemeProducts>
@@ -257,5 +279,11 @@ export function normalizeThemeProducts(value: unknown): ThemeProducts | null {
     }
   }
   base.wallItems = raw.wallItems && typeof raw.wallItems === 'object' ? raw.wallItems : {}
+  if (raw.ageShared) {
+    base.ageShared = {
+      removed: Array.isArray(raw.ageShared.removed) ? raw.ageShared.removed : [],
+      replaced: raw.ageShared.replaced && typeof raw.ageShared.replaced === 'object' ? raw.ageShared.replaced : {},
+    }
+  }
   return base
 }

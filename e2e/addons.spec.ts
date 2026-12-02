@@ -699,7 +699,7 @@ test('admin "חבילות ותוכן": theme mapping, color scales and packages 
     packageMapping: { themes: { 'boy:3-5:junior-superheroes': { note: 'לבדוק גוון נוסף', bookmarkName: "גיבורי על ג'וניור" } } },
   })
 
-  await page.getByRole('button', { name: /תמונות והדמיות/ }).first().click()
+  await page.getByRole('button', { name: /פרטי החבילה/ }).first().click()
   await page.getByRole('button', { name: 'חזרה לנושא' }).click()
   await expect(page.getByRole('heading', { name: "גיבורי על ג'וניור" })).toBeVisible()
 })
@@ -896,7 +896,7 @@ test('admin: a new theme is added and appears in the theme list', async ({ page 
   expect(theme.id).not.toMatch(/-(boy|girl|unisex)-/)
   expect(settingsPut!.themeColorScales![`girl:3-5:${theme.id}`]).toEqual(['warm-natural', 'calming-blues', 'happy-colorful', 'elegant-grays'])
   // Four packages, one per color (images); products are one list for the theme.
-  await expect(page.getByText('תמונות והדמיות', { exact: true })).toHaveCount(4)
+  await expect(page.getByText('פרטי החבילה', { exact: true })).toHaveCount(4)
   await expect(page.getByText('אין מוצרים עדיין').first()).toBeVisible()
 })
 
@@ -1069,4 +1069,118 @@ test('a renamed theme: old purchases show the new name and still open their pack
   ]
   await page.goto(`/preview/recommended?rooms=${encodeURIComponent(JSON.stringify(rooms))}`)
   await expect(page.getByText('חבילת עולם הדינוזאורים לגיל 4')).toBeVisible()
+})
+
+test('visualizations: bulk upload assigns files by name and saves them per color scale and wall type', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/settings', (route) => route.fulfill({ json: { packageMapping: null, themeColorScales: {} } }))
+  await page.route('https://mock.supabase.co/storage/v1/object/**', (route) => route.fulfill({ json: { Key: 'package-images/x.png' } }))
+  let saved: { id: string; data: { media: { teasers: Record<string, string>; renders: Record<string, { hero: string }> } } } | null = null
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    if (route.request().method() === 'POST') {
+      saved = route.request().postDataJSON()
+      return route.fulfill({ status: 201, json: [] })
+    }
+    return route.fulfill({ json: [] })
+  })
+
+  await page.goto('/admin?tab=packages')
+  await page.getByRole('button', { name: /^דינוזאורים/ }).first().click()
+  // The readiness table shows what is missing for each color scale.
+  await expect(page.getByRole('heading', { name: /מוכנות לפרסום/ })).toBeVisible()
+  await page.getByRole('button', { name: /ניהול הדמיות וטיזרים/ }).click()
+  await expect(page.getByRole('heading', { name: 'הדמיות וטיזרים — דינוזאורים' })).toBeVisible()
+
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+  await page.locator('input[type="file"][multiple]').first().setInputFiles([
+    { name: 'dinosaurs-fresh-greens-covering.png', mimeType: 'image/png', buffer: png },
+    { name: 'teaser-warm-natural.png', mimeType: 'image/png', buffer: png },
+    { name: 'IMG_2041.png', mimeType: 'image/png', buffer: png },
+  ])
+  await expect(page.getByText(/לפי שם הקובץ: .+ · חיפוי קיר דקורטיבי/)).toBeVisible()
+  await expect(page.getByText(/לפי שם הקובץ: טיזר · חמים טבעיים/)).toBeVisible()
+  // A file the name does not explain waits for a choice — nothing is saved arbitrarily.
+  await expect(page.getByText('לא זוהה גוון בשם הקובץ — לבדיקה')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'אישור ושמירת כל השיוכים' })).toBeDisabled()
+  await page.locator('select').last().selectOption('render:warm-natural:paint')
+  await page.getByRole('button', { name: 'אישור ושמירת כל השיוכים' }).click()
+  await expect(page.getByText('3 תמונות שויכו ונשמרו')).toBeVisible()
+
+  expect(saved!.id).toBe('theme-media:boy:3-5:dinosaurs')
+  const media = saved!.data.media
+  expect(Object.keys(media.renders).sort()).toEqual(['fresh-greens:covering', 'warm-natural:paint'])
+  expect(Object.keys(media.teasers)).toEqual(['warm-natural'])
+})
+
+test('package page: the visualization matches the color scale and the wall type the family chose', async ({ page }) => {
+  const packageId = 'dinosaurs-boy-3-5-fresh-greens'
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [{ name: 'יהלי', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', wallDesignOption: 'covering', roomId: '55555555-5555-4555-8555-555555555555', roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy' }] }],
+  })
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'theme-media:boy:3-5:dinosaurs',
+          data: {
+            media: {
+              teasers: {},
+              renders: {
+                'fresh-greens:paint': { hero: '/assets/hero-room.jpg?paint', gallery: [] },
+                'fresh-greens:covering': { hero: '/assets/hero-room.jpg?covering', gallery: [] },
+              },
+            },
+          },
+        },
+      ],
+    }),
+  )
+  await page.goto(`/package/${packageId}`)
+  await expect(page.locator('img[src="/assets/hero-room.jpg?covering"]').first()).toBeAttached()
+  await expect(page.locator('img[src="/assets/hero-room.jpg?paint"]')).toHaveCount(0)
+})
+
+test('theme products: paste several links, details are read, existing products are recognised', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/settings', (route) => route.fulfill({ json: { packageMapping: null, themeColorScales: {} } }))
+  let saved: { data: { products: { master: Record<string, { name: string; link: string; image: string }[]> } } } | null = null
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    if (route.request().method() === 'POST') {
+      saved = route.request().postDataJSON()
+      return route.fulfill({ status: 201, json: [] })
+    }
+    return route.fulfill({ json: [] })
+  })
+  const existing = 'https://www.aliexpress.com/item/1005008082712723.html?utm=other'
+  await page.route('**/api/admin/products/inspect', (route) =>
+    route.fulfill({
+      json: {
+        products: [
+          { url: 'https://he.aliexpress.com/item/555.html', key: 'aliexpress:555', title: 'Dinosaur night lamp kids', image: 'https://ae01.alicdn.com/kf/dino.jpg', price: '39.90', currency: 'ILS', available: true, supplier: 'he.aliexpress.com', problem: '', suggestedName: 'מנורת דינוזאור', suggestedSection: 'base' },
+          { url: existing, key: 'aliexpress:1005008082712723', title: 'Rug', image: '', price: '', currency: '', available: null, supplier: 'aliexpress.com', problem: '', suggestedName: 'שטיח', suggestedSection: 'base' },
+        ],
+      },
+    }),
+  )
+
+  await page.goto('/admin?tab=packages')
+  await page.getByRole('button', { name: /^דינוזאורים/ }).first().click()
+  await page.getByRole('button', { name: /עריכת מוצרים וקישורים/ }).click()
+  await page.getByRole('button', { name: 'הדבקת רשימת לינקים' }).click()
+  await page.locator('textarea').fill(`https://he.aliexpress.com/item/555.html\n${existing}`)
+  await page.getByRole('button', { name: 'שליפת פרטים' }).click()
+  await expect(page.locator('input[value="מנורת דינוזאור"]')).toBeVisible()
+  // The same product (by its AliExpress id, not the exact link) is already used in another theme.
+  await expect(page.getByText(/המוצר כבר קיים במערכת/)).toBeVisible()
+  await page.getByRole('button', { name: /הוספת 2 מוצרים לרשימה/ }).click()
+  await page.getByRole('button', { name: 'שמירה ופרסום לאתר' }).click()
+  await expect(page.getByText(/נשמר — כל הגרסאות/)).toBeVisible()
+  const base = saved!.data.products.master.base
+  expect(base.find((i) => i.name === 'מנורת דינוזאור')).toMatchObject({ link: 'https://he.aliexpress.com/item/555.html', image: 'https://ae01.alicdn.com/kf/dino.jpg' })
+  // The recognised product keeps the details already entered in the system.
+  const reused = base.find((i) => i.link.includes('1005008082712723'))!
+  expect(reused.link).not.toContain('utm=other')
 })

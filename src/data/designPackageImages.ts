@@ -1,6 +1,8 @@
 import type { CatalogGender, PackageAgeGroupId } from './packageCatalog'
 import { findCatalogThemeByName, getAgeGroupIdForAge } from './packageCatalog'
 import catalog from './designPackageImages.json'
+import { getThemeMedia, renderFor, teaserFor } from './themeMedia'
+import { normalizeWall } from './themeProducts'
 import { catalogPathForPackageId, parseCatalogVariantId, parseVariantId } from '../utils/packageVariants'
 
 export interface DesignPackageImages {
@@ -46,10 +48,20 @@ export function resolveDesignPackageImages(
   ageId: PackageAgeGroupId,
   themeId: string,
   colorScaleId?: string,
+  wall?: string,
 ): DesignPackageImages {
   const shared = readBucket(key(gender, ageId, themeId, 'shared'))
   if (!colorScaleId) return mergeImages(shared, EMPTY)
-  return mergeImages(readBucket(key(gender, ageId, themeId, colorScaleId)), shared)
+  const bundled = mergeImages(readBucket(key(gender, ageId, themeId, colorScaleId)), shared)
+  // Images uploaded in the admin (per color scale × wall type) win over the bundled ones.
+  const uploaded = getThemeMedia(gender, ageId, themeId)
+  if (!uploaded) return bundled
+  const wallType = normalizeWall(wall)
+  const render = renderFor(uploaded, colorScaleId, wallType)
+  const teaser = teaserFor(uploaded, colorScaleId, wallType) || bundled.teaser
+  return render
+    ? { teaser, hero: render.hero, gallery: render.gallery }
+    : { ...bundled, teaser, hero: bundled.hero === bundled.teaser ? teaser : bundled.hero }
 }
 
 export function resolveDesignPackageImagesForSelection(
@@ -57,17 +69,18 @@ export function resolveDesignPackageImagesForSelection(
   age: number,
   themeName?: string,
   colorScaleId?: string,
+  wall?: string,
 ): DesignPackageImages {
   if (!themeName) return { ...EMPTY, gallery: [] }
   const ageId = getAgeGroupIdForAge(age)
   const theme = findCatalogThemeByName(gender, age, themeName)
   if (!theme) return { ...EMPTY, gallery: [] }
-  return resolveDesignPackageImages(gender, ageId, theme.id, colorScaleId)
+  return resolveDesignPackageImages(gender, ageId, theme.id, colorScaleId, wall)
 }
 
 export function resolveDesignPackageImagesForPackage(
   packageId: string,
-  fallback?: { gender?: CatalogGender; age?: number; themeName?: string; colorScaleId?: string },
+  fallback?: { gender?: CatalogGender; age?: number; themeName?: string; colorScaleId?: string; wall?: string },
 ): DesignPackageImages {
   const catalog = parseCatalogVariantId(packageId)
   if (catalog) {
@@ -76,6 +89,7 @@ export function resolveDesignPackageImagesForPackage(
       catalog.ageId,
       catalog.themeId,
       catalog.colorScaleId,
+      fallback?.wall,
     )
   }
 
@@ -87,6 +101,7 @@ export function resolveDesignPackageImagesForPackage(
       path.ageId,
       path.themeId,
       legacy?.colorScaleId ?? fallback?.colorScaleId,
+      fallback?.wall,
     )
   }
 
@@ -96,6 +111,7 @@ export function resolveDesignPackageImagesForPackage(
       fallback.age,
       fallback.themeName,
       fallback.colorScaleId,
+      fallback.wall,
     )
   }
 
@@ -115,4 +131,9 @@ export function previewRoomImage(images: DesignPackageImages): string {
   const photos = [images.hero, ...images.gallery].filter((url): url is string => Boolean(url) && !isCollageTeaser(url))
   const namedRoom = photos.find((url) => /\/(?:room|hero)-/.test(url))
   return namedRoom || photos[0] || images.teaser || images.hero || ''
+}
+
+/** The images bundled with the site for a version (before admin uploads) — for the readiness table. */
+export function bundledDesignImages(gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string, colorScaleId: string): DesignPackageImages {
+  return mergeImages(readBucket(key(gender, ageId, themeId, colorScaleId)), readBucket(key(gender, ageId, themeId, 'shared')))
 }

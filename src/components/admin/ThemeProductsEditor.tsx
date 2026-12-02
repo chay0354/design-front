@@ -26,6 +26,9 @@ import {
   defaultWallItem,
   emptyLayer,
   localAdjustments,
+  ageSharedKey,
+  sectionForCategory,
+  SECTION_LABEL as SECTION_LABELS,
   newItemId,
   resolveThemeProducts,
   scaleLayerKey,
@@ -39,6 +42,8 @@ import {
   type WallType,
 } from '../../data/themeProducts'
 import { cardClass, inputClass, labelClass, primaryButton, secondaryButton } from './shared'
+import { ProductIntake, inspectLinks } from './ProductIntake'
+import { productKey } from '../../utils/productKey'
 
 /**
  * Admin › a theme › "מוצרים וקישורים": the theme's main product list (three
@@ -77,6 +82,20 @@ function ItemFields({
   onUpload: (file: File) => Promise<string>
 }) {
   const [uploading, setUploading] = useState(false)
+  const [fetching, setFetching] = useState(false)
+  /** Fills the empty name / image from the product page. */
+  const fetchDetails = async () => {
+    setFetching(true)
+    try {
+      const [found] = await inspectLinks([item.link])
+      if (!found || (!found.title && !found.image)) alert(found?.problem || 'לא הצלחנו לשלוף פרטים מהקישור')
+      else onChange({ ...item, name: item.name || found.suggestedName || found.title, image: item.image || found.image })
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'השליפה נכשלה')
+    } finally {
+      setFetching(false)
+    }
+  }
   return (
     <div className="flex items-start gap-3">
       <label className="relative h-16 w-16 shrink-0 cursor-pointer overflow-hidden rounded-sm border border-[#E8DED2] bg-white" title="העלאת תמונת מוצר">
@@ -111,6 +130,11 @@ function ItemFields({
           onChange={(e) => onChange({ ...item, link: e.target.value.trim() })}
           placeholder="קישור קנייה https://…"
         />
+        {/^https?:\/\//.test(item.link) && (!item.name || !item.image) && (
+          <button type="button" className="text-right text-[11px] text-[#8B7340] hover:underline sm:col-span-2" disabled={fetching} onClick={() => void fetchDetails()}>
+            {fetching ? 'שולפת פרטים…' : '⟳ שליפת שם ותמונה מהקישור'}
+          </button>
+        )}
         <input
           className={`${inputClass} sm:col-span-2`}
           value={item.notes ?? ''}
@@ -149,7 +173,10 @@ export function ThemeProductsEditor({
   scaleIds,
   colorScales,
   onClose,
+  initialVersion,
 }: {
+  /** Open straight on one version (from the readiness table). */
+  initialVersion?: { scaleId: string; wall: WallType }
   gender: CatalogGender
   ageId: PackageAgeGroupId
   theme: CatalogTheme
@@ -157,11 +184,12 @@ export function ThemeProductsEditor({
   colorScales: ColorScale[]
   onClose: () => void
 }) {
-  const { getThemeProducts, saveThemeProducts, uploadImage } = useData()
+  const { getThemeProducts, saveThemeProducts, uploadImage, ageSharedItems } = useData()
+  const [sharedEdit, setSharedEdit] = useState<{ key: string; item: ProductItem } | null>(null)
   const initial = useMemo(() => getThemeProducts(gender, ageId, theme.id), [getThemeProducts, gender, ageId, theme.id])
   const [draft, setDraft] = useState<ThemeProducts>(() => clone(initial.products))
   const [savedJson, setSavedJson] = useState(() => (initial.saved ? JSON.stringify(initial.products) : ''))
-  const [view, setView] = useState<'master' | Version>('master')
+  const [view, setView] = useState<'master' | Version>(initialVersion ?? 'master')
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [drag, setDrag] = useState<{ section: SectionId; index: number } | null>(null)
@@ -222,12 +250,23 @@ export function ThemeProductsEditor({
     setDrag(null)
   }
 
+  /** Age-wide products this theme receives (by age and gender). */
+  const sharedForTheme = (ageSharedItems[ageId] ?? []).flatMap((category) =>
+    category.items
+      .filter((item) => !item.hidden && (!item.genders?.length || item.genders.includes(gender)))
+      .map((item) => ({ item, section: sectionForCategory(category.category) })),
+  )
+
   const masterView = (
     <div className="space-y-4">
       <p className="rounded-sm bg-[#F3EDE5] px-3 py-2 text-sm text-[#5F574F]">
         כל המוצרים כאן מופיעים <b>בכל הגוונים ובשני סוגי הקיר</b>. שינוי כאן מתעדכן אוטומטית בכל הגרסאות שלא הוחלף בהן המוצר.
         גוררים מוצר כדי לשנות סדר או להעביר בין קטגוריות.
       </p>
+      <ProductIntake
+        existingKeys={new Set(SECTIONS.flatMap(({ id }) => draft.master[id].filter((i) => i.link).map((i) => productKey(i.link))))}
+        onAdd={(items) => change((next) => items.forEach(({ section, item }) => next.master[section].push(item)))}
+      />
       {SECTIONS.map(({ id: section, label }) => (
         <section
           key={section}
@@ -324,6 +363,79 @@ export function ThemeProductsEditor({
           </button>
         </section>
       ))}
+      {sharedForTheme.length > 0 && (
+        <section className={cardClass}>
+          <h4 className="mb-1 text-base font-medium text-[#3C3834]">מוצרים קבועים לגילאי {ageId}</h4>
+          <p className="mb-3 text-xs text-[#8B8B8B]">
+            מגיעים אוטומטית לכל החבילות בגיל הזה (מנוהלים ב״מוצרים קבועים לפי גיל״). כאן אפשר להסיר או להחליף אותם לנושא הזה בלבד.
+          </p>
+          <div className="space-y-2">
+            {sharedForTheme.map(({ item, section }) => {
+              const key = ageSharedKey(item)
+              const removed = draft.ageShared?.removed.includes(key)
+              const replacement = draft.ageShared?.replaced[key]
+              return (
+                <div key={key} className={`rounded-sm border p-2.5 ${removed ? 'border-dashed border-[#E8D3D3] bg-[#FDFAFA]' : 'border-[#EFE8DF] bg-[#FBF9F6]'}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ItemSummary item={{ ...item, ...(replacement ?? {}), id: key }} dim={removed} />
+                    <span className="rounded-full bg-[#F3EEE8] px-2 py-0.5 text-[11px] text-[#6B6158]">
+                      {removed ? 'הוסר מהנושא' : replacement ? 'הוחלף בנושא הזה' : `קבוע לגיל · ${SECTION_LABELS[section]}`}
+                    </span>
+                    {removed || replacement ? (
+                      <button
+                        type="button"
+                        className={secondaryButton}
+                        onClick={() =>
+                          change((next) => {
+                            const adjust = (next.ageShared ??= { removed: [], replaced: {} })
+                            adjust.removed = adjust.removed.filter((k) => k !== key)
+                            delete adjust.replaced[key]
+                          })
+                        }
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" /> שחזור
+                      </button>
+                    ) : (
+                      <>
+                        <button type="button" className={secondaryButton} onClick={() => setSharedEdit({ key, item: { ...item, id: key } })}>
+                          החלפה
+                        </button>
+                        <button
+                          type="button"
+                          className={secondaryButton}
+                          onClick={() => change((next) => (next.ageShared ??= { removed: [], replaced: {} }).removed.push(key))}
+                        >
+                          הסרה מהנושא
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  {sharedEdit?.key === key && (
+                    <div className="mt-2 space-y-2 rounded-sm border border-[#D9C9B4] bg-white p-3">
+                      <ItemFields item={sharedEdit.item} onUpload={upload} onChange={(updated) => setSharedEdit({ key, item: updated })} />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          className={primaryButton}
+                          onClick={() => {
+                            change((next) => ((next.ageShared ??= { removed: [], replaced: {} }).replaced[key] = sharedEdit.item))
+                            setSharedEdit(null)
+                          }}
+                        >
+                          <Check className="h-4 w-4" /> החלפה בנושא הזה
+                        </button>
+                        <button type="button" className={secondaryButton} onClick={() => setSharedEdit(null)}>
+                          ביטול
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
     </div>
   )
 
