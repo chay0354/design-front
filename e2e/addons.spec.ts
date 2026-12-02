@@ -1311,3 +1311,66 @@ test('AI versions: generated from the source, wait for approval, then go to thei
   await expect.poll(() => Object.keys(saves.at(-1)!.data.media.renders).length).toBe(1)
   expect(Object.keys(saves.at(-1)!.data.media.drafts ?? {})).toHaveLength(2)
 })
+
+test('links: Israel shipping statuses, ranked alternatives with gallery pick, and watched products', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  const row = (id: string, url: string, problem: string, extra: Record<string, unknown> = {}) => ({
+    id, package_id: 'theme-products:boy:0-2:safari', package_name: 'ספארי · בנים 0-2', category: 'מוצרי בסיס', item_name: `מוצר ${id}`, url,
+    status: problem ? 'broken' : 'ok', http_status: 200, problem, first_failed_at: null, last_checked_at: new Date().toISOString(), handled_at: null, ...extra,
+  })
+  const links = [
+    row('1', 'https://he.aliexpress.com/item/1.html', 'לא זמין למשלוח לישראל', { shipping_status: 'none', status_changed_at: new Date().toISOString(), previous_problem: 'ok' }),
+    row('2', 'https://he.aliexpress.com/item/2.html', 'הגוון או הדגם שנבחר אינו זמין'),
+    row('3', 'https://he.aliexpress.com/item/3.html', '', { shipping_status: 'ok', shipping_cost: 'משלוח חינם', delivery_estimate: '7–14 ימים', variant_status: 'ok' }),
+  ]
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/links', (route) => route.fulfill({ json: { links, counts: {}, lastRun: null, activeRun: null, scraping: { state: 'ok', remaining: 100, max: 1000 } } }))
+  await page.route('**/api/admin/settings', (route) => route.fulfill({ json: { linkAlerts: { email: true } } }))
+  await page.route('**/api/admin/links/watched', (route) =>
+    route.fulfill({ json: { watched: [{ url: 'https://he.aliexpress.com/item/9.html', name: 'שטיח ענן', reason: 'אזל מהמלאי', replacedBy: 'https://he.aliexpress.com/item/10.html', packages: ['ספארי · בנים 0-2'], since: new Date().toISOString(), status: 'available', lastCheckedAt: new Date().toISOString() }] } }),
+  )
+  let restored: unknown = null
+  await page.route('**/api/admin/links/watched/restore', (route) => {
+    restored = route.request().postDataJSON()
+    return route.fulfill({ json: { result: {} } })
+  })
+  await page.route('**/api/admin/links/1/suggestions', (route) =>
+    route.fulfill({
+      json: {
+        original: { name: 'מוצר 1', image: '/assets/hero-room.jpg?orig' },
+        suggestions: [
+          { url: 'https://www.aliexpress.com/item/50.html', source: 'search', sourceLabel: 'כנראה אותו מוצר אצל מוכר אחר · התאמה 93%', title: 'Same lamp', verified: true, image: '/assets/hero-room.jpg?a', matchScore: 93, rating: 4.8, sold: 3200, price: '₪34', shipping: 'ok', shippingCost: 'משלוח חינם', delivery: '8–15 ימים', affiliate: 'converted', score: 88 },
+          { url: 'https://www.aliexpress.com/item/51.html', source: 'search', sourceLabel: 'מוצר דומה · התאמה 71%', title: 'Similar lamp', verified: true, image: '/assets/hero-room.jpg?b', matchScore: 71, rating: 4.6, sold: 400, price: '₪29', shipping: 'unknown', score: 70 },
+        ],
+      },
+    }),
+  )
+  await page.route('**/api/admin/products/gallery**', (route) => route.fulfill({ json: { images: ['/assets/hero-room.jpg?g1', '/assets/hero-room.jpg?g2'] } }))
+  await page.route('**/api/admin/products/store-image', (route) => route.fulfill({ json: { url: 'https://mock.supabase.co/storage/v1/object/public/package-images/products/x.jpg' } }))
+  let replaced: { url: string; image: string } | null = null
+  await page.route('**/api/admin/links/1/replace', (route) => {
+    replaced = route.request().postDataJSON()
+    return route.fulfill({ json: { result: {} } })
+  })
+  page.on('dialog', (dialog) => dialog.accept())
+
+  await page.goto('/admin?tab=links')
+  await expect(page.getByText('לא זמין למשלוח לישראל').first()).toBeVisible()
+  await expect(page.getByText('הגוון / הדגם לא זמין')).toBeVisible()
+  await expect(page.getByText(/שינה סטטוס \(היה: תקין\)/)).toBeVisible()
+  await page.getByRole('button', { name: 'הכל', exact: true }).click().catch(() => undefined)
+  // Watched product back in stock — restored only on request.
+  await expect(page.getByText('חזר לזמינות')).toBeVisible()
+  await page.getByRole('button', { name: 'החזרה לחבילות' }).click()
+  await expect.poll(() => restored).toEqual({ url: 'https://he.aliexpress.com/item/9.html' })
+
+  // Ranked alternatives with details; choose one, pick its image, replace in one step.
+  const first = page.locator('div', { has: page.getByText('מוצר 1', { exact: true }) }).filter({ has: page.getByRole('button', { name: /מצאי קישור חלופי/ }) }).last()
+  await first.getByRole('button', { name: /מצאי קישור חלופי/ }).click()
+  await expect(page.getByText('התאמה 93%').first()).toBeVisible()
+  await expect(page.getByText('3,200')).toBeVisible()
+  await page.getByRole('button', { name: 'בחירה (מומלץ)' }).click()
+  await page.locator('button:has(img[src="/assets/hero-room.jpg?g2"])').click()
+  await page.getByRole('button', { name: 'החלפה', exact: true }).click()
+  await expect.poll(() => replaced).toMatchObject({ url: 'https://www.aliexpress.com/item/50.html', image: expect.stringContaining('/package-images/products/') })
+})

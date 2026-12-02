@@ -17,6 +17,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { useData } from '../../contexts/DataContext'
+import { apiFetch } from '../../utils/backend'
 import type { ColorScale } from '../../data/colorScales'
 import type { CatalogGender, CatalogTheme, PackageAgeGroupId } from '../../data/packageCatalog'
 import {
@@ -242,14 +243,37 @@ export function ThemeProductsEditor({
     setSaving(true)
     setMessage(null)
     try {
+      // Product images are copied to the site's storage, so the original picture stays even if the shop page goes away.
+      let withImages = draft
+      try {
+        const external = new Set<string>()
+        mapAllItems(draft, (item) => (item.image && /^https?:\/\//.test(item.image) && !/\/storage\/v1\/object\/public\/package-images\//.test(item.image) && external.add(item.image), item))
+        const stored = new Map<string, string>()
+        const list = [...external]
+        for (let i = 0; i < list.length; i += 4) {
+          await Promise.all(
+            list.slice(i, i + 4).map(async (url) => {
+              try {
+                const result = await apiFetch<{ url?: string }>('/api/admin/products/store-image', { body: { url } })
+                if (typeof result?.url === 'string' && /^https?:\/\//.test(result.url)) stored.set(url, result.url)
+              } catch {
+                // keep the shop's image
+              }
+            }),
+          )
+        }
+        if (stored.size) withImages = mapAllItems(draft, (item) => (stored.has(item.image) ? { ...item, image: stored.get(item.image)! } : item))
+      } catch {
+        // images stay as they are
+      }
       // New or changed links get their affiliate link automatically (when the account is connected).
-      let toSave = draft
+      let toSave = withImages
       let affiliateNote = ''
       try {
         const all: ProductItem[] = []
-        mapAllItems(draft, (item) => (all.push(item), item))
+        mapAllItems(withImages, (item) => (all.push(item), item))
         const apply = await convertForItems(all)
-        toSave = mapAllItems(draft, apply)
+        toSave = mapAllItems(withImages, apply)
       } catch {
         affiliateNote = ' (המרת האפיליאייט לא הצליחה כרגע — תנוסה שוב בשמירה הבאה)'
       }

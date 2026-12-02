@@ -14,6 +14,13 @@ interface LinkCheck {
   http_status: number | null
   /** Paid purchases of the package (or theme) the row belongs to. */
   purchases?: number
+  /** Israel shipping and variant availability (migration 20261202000000). */
+  shipping_status?: 'ok' | 'none' | 'unknown' | null
+  shipping_cost?: string | null
+  delivery_estimate?: string | null
+  variant_status?: 'ok' | 'unavailable' | null
+  status_changed_at?: string | null
+  previous_problem?: string | null
   problem: string
   first_failed_at: string | null
   last_checked_at: string | null
@@ -81,6 +88,14 @@ interface Suggestion {
   verified: boolean
   image?: string
   matchScore?: number | null
+  rating?: number | null
+  sold?: number | null
+  price?: string
+  shipping?: 'ok' | 'none' | 'unknown'
+  shippingCost?: string
+  delivery?: string
+  affiliate?: string | null
+  score?: number
 }
 
 interface Diagnosis {
@@ -155,8 +170,16 @@ function readableUrl(url: string) {
 
 const STATUS_RANK: Record<LinkCheck['status'], number> = { broken: 3, unverified: 2, ok: 1 }
 
-/** "אזל מהמלאי": the page opens but the product cannot be bought — shown apart from dead links. */
-const isOutOfStock = (link: { status: string; problem?: string | null }) => link.status === 'broken' && /אזל מהמלאי/.test(link.problem ?? '')
+
+/** The product exists but cannot be bought as chosen: out of stock, variant gone, or no shipping to Israel. */
+const AVAILABILITY_PROBLEMS: { re: RegExp; label: string }[] = [
+  { re: /אזל מהמלאי/, label: 'אזל מהמלאי' },
+  { re: /הגוון או הדגם/, label: 'הגוון / הדגם לא זמין' },
+  { re: /משלוח לישראל/, label: 'לא זמין למשלוח לישראל' },
+]
+const availabilityProblem = (link: { status: string; problem?: string | null }) =>
+  link.status === 'broken' ? AVAILABILITY_PROBLEMS.find((p) => p.re.test(link.problem ?? ''))?.label ?? null : null
+const recentlyChanged = (link: LinkCheck) => Boolean(link.status_changed_at && Date.now() - new Date(link.status_changed_at).getTime() < 8 * 86400000)
 
 /**
  * Handling order: broken in bought packages, out of stock in bought packages,
@@ -164,7 +187,7 @@ const isOutOfStock = (link: { status: string; problem?: string | null }) => link
  */
 function priorityOf(group: { status: LinkCheck['status']; purchases: number; rep: LinkCheck }) {
   const bought = group.purchases > 0
-  if (group.status === 'broken' && !isOutOfStock(group.rep)) return bought ? 0 : 2
+  if (group.status === 'broken' && !availabilityProblem(group.rep)) return bought ? 0 : 2
   if (group.status === 'broken') return bought ? 1 : 3
   if (group.status === 'unverified') return 4
   return 5
@@ -203,6 +226,36 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
   const [busy, setBusy] = useState(false)
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null)
   const [original, setOriginal] = useState<{ name: string; image: string } | null>(null)
+
+  const [picking, setPicking] = useState<{ suggestion: Suggestion; images: string[] | null; chosen: string } | null>(null)
+
+  /** Pick a replacement: then choose its image from the product gallery. */
+  const choose = async (suggestion: Suggestion) => {
+    setPicking({ suggestion, images: null, chosen: suggestion.image || '' })
+    try {
+      const { images } = await apiFetch<{ images: string[] }>(`/api/admin/products/gallery?url=${encodeURIComponent(suggestion.url)}`)
+      setPicking((current) => (current && current.suggestion.url === suggestion.url ? { ...current, images, chosen: current.chosen || images[0] || '' } : current))
+    } catch {
+      setPicking((current) => (current ? { ...current, images: [] } : current))
+    }
+  }
+
+  /** One step: store the chosen image, replace the link everywhere, affiliate link made by the server. */
+  const finishReplace = async () => {
+    if (!picking || !confirmReplace(picking.suggestion)) return
+    setBusy(true)
+    try {
+      const image = picking.chosen ? (await apiFetch<{ url: string }>('/api/admin/products/store-image', { body: { url: picking.chosen } })).url : ''
+      await apiFetch(`/api/admin/links/${link.id}/replace`, { body: { url: picking.suggestion.url, everywhere: true, image } })
+      setPicking(null)
+      setSuggestions(null)
+      onChanged()
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'ההחלפה נכשלה')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   /** Before replacing everywhere: what changes, where, and whether it is the same product. */
   const confirmReplace = (suggestion: Suggestion) => {
@@ -258,11 +311,16 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
     <div className="border-b border-[#F1ECE5] py-3 text-sm last:border-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {link.last_checked_at ? (
-          isOutOfStock(link) ? <Badge tone="warn">אזל מהמלאי</Badge> : <Badge tone={statusInfo[group.status].tone}>{statusInfo[group.status].label}</Badge>
+          availabilityProblem(link) ? (
+            <Badge tone="warn">{availabilityProblem(link)}</Badge>
+          ) : (
+            <Badge tone={statusInfo[group.status].tone}>{statusInfo[group.status].label}</Badge>
+          )
         ) : (
           <Badge>טרם נבדק</Badge>
         )}
         {group.handled && <Badge>סומן כטופל</Badge>}
+        {recentlyChanged(link) && <Badge tone="warn">שינה סטטוס{link.previous_problem ? ` (היה: ${link.previous_problem === 'ok' ? 'תקין' : link.previous_problem})` : ''}</Badge>}
         {group.purchases > 0 && group.status !== 'ok' && <Badge tone="bad">נרכש ע״י {group.purchases} לקוחות — דחוף</Badge>}
         <span className="font-medium text-[#3C3834]">{group.itemNames.join(' / ') || 'פריט ללא שם'}</span>
         <a href={group.url} target="_blank" rel="noreferrer" className="text-[#8B7340]" aria-label="פתיחת הקישור">
@@ -280,6 +338,18 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
       <p dir="ltr" className="mt-0.5 truncate text-right text-[11px] text-[#A39A8F]" title={group.url}>
         {readableUrl(group.url)}
       </p>
+      {/aliexpress\./i.test(group.url) && link.last_checked_at && (
+        <p className="mt-0.5 text-[11px] text-[#6B6B6B]">
+          {link.shipping_status === 'ok'
+            ? `משלוח לישראל: ${[link.shipping_cost, link.delivery_estimate].filter(Boolean).join(' · ') || 'זמין'}`
+            : link.shipping_status === 'none'
+              ? 'לא נשלח לישראל'
+              : link.shipping_status === 'unknown'
+                ? 'לא ניתן לאמת את זמינות המשלוח לישראל'
+                : ''}
+          {link.variant_status === 'ok' ? ' · הגוון / הדגם שנבחר זמין' : ''}
+        </p>
+      )}
       {showPackages && group.rows.length > 1 && (
         <ul className="mt-2 grid gap-x-4 gap-y-0.5 rounded-sm bg-[#FBF9F6] p-2 text-xs text-[#5F574F] sm:grid-cols-2">
           {group.rows.map((row) => (
@@ -352,36 +422,79 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
                   </span>
                 </div>
               )}
-              <ul className="space-y-2">
-                {suggestions.map((suggestion) => (
-                  <li key={suggestion.url} className="flex flex-wrap items-center gap-2 rounded-sm border border-[#EFE8DF] bg-white p-2 text-xs">
-                    {suggestion.image ? (
-                      <img src={suggestion.image} alt="" className="h-14 w-14 rounded-sm border border-[#E8DED2] object-cover" />
-                    ) : (
-                      <span className="flex h-14 w-14 items-center justify-center rounded-sm bg-[#F3EEE8] text-[10px] text-[#8B8B8B]">{suggestion.source === 'variant' ? 'אותו מוצר' : 'אין תמונה'}</span>
-                    )}
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge tone={suggestion.source === 'variant' ? 'ok' : 'warn'}>{suggestion.source === 'variant' ? 'אותו מוצר — קישור מתוקן' : 'מוצר אחר'}</Badge>
-                        <Badge tone={suggestion.verified ? 'ok' : 'warn'}>{suggestion.verified ? 'נבדק ועובד' : 'לא ניתן לאמת'}</Badge>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {suggestions.map((suggestion, index) => (
+                  <div key={suggestion.url} className="space-y-2 rounded-sm border border-[#EFE8DF] bg-white p-2 text-xs">
+                    <div className="flex gap-2">
+                      {suggestion.image ? (
+                        <img src={suggestion.image} alt="" className="h-20 w-20 shrink-0 rounded-sm border border-[#E8DED2] object-cover" />
+                      ) : (
+                        <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-sm bg-[#F3EEE8] text-[10px] text-[#8B8B8B]">{suggestion.source === 'variant' ? 'אותו מוצר' : 'אין תמונה'}</span>
+                      )}
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1">
+                          {suggestion.source === 'search' && <span className="rounded-full bg-[#4A4A4A] px-1.5 text-[10px] text-white">#{suggestions.filter((x) => x.source === 'search').indexOf(suggestion) + 1}</span>}
+                          <Badge tone={suggestion.source === 'search' ? 'warn' : 'ok'}>{suggestion.source === 'variant' ? 'אותו מוצר — קישור מתוקן' : suggestion.source === 'other-package' ? 'מחבילה אחרת' : 'מוצר חלופי'}</Badge>
+                          {suggestion.matchScore != null && <Badge>התאמה {suggestion.matchScore}%</Badge>}
+                        </div>
+                        {suggestion.title && <p className="line-clamp-2 text-[#3C3834]">{suggestion.title}</p>}
+                        <p className="text-[11px] text-[#6B6B6B]">{suggestion.sourceLabel}</p>
                       </div>
-                      <p className="text-[#6B6B6B]">{suggestion.sourceLabel}</p>
-                      {suggestion.title && <p className="truncate text-[#3C3834]">{suggestion.title}</p>}
-                      <a href={suggestion.url} target="_blank" rel="noreferrer" dir="ltr" className="block max-w-[20rem] truncate text-[#8B7340]">
-                        {suggestion.url}
-                      </a>
                     </div>
-                    <button
-                      type="button"
-                      className={secondaryButton}
-                      disabled={busy}
-                      onClick={() => confirmReplace(suggestion) && run('replace', { url: suggestion.url, everywhere: true })}
-                    >
+                    {suggestion.source === 'search' && (
+                      <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] text-[#5F574F]">
+                        <dt className="text-[#8B8B8B]">דירוג</dt>
+                        <dd>{suggestion.rating ? `${suggestion.rating} ★` : '—'}</dd>
+                        <dt className="text-[#8B8B8B]">נמכרו</dt>
+                        <dd>{suggestion.sold ? suggestion.sold.toLocaleString('he-IL') : '—'}</dd>
+                        <dt className="text-[#8B8B8B]">מחיר</dt>
+                        <dd>{suggestion.price || '—'}</dd>
+                        <dt className="text-[#8B8B8B]">משלוח לישראל</dt>
+                        <dd>{suggestion.shipping === 'ok' ? suggestion.shippingCost || 'זמין' : suggestion.shipping === 'none' ? 'לא נשלח' : 'לא אומת'}</dd>
+                        <dt className="text-[#8B8B8B]">זמן משלוח</dt>
+                        <dd>{suggestion.delivery || '—'}</dd>
+                        <dt className="text-[#8B8B8B]">אפיליאייט</dt>
+                        <dd>{suggestion.affiliate === 'converted' ? 'מזכה בעמלה' : suggestion.affiliate === 'not_eligible' ? 'לא מזכה' : '—'}</dd>
+                        <dt className="text-[#8B8B8B]">ציון משוקלל</dt>
+                        <dd>{suggestion.score ?? '—'}</dd>
+                      </dl>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a href={suggestion.url} target="_blank" rel="noreferrer" className="text-[#8B7340] hover:underline">
+                        לעמוד המוצר
+                      </a>
+                      <button type="button" className={`${secondaryButton} mr-auto`} disabled={busy} onClick={() => void choose(suggestion)}>
+                        {index === 0 && suggestion.source === 'search' ? 'בחירה (מומלץ)' : 'בחירה'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {picking && (
+                <div className="space-y-2 rounded-sm border border-[#D9C9B4] bg-white p-3">
+                  <p className="text-xs text-[#3C3834]">בחרו את התמונה שתישמר עם המוצר (נשמרת באחסון של האתר):</p>
+                  {picking.images === null ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {[...new Set([picking.suggestion.image, ...picking.images].filter(Boolean) as string[])].map((img) => (
+                        <button key={img} type="button" onClick={() => setPicking({ ...picking, chosen: img })} className={`h-20 w-20 overflow-hidden rounded-sm border-2 ${picking.chosen === img ? 'border-[#8B7340]' : 'border-transparent'}`}>
+                          <img src={img} alt="" className="h-full w-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <button type="button" className={secondaryButton} disabled={busy} onClick={() => void finishReplace()}>
+                      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                       {group.rows.length > 1 ? `החלפה בכל ${group.rows.length} החבילות` : 'החלפה'}
                     </button>
-                  </li>
-                ))}
-              </ul>
+                    <button type="button" className="text-xs text-[#8B8B8B] hover:underline" onClick={() => setPicking(null)}>
+                      ביטול
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -548,6 +661,8 @@ export function LinksTab() {
               <Count label="לא ניתן לאמת" value={counts.unverified} />
             </div>
             {data.scraping && <ScrapingStatus usage={data.scraping} />}
+            <AlertSettings />
+            <WatchedProducts onChanged={reload} />
             {counts.total > 0 && counts.unverified / counts.total > 0.4 && (
               <div className="rounded-sm border border-[#E9D3A8] bg-[#FBF4E6] p-3 text-sm text-[#6B5226]">
                 <p className="font-medium">רוב הקישורים מסומנים "לא ניתן לאמת"</p>
@@ -601,6 +716,121 @@ function Count({ label, value, highlight, hint }: { label: string; value: number
       <p className="text-xs text-[#8B8B8B]">{label}</p>
       <p className="text-2xl font-light text-[#3C3834]">{value}</p>
       {hint && <p className="text-[11px] text-[#A39A8F]">{hint}</p>}
+    </div>
+  )
+}
+
+/** Email alerts when a product changes status (one email per check, one line per product). */
+function AlertSettings() {
+  const { data, reload } = useAdminData<{ linkAlerts?: { email: boolean } }>('/api/admin/settings')
+  const [saving, setSaving] = useState(false)
+  if (!data) return null
+  const on = data.linkAlerts?.email !== false
+  return (
+    <label className="flex items-center gap-2 text-xs text-[#5F574F]">
+      <input
+        type="checkbox"
+        checked={on}
+        disabled={saving}
+        onChange={async (e) => {
+          setSaving(true)
+          try {
+            await apiFetch('/api/admin/settings', { method: 'PUT', body: { linkAlerts: { email: e.target.checked } } })
+            await reload()
+          } finally {
+            setSaving(false)
+          }
+        }}
+      />
+      שליחת התראה במייל כשמוצר משנה סטטוס (שבור, אזל, גוון לא זמין, לא נשלח לישראל) — מאוחד לכל המוצרים, בלי כפילויות
+    </label>
+  )
+}
+
+interface Watched {
+  url: string
+  name: string
+  image?: string
+  reason: string
+  replacedBy: string
+  packages: string[]
+  since: string
+  status: 'watching' | 'available'
+  lastCheckedAt: string | null
+  lastProblem?: string
+}
+
+/**
+ * Products replaced while temporarily unavailable (out of stock, variant gone,
+ * no shipping to Israel). They keep being checked; when one is available again
+ * the admin can bring it back — never automatically.
+ */
+function WatchedProducts({ onChanged }: { onChanged: () => void }) {
+  const { data, reload } = useAdminData<{ watched: Watched[] }>('/api/admin/links/watched')
+  const [busy, setBusy] = useState('')
+  const list = data?.watched ?? []
+  if (!list.length) return null
+  const act = async (path: string, body: unknown, key: string) => {
+    setBusy(key)
+    try {
+      await apiFetch(`/api/admin/links/watched/${path}`, { body })
+      await reload()
+      onChanged()
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'הפעולה נכשלה')
+    } finally {
+      setBusy('')
+    }
+  }
+  const available = list.filter((w) => w.status === 'available').length
+  return (
+    <div className={`${cardClass} space-y-2`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-medium text-[#3C3834]">
+          מוצרים במעקב ({list.length}){available > 0 && <span className="mr-2 text-sm text-[#4F6B47]">· {available} חזרו לזמינות</span>}
+        </h3>
+        <button type="button" className={secondaryButton} disabled={busy === 'check'} onClick={() => void act('check', {}, 'check')}>
+          {busy === 'check' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} בדיקה עכשיו
+        </button>
+      </div>
+      <p className="text-xs text-[#8B8B8B]">מוצרים שהוחלפו כשלא היו זמינים זמנית. ממשיכים לבדוק אותם בכל בדיקה שבועית; החזרה לחבילות רק באישורך.</p>
+      <ul className="divide-y divide-[#F1ECE5]">
+        {list.map((w) => (
+          <li key={w.url} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+            {w.image ? <img src={w.image} alt="" className="h-11 w-11 rounded-sm object-cover" /> : null}
+            <div className="min-w-0 flex-1">
+              <p className="text-[#3C3834]">
+                {w.name || 'מוצר'}{' '}
+                {w.status === 'available' ? <Badge tone="ok">חזר לזמינות</Badge> : <Badge tone="warn">{w.lastProblem || w.reason}</Badge>}
+              </p>
+              <p className="truncate text-[11px] text-[#8B8B8B]">
+                הוחלף ב-{formatDate(w.since)} · {w.packages.slice(0, 3).join(', ')}
+                {w.packages.length > 3 ? ` ועוד ${w.packages.length - 3}` : ''}
+                {w.lastCheckedAt ? ` · נבדק ב-${formatDate(w.lastCheckedAt)}` : ''}
+              </p>
+            </div>
+            <a href={w.url} target="_blank" rel="noreferrer" className="text-xs text-[#8B7340] hover:underline">
+              לעמוד המוצר
+            </a>
+            {w.status === 'available' && (
+              <button
+                type="button"
+                className={secondaryButton}
+                disabled={Boolean(busy)}
+                onClick={() =>
+                  confirm(`להחזיר את "${w.name}" לחבילות במקום המוצר החלופי?\nיעודכן בכל החבילות שמשתמשות במוצר החלופי, כולל אצל לקוחות שכבר רכשו.`) &&
+                  void act('restore', { url: w.url }, w.url)
+                }
+              >
+                החזרה לחבילות
+              </button>
+            )}
+            <button type="button" className="text-xs text-[#8B8B8B] hover:underline" disabled={Boolean(busy)} onClick={() => void act('remove', { url: w.url }, w.url)}>
+              הסרה מהמעקב
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

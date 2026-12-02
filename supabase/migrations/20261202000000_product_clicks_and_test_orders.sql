@@ -28,3 +28,11 @@ create table if not exists public.admin_change_log (
 );
 create index if not exists admin_change_log_created_idx on public.admin_change_log (created_at desc);
 alter table public.admin_change_log enable row level security;
+
+-- Link check: availability for Israel and status changes (admin › קישורים).
+alter table public.product_link_checks add column if not exists shipping_status text;      -- ok / none / unknown
+alter table public.product_link_checks add column if not exists shipping_cost text;
+alter table public.product_link_checks add column if not exists delivery_estimate text;
+alter table public.product_link_checks add column if not exists variant_status text;       -- ok / unavailable
+alter table public.product_link_checks add column if not exists status_changed_at timestamptz;
+alter table public.product_link_checks add column if not exists previous_problem text;
