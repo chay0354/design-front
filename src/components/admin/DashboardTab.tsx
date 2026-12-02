@@ -83,10 +83,11 @@ const stepLabel: Record<string, string> = {
   wall: 'עיצוב קיר',
 }
 
-const SHORTCUTS: { tab: 'packages' | 'links' | 'colors'; title: string; text: string }[] = [
+const SHORTCUTS: { tab: 'packages' | 'links' | 'colors' | 'affiliate'; title: string; text: string }[] = [
   { tab: 'packages', title: 'הוספת מוצרים וקישורים', text: 'עריכת רשימת הקניות של כל חבילה' },
   { tab: 'links', title: 'קישורים שבורים', text: 'בדיקה והחלפה של קישורים שלא עובדים' },
   { tab: 'colors', title: 'סקלות צבעים', text: 'הוספת גוונים ובחירת הנושאים שלהם' },
+  { tab: 'affiliate', title: 'המרת כל הקישורים לאפיליאייט', text: 'בלחיצה אחת, לכל החבילות' },
 ]
 
 export function DashboardTab({
@@ -94,7 +95,7 @@ export function DashboardTab({
   onGoTo,
 }: {
   onShowOrders: (filter: { from: string; to: string; label: string }) => void
-  onGoTo?: (tab: 'packages' | 'links' | 'colors') => void
+  onGoTo?: (tab: 'packages' | 'links' | 'colors' | 'affiliate') => void
 }) {
   const [to, setTo] = useState(() => readSharedRange(29).to)
   const [from, setFrom] = useState(() => readSharedRange(29).from)
@@ -122,7 +123,7 @@ export function DashboardTab({
   return (
     <div className="space-y-6">
       {onGoTo && (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {SHORTCUTS.map((shortcut) => (
             <button
               key={shortcut.tab}

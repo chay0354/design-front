@@ -23,6 +23,7 @@ import { VouchersTab, SettingsPanel } from '../components/admin/VouchersTab'
 import { ColorScalesTab } from '../components/admin/ColorScalesTab'
 import { LinksTab } from '../components/admin/LinksTab'
 import { AffiliateTab } from '../components/admin/AffiliateTab'
+import { convertForItems } from '../utils/affiliate'
 import { PackagesWorkspace } from '../components/admin/PackagesWorkspace'
 import { countSharedItemsFor, packageAgeGroup } from '../data/ageSharedItems'
 import { Header } from '../components/Header'
@@ -984,7 +985,15 @@ export function AdminPage() {
     if (!confirm('לפרסם את השינויים? הם יופיעו מיד באתר.')) return
     setSaving(true)
     try {
-      await savePackage(packageDraft)
+      // New or changed product links get their affiliate link automatically.
+      let toPublish = packageDraft
+      try {
+        const apply = await convertForItems(packageDraft.shoppingCategories.flatMap((c) => c.items))
+        toPublish = { ...packageDraft, shoppingCategories: packageDraft.shoppingCategories.map((c) => ({ ...c, items: c.items.map(apply) })) }
+      } catch {
+        // Published without conversion; "המרת כל הקישורים לאפיליאייט" converts it later.
+      }
+      await savePackage(toPublish)
       setDrafts(await loadPackageDrafts())
       setPackageDraft(null)
       setIsNew(false)

@@ -40,6 +40,16 @@ interface Report {
   ordersError: string
 }
 
+interface ConvertSummary {
+  links: number
+  converted: number
+  error: number
+  not_eligible: number
+  no_program: number
+  rows: number
+  failed: { url: string; message: string }[]
+}
+
 const money = (n: number, currency = 'USD') => `${n.toFixed(2)} ${currency}`
 
 function Stat({ label, value }: { label: string; value: number | string }) {
@@ -57,7 +67,8 @@ export function AffiliateTab() {
   const { data, loading, error, reload } = useAdminData<Report>(`/api/admin/affiliate/report?from=${from}&to=${to}`)
   const library = useProductLibrary()
   const [converting, setConverting] = useState(false)
-  const [convertResult, setConvertResult] = useState('')
+  const [convertResult, setConvertResult] = useState<ConvertSummary | null>(null)
+  const [convertError, setConvertError] = useState('')
 
   const states = useMemo(() => {
     const counts: Record<AffiliateStatus | 'pending', number> = { converted: 0, not_eligible: 0, error: 0, no_program: 0, not_configured: 0, pending: 0 }
@@ -74,23 +85,14 @@ export function AffiliateTab() {
     return { counts, attention }
   }, [library])
 
-  const convertAll = async () => {
+  /** One click: every link in every package, list and the library; failures can be retried together. */
+  const convertAll = async (retryFailed = false) => {
     setConverting(true)
-    setConvertResult('')
+    setConvertError('')
     try {
-      let total = { converted: 0, not_eligible: 0, error: 0, no_program: 0, links: 0 }
-      for (let round = 0; round < 10; round += 1) {
-        const r = await apiFetch<typeof total & { remaining: number }>('/api/admin/affiliate/convert-all', { body: {} })
-        total = { converted: total.converted + r.converted, not_eligible: total.not_eligible + r.not_eligible, error: total.error + r.error, no_program: total.no_program + r.no_program, links: total.links + r.links }
-        if (!r.remaining) break
-      }
-      setConvertResult(
-        total.links
-          ? `${total.converted} הומרו · ${total.not_eligible} לא מזכים בעמלה · ${total.no_program} מספקים ללא תוכנית · ${total.error} תקלות. רעננו את הדף כדי לראות את הסטטוסים.`
-          : 'אין לינקים שמחכים להמרה.',
-      )
+      setConvertResult(await apiFetch<ConvertSummary>('/api/admin/affiliate/convert-all', { body: { retryFailed } }))
     } catch (err) {
-      setConvertResult(err instanceof Error ? `ההמרה נכשלה: ${err.message}` : 'ההמרה נכשלה')
+      setConvertError(err instanceof Error ? `ההמרה נכשלה: ${err.message}` : 'ההמרה נכשלה')
     } finally {
       setConverting(false)
     }
@@ -137,12 +139,45 @@ export function AffiliateTab() {
           </p>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" className={primaryButton} disabled={converting || !aliexpress?.configured} onClick={() => void convertAll()}>
+          <button type="button" className={primaryButton} disabled={converting || !aliexpress?.configured} onClick={() => void convertAll(false)}>
             {converting ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            המרת כל הלינקים הקיימים
+            המרת כל הקישורים לאפיליאייט
           </button>
-          {convertResult && <span className="text-sm text-[#5F574F]">{convertResult}</span>}
+          {(convertResult?.error || states.counts.error > 0) && (
+            <button type="button" className={secondaryButton} disabled={converting || !aliexpress?.configured} onClick={() => void convertAll(true)}>
+              ניסיון חוזר לקישורים שנכשלו
+            </button>
+          )}
         </div>
+        <p className="mt-1 text-[11px] text-[#8B8B8B]">
+          סורק את כל החבילות, כל הגוונים, המוצרים הקבועים לגיל וספריית המוצרים. מדלג על קישורים שכבר הומרו לחשבון שלך, שומר את הקישור המקורי לצד קישור האפיליאייט, ומעדכן גם חבילות שכבר נרכשו.
+          הקישורים נשלחים ל-AliExpress בקבוצות של 50.
+        </p>
+        {convertError && <p className="mt-2 text-sm text-[#A05A5A]">{convertError}</p>}
+        {convertResult && (
+          <div className="mt-3 rounded-sm bg-[#FBF9F6] p-3 text-sm">
+            {convertResult.links === 0 ? (
+              <p className="text-[#4F6B47]">כל הקישורים כבר הומרו — אין מה להמיר.</p>
+            ) : (
+              <>
+                <p className="text-[#3C3834]">
+                  נבדקו {convertResult.links} קישורים: <b className="text-[#4F6B47]">{convertResult.converted} הומרו</b> ·{' '}
+                  <b className="text-[#A05A5A]">{convertResult.error} נכשלו</b> · {convertResult.not_eligible} אינם זכאים לעמלה · {convertResult.no_program} מספקים ללא תוכנית
+                </p>
+                <p className="text-xs text-[#8B8B8B]">עודכנו {convertResult.rows} חבילות ורשימות.</p>
+                {convertResult.failed.length > 0 && (
+                  <ul className="mt-2 space-y-0.5 text-xs text-[#A05A5A]">
+                    {convertResult.failed.slice(0, 10).map((f) => (
+                      <li key={f.url} className="truncate" dir="ltr">
+                        {f.url} — {f.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">

@@ -1227,7 +1227,7 @@ test('affiliate tab: shows the connection state and the report', async ({ page }
   )
   await page.goto('/admin?tab=affiliate')
   await expect(page.getByText(/AliExpress עדיין לא מחובר/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'המרת כל הלינקים הקיימים' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'המרת כל הקישורים לאפיליאייט' })).toBeDisabled()
   await expect(page.locator('div', { hasText: /^2הקלקות מהאתר$/ }).first()).toBeVisible()
   await expect(page.getByText('מנורת דינוזאור')).toBeVisible()
 })
@@ -1373,4 +1373,30 @@ test('links: Israel shipping statuses, ranked alternatives with gallery pick, an
   await page.locator('button:has(img[src="/assets/hero-room.jpg?g2"])').click()
   await page.getByRole('button', { name: 'החלפה', exact: true }).click()
   await expect.poll(() => replaced).toMatchObject({ url: 'https://www.aliexpress.com/item/50.html', image: expect.stringContaining('/package-images/products/') })
+})
+
+test('affiliate: one click converts every link, shows the summary and retries the failed ones', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/affiliate/report**', (route) =>
+    route.fulfill({ json: { providers: [{ id: 'aliexpress', label: 'AliExpress', configured: true }], clicks: [], clicksError: '', orders: [], ordersError: '' } }),
+  )
+  const calls: unknown[] = []
+  await page.route('**/api/admin/affiliate/convert-all', (route) => {
+    const body = route.request().postDataJSON()
+    calls.push(body)
+    return route.fulfill({
+      json: body.retryFailed
+        ? { links: 2, converted: 2, error: 0, not_eligible: 0, no_program: 0, rows: 3, failed: [] }
+        : { links: 120, converted: 100, error: 2, not_eligible: 15, no_program: 3, rows: 40, failed: [{ url: 'https://he.aliexpress.com/item/7.html', message: 'תקלה בהמרה: timeout' }] },
+    })
+  })
+  await page.goto('/admin?tab=affiliate')
+  await page.getByRole('button', { name: 'המרת כל הקישורים לאפיליאייט' }).click()
+  await expect(page.getByText('100 הומרו')).toBeVisible()
+  await expect(page.getByText('2 נכשלו')).toBeVisible()
+  await expect(page.getByText(/15 אינם זכאים לעמלה/)).toBeVisible()
+  await page.getByRole('button', { name: 'ניסיון חוזר לקישורים שנכשלו' }).click()
+  await expect(page.getByText('2 הומרו')).toBeVisible()
+  expect(calls).toEqual([{ retryFailed: false }, { retryFailed: true }])
 })
