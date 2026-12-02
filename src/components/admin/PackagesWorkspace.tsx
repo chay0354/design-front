@@ -28,7 +28,6 @@ import {
   MAPPING_STATUS,
   emptyThemeMapping,
   mergeMapping,
-  needsReview,
   type ExtraBookmark,
   type MappingStatus,
   type PackageMapping,
@@ -53,18 +52,6 @@ const ALL_THEMES: ThemeRef[] = CATALOG_GENDERS.flatMap(({ id: gender }) =>
 
 const GENDER_LABEL: Record<CatalogGender, string> = { boy: 'בנים', girl: 'בנות', unisex: 'ניטרלי' }
 const basePackages = staticPackages.filter((pkg) => BASE_PACKAGE_IDS.includes(pkg.id as (typeof BASE_PACKAGE_IDS)[number]))
-
-const TONE: Record<string, string> = {
-  ok: 'border-[#BFD1B6] bg-[#F1F6EE] text-[#4F6B47]',
-  warn: 'border-[#E9D3A8] bg-[#FBF4E6] text-[#8B6A2B]',
-  info: 'border-[#C9D5E1] bg-[#F0F4F8] text-[#4F6377]',
-  muted: 'border-[#E2DCD4] bg-[#F7F4F0] text-[#8B8178]',
-}
-
-function StatusPill({ status }: { status: MappingStatus }) {
-  const info = MAPPING_STATUS[status]
-  return <span className={`inline-block rounded-full border px-2 py-0.5 text-[11px] whitespace-nowrap ${TONE[info.tone]}`}>{info.label}</span>
-}
 
 function Swatches({ scale, size = 'h-3 w-3' }: { scale?: ColorScale; size?: string }) {
   if (!scale) return null
@@ -100,7 +87,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
   const [showExtras, setShowExtras] = useState(false)
   const [showAgeItems, setShowAgeItems] = useState(false)
   const [gender, setGender] = useState<'all' | CatalogGender>('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'review' | 'none'>('all')
+  const [contentFilter, setContentFilter] = useState<'all' | 'empty'>('all')
   const [query, setQuery] = useState('')
 
   useEffect(() => {
@@ -142,6 +129,9 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
         return { scale, pkg, saved, items, hasDraft: Boolean(pkg && drafts[pkg.id]) }
       })
 
+  /** Products really in the theme's packages (the fullest color), not the bookmark notes. */
+  const productCountFor = (ref: ThemeRef) => Math.max(0, ...variantsFor(ref).map((v) => v.items))
+
   if (!mapping) {
     return <LoadingState loading error="">{null}</LoadingState>
   }
@@ -150,8 +140,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
   const matchesFilters = (ref: ThemeRef) => {
     const m = mappingFor(ref.key)
     if (gender !== 'all' && ref.gender !== gender) return false
-    if (statusFilter === 'review' && !needsReview(m.status)) return false
-    if (statusFilter === 'none' && m.status !== 'none') return false
+    if (contentFilter === 'empty' && productCountFor(ref) > 0) return false
     const q = query.trim()
     if (q && !ref.theme.name.includes(q) && !m.bookmarkName.includes(q)) return false
     return true
@@ -160,9 +149,8 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
   const stats = [
     { label: 'נושאים באתר', value: ALL_THEMES.length },
     { label: 'חבילות (נושא × גוון)', value: ALL_THEMES.reduce((sum, ref) => sum + scaleIdsFor(ref.key).length, 0) },
-    { label: 'נושאים עם קישורי מוצר', value: ALL_THEMES.filter((ref) => mappingFor(ref.key).aliexpressItems + mappingFor(ref.key).otherItems > 0).length },
-    { label: 'דורשים אישור', value: ALL_THEMES.filter((ref) => needsReview(mappingFor(ref.key).status)).length + mapping.extras.length },
-    { label: 'בלי סימניות', value: ALL_THEMES.filter((ref) => mappingFor(ref.key).status === 'none').length },
+    { label: 'נושאים עם מוצרים', value: ALL_THEMES.filter((ref) => productCountFor(ref) > 0).length },
+    { label: 'נושאים בלי מוצרים עדיין', value: ALL_THEMES.filter((ref) => productCountFor(ref) === 0).length },
   ]
 
   const selected = ALL_THEMES.find((ref) => ref.key === selectedKey) ?? null
@@ -193,7 +181,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
       <div>
         <h2 className="text-xl font-light text-[#4A4A4A]">חבילות, מוצרים וקישורים</h2>
         <p className="mt-1 text-sm text-[#6B6B6B]">
-          כאן מוסיפים ומשנים <b>מוצרים וקישורי קנייה</b> בחבילות: בוחרים נושא מהרשימה ולוחצים על החבילה. כאן גם הגוונים של כל נושא והמיפוי לסימניות.
+          כאן מוסיפים ומשנים <b>מוצרים וקישורי קנייה</b> בחבילות: בוחרים נושא מהרשימה ולוחצים על החבילה. כאן גם הגוונים של כל נושא.
         </p>
         {loadError && (
           <p className="mt-2 flex items-center gap-1.5 text-xs text-[#A05A5A]">
@@ -248,12 +236,11 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
           <div className="flex flex-wrap gap-1.5">
             {(
               [
-                ['all', 'כל הסטטוסים'],
-                ['review', 'דורש אישור'],
-                ['none', 'אין נתונים'],
+                ['all', 'כל הנושאים'],
+                ['empty', 'נושאים בלי מוצרים'],
               ] as const
             ).map(([id, label]) => (
-              <button key={id} type="button" className={pill(statusFilter === id)} onClick={() => setStatusFilter(id)}>
+              <button key={id} type="button" className={pill(contentFilter === id)} onClick={() => setContentFilter(id)}>
                 {label}
               </button>
             ))}
@@ -270,7 +257,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
                     <div key={ageId} className="mb-2 overflow-hidden rounded-sm border border-[#E8DED2] bg-white">
                       <p className="border-b border-[#F0EBE4] bg-[#FBF8F4] px-3 py-1.5 text-[11px] text-[#8B8B8B]">{label}</p>
                       {refs.map((ref) => {
-                        const m = mappingFor(ref.key)
+                        const count = productCountFor(ref)
                         const active = ref.key === selectedKey && !showExtras && !showAgeItems
                         return (
                           <button
@@ -283,9 +270,8 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
                           >
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-sm text-[#3C3834]">{ref.theme.name}</span>
-                              <span className="mt-0.5 flex items-center gap-1.5">
-                                <StatusPill status={m.status} />
-                                <span className="text-[11px] text-[#A39A8F]">{m.aliexpressItems + m.otherItems} מוצרים</span>
+                              <span className={`mt-0.5 block text-[11px] ${count ? 'text-[#8B8B8B]' : 'text-[#B07A4F]'}`}>
+                                {count ? `${count} מוצרים בחבילה` : 'אין מוצרים עדיין'}
                               </span>
                             </span>
                             <span className="flex shrink-0 gap-0.5">
@@ -410,6 +396,7 @@ function ThemePanel({
   const [form, setForm] = useState<ThemeMapping>(mapping)
   const [scales, setScales] = useState<string[]>(scaleIds)
   const [editingScales, setEditingScales] = useState(false)
+  const [showMapping, setShowMapping] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -449,7 +436,6 @@ function ThemePanel({
           </p>
           <h3 className="text-2xl font-light text-[#3C3834]">{themeRef.theme.name}</h3>
         </div>
-        <StatusPill status={form.status} />
       </header>
 
       {/* 1. Packages */}
@@ -584,11 +570,17 @@ function ThemePanel({
         )}
       </div>
 
-      {/* 3. Bookmark mapping */}
+      {/* 3. Bookmark mapping — internal notes, never shown on the site */}
       <div className={cardClass}>
-        <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">מיפוי לסימניות</h4>
-        <p className="mb-3 text-xs text-[#8B8B8B]">הנושא המקביל בסימניות, כמה חומר יש בו ומה עוד צריך לאשר.</p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <button type="button" className="flex w-full items-center justify-between text-right" onClick={() => setShowMapping((v) => !v)}>
+          <span>
+            <h4 className="text-base font-medium text-[#4A4A4A]">מיפוי לסימניות</h4>
+            <span className="text-xs text-[#8B8B8B]">הערות פנימיות על חומרי המקור (הסימניות). לא מוצג באתר ולא משפיע על החבילות.</span>
+          </span>
+          <span className="shrink-0 text-xs text-[#8B7340]">{showMapping ? 'הסתרה' : 'הצגה'}</span>
+        </button>
+        {showMapping && (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label>
             <span className={labelClass}>שם הנושא בסימניות</span>
             <input className={inputClass} value={form.bookmarkName} onChange={(e) => set({ bookmarkName: e.target.value })} placeholder="אין" />
@@ -628,6 +620,7 @@ function ThemePanel({
             <textarea className={`${inputClass} min-h-16`} value={form.note} onChange={(e) => set({ note: e.target.value })} placeholder="מה עוד צריך לבדוק או לאשר" />
           </label>
         </div>
+        )}
       </div>
 
       <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-sm border border-[#E8DED2] bg-white px-3 py-3 shadow-[0_-6px_16px_rgba(90,70,50,0.06)]">

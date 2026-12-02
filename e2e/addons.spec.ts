@@ -687,6 +687,9 @@ test('admin "חבילות ותוכן": theme mapping, color scales and packages 
 
   await page.getByRole('button', { name: 'שינוי גוונים' }).click()
   await page.getByRole('button', { name: /סקלת ורודים/ }).click()
+  // The bookmark notes are internal, so they start collapsed.
+  await expect(page.getByText('לא מוצג באתר ולא משפיע על החבילות')).toBeVisible()
+  await page.getByRole('button', { name: /מיפוי לסימניות/ }).click()
   await page.getByPlaceholder('מה עוד צריך לבדוק או לאשר').fill('לבדוק גוון נוסף')
   await page.getByRole('button', { name: 'שמירת שינויים' }).click()
   await expect(page.getByText('נשמר', { exact: true })).toBeVisible()
@@ -851,3 +854,16 @@ test('admin: a new color scale is created and offered in chosen themes from one 
 })
 
 
+
+test('zz shot packages', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: { packageMapping: null, themeColorScales: {} } }))
+  await page.setViewportSize({ width: 1300, height: 900 })
+  const dir = '/tmp/claude-0/-home-user/192f08c0-1a59-51a7-9b6f-8aab1e2d3e9b/scratchpad/'
+  await page.goto('/admin?tab=packages')
+  await page.waitForTimeout(800)
+  await page.screenshot({ path: dir + 'q1.png' })
+  await page.getByRole('button', { name: /^ים וספינות/ }).first().click()
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: dir + 'q2.png', fullPage: true })
+})
