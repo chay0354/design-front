@@ -1268,48 +1268,80 @@ test('orders: search by customer or child name, and mark a test order', async ({
   await expect.poll(() => testCall).toEqual({ isTest: true })
 })
 
-test('AI versions: generated from the source, wait for approval, then go to their place', async ({ page }) => {
+test('AI visualizations: library paints and coverings, central grid, bulk approve, touch-up and history', async ({ page }) => {
   await signIn(page, { is_admin: true })
   await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
   await page.route('**/api/admin/settings', (route) => route.fulfill({ json: { packageMapping: null, themeColorScales: {} } }))
   await page.route('**/api/admin/ai/settings', (route) =>
-    route.fulfill({ json: { render: 'R', teaser: 'T', costPerImage: 0.1, model: 'gemini-x', defaults: { render: 'R', teaser: 'T' } } }),
+    route.fulfill({ json: { prompts: { paint: 'P', coveringReplace: 'C', paintToCovering: 'PC', touchup: 'T', teaser: 'TS' }, costPerImage: 0.1, model: 'gemini-x', defaults: {} } }),
   )
-  const generated: { kind: string; wall: string; sourceUrl: string }[] = []
+  const generated: { mode: string; refs: Record<string, unknown>; prompt?: string }[] = []
   await page.route('**/api/admin/ai/generate', (route) => {
-    const body = route.request().postDataJSON()
-    generated.push(body)
+    generated.push(route.request().postDataJSON())
     return route.fulfill({ json: { url: `/assets/hero-room.jpg?ai=${generated.length}` } })
   })
   await page.route('https://mock.supabase.co/storage/v1/object/**', (route) => route.fulfill({ json: { Key: 'x' } }))
-  const saves: { data: { media: { renders: Record<string, { hero: string }>; drafts?: Record<string, { url: string }>; sources?: { paint?: string } } } }[] = []
+  // Dinosaurs (boys 3-5): warm-natural, fresh-greens, happy-colorful, elegant-grays.
+  const library = {
+    colors: [
+      { id: 'c1', name: 'ירוק מרווה', code: 'T-512', image: '/assets/hero-room.jpg?c1', scaleIds: ['fresh-greens'], link: 'https://paint.example/512' },
+      { id: 'c2', name: 'אפור יוני', code: 'T-210', image: '', scaleIds: ['elegant-grays'], link: '' },
+    ],
+    coverings: [
+      { id: 'p1', name: 'פסים עדינים', link: 'https://wall.example/stripes', dimensions: '53×300', notes: '', variants: [{ id: 'v1', colorName: 'ירוק', image: '/assets/hero-room.jpg?v1', scaleIds: ['fresh-greens'], link: '' }] },
+    ],
+  }
+  const rows: Record<string, unknown> = { 'catalog:wall-library': { id: 'catalog:wall-library', data: { library } } }
+  const mediaSaves: { media: { renders: Record<string, { hero: string }>; drafts?: Record<string, { url: string }>; history?: Record<string, unknown[]>; wall?: { coveringId?: string } } }[] = []
+  let productsRow: { data: { products: { wallItems: Record<string, { name: string; link: string }> } } } | null = null
   await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
     if (route.request().method() === 'POST') {
       const body = route.request().postDataJSON()
-      if (String(body?.id || '').startsWith('theme-media:')) saves.push(body)
+      rows[body.id] = body
+      if (String(body.id).startsWith('theme-media:')) mediaSaves.push(body.data)
+      if (String(body.id).startsWith('theme-products:')) productsRow = body
       return route.fulfill({ status: 201, json: [] })
     }
-    return route.fulfill({ json: [] })
+    return route.fulfill({ json: Object.values(rows) })
   })
   page.on('dialog', (dialog) => dialog.accept())
 
   await page.goto('/admin?tab=packages')
   await page.getByRole('button', { name: /^דינוזאורים/ }).first().click()
   await page.getByRole('button', { name: /ניהול הדמיות וטיזרים/ }).click()
-  await page.getByRole('button', { name: /יצירת גרסאות עם AI/ }).click()
+  await page.getByRole('button', { name: /יצירת הדמיות עם AI/ }).click()
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
-  await page.locator('div.space-y-1', { has: page.getByText('הדמיית מקור · צביעה', { exact: true }) }).locator('input[type="file"]').setInputFiles({ name: 'source.png', mimeType: 'image/png', buffer: png })
-  await expect.poll(() => saves.at(-1)?.data.media.sources?.paint ?? '').toContain('package-images')
-  // Three other color scales → three paint versions, with the cost shown before running.
-  await expect(page.getByRole('button', { name: /יצירה \(3 תמונות · כ-\$0\.30\)/ })).toBeVisible()
-  await page.getByRole('button', { name: /יצירה \(3 תמונות/ }).click()
-  await expect(page.getByText(/אישור הגרסאות \(3\)/)).toBeVisible({ timeout: 15000 })
-  expect(generated.every((g) => g.kind === 'render' && g.wall === 'paint')).toBe(true)
-  // Nothing reaches customers before approval.
-  expect(Object.keys(saves.at(-1)!.data.media.renders)).toEqual([])
-  await page.getByRole('button', { name: 'אישור', exact: true }).first().click()
-  await expect.poll(() => Object.keys(saves.at(-1)!.data.media.renders).length).toBe(1)
-  expect(Object.keys(saves.at(-1)!.data.media.drafts ?? {})).toHaveLength(2)
+  await page.locator('div.space-y-1', { has: page.getByText('הדמיית בסיס · קיר בצביעה', { exact: true }) }).locator('input[type="file"]').setInputFiles({ name: 'base.png', mimeType: 'image/png', buffer: png })
+  await expect.poll(() => mediaSaves.length).toBeGreaterThan(0)
+
+  // Choosing the covering fills the wall item of the product list too.
+  await page.locator('select').filter({ has: page.locator('option', { hasText: 'פסים עדינים' }) }).first().selectOption('p1')
+  await expect.poll(() => productsRow?.data.products.wallItems['fresh-greens:covering']?.name ?? '').toBe('חיפוי קיר: פסים עדינים · ירוק')
+  expect(productsRow!.data.products.wallItems['fresh-greens:paint']).toMatchObject({ name: 'צבע לקיר המרכזי: ירוק מרווה', link: 'https://paint.example/512' })
+  // Scales without a covering color are flagged.
+  await expect(page.getByText('חסר רפרנס').first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'כל גרסאות החיפוי' }).click()
+  await page.getByRole('button', { name: 'כל גרסאות הצביעה' }).click()
+  await expect.poll(() => generated.length).toBe(4) // 1 covering (only greens has a color) + 3 paint (all but the base scale)
+  expect(generated.find((g) => g.mode === 'paint-to-covering')!.refs).toMatchObject({ coveringImage: '/assets/hero-room.jpg?v1' })
+  expect(generated.find((g) => g.mode === 'paint' && g.refs.colorCode === 'T-512')).toBeTruthy()
+  await expect(page.getByText('ממתינה לאישור').first()).toBeVisible()
+  // Candidates never reach customers before approval.
+  expect(Object.keys(mediaSaves.at(-1)!.media.renders)).toEqual([])
+
+  await page.getByRole('button', { name: /אישור כל הממתינות \(4\)/ }).click()
+  await expect.poll(() => Object.keys(mediaSaves.at(-1)!.media.renders).length).toBe(4)
+
+  // Touch-up on one approved image makes a new candidate; approving it keeps the previous one in history.
+  await page.locator('td', { has: page.locator('img[src="/assets/hero-room.jpg?ai=4"]') }).locator('button').filter({ has: page.locator('img') }).first().click()
+  await page.getByRole('button', { name: /תיקון נקודתי עם AI/ }).click()
+  await page.getByPlaceholder(/מה לתקן בהדמיה הזו/).fill('להוסיף מדבקות כוכבים מעל המיטה')
+  await page.getByRole('button', { name: /ביצוע התיקון/ }).click()
+  await expect.poll(() => generated.length).toBe(5)
+  expect(generated[4]).toMatchObject({ mode: 'touchup', prompt: 'להוסיף מדבקות כוכבים מעל המיטה' })
+  await page.getByRole('button', { name: /אישור ההדמיה הסופית/ }).click()
+  await expect.poll(() => Object.values(mediaSaves.at(-1)!.media.history ?? {}).flat().length).toBe(1)
 })
 
 test('links: Israel shipping statuses, ranked alternatives with gallery pick, and watched products', async ({ page }) => {
@@ -1399,4 +1431,38 @@ test('affiliate: one click converts every link, shows the summary and retries th
   await page.getByRole('button', { name: 'ניסיון חוזר לקישורים שנכשלו' }).click()
   await expect(page.getByText('2 הומרו')).toBeVisible()
   expect(calls).toEqual([{ retryFailed: false }, { retryFailed: true }])
+})
+
+test('wall library: paints and covering colors entered once, AI suggests the scale of each covering photo', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('https://mock.supabase.co/storage/v1/object/**', (route) => route.fulfill({ json: { Key: 'x' } }))
+  await page.route('**/api/admin/media/classify', (route) =>
+    route.fulfill({ json: { results: [{ index: 0, scaleId: 'calming-blues', confident: true }, { index: 1, scaleId: null, confident: false }] } }),
+  )
+  let saved: { data: { library: { colors: { name: string; code: string }[]; coverings: { name: string; variants: { scaleIds: string[] }[] }[] } } } | null = null
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON()
+      if (body.id === 'catalog:wall-library') saved = body
+      return route.fulfill({ status: 201, json: [] })
+    }
+    return route.fulfill({ json: [] })
+  })
+  await page.goto('/admin?tab=walls')
+  await page.getByRole('button', { name: 'גוון צבע' }).click()
+  await page.getByPlaceholder('שם הגוון', { exact: true }).fill('כחול שמיים')
+  await page.getByPlaceholder(/קוד הצבע/).fill('T-330')
+  await page.getByRole('button', { name: 'דוגמת חיפוי' }).click()
+  await page.getByPlaceholder(/חיפוי פסים עדין/).fill('דגם א׳')
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+  await page.locator('label', { hasText: 'העלאה מרוכזת של תמונות' }).locator('input[type="file"]').setInputFiles([
+    { name: 'blue.png', mimeType: 'image/png', buffer: png },
+    { name: 'mystery.png', mimeType: 'image/png', buffer: png },
+  ])
+  await expect(page.getByText('בחרו לאיזו סקלה הגוון הזה שייך')).toHaveCount(1)
+  await page.getByRole('button', { name: 'שמירה' }).click()
+  await expect(page.getByText('נשמר ✓')).toBeVisible()
+  expect(saved!.data.library.colors[0]).toMatchObject({ name: 'כחול שמיים', code: 'T-330' })
+  expect(saved!.data.library.coverings[0].variants.map((v) => v.scaleIds)).toEqual([['calming-blues'], []])
 })

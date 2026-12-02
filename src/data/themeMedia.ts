@@ -1,5 +1,6 @@
 import type { CatalogGender, PackageAgeGroupId } from './packageCatalog'
 import type { WallType } from './themeProducts'
+import type { ThemeWallChoice } from './wallLibrary'
 
 /**
  * Visualizations and teasers uploaded in the admin, per theme:
@@ -44,6 +45,12 @@ export interface ThemeMedia {
   aiNote?: string
   /** Target ("teaser:<scale>" / "render:<scale>:<wall>") → result waiting for approval. */
   drafts?: Record<string, AiDraft>
+  /** Paints and covering chosen for the theme from the wall library. */
+  wall?: ThemeWallChoice
+  /** Target → earlier approved images, newest first (compare / go back). */
+  history?: Record<string, { url: string; at: string }[]>
+  /** Target → marked by the admin as needing a fix. */
+  flags?: Record<string, 'needs_fix'>
 }
 
 export const THEME_MEDIA_PREFIX = 'theme-media:'
@@ -78,6 +85,9 @@ export function normalizeThemeMedia(value: unknown): ThemeMedia {
     ...(raw.refs ? { refs: raw.refs } : {}),
     ...(raw.aiNote ? { aiNote: raw.aiNote } : {}),
     ...(raw.drafts ? { drafts: raw.drafts } : {}),
+    ...(raw.wall ? { wall: raw.wall } : {}),
+    ...(raw.history ? { history: raw.history } : {}),
+    ...(raw.flags ? { flags: raw.flags } : {}),
   }
 }
 

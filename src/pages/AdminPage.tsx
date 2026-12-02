@@ -23,6 +23,7 @@ import { VouchersTab, SettingsPanel } from '../components/admin/VouchersTab'
 import { ColorScalesTab } from '../components/admin/ColorScalesTab'
 import { LinksTab } from '../components/admin/LinksTab'
 import { AffiliateTab } from '../components/admin/AffiliateTab'
+import { WallLibraryTab } from '../components/admin/WallLibraryTab'
 import { convertForItems } from '../utils/affiliate'
 import { PackagesWorkspace } from '../components/admin/PackagesWorkspace'
 import { countSharedItemsFor, packageAgeGroup } from '../data/ageSharedItems'
@@ -898,7 +899,7 @@ function SharedItemsNote({ pkg }: { pkg: ThemePackage }) {
   )
 }
 
-type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'packages' | 'mapping' | 'colors' | 'settings'
+type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'packages' | 'mapping' | 'colors' | 'walls' | 'settings'
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: 'dashboard', label: 'דאשבורד' },
@@ -909,6 +910,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'affiliate', label: 'אפיליאייט' },
   { id: 'packages', label: 'חבילות, מוצרים וקישורים' },
   { id: 'colors', label: 'סקלות צבעים' },
+  { id: 'walls', label: 'צבעים וחיפויים' },
   { id: 'settings', label: 'הגדרות' },
 ]
 
@@ -1128,6 +1130,7 @@ export function AdminPage() {
           ))}
 
         {tab === 'colors' && <ColorScalesTab />}
+        {tab === 'walls' && <WallLibraryTab />}
       </div>
     </div>
   )

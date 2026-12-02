@@ -62,6 +62,7 @@ import {
   type ThemeNames,
 } from '../data/packageCatalog'
 import { getThemeColorScaleIds } from '../data/themeColorScales'
+import { WALL_LIBRARY_ROW_ID, normalizeWallLibrary, type WallLibrary } from '../data/wallLibrary'
 import { isThemeMediaRowId, normalizeThemeMedia, setThemeMedia, themeMediaRowId, type ThemeMedia } from '../data/themeMedia'
 
 const staticBasePackages = staticPackages.filter((pkg) =>
@@ -94,6 +95,8 @@ let latestThemeProducts: Record<string, ThemeProducts> = {}
 let latestThemeNames: ThemeNames = {}
 /** Visualizations and teasers per theme (app_packages rows "theme-media:…"). */
 let latestThemeMedia: Record<string, ThemeMedia> = {}
+/** Wall paints and coverings library (app_packages row "catalog:wall-library"). */
+let latestWallLibrary: WallLibrary = { colors: [], coverings: [] }
 
 async function fetchPackagesFromDb(): Promise<ThemePackage[]> {
   const allRows = await restGet<{ id?: string; data: ThemePackage }[]>(
@@ -124,6 +127,7 @@ async function fetchPackagesFromDb(): Promise<ThemePackage[]> {
   }
   latestThemeMedia = themeMedia
   setThemeMedia(themeMedia)
+  latestWallLibrary = normalizeWallLibrary((allRows.find((row) => row.id === WALL_LIBRARY_ROW_ID)?.data as unknown as { library?: unknown })?.library)
   const rows = allRows.filter(
     (row) =>
       !row.id || (!isAgeSharedRowId(row.id) && !isCatalogRowId(row.id) && !isThemeProductsRowId(row.id) && !isThemeMediaRowId(row.id)),
@@ -184,6 +188,8 @@ interface DataContextValue {
   /** The theme's product list: saved, or built from the per-color lists saved before. */
   getThemeProducts: (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string) => { products: ThemeProducts; saved: boolean }
   /** Visualizations and teasers of a theme (uploaded in the admin). */
+  wallLibrary: WallLibrary
+  saveWallLibrary: (library: WallLibrary) => Promise<void>
   getThemeMediaFor: (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string) => ThemeMedia
   saveThemeMedia: (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string, media: ThemeMedia, label: string) => Promise<void>
   saveThemeProducts: (
@@ -241,6 +247,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [customThemes, setCustomThemes] = useState<CustomTheme[]>([])
   const [themeProducts, setThemeProducts] = useState<Record<string, ThemeProducts>>({})
   const [themeMediaRows, setThemeMediaRows] = useState<Record<string, ThemeMedia>>({})
+  const [wallLibrary, setWallLibrary] = useState<WallLibrary>({ colors: [], coverings: [] })
   const [colorScales, setColorScales] = useState<ColorScale[]>(staticColorScales)
   const [loading, setLoading] = useState(true)
   const [persisted, setPersisted] = useState(false)
@@ -260,6 +267,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setCustomThemes(latestCustomThemes)
       setThemeProducts(latestThemeProducts)
       setThemeMediaRows(latestThemeMedia)
+      setWallLibrary(latestWallLibrary)
 
       if (loaded.length > 0) {
         const scales = scalesLoaded.length > 0 ? scalesLoaded : staticColorScales
@@ -408,6 +416,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
       themeMediaRows[themeMediaRowId(gender, ageId, themeId)] ?? { teasers: {}, renders: {} },
     [themeMediaRows],
   )
+
+  const saveWallLibrary = useCallback(async (library: WallLibrary) => {
+    const { error } = await supabase.from('app_packages').upsert({
+      id: WALL_LIBRARY_ROW_ID,
+      sort_order: 100005,
+      data: { id: WALL_LIBRARY_ROW_ID, name: 'ספריית צבעים וחיפויים', library },
+      updated_at: new Date().toISOString(),
+    })
+    if (error) throw error
+    latestWallLibrary = library
+    setWallLibrary(library)
+  }, [])
 
   const saveThemeMedia = useCallback(
     async (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string, media: ThemeMedia, label: string) => {
@@ -720,6 +740,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveThemeProducts,
       getThemeMediaFor,
       saveThemeMedia,
+      wallLibrary,
+      saveWallLibrary,
       savePackageDraft,
       discardPackageDraft,
       loadPackageDrafts,
@@ -750,6 +772,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveThemeProducts,
       getThemeMediaFor,
       saveThemeMedia,
+      wallLibrary,
+      saveWallLibrary,
       savePackageDraft,
       discardPackageDraft,
       loadPackageDrafts,
