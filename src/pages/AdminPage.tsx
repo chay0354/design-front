@@ -20,6 +20,7 @@ import { DashboardTab } from '../components/admin/DashboardTab'
 import { OrdersTab, type OrdersFilter } from '../components/admin/OrdersTab'
 import { InfluencersTab } from '../components/admin/InfluencersTab'
 import { VouchersTab, SettingsPanel } from '../components/admin/VouchersTab'
+import { ColorScalesTab } from '../components/admin/ColorScalesTab'
 import { LinksTab } from '../components/admin/LinksTab'
 import { PackagesWorkspace } from '../components/admin/PackagesWorkspace'
 import { countSharedItemsFor, packageAgeGroup } from '../data/ageSharedItems'
@@ -49,15 +50,6 @@ function sanitizePackageImages(pkg: ThemePackage): ThemePackage {
   const heroImage = DEFAULT_PACKAGE_IMAGE.test(pkg.heroImage) ? '' : pkg.heroImage
   const galleryImages = pkg.galleryImages.filter((url) => url && !DEFAULT_PACKAGE_IMAGE.test(url))
   return { ...pkg, heroImage, galleryImages }
-}
-
-function emptyScale(): ColorScale {
-  return {
-    id: '',
-    name: '',
-    questionnaireKeywords: [],
-    colors: [{ roleLabel: 'גוון בסיס — קיר', name: '', hex: '#C8B6A6' }],
-  }
 }
 
 const inputClass =
@@ -882,167 +874,6 @@ function SharedItemsNote({ pkg }: { pkg: ThemePackage }) {
   )
 }
 
-function ColorScaleEditor({
-  draft,
-  setDraft,
-  isNew,
-  onSave,
-  onDelete,
-  saving,
-}: {
-  draft: ColorScale
-  setDraft: (scale: ColorScale) => void
-  isNew: boolean
-  onSave: () => void
-  onDelete: () => void
-  saving: boolean
-}) {
-  const update = (partial: Partial<ColorScale>) => setDraft({ ...draft, ...partial })
-
-  return (
-    <div className="space-y-5">
-      <div className={cardClass}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className={labelClass}>מזהה (id)</label>
-            <input
-              type="text"
-              value={draft.id}
-              onChange={(e) => update({ id: e.target.value.trim() })}
-              disabled={!isNew}
-              dir="ltr"
-              className={`${inputClass} text-left disabled:opacity-60`}
-            />
-          </div>
-          <div>
-            <label className={labelClass}>שם הסקלה</label>
-            <input
-              type="text"
-              value={draft.name}
-              onChange={(e) => update({ name: e.target.value })}
-              className={inputClass}
-            />
-          </div>
-        </div>
-        <div className="mt-4">
-          <label className={labelClass}>תיאור קצר (מוצג מתחת לשם הסקלה בעמוד החבילה)</label>
-          <input
-            type="text"
-            value={draft.description ?? ''}
-            onChange={(e) => update({ description: e.target.value })}
-            placeholder="למראה נקי ואלגנטי שיוצר שקט בעין..."
-            className={inputClass}
-          />
-        </div>
-        <div className="mt-4">
-          <label className={labelClass}>
-            מילות מפתח מהשאלון (מופרדות בפסיק — קובעות אילו צבעים מקבלים לכל בחירה)
-          </label>
-          <input
-            type="text"
-            value={draft.questionnaireKeywords.join(', ')}
-            onChange={(e) =>
-              update({
-                questionnaireKeywords: e.target.value
-                  .split(',')
-                  .map((keyword) => keyword.trim())
-                  .filter(Boolean),
-              })
-            }
-            placeholder="חמים, כחול"
-            className={inputClass}
-          />
-        </div>
-      </div>
-
-      <div className={cardClass}>
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-normal text-[#4A4A4A]">גוונים</h3>
-          <button
-            type="button"
-            onClick={() =>
-              update({ colors: [...draft.colors, { roleLabel: 'גוון תומך', name: '', hex: '#CCCCCC' }] })
-            }
-            className="flex items-center gap-1 text-sm text-[#C8B6A6] hover:underline"
-          >
-            <Plus className="h-4 w-4" /> גוון
-          </button>
-        </div>
-        <div className="space-y-3">
-          {draft.colors.map((color, index) => {
-            const updateColor = (partial: Partial<typeof color>) => {
-              const next = [...draft.colors]
-              next[index] = { ...color, ...partial }
-              update({ colors: next })
-            }
-            return (
-              <div key={index} className="flex items-center gap-2 rounded-sm bg-[#F9F7F4] p-3">
-                <input
-                  type="color"
-                  value={color.hex}
-                  onChange={(e) => updateColor({ hex: e.target.value })}
-                  className="h-10 w-10 flex-shrink-0 cursor-pointer rounded-full border border-[#E8DED2]"
-                />
-                <input
-                  type="text"
-                  value={color.roleLabel}
-                  onChange={(e) => updateColor({ roleLabel: e.target.value })}
-                  placeholder="תפקיד (בסיס/תומך/דגש)"
-                  className={inputClass}
-                />
-                <input
-                  type="text"
-                  value={color.name}
-                  onChange={(e) => updateColor({ name: e.target.value })}
-                  placeholder="שם הגוון"
-                  className={inputClass}
-                />
-                <input
-                  type="text"
-                  value={color.code ?? ''}
-                  onChange={(e) => updateColor({ code: e.target.value })}
-                  placeholder="קוד"
-                  dir="ltr"
-                  className={`${inputClass} text-left`}
-                />
-                <button
-                  type="button"
-                  onClick={() => update({ colors: draft.colors.filter((_, i) => i !== index) })}
-                  className="flex-shrink-0 text-[#B5A99A] hover:text-[#A05A5A]"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={saving || !draft.id || !draft.name}
-          className="flex items-center gap-2 rounded-sm bg-[#C8B6A6] px-6 py-2.5 text-white transition-colors hover:bg-[#B5A99A] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          שמירה
-        </button>
-        {!isNew && (
-          <button
-            type="button"
-            onClick={onDelete}
-            className="flex items-center gap-2 rounded-sm border border-[#E8C5C5] px-6 py-2.5 text-[#A05A5A] transition-colors hover:bg-[#FCF0F0]"
-          >
-            <Trash2 className="h-4 w-4" />
-            מחיקה
-          </button>
-        )}
-      </div>
-    </div>
-  )
-}
-
 type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'packages' | 'mapping' | 'colors' | 'settings'
 
 const TABS: { id: AdminTab; label: string }[] = [
@@ -1068,8 +899,6 @@ export function AdminPage() {
     discardPackageDraft,
     loadPackageDrafts,
     deletePackage,
-    saveColorScale,
-    deleteColorScale,
     seedFromStatic,
     uploadImage,
   } = useData()
@@ -1089,7 +918,6 @@ export function AdminPage() {
     if (user?.isAdmin) void loadPackageDrafts().then(setDrafts)
   }, [user, loadPackageDrafts])
   const [packageDraft, setPackageDraft] = useState<ThemePackage | null>(null)
-  const [scaleDraft, setScaleDraft] = useState<ColorScale | null>(null)
   const [isNew, setIsNew] = useState(false)
   const [saving, setSaving] = useState(false)
   const [seeding, setSeeding] = useState(false)
@@ -1179,38 +1007,6 @@ export function AdminPage() {
     }
   }
 
-  const handleSaveScale = async () => {
-    if (!scaleDraft) return
-    if (isNew && colorScales.some((s) => s.id === scaleDraft.id)) {
-      alert('כבר קיימת סקלה עם המזהה הזה')
-      return
-    }
-    setSaving(true)
-    try {
-      await saveColorScale(scaleDraft)
-      setScaleDraft(null)
-      setIsNew(false)
-    } catch {
-      alert('שמירה נכשלה')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleDeleteScale = async () => {
-    if (!scaleDraft) return
-    if (!confirm(`למחוק את הסקלה "${scaleDraft.name}"?`)) return
-    setSaving(true)
-    try {
-      await deleteColorScale(scaleDraft.id)
-      setScaleDraft(null)
-    } catch {
-      alert('מחיקה נכשלה')
-    } finally {
-      setSaving(false)
-    }
-  }
-
   return (
     <div className="min-h-screen bg-[#FDFCFB]">
       <Header />
@@ -1236,7 +1032,6 @@ export function AdminPage() {
               onClick={() => {
                 setTab(item.id)
                 setPackageDraft(null)
-                setScaleDraft(null)
                 if (item.id !== 'orders') setOrdersFilter({})
               }}
               className={`shrink-0 px-4 py-2 text-sm whitespace-nowrap transition-colors ${
@@ -1298,65 +1093,7 @@ export function AdminPage() {
             />
           ))}
 
-        {tab === 'colors' && (
-          <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setScaleDraft(emptyScale())
-                  setIsNew(true)
-                }}
-                className="flex w-full items-center justify-center gap-2 rounded-sm bg-[#C8B6A6] px-4 py-2.5 text-white transition-colors hover:bg-[#B5A99A]"
-              >
-                <Plus className="h-4 w-4" /> סקלה חדשה
-              </button>
-              {colorScales.map((scale) => (
-                <button
-                  key={scale.id}
-                  type="button"
-                  onClick={() => {
-                    setScaleDraft(structuredClone(scale))
-                    setIsNew(false)
-                  }}
-                  className={`w-full rounded-sm border px-4 py-3 text-right transition-colors ${
-                    scaleDraft?.id === scale.id && !isNew
-                      ? 'border-[#C8B6A6] bg-[#F9F7F4]'
-                      : 'border-[#E8DED2] bg-white hover:bg-[#F9F7F4]'
-                  }`}
-                >
-                  <p className="text-sm font-normal text-[#4A4A4A]">{scale.name || scale.id}</p>
-                  <div className="mt-1 flex gap-1">
-                    {scale.colors.slice(0, 6).map((color, index) => (
-                      <span
-                        key={index}
-                        className="h-3 w-3 rounded-full border border-[#E8DED2]"
-                        style={{ backgroundColor: color.hex }}
-                      />
-                    ))}
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            <div>
-              {scaleDraft ? (
-                <ColorScaleEditor
-                  draft={scaleDraft}
-                  setDraft={setScaleDraft}
-                  isNew={isNew}
-                  onSave={handleSaveScale}
-                  onDelete={handleDeleteScale}
-                  saving={saving}
-                />
-              ) : (
-                <div className="rounded-sm border border-dashed border-[#E8DED2] p-12 text-center text-[#8B8B8B]">
-                  בחרי סקלה לעריכה או צרי סקלה חדשה
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+        {tab === 'colors' && <ColorScalesTab />}
       </div>
     </div>
   )

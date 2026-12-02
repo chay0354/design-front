@@ -224,6 +224,13 @@ export function resolveCatalogVariant(
   const genderLabel =
     gender === 'boy' ? 'בנים' : gender === 'girl' ? 'בנות' : 'ניטרלי'
 
+  // A color just added to this theme starts from the theme's own saved products in
+  // another color, so the admin adjusts a list instead of building it from scratch.
+  const siblingPrefix = `${theme.id}-${gender}-${ageId}-`
+  const sibling = packages.find(
+    (pkg) => pkg.id.startsWith(siblingPrefix) && pkg.id !== catalogId && (pkg.shoppingCategories?.length ?? 0) > 0,
+  )
+
   return {
     ...structuredClone(base),
     id: catalogId,
@@ -235,7 +242,11 @@ export function resolveCatalogVariant(
     colorPalette: scale.colors.map((color) => color.hex),
     heroImage: '',
     galleryImages: [],
-    shoppingCategories: theme.legacyBaseId ? structuredClone(base.shoppingCategories) : [],
+    shoppingCategories: sibling
+      ? structuredClone(sibling.shoppingCategories)
+      : theme.legacyBaseId
+        ? structuredClone(base.shoppingCategories)
+        : [],
   }
 }
 

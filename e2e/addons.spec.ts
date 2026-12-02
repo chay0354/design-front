@@ -796,3 +796,57 @@ test('broken links: a link used by many packages is listed once', async ({ page 
   await page.getByRole('button', { name: 'בדקתי בעצמי — תקין' }).click()
   await expect.poll(() => verifyCall).toContain('/api/admin/links/1/verify')
 })
+
+test('admin: a new color scale is created and offered in chosen themes from one screen', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  let settingsPut: { themeColorScales?: Record<string, string[]> } | null = null
+  await page.route('**/api/admin/settings', (route) => {
+    if (route.request().method() === 'PUT') {
+      settingsPut = route.request().postDataJSON()
+      return route.fulfill({ json: { ok: true } })
+    }
+    return route.fulfill({ json: { packageMapping: null, themeColorScales: {} } })
+  })
+  let scaleUpsert: { id?: string; data?: { name: string; colors: { hex: string; name: string; code?: string }[] } } | null = null
+  await page.route('https://mock.supabase.co/rest/v1/app_color_scales**', (route) => {
+    if (route.request().method() === 'POST') {
+      scaleUpsert = route.request().postDataJSON()
+      return route.fulfill({ status: 201, json: [] })
+    }
+    return route.fulfill({ json: [] })
+  })
+
+  await page.goto('/admin?tab=colors')
+  await expect(page.getByText('איך מוסיפים סקלת צבעים?')).toBeVisible()
+  // Existing scales show where they are used.
+  await expect(page.getByRole('button', { name: /חמים טבעיים/ })).toContainText('מוצעת ב-36 נושאים')
+
+  await page.getByRole('button', { name: 'סקלת צבעים חדשה' }).click()
+  await page.getByPlaceholder('למשל: סגולים רכים').fill('סגולים רכים')
+  await page.getByRole('button', { name: 'הדבקת רשימת גוונים' }).click()
+  await page.locator('textarea').fill('לבנדר בהיר #E6DDF0 7021\nסגול מאובק #B9A7CC\nשזיף #6E4F7A')
+  await page.getByRole('button', { name: 'החלפת הגוונים ברשימה הזו' }).click()
+  await expect(page.getByLabel('קוד צבע')).toHaveCount(3)
+
+  // Offer it in every girls 0-2 theme with one click.
+  const girls02 = page.locator('div.rounded-sm', { hasText: 'גילאי 0-2' }).filter({ hasText: 'פרחים' }).last()
+  await girls02.getByRole('button', { name: 'הכל' }).click()
+  await expect(page.getByText('נבחרו 4 מתוך 36 נושאים')).toBeVisible()
+
+  await page.getByRole('button', { name: 'שמירת הסקלה' }).click()
+  await expect(page.getByText(/נשמר ✓ — הסקלה מוצעת ב-4 נושאים/)).toBeVisible()
+
+  expect(scaleUpsert!.data!.name).toBe('סגולים רכים')
+  expect(scaleUpsert!.data!.colors.map((c) => c.hex)).toEqual(['#E6DDF0', '#B9A7CC', '#6E4F7A'])
+  expect(scaleUpsert!.data!.colors[0]).toMatchObject({ name: 'לבנדר בהיר', code: '7021' })
+  const newId = scaleUpsert!.id!
+  expect(newId).toMatch(/^scale-/)
+  const saved = settingsPut!.themeColorScales!
+  const keys = Object.keys(saved).filter((key) => saved[key].includes(newId))
+  expect(keys).toHaveLength(4)
+  expect(keys.every((key) => key.startsWith('girl:0-2:'))).toBe(true)
+  // The theme keeps its existing colors; the new one is added at the end.
+  expect(saved['girl:0-2:moon-stars-sky']).toEqual(['warm-natural', 'calming-blues', 'happy-colorful', 'elegant-grays', newId])
+})
+
