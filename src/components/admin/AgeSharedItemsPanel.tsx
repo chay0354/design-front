@@ -1,3 +1,4 @@
+import { convertForItems } from '../../utils/affiliate'
 import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, ArrowDown, ArrowUp, Check, Eye, EyeOff, ImageIcon, Loader2, Plus, Trash2, Upload } from 'lucide-react'
 import { useData } from '../../contexts/DataContext'
@@ -77,7 +78,15 @@ export function AgeSharedItemsPanel() {
     setSaving(true)
     setMessage(null)
     try {
-      await saveAgeSharedItems(ageId, cleaned)
+      // New or changed links get their affiliate link automatically (when the account is connected).
+      let toSave = cleaned
+      try {
+        const apply = await convertForItems(cleaned.flatMap((c) => c.items))
+        toSave = cleaned.map((c) => ({ ...c, items: c.items.map(apply) }))
+      } catch {
+        // Saved without conversion; the next save (or "המרת כל הלינקים") converts them.
+      }
+      await saveAgeSharedItems(ageId, toSave)
       setMessage({ ok: true, text: 'נשמר — המוצרים מופיעים עכשיו בכל חבילות הגיל' })
     } catch (err) {
       setMessage({ ok: false, text: err instanceof Error ? err.message : 'השמירה נכשלה' })

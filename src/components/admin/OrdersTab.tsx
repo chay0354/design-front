@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, Download, X } from 'lucide-react'
 import { apiFetch, downloadFile } from '../../utils/backend'
-import { Badge, LoadingState, cardClass, formatDate, inputClass, secondaryButton, shekel, toDateInput, useAdminData } from './shared'
+import { Badge, LoadingState, cardClass, formatDate, inputClass, secondaryButton, shekel, useAdminData, readSharedRange, saveSharedRange } from './shared'
 
 export interface OrdersFilter {
   influencerId?: string
@@ -29,6 +29,8 @@ interface Order {
   order_number: number
   created_at: string
   email: string
+  customer_name?: string | null
+  is_test?: boolean
   kind: 'packages' | 'gift_voucher'
   status: 'paid' | 'cancelled' | 'refunded' | 'pending'
   subtotal: number
@@ -53,8 +55,16 @@ const discountLabel: Record<string, string> = {
 }
 
 export function OrdersTab({ filter, onClearFilter }: { filter: OrdersFilter; onClearFilter: () => void }) {
-  const [from, setFrom] = useState(filter.from || toDateInput(new Date(Date.now() - 90 * 86400000)))
-  const [to, setTo] = useState(filter.to || toDateInput(new Date()))
+  // The date range follows the dashboard (and back), unless a filter link set one.
+  const [from, setFrom] = useState(filter.from || readSharedRange(29).from)
+  const [to, setTo] = useState(filter.to || readSharedRange(29).to)
+  useEffect(() => saveSharedRange(from, to), [from, to])
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(searchInput), 350)
+    return () => clearTimeout(timer)
+  }, [searchInput])
   const [kind, setKind] = useState('')
   const [status, setStatus] = useState('')
   const [open, setOpen] = useState<string | null>(null)
@@ -65,14 +75,24 @@ export function OrdersTab({ filter, onClearFilter }: { filter: OrdersFilter; onC
     if (status) params.set('status', status)
     if (filter.influencerId) params.set('influencerId', filter.influencerId)
     if (filter.couponId) params.set('couponId', filter.couponId)
+    if (search.trim()) params.set('q', search.trim())
     return params.toString()
-  }, [from, to, kind, status, filter.influencerId, filter.couponId])
+  }, [from, to, kind, status, filter.influencerId, filter.couponId, search])
 
   const { data, loading, error, reload } = useAdminData<{ orders: Order[] }>(`/api/admin/orders?${query}`)
 
   const changeStatus = async (order: Order, next: 'cancelled' | 'refunded' | 'paid') => {
-    const verb = next === 'cancelled' ? 'לבטל' : next === 'refunded' ? 'לסמן כהחזר' : 'להחזיר לסטטוס שולם'
-    if (!confirm(`${verb} את הזמנה ${order.order_number}? ${next !== 'paid' ? 'העמלה והסטטיסטיקה יתעדכנו, וחבילות שמומשו משובר יוחזרו לשובר.' : ''}`)) return
+    const messages = {
+      cancelled:
+        `לבטל את הזמנה #${order.order_number}?\n\n` +
+        '• הלקוח יאבד את הגישה לחבילות שבהזמנה.\n• ההזמנה תצא מנתוני המכירות ומעמלת המשפיענית.\n• חבילות שמומשו משובר יחזרו לשובר.\n\n' +
+        'שימו לב: הביטול כאן לא מחזיר כסף ללקוח. החזר כספי מבצעים במערכת הסליקה, ואז מסמנים כאן "החזר כספי".',
+      refunded:
+        `לסמן את הזמנה #${order.order_number} כהחזר כספי?\n\n` +
+        'מסמנים רק אחרי שההחזר בוצע בפועל במערכת הסליקה. הגישה לחבילות תיסגר וההזמנה תצא מהמכירות ומהעמלות.',
+      paid: `להחזיר את הזמנה #${order.order_number} לסטטוס שולם? הגישה, המכירות והעמלה יחזרו.`,
+    }
+    if (!confirm(messages[next])) return
     try {
       await apiFetch(`/api/admin/orders/${order.id}`, { method: 'PATCH', body: { status: next } })
       await reload()
@@ -81,12 +101,32 @@ export function OrdersTab({ filter, onClearFilter }: { filter: OrdersFilter; onC
     }
   }
 
+  const toggleTest = async (order: Order) => {
+    const next = !order.is_test
+    if (!confirm(next ? `לסמן את #${order.order_number} כהזמנת ניסיון? היא תצא מהמכירות, מההכנסות, מהסטטיסטיקות ומעמלות המשפיעניות.` : `לבטל את סימון הניסיון של #${order.order_number}?`)) return
+    try {
+      await apiFetch(`/api/admin/orders/${order.id}/test`, { method: 'PATCH', body: { isTest: next } })
+      await reload()
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'העדכון נכשל')
+    }
+  }
+
   const orders = data?.orders || []
-  const paidTotal = orders.filter((o) => o.status === 'paid').reduce((s, o) => s + Number(o.total), 0)
+  const paidTotal = orders.filter((o) => o.status === 'paid' && !o.is_test).reduce((s, o) => s + Number(o.total), 0)
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
+        <label className="min-w-[14rem] flex-1 text-xs text-[#6B6B6B]">
+          חיפוש
+          <input
+            className={`${inputClass} mt-1`}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="שם המזמין, שם הילד, מייל או מספר הזמנה"
+          />
+        </label>
         <label className="text-xs text-[#6B6B6B]">
           מתאריך
           <input type="date" className={`${inputClass} mt-1`} value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -144,7 +184,12 @@ export function OrdersTab({ filter, onClearFilter }: { filter: OrdersFilter; onC
               >
                 <span className="font-medium text-[#3C3834]">#{order.order_number}</span>
                 <span className="text-[#8B8B8B]">{formatDate(order.created_at)}</span>
-                <span className="truncate">{order.email}</span>
+                {order.customer_name && <span className="text-[#3C3834]">{order.customer_name}</span>}
+                <span className="truncate text-[#6B6B6B]">{order.email}</span>
+                {order.kind === 'packages' && order.items.length > 0 && (
+                  <span className="text-xs text-[#8B8B8B]">ילדים: {[...new Set(order.items.flatMap((i) => i.children.map((c) => c.name)))].join(', ')}</span>
+                )}
+                {order.is_test && <Badge tone="warn">הזמנת ניסיון</Badge>}
                 <Badge tone={statusTone[order.status]}>{statusLabel[order.status]}</Badge>
                 {order.kind === 'gift_voucher' ? <Badge>שובר מתנה</Badge> : <span>{order.items.length} חבילות</span>}
                 {order.coupon_code && <Badge>{order.coupon_code}</Badge>}
@@ -174,7 +219,10 @@ export function OrdersTab({ filter, onClearFilter }: { filter: OrdersFilter; onC
                     {Number(order.commission_amount) > 0 && <span>עמלה {shekel(order.commission_amount)}</span>}
                     <span>תשלום: {order.payment_provider}</span>
                   </div>
-                  <div className="mt-3 flex gap-2">
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" className={secondaryButton} onClick={() => toggleTest(order)}>
+                      {order.is_test ? 'ביטול סימון ניסיון' : 'סימון כהזמנת ניסיון'}
+                    </button>
                     {order.status === 'paid' ? (
                       <>
                         <button type="button" className={secondaryButton} onClick={() => changeStatus(order, 'cancelled')}>

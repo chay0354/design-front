@@ -9,6 +9,11 @@ export interface ThemeShoppingItem {
   image: string
   /** Hidden from customers without deleting it. */
   hidden?: boolean
+  /** Affiliate link made for `affiliateFor` (the link at the time); customers get it instead of `link`. */
+  affiliateLink?: string
+  affiliateFor?: string
+  affiliateStatus?: string
+  affiliateMessage?: string
 }
 
 export interface ThemeShoppingCategory {

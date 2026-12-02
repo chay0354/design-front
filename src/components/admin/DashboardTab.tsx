@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Download } from 'lucide-react'
 import { downloadFile } from '../../utils/backend'
-import { BarList, ColumnChart, LoadingState, StatCard, cardClass, inputClass, secondaryButton, shekel, toDateInput, useAdminData } from './shared'
+import { BarList, ColumnChart, LoadingState, StatCard, cardClass, inputClass, secondaryButton, shekel, toDateInput, useAdminData, readSharedRange, saveSharedRange } from './shared'
 
 type Entry = { name: string; count: number }
 
@@ -96,8 +96,9 @@ export function DashboardTab({
   onShowOrders: (filter: { from: string; to: string; label: string }) => void
   onGoTo?: (tab: 'packages' | 'links' | 'colors') => void
 }) {
-  const [to, setTo] = useState(toDateInput(new Date()))
-  const [from, setFrom] = useState(toDateInput(new Date(Date.now() - 29 * 86400000)))
+  const [to, setTo] = useState(() => readSharedRange(29).to)
+  const [from, setFrom] = useState(() => readSharedRange(29).from)
+  useEffect(() => saveSharedRange(from, to), [from, to])
   const [granularity, setGranularity] = useState<'day' | 'week' | 'month' | 'year'>('day')
   const [compare, setCompare] = useState(true)
   const [metric, setMetric] = useState<'revenue' | 'orders' | 'packages'>('revenue')

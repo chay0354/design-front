@@ -172,3 +172,25 @@ export function Badge({ tone = 'neutral', children }: { tone?: 'ok' | 'warn' | '
   }
   return <span className={`inline-block rounded-full px-2 py-0.5 text-xs ${tones[tone]}`}>{children}</span>
 }
+
+/**
+ * The date range chosen in the dashboard or orders screen, kept for the session
+ * so moving between the two keeps it.
+ */
+const RANGE_KEY = 'pd-admin-range'
+export function readSharedRange(fallbackDays: number): { from: string; to: string } {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(RANGE_KEY) || 'null')
+    if (saved?.from && saved?.to) return saved
+  } catch {
+    // no stored range
+  }
+  return { from: toDateInput(new Date(Date.now() - fallbackDays * 86400000)), to: toDateInput(new Date()) }
+}
+export function saveSharedRange(from: string, to: string) {
+  try {
+    sessionStorage.setItem(RANGE_KEY, JSON.stringify({ from, to }))
+  } catch {
+    // ignore
+  }
+}

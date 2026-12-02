@@ -22,6 +22,7 @@ import { InfluencersTab } from '../components/admin/InfluencersTab'
 import { VouchersTab, SettingsPanel } from '../components/admin/VouchersTab'
 import { ColorScalesTab } from '../components/admin/ColorScalesTab'
 import { LinksTab } from '../components/admin/LinksTab'
+import { AffiliateTab } from '../components/admin/AffiliateTab'
 import { PackagesWorkspace } from '../components/admin/PackagesWorkspace'
 import { countSharedItemsFor, packageAgeGroup } from '../data/ageSharedItems'
 import { Header } from '../components/Header'
@@ -896,7 +897,7 @@ function SharedItemsNote({ pkg }: { pkg: ThemePackage }) {
   )
 }
 
-type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'packages' | 'mapping' | 'colors' | 'settings'
+type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'packages' | 'mapping' | 'colors' | 'settings'
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: 'dashboard', label: 'דאשבורד' },
@@ -904,6 +905,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'influencers', label: 'משפיעניות וקופונים' },
   { id: 'vouchers', label: 'שוברי מתנה' },
   { id: 'links', label: 'קישורים שבורים' },
+  { id: 'affiliate', label: 'אפיליאייט' },
   { id: 'packages', label: 'חבילות, מוצרים וקישורים' },
   { id: 'colors', label: 'סקלות צבעים' },
   { id: 'settings', label: 'הגדרות' },
@@ -1074,6 +1076,7 @@ export function AdminPage() {
         {tab === 'influencers' && <InfluencersTab onShowOrders={showOrders} />}
         {tab === 'vouchers' && <VouchersTab />}
         {tab === 'links' && <LinksTab />}
+        {tab === 'affiliate' && <AffiliateTab />}
         {tab === 'settings' && <SettingsPanel />}
 
         {tab === 'packages' &&

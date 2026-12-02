@@ -682,7 +682,7 @@ test('admin "חבילות ותוכן": theme mapping, color scales and packages 
 
   await page.getByRole('button', { name: /גיבורי על ג'וניור/ }).first().click()
   await expect(page.getByRole('heading', { name: "גיבורי על ג'וניור" })).toBeVisible()
-  await expect(page.getByText('תמונות והדמיות לפי גוון')).toBeVisible()
+  await expect(page.getByText('פרטי החבילה לפי גוון')).toBeVisible()
   await expect(page.getByRole('button', { name: /עריכת מוצרים וקישורים/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'מיפוי לסימניות' })).toBeVisible()
 
@@ -1183,4 +1183,87 @@ test('theme products: paste several links, details are read, existing products a
   // The recognised product keeps the details already entered in the system.
   const reused = base.find((i) => i.link.includes('1005008082712723'))!
   expect(reused.link).not.toContain('utm=other')
+})
+
+test('affiliate: customers get the affiliate link through the click counter', async ({ page }) => {
+  const packageId = 'dinosaurs-boy-3-5-fresh-greens'
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [{ name: 'יהלי', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', roomId: '55555555-5555-4555-8555-555555555555', roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy' }] }],
+  })
+  const lamp = { id: 'lamp', name: 'מנורת דינוזאור', link: 'https://he.aliexpress.com/item/555.html', image: '', affiliateFor: 'https://he.aliexpress.com/item/555.html', affiliateStatus: 'converted', affiliateLink: 'https://s.click.aliexpress.com/e/_aff555' }
+  // A link changed after it was converted gets the plain link until it is converted again.
+  const rug = { id: 'rug', name: 'שטיח', link: 'https://he.aliexpress.com/item/777.html', image: '', affiliateFor: 'https://he.aliexpress.com/item/old.html', affiliateStatus: 'converted', affiliateLink: 'https://s.click.aliexpress.com/e/_old' }
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
+    route.fulfill({
+      json: [{ id: 'theme-products:boy:3-5:dinosaurs', data: { products: { version: 1, master: { base: [lamp, rug], magic: [], furniture: [] }, layers: {}, wallItems: {} } } }],
+    }),
+  )
+  await page.goto(`/package/${packageId}`)
+  const lampHref = await page.locator('li', { hasText: 'מנורת דינוזאור' }).locator('a').first().getAttribute('href')
+  expect(lampHref).toContain('/api/go?')
+  expect(new URL(lampHref!, 'http://x').searchParams.get('u')).toBe('https://s.click.aliexpress.com/e/_aff555')
+  expect(new URL(lampHref!, 'http://x').searchParams.get('p')).toBe(packageId)
+  const rugHref = await page.locator('li', { hasText: 'שטיח' }).locator('a').first().getAttribute('href')
+  expect(new URL(rugHref!, 'http://x').searchParams.get('u')).toBe('https://he.aliexpress.com/item/777.html')
+})
+
+test('affiliate tab: shows the connection state and the report', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/affiliate/report**', (route) =>
+    route.fulfill({
+      json: {
+        providers: [{ id: 'aliexpress', label: 'AliExpress', configured: false }],
+        clicks: [
+          { url: 'https://s.click.aliexpress.com/e/a', product_name: 'מנורת דינוזאור', package_id: 'dinosaurs-boy-3-5-warm-natural', created_at: new Date().toISOString() },
+          { url: 'https://s.click.aliexpress.com/e/a', product_name: 'מנורת דינוזאור', package_id: 'dinosaurs-boy-3-5-warm-natural', created_at: new Date().toISOString() },
+        ],
+        clicksError: '',
+        orders: null,
+        ordersError: '',
+      },
+    }),
+  )
+  await page.goto('/admin?tab=affiliate')
+  await expect(page.getByText(/AliExpress עדיין לא מחובר/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'המרת כל הלינקים הקיימים' })).toBeDisabled()
+  await expect(page.locator('div', { hasText: /^2הקלקות מהאתר$/ }).first()).toBeVisible()
+  await expect(page.getByText('מנורת דינוזאור')).toBeVisible()
+})
+
+test('orders: search by customer or child name, and mark a test order', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  const queries: string[] = []
+  let testCall: unknown = null
+  await page.route('**/api/admin/orders?**', (route) => {
+    queries.push(new URL(route.request().url()).searchParams.get('q') ?? '')
+    return route.fulfill({
+      json: {
+        orders: [
+          {
+            id: 'o1', order_number: 1042, created_at: new Date().toISOString(), email: 'dana@example.com', customer_name: 'דנה לוי', is_test: false,
+            kind: 'packages', status: 'paid', subtotal: 540, discount_total: 0, total: 540, coupon_code: '', attribution: '', influencer: null,
+            commission_amount: 0, voucher_packages_used: 0, payment_provider: 'mock',
+            items: [{ id: 'i1', package_name: 'חבילת ספארי', theme: 'ספארי', color_preference: '', children: [{ name: 'יואב', age: 2 }], list_price: 540, price: 540, discount_type: '', is_upgrade: false, archived_at: null }],
+          },
+        ],
+      },
+    })
+  })
+  await page.route('**/api/admin/orders/o1/test', (route) => {
+    testCall = route.request().postDataJSON()
+    return route.fulfill({ json: { ok: true } })
+  })
+
+  await page.goto('/admin?tab=orders')
+  await expect(page.getByText('דנה לוי')).toBeVisible()
+  await expect(page.getByText('ילדים: יואב')).toBeVisible()
+  await page.getByPlaceholder('שם המזמין, שם הילד, מייל או מספר הזמנה').fill('יואב')
+  await expect.poll(() => queries.at(-1)).toBe('יואב')
+  await page.getByRole('button', { name: /#1042/ }).click()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'סימון כהזמנת ניסיון' }).click()
+  await expect.poll(() => testCall).toEqual({ isTest: true })
 })

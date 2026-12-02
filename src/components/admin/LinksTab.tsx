@@ -79,6 +79,8 @@ interface Suggestion {
   sourceLabel: string
   title: string
   verified: boolean
+  image?: string
+  matchScore?: number | null
 }
 
 interface Diagnosis {
@@ -153,6 +155,21 @@ function readableUrl(url: string) {
 
 const STATUS_RANK: Record<LinkCheck['status'], number> = { broken: 3, unverified: 2, ok: 1 }
 
+/** "אזל מהמלאי": the page opens but the product cannot be bought — shown apart from dead links. */
+const isOutOfStock = (link: { status: string; problem?: string | null }) => link.status === 'broken' && /אזל מהמלאי/.test(link.problem ?? '')
+
+/**
+ * Handling order: broken in bought packages, out of stock in bought packages,
+ * broken, out of stock, cannot verify, then working links.
+ */
+function priorityOf(group: { status: LinkCheck['status']; purchases: number; rep: LinkCheck }) {
+  const bought = group.purchases > 0
+  if (group.status === 'broken' && !isOutOfStock(group.rep)) return bought ? 0 : 2
+  if (group.status === 'broken') return bought ? 1 : 3
+  if (group.status === 'unverified') return 4
+  return 5
+}
+
 function groupByUrl(links: LinkCheck[]): LinkGroup[] {
   const map = new Map<string, LinkCheck[]>()
   for (const link of links) {
@@ -173,7 +190,7 @@ function groupByUrl(links: LinkCheck[]): LinkGroup[] {
       }
     })
     // Worst status first; among them, links in packages customers already bought.
-    .sort((a, b) => STATUS_RANK[b.status] - STATUS_RANK[a.status] || b.purchases - a.purchases || b.rows.length - a.rows.length)
+    .sort((a, b) => priorityOf(a) - priorityOf(b) || b.purchases - a.purchases || b.rows.length - a.rows.length)
 }
 
 function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void }) {
@@ -185,6 +202,18 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
   const [showPackages, setShowPackages] = useState(false)
   const [busy, setBusy] = useState(false)
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null)
+  const [original, setOriginal] = useState<{ name: string; image: string } | null>(null)
+
+  /** Before replacing everywhere: what changes, where, and whether it is the same product. */
+  const confirmReplace = (suggestion: Suggestion) => {
+    const sameProduct = suggestion.source === 'variant'
+    const where = group.rows.map((r) => r.package_name).slice(0, 8).join('\n• ')
+    const more = group.rows.length > 8 ? `\nועוד ${group.rows.length - 8}` : ''
+    return confirm(
+      `${sameProduct ? 'עדכון קישור לאותו מוצר' : 'החלפה למוצר אחר — ודאו שהוא מתאים לעיצוב ולהדמיה'}\n\n` +
+        `ישתנה ב-${group.rows.length} מקומות:\n• ${where}${more}\n\nהלקוחות שכבר רכשו יראו את הקישור החדש. הקישור החדש יומר אוטומטית לאפיליאייט.`,
+    )
+  }
   const [searching, setSearching] = useState(false)
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null)
   const [diagnosing, setDiagnosing] = useState(false)
@@ -215,8 +244,9 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
   const findSuggestions = async () => {
     setSearching(true)
     try {
-      const result = await apiFetch<{ suggestions: Suggestion[] }>(`/api/admin/links/${link.id}/suggestions`)
+      const result = await apiFetch<{ suggestions: Suggestion[]; original?: { name: string; image: string } }>(`/api/admin/links/${link.id}/suggestions`)
       setSuggestions(result.suggestions)
+      setOriginal(result.original ?? null)
     } catch (err) {
       alert(err instanceof Error ? err.message : 'החיפוש נכשל')
     } finally {
@@ -228,7 +258,7 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
     <div className="border-b border-[#F1ECE5] py-3 text-sm last:border-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {link.last_checked_at ? (
-          <Badge tone={statusInfo[group.status].tone}>{statusInfo[group.status].label}</Badge>
+          isOutOfStock(link) ? <Badge tone="warn">אזל מהמלאי</Badge> : <Badge tone={statusInfo[group.status].tone}>{statusInfo[group.status].label}</Badge>
         ) : (
           <Badge>טרם נבדק</Badge>
         )}
@@ -310,29 +340,49 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
         <div className="mt-2 rounded-sm border border-[#E8DED2] bg-[#FBF9F6] p-3">
           {suggestions.length === 0 ? (
             <p className="text-xs text-[#6B6B6B]">
-              לא נמצא קישור חלופי שעובד. אפשר להדביק קישור ידנית, או להגדיר SCRAPINGBEE_API_KEY בשרת כדי לאפשר חיפוש באתר הספק.
+              לא נמצא מוצר חלופי שמתאים מספיק לעיצוב. עדיף להדביק קישור ידנית מאשר להחליף במוצר שלא מתאים.
             </p>
           ) : (
-            <ul className="space-y-2">
-              {suggestions.map((suggestion) => (
-                <li key={suggestion.url} className="flex flex-wrap items-center gap-2 text-xs">
-                  <Badge tone={suggestion.verified ? 'ok' : 'warn'}>{suggestion.verified ? 'נבדק ועובד' : 'לא ניתן לאמת'}</Badge>
-                  <span className="text-[#6B6B6B]">{suggestion.sourceLabel}</span>
-                  {suggestion.title && <span className="text-[#3C3834]">{suggestion.title}</span>}
-                  <a href={suggestion.url} target="_blank" rel="noreferrer" dir="ltr" className="max-w-[16rem] truncate text-[#8B7340]">
-                    {suggestion.url}
-                  </a>
-                  <button
-                    type="button"
-                    className={secondaryButton}
-                    disabled={busy}
-                    onClick={() => run('replace', { url: suggestion.url, everywhere: true })}
-                  >
-                    {group.rows.length > 1 ? `החלפה בכל ${group.rows.length} החבילות` : 'החלפה'}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-2">
+              {original && (
+                <div className="flex items-center gap-2 text-xs text-[#6B6B6B]">
+                  {original.image && <img src={original.image} alt="" className="h-14 w-14 rounded-sm border border-[#E8DED2] object-cover" />}
+                  <span>
+                    המוצר המקורי: <b className="text-[#3C3834]">{original.name}</b> — השוו לתמונות למטה לפני החלפה
+                  </span>
+                </div>
+              )}
+              <ul className="space-y-2">
+                {suggestions.map((suggestion) => (
+                  <li key={suggestion.url} className="flex flex-wrap items-center gap-2 rounded-sm border border-[#EFE8DF] bg-white p-2 text-xs">
+                    {suggestion.image ? (
+                      <img src={suggestion.image} alt="" className="h-14 w-14 rounded-sm border border-[#E8DED2] object-cover" />
+                    ) : (
+                      <span className="flex h-14 w-14 items-center justify-center rounded-sm bg-[#F3EEE8] text-[10px] text-[#8B8B8B]">{suggestion.source === 'variant' ? 'אותו מוצר' : 'אין תמונה'}</span>
+                    )}
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge tone={suggestion.source === 'variant' ? 'ok' : 'warn'}>{suggestion.source === 'variant' ? 'אותו מוצר — קישור מתוקן' : 'מוצר אחר'}</Badge>
+                        <Badge tone={suggestion.verified ? 'ok' : 'warn'}>{suggestion.verified ? 'נבדק ועובד' : 'לא ניתן לאמת'}</Badge>
+                      </div>
+                      <p className="text-[#6B6B6B]">{suggestion.sourceLabel}</p>
+                      {suggestion.title && <p className="truncate text-[#3C3834]">{suggestion.title}</p>}
+                      <a href={suggestion.url} target="_blank" rel="noreferrer" dir="ltr" className="block max-w-[20rem] truncate text-[#8B7340]">
+                        {suggestion.url}
+                      </a>
+                    </div>
+                    <button
+                      type="button"
+                      className={secondaryButton}
+                      disabled={busy}
+                      onClick={() => confirmReplace(suggestion) && run('replace', { url: suggestion.url, everywhere: true })}
+                    >
+                      {group.rows.length > 1 ? `החלפה בכל ${group.rows.length} החבילות` : 'החלפה'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       )}

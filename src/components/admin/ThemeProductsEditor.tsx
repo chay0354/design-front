@@ -44,6 +44,9 @@ import {
 import { cardClass, inputClass, labelClass, primaryButton, secondaryButton } from './shared'
 import { ProductIntake, inspectLinks } from './ProductIntake'
 import { productKey } from '../../utils/productKey'
+import { AFFILIATE_LABEL, affiliateStateOf, convertForItems } from '../../utils/affiliate'
+import { HistoryPanel, logHistory } from './HistoryPanel'
+import { themeProductsRowId } from '../../data/themeProducts'
 
 /**
  * Admin › a theme › "מוצרים וקישורים": the theme's main product list (three
@@ -162,7 +165,18 @@ function ItemSummary({ item, dim = false }: { item: ProductItem; dim?: boolean }
         )}
         {item.notes && <p className="truncate text-[11px] text-[#8B8B8B]">{item.notes}</p>}
       </div>
+      <AffiliateBadge item={item} />
     </div>
+  )
+}
+
+function AffiliateBadge({ item }: { item: ProductItem }) {
+  const state = affiliateStateOf(item)
+  if (!state) return null
+  return (
+    <span title={item.affiliateMessage || ''} className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] ${AFFILIATE_LABEL[state].tone}`}>
+      {AFFILIATE_LABEL[state].text}
+    </span>
   )
 }
 
@@ -184,7 +198,7 @@ export function ThemeProductsEditor({
   colorScales: ColorScale[]
   onClose: () => void
 }) {
-  const { getThemeProducts, saveThemeProducts, uploadImage, ageSharedItems } = useData()
+  const { getThemeProducts, saveThemeProducts, uploadImage, ageSharedItems, reload } = useData()
   const [sharedEdit, setSharedEdit] = useState<{ key: string; item: ProductItem } | null>(null)
   const initial = useMemo(() => getThemeProducts(gender, ageId, theme.id), [getThemeProducts, gender, ageId, theme.id])
   const [draft, setDraft] = useState<ThemeProducts>(() => clone(initial.products))
@@ -211,13 +225,43 @@ export function ThemeProductsEditor({
     setMessage(null)
   }
 
+  /** Every product in the list (main list, adjustments, wall items) — for affiliate conversion. */
+  const mapAllItems = (products: ThemeProducts, fn: (item: ProductItem) => ProductItem): ThemeProducts => {
+    const next = clone(products)
+    for (const { id } of SECTIONS) next.master[id] = next.master[id].map(fn)
+    for (const layer of Object.values(next.layers)) {
+      for (const key of Object.keys(layer.replaced)) layer.replaced[key] = fn(layer.replaced[key])
+      layer.added = layer.added.map((a) => ({ ...a, item: fn(a.item) }))
+    }
+    for (const key of Object.keys(next.wallItems)) next.wallItems[key] = fn(next.wallItems[key])
+    if (next.ageShared) for (const key of Object.keys(next.ageShared.replaced)) next.ageShared.replaced[key] = fn(next.ageShared.replaced[key])
+    return next
+  }
+
   const save = async () => {
     setSaving(true)
     setMessage(null)
     try {
-      await saveThemeProducts(gender, ageId, theme.id, draft, `${theme.name} · ${GENDER_LABEL[gender]} ${ageId}`)
-      setSavedJson(JSON.stringify(draft))
-      setMessage({ ok: true, text: 'נשמר — כל הגרסאות והלקוחות רואים את הרשימה המעודכנת' })
+      // New or changed links get their affiliate link automatically (when the account is connected).
+      let toSave = draft
+      let affiliateNote = ''
+      try {
+        const all: ProductItem[] = []
+        mapAllItems(draft, (item) => (all.push(item), item))
+        const apply = await convertForItems(all)
+        toSave = mapAllItems(draft, apply)
+      } catch {
+        affiliateNote = ' (המרת האפיליאייט לא הצליחה כרגע — תנוסה שוב בשמירה הבאה)'
+      }
+      const label = `${theme.name} · ${GENDER_LABEL[gender]} ${ageId}`
+      await saveThemeProducts(gender, ageId, theme.id, toSave, label)
+      // History with the stored row before and after, so the save can be undone.
+      const rowId = themeProductsRowId(gender, ageId, theme.id)
+      const row = (products: ThemeProducts) => ({ id: rowId, name: `רשימת מוצרים · ${label}`, kind: 'theme-products', gender, ageId, themeId: theme.id, label, products })
+      void logHistory(rowId, 'theme_products_saved', label, savedJson ? row(JSON.parse(savedJson)) : null, row(toSave))
+      setDraft(toSave)
+      setSavedJson(JSON.stringify(toSave))
+      setMessage({ ok: true, text: `נשמר — כל הגרסאות והלקוחות רואים את הרשימה המעודכנת${affiliateNote}` })
     } catch (err) {
       setMessage({ ok: false, text: err instanceof Error ? `השמירה נכשלה: ${err.message}` : 'השמירה נכשלה' })
     } finally {
@@ -335,6 +379,7 @@ export function ThemeProductsEditor({
                       {item.hidden ? 'מוסתר מהלקוחות' : 'מוצג'}
                     </button>
                     {adjusted > 0 && <span className="rounded-full bg-[#FBF4E6] px-2 py-0.5 text-[#8B6A2B]">מותאם ב-{adjusted} גרסאות</span>}
+                    <AffiliateBadge item={item} />
                     <button
                       type="button"
                       aria-label="מחיקת מוצר"
@@ -765,6 +810,14 @@ export function ThemeProductsEditor({
           שמירה ופרסום לאתר
         </button>
         {dirty && <span className="text-xs text-[#8B6A2B]">יש שינויים שלא נשמרו</span>}
+        <span className="mr-auto">
+          <HistoryPanel
+            entityId={themeProductsRowId(gender, ageId, theme.id)}
+            onRestored={() => {
+              void reload().then(onClose)
+            }}
+          />
+        </span>
         {message && (
           <span className={`flex items-center gap-1 text-sm ${message.ok ? 'text-[#4F6B47]' : 'text-[#A05A5A]'}`}>
             {message.ok ? <Check className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}

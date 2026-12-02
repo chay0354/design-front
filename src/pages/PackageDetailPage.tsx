@@ -1,3 +1,4 @@
+import { trackedLink } from '../utils/affiliate'
 import { currentThemeName } from '../data/packageCatalog'
 import { regroupCategories } from '../data/themeProducts'
 import { supabase } from '../lib/supabase'
@@ -358,7 +359,7 @@ export function PackageDetailPage() {
                             <div className="mt-0.5 flex flex-wrap gap-x-3">
                               {item.link && (
                                 <a
-                                  href={item.link}
+                                  href={trackedLink(item, pkg.id)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   aria-label={`לצפייה באתר: ${item.name}`}
