@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Check, Gift, Grid3X3, Home, LogOut, Settings, ShoppingBag, User } from 'lucide-react'
+import { ArrowLeft, Check, Gift, Grid3X3, Home, LogOut, Settings, ShoppingBag, User } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 
 function MenuIcon() {
@@ -95,6 +95,14 @@ export function Header() {
       <NavLink to="/" end className={navLink} onClick={() => setMenuOpen(false)}>
         <Home className="h-4 w-4" strokeWidth={1.5} />
         בית
+      </NavLink>
+      <NavLink
+        to="/questionnaire"
+        className="flex items-center gap-1.5 whitespace-nowrap font-medium text-[#6E7257] transition-colors hover:text-[#585C45]"
+        onClick={() => setMenuOpen(false)}
+      >
+        העיצוב מתחיל כאן
+        <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.8} />
       </NavLink>
       {user && (
         <NavLink to="/account" className={navLink} onClick={() => setMenuOpen(false)}>

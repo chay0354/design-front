@@ -93,6 +93,11 @@ test('home page: the new story page, the questionnaire call to action and the gi
   await page.goto('/')
   await page.locator('footer').getByRole('link', { name: 'שובר מתנה' }).click()
   await expect(page).toHaveURL(/\/gift$/)
+  // From any page: the menu goes straight to the questionnaire.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'תפריט' }).click()
+  await page.locator('header').getByRole('link', { name: 'העיצוב מתחיל כאן' }).click()
+  await expect(page).toHaveURL(/\/questionnaire$/)
 })
 
 test('buying a gift voucher shows the voucher and WhatsApp share', async ({ page }) => {
