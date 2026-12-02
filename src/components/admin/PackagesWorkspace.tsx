@@ -34,6 +34,8 @@ import {
   type ThemeMapping,
 } from '../../data/packageMapping'
 import { AgeSharedItemsPanel } from './AgeSharedItemsPanel'
+import { CustomThemeForm } from './CustomThemeForm'
+import type { CustomTheme } from '../../data/customThemes'
 import { countSharedItemsFor } from '../../data/ageSharedItems'
 import { LoadingState, cardClass, inputClass, labelClass, primaryButton, secondaryButton } from './shared'
 
@@ -44,7 +46,8 @@ interface ThemeRef {
   key: string
 }
 
-const ALL_THEMES: ThemeRef[] = CATALOG_GENDERS.flatMap(({ id: gender }) =>
+const buildAllThemes = (): ThemeRef[] =>
+  CATALOG_GENDERS.flatMap(({ id: gender }) =>
   PACKAGE_AGE_GROUPS.flatMap(({ id: ageId }) =>
     THEME_CATALOG[gender][ageId].map((theme) => ({ gender, ageId, theme, key: themeCatalogKey(gender, ageId, theme.id) })),
   ),
@@ -79,13 +82,18 @@ interface Props {
  * scales (what the questionnaire offers) and its packages, each opening the editor.
  */
 export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onThemeChange }: Props) {
-  const { packages, colorScales, getPackageContent, reload, ageSharedItems } = useData()
+  const { packages, colorScales, getPackageContent, reload, ageSharedItems, customThemes, saveCustomThemes } = useData()
+  // Rebuilt when the admin adds a theme.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const ALL_THEMES = useMemo(buildAllThemes, [customThemes])
   const [mapping, setMapping] = useState<PackageMapping | null>(null)
   const [overrides, setOverrides] = useState<Record<string, string[]>>({})
   const [loadError, setLoadError] = useState('')
   const [selectedKey, setSelectedKey] = useState<string | null>(initialThemeKey ?? null)
   const [showExtras, setShowExtras] = useState(false)
   const [showAgeItems, setShowAgeItems] = useState(false)
+  /** "נושא חדש" form: a new theme, or editing one the admin added. */
+  const [themeForm, setThemeForm] = useState<{ theme?: CustomTheme } | null>(null)
   const [gender, setGender] = useState<'all' | CatalogGender>('all')
   const [contentFilter, setContentFilter] = useState<'all' | 'empty'>('all')
   const [query, setQuery] = useState('')
@@ -110,7 +118,27 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
     setSelectedKey(key)
     setShowExtras(false)
     setShowAgeItems(false)
+    setThemeForm(null)
     onThemeChange?.(key)
+  }
+
+  const saveTheme = async (theme: CustomTheme, scaleIds?: string[]) => {
+    const exists = customThemes.some((t) => t.id === theme.id)
+    await saveCustomThemes(exists ? customThemes.map((t) => (t.id === theme.id ? theme : t)) : [...customThemes, theme])
+    const key = themeCatalogKey(theme.gender, theme.ageId, theme.id)
+    if (scaleIds) await persist({ overrides: { ...overrides, [key]: scaleIds } })
+    else await reload()
+    if (theme.hidden) selectTheme(null)
+    else selectTheme(key)
+  }
+
+  const deleteTheme = async (theme: CustomTheme) => {
+    await saveCustomThemes(customThemes.filter((t) => t.id !== theme.id))
+    const key = themeCatalogKey(theme.gender, theme.ageId, theme.id)
+    const nextOverrides = { ...overrides }
+    delete nextOverrides[key]
+    await persist({ overrides: nextOverrides })
+    selectTheme(null)
   }
 
   const scaleIdsFor = (key: string) => overrides[key] ?? THEME_COLOR_SCALE_MAP[key as keyof typeof THEME_COLOR_SCALE_MAP] ?? colorScales.map((s) => s.id)
@@ -204,6 +232,31 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
           <button
             type="button"
             onClick={() => {
+              setThemeForm({})
+              setSelectedKey(null)
+              setShowAgeItems(false)
+              setShowExtras(false)
+            }}
+            className={`${primaryButton} w-full justify-center`}
+          >
+            <Plus className="h-4 w-4" /> נושא חדש
+          </button>
+          {customThemes.some((t) => t.hidden) && (
+            <div className="rounded-sm border border-dashed border-[#E8DED2] bg-white px-3 py-2 text-xs text-[#8B8B8B]">
+              <p className="mb-1">נושאים מוסתרים מהאתר:</p>
+              <div className="flex flex-wrap gap-1.5">
+                {customThemes.filter((t) => t.hidden).map((t) => (
+                  <button key={t.id} type="button" className="rounded-full border border-[#E8DED2] px-2 py-0.5 hover:bg-[#FBF8F4]" onClick={() => setThemeForm({ theme: t })}>
+                    {t.name} · {GENDER_LABEL[t.gender]} {t.ageId}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setThemeForm(null)
               setShowAgeItems(true)
               setShowExtras(false)
               setSelectedKey(null)
@@ -269,7 +322,10 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
                             }`}
                           >
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm text-[#3C3834]">{ref.theme.name}</span>
+                              <span className="flex items-center gap-1.5 truncate text-sm text-[#3C3834]">
+                                {ref.theme.name}
+                                {ref.theme.custom && <span className="rounded-full bg-[#EEF3E8] px-1.5 text-[10px] text-[#55634A]">נוסף ידנית</span>}
+                              </span>
                               <span className={`mt-0.5 block text-[11px] ${count ? 'text-[#8B8B8B]' : 'text-[#B07A4F]'}`}>
                                 {count ? `${count} מוצרים בחבילה` : 'אין מוצרים עדיין'}
                               </span>
@@ -303,7 +359,16 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
         </aside>
 
         <section>
-          {showAgeItems ? (
+          {themeForm ? (
+            <CustomThemeForm
+              key={themeForm.theme?.id ?? 'new'}
+              theme={themeForm.theme}
+              colorScales={colorScales}
+              onSave={saveTheme}
+              onDelete={deleteTheme}
+              onCancel={() => setThemeForm(null)}
+            />
+          ) : showAgeItems ? (
             <AgeSharedItemsPanel />
           ) : showExtras ? (
             <ExtrasPanel extras={mapping.extras} onSave={(extras) => persist({ mapping: { ...mapping, extras } })} />
@@ -323,6 +388,14 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
               }}
               imageFor={(pkg) => getPackageContent(pkg.id)?.heroImage || pkg.heroImage}
               onOpenPackage={onOpenPackage}
+              onEditTheme={
+                selected.theme.custom
+                  ? () => {
+                      const theme = customThemes.find((t) => t.id === selected.theme.id)
+                      if (theme) setThemeForm({ theme })
+                    }
+                  : undefined
+              }
               onSave={async (nextMapping, nextScaleIds) => {
                 const defaults = THEME_COLOR_SCALE_MAP[selected.key as keyof typeof THEME_COLOR_SCALE_MAP] ?? []
                 const nextOverrides = { ...overrides }
@@ -380,7 +453,9 @@ function ThemePanel({
   imageFor,
   onOpenPackage,
   onSave,
+  onEditTheme,
 }: {
+  onEditTheme?: () => void
   themeRef: ThemeRef
   sharedCount: number
   onManageShared: () => void
@@ -436,6 +511,11 @@ function ThemePanel({
           </p>
           <h3 className="text-2xl font-light text-[#3C3834]">{themeRef.theme.name}</h3>
         </div>
+        {onEditTheme && (
+          <button type="button" className={secondaryButton} onClick={onEditTheme}>
+            <Pencil className="h-3.5 w-3.5" /> עריכת שם, קונספט או הסתרה
+          </button>
+        )}
       </header>
 
       {/* 1. Packages */}

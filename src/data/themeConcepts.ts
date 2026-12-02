@@ -1,4 +1,5 @@
 import { THEME_CATALOG, PACKAGE_AGE_GROUPS, CATALOG_GENDERS } from './packageCatalog'
+import { customThemeConcept } from './customThemes'
 
 /**
  * "הקונספט העיצובי" text for each theme, shown on the package page.
@@ -131,6 +132,8 @@ const IDS_BY_LENGTH = Object.keys(THEME_CONCEPTS).sort((a, b) => b.length - a.le
  * theme id at the start of the package variant id (e.g. "dinosaurs-boy-3-5-…").
  */
 export function themeConcept({ themeName = '', packageId = '' }: { themeName?: string; packageId?: string }, fallback = ''): string {
+  const custom = customThemeConcept({ themeName, packageId })
+  if (custom) return custom
   const byName = ID_BY_NAME[normalize(themeName)]
   if (byName && THEME_CONCEPTS[byName]) return THEME_CONCEPTS[byName]
   const byId = IDS_BY_LENGTH.find((id) => packageId === id || packageId.startsWith(`${id}-`))

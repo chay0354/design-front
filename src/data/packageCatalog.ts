@@ -6,6 +6,8 @@ export interface CatalogTheme {
   name: string
   /** Existing package template id (e.g. animals → ספארי) */
   legacyBaseId?: string
+  /** Added by the admin (see customThemes.ts), not built in. */
+  custom?: boolean
 }
 
 export interface PackageAgeGroup {

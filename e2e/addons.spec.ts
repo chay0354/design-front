@@ -855,15 +855,60 @@ test('admin: a new color scale is created and offered in chosen themes from one 
 
 
 
-test('zz shot packages', async ({ page }) => {
+
+test('admin: a new theme is added and appears in the theme list', async ({ page }) => {
   await signIn(page, { is_admin: true })
-  await page.route('**/api/admin/**', (route) => route.fulfill({ json: { packageMapping: null, themeColorScales: {} } }))
-  await page.setViewportSize({ width: 1300, height: 900 })
-  const dir = '/tmp/claude-0/-home-user/192f08c0-1a59-51a7-9b6f-8aab1e2d3e9b/scratchpad/'
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  let settingsPut: { themeColorScales?: Record<string, string[]> } | null = null
+  await page.route('**/api/admin/settings', (route) => {
+    if (route.request().method() === 'PUT') {
+      settingsPut = route.request().postDataJSON()
+      return route.fulfill({ json: { ok: true } })
+    }
+    return route.fulfill({ json: { packageMapping: null, themeColorScales: {} } })
+  })
+  let themesRow: { id: string; data: { themes: { id: string; name: string; gender: string; ageId: string; concept: string }[] } } | null = null
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    if (route.request().method() === 'POST') {
+      themesRow = route.request().postDataJSON()
+      return route.fulfill({ status: 201, json: [] })
+    }
+    return route.fulfill({ json: themesRow ? [themesRow] : [] })
+  })
+
   await page.goto('/admin?tab=packages')
-  await page.waitForTimeout(800)
-  await page.screenshot({ path: dir + 'q1.png' })
-  await page.getByRole('button', { name: /^ים וספינות/ }).first().click()
-  await page.waitForTimeout(500)
-  await page.screenshot({ path: dir + 'q2.png', fullPage: true })
+  await page.getByRole('button', { name: 'נושא חדש' }).click()
+  await page.getByRole('button', { name: 'בנות', exact: true }).last().click()
+  await page.getByRole('button', { name: 'גילאי 3-5', exact: true }).click()
+  // A name already used in that age is refused.
+  await page.getByPlaceholder('למשל: חיות הג׳ונגל').fill('חד קרן וקשת בענן')
+  await expect(page.getByText(/כבר יש נושא בשם/)).toBeVisible()
+  await page.getByPlaceholder('למשל: חיות הג׳ונגל').fill('חיות הג׳ונגל')
+  await page.getByPlaceholder(/כמה משפטים על האווירה/).fill('חדר ירוק ועשיר בצמחייה')
+  await page.getByRole('button', { name: 'הוספת הנושא לאתר' }).click()
+
+  await expect(page.getByRole('heading', { name: 'חיות הג׳ונגל' })).toBeVisible()
+  await expect(page.getByText('נוסף ידנית')).toBeVisible()
+  expect(themesRow!.id).toBe('catalog:custom-themes')
+  const theme = themesRow!.data.themes[0]
+  expect(theme).toMatchObject({ name: 'חיות הג׳ונגל', gender: 'girl', ageId: '3-5', concept: 'חדר ירוק ועשיר בצמחייה' })
+  expect(theme.id).not.toMatch(/-(boy|girl|unisex)-/)
+  expect(settingsPut!.themeColorScales![`girl:3-5:${theme.id}`]).toEqual(['warm-natural', 'calming-blues', 'happy-colorful', 'elegant-grays'])
+  // Four packages, one per color, ready for products and links.
+  await expect(page.getByText('מוצרים וקישורים', { exact: true })).toHaveCount(4)
+})
+
+test('a theme added in the admin is offered on the site', async ({ page }) => {
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
+    route.fulfill({
+      json: [{ id: 'catalog:custom-themes', data: { themes: [{ id: 'customjungle', name: 'חיות הג׳ונגל', gender: 'boy', ageId: '3-5', concept: 'קונספט הג׳ונגל' }] } }],
+    }),
+  )
+  await page.route('**/api/checkout/quote', (route) => route.fulfill({ json: { total: 540 } }))
+  await page.addInitScript(() => localStorage.setItem('pd_cookie_consent', 'accepted'))
+  const rooms = [
+    { children: [{ name: 'ארד', gender: 'boy', age: 4 }], designGender: 'boy', ageChoice: null, theme: 'חיות הג׳ונגל', colorPreference: 'חמים טבעיים', wallDesignOption: 'paint' },
+  ]
+  await page.goto(`/preview/recommended?rooms=${encodeURIComponent(JSON.stringify(rooms))}`)
+  await expect(page.getByText('חבילת חיות הג׳ונגל לגיל 4')).toBeVisible()
 })

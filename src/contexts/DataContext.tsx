@@ -24,6 +24,7 @@ import {
   type AgeSharedItems,
 } from '../data/ageSharedItems'
 import type { PackageAgeGroupId } from '../data/packageCatalog'
+import { CUSTOM_THEMES_ROW_ID, applyCustomThemes, isCatalogRowId, type CustomTheme } from '../data/customThemes'
 import { buildCollageShareUrl, collageStoragePath } from '../utils/collageShare'
 import {
   BASE_PACKAGE_IDS,
@@ -60,6 +61,8 @@ async function restGet<T>(path: string): Promise<T> {
 
 /** Age-wide products, stored as their own app_packages rows ("age-shared:0-2", …). */
 let latestAgeShared: AgeSharedItems = emptyAgeSharedItems()
+/** Admin-added themes (app_packages row "catalog:custom-themes"). */
+let latestCustomThemes: CustomTheme[] = []
 
 async function fetchPackagesFromDb(): Promise<ThemePackage[]> {
   const allRows = await restGet<{ id?: string; data: ThemePackage }[]>(
@@ -72,7 +75,10 @@ async function fetchPackagesFromDb(): Promise<ThemePackage[]> {
     if (ageId in shared) shared[ageId] = (row.data?.shoppingCategories ?? []) as AgeSharedCategory[]
   }
   latestAgeShared = shared
-  const rows = allRows.filter((row) => !row.id || !isAgeSharedRowId(row.id))
+  const themesRow = allRows.find((row) => row.id === CUSTOM_THEMES_ROW_ID)
+  latestCustomThemes = ((themesRow?.data as unknown as { themes?: CustomTheme[] })?.themes ?? [])
+  applyCustomThemes(latestCustomThemes)
+  const rows = allRows.filter((row) => !row.id || (!isAgeSharedRowId(row.id) && !isCatalogRowId(row.id)))
   return rows.map((row) => ({
     ...row.data,
     name: row.data.name.replaceAll(' — ', ', ').replaceAll('—', ','),
@@ -130,6 +136,9 @@ interface DataContextValue {
   /** Products shown automatically in every package of an age group. */
   ageSharedItems: AgeSharedItems
   saveAgeSharedItems: (ageId: PackageAgeGroupId, categories: AgeSharedCategory[]) => Promise<void>
+  /** Themes the admin added (merged into the catalog). */
+  customThemes: CustomTheme[]
+  saveCustomThemes: (themes: CustomTheme[]) => Promise<void>
   /** Saves admin edits without publishing them to customers. */
   savePackageDraft: (pkg: ThemePackage) => Promise<void>
   discardPackageDraft: (id: string) => Promise<void>
@@ -165,6 +174,7 @@ function matchScale(scales: ColorScale[], preference: string): ColorScale {
 export function DataProvider({ children }: { children: ReactNode }) {
   const [packages, setPackages] = useState<ThemePackage[]>(getStaticVariants())
   const [ageSharedItems, setAgeSharedItems] = useState<AgeSharedItems>(emptyAgeSharedItems())
+  const [customThemes, setCustomThemes] = useState<CustomTheme[]>([])
   const [colorScales, setColorScales] = useState<ColorScale[]>(staticColorScales)
   const [loading, setLoading] = useState(true)
   const [persisted, setPersisted] = useState(false)
@@ -181,6 +191,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       )
       const [loaded, scalesLoaded] = await Promise.race([fetchData, timeout])
       setAgeSharedItems(latestAgeShared)
+      setCustomThemes(latestCustomThemes)
 
       if (loaded.length > 0) {
         const scales = scalesLoaded.length > 0 ? scalesLoaded : staticColorScales
@@ -277,6 +288,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
     },
     [packages, colorScales, ageSharedItems],
   )
+
+  const saveCustomThemes = useCallback(async (themes: CustomTheme[]) => {
+    const { error } = await supabase.from('app_packages').upsert({
+      id: CUSTOM_THEMES_ROW_ID,
+      sort_order: 100001,
+      data: { id: CUSTOM_THEMES_ROW_ID, name: 'נושאים שנוספו בלוח הניהול', themes },
+      updated_at: new Date().toISOString(),
+    })
+    if (error) throw error
+    latestCustomThemes = themes
+    applyCustomThemes(themes)
+    setCustomThemes(themes)
+  }, [])
 
   const saveAgeSharedItems = useCallback(
     async (ageId: PackageAgeGroupId, categories: AgeSharedCategory[]) => {
@@ -492,6 +516,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       savePackage,
       ageSharedItems,
       saveAgeSharedItems,
+      customThemes,
+      saveCustomThemes,
       savePackageDraft,
       discardPackageDraft,
       loadPackageDrafts,
@@ -515,6 +541,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       savePackage,
       ageSharedItems,
       saveAgeSharedItems,
+      customThemes,
+      saveCustomThemes,
       savePackageDraft,
       discardPackageDraft,
       loadPackageDrafts,

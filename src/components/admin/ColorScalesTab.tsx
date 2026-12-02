@@ -28,7 +28,8 @@ interface ThemeRef {
   name: string
 }
 
-const ALL_THEMES: ThemeRef[] = CATALOG_GENDERS.flatMap(({ id: gender }) =>
+const buildAllThemes = (): ThemeRef[] =>
+  CATALOG_GENDERS.flatMap(({ id: gender }) =>
   PACKAGE_AGE_GROUPS.flatMap(({ id: ageId }) =>
     THEME_CATALOG[gender][ageId].map((theme) => ({ key: themeCatalogKey(gender, ageId, theme.id), gender, ageId, name: theme.name })),
   ),
@@ -98,7 +99,9 @@ function Step({ n, title, hint, children }: { n: number; title: string; hint?: s
 }
 
 export function ColorScalesTab() {
-  const { colorScales, saveColorScale, deleteColorScale, reload } = useData()
+  const { colorScales, saveColorScale, deleteColorScale, reload, customThemes } = useData()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const ALL_THEMES = useMemo(buildAllThemes, [customThemes])
   const [overrides, setOverrides] = useState<Record<string, string[]>>(() => getThemeColorScaleOverrides() as Record<string, string[]>)
   const [draft, setDraft] = useState<ColorScale | null>(null)
   const [isNew, setIsNew] = useState(false)
@@ -414,7 +417,7 @@ export function ColorScalesTab() {
             <Step
               n={3}
               title="באילו נושאים להציע את הסקלה?"
-              hint="כל נושא שמסמנים מקבל חבילה בגוון הזה. חבילה חדשה מתחילה עם רשימת הקניות של הנושא מגוון אחר — אפשר לעדכן אותה אחר כך ב״חבילות ותוכן״."
+              hint="כל נושא שמסמנים מקבל חבילה בגוון הזה. חבילה חדשה מתחילה עם רשימת הקניות של הנושא מגוון אחר — אפשר לעדכן אותה אחר כך ב״חבילות, מוצרים וקישורים״."
             >
               <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
                 <span className="rounded-full bg-[#F3EDE5] px-3 py-1 text-[#3C3834]">נבחרו {themeKeys.size} מתוך {ALL_THEMES.length} נושאים</span>
