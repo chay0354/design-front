@@ -1267,3 +1267,47 @@ test('orders: search by customer or child name, and mark a test order', async ({
   await page.getByRole('button', { name: 'סימון כהזמנת ניסיון' }).click()
   await expect.poll(() => testCall).toEqual({ isTest: true })
 })
+
+test('AI versions: generated from the source, wait for approval, then go to their place', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/settings', (route) => route.fulfill({ json: { packageMapping: null, themeColorScales: {} } }))
+  await page.route('**/api/admin/ai/settings', (route) =>
+    route.fulfill({ json: { render: 'R', teaser: 'T', costPerImage: 0.1, model: 'gemini-x', defaults: { render: 'R', teaser: 'T' } } }),
+  )
+  const generated: { kind: string; wall: string; sourceUrl: string }[] = []
+  await page.route('**/api/admin/ai/generate', (route) => {
+    const body = route.request().postDataJSON()
+    generated.push(body)
+    return route.fulfill({ json: { url: `/assets/hero-room.jpg?ai=${generated.length}` } })
+  })
+  await page.route('https://mock.supabase.co/storage/v1/object/**', (route) => route.fulfill({ json: { Key: 'x' } }))
+  const saves: { data: { media: { renders: Record<string, { hero: string }>; drafts?: Record<string, { url: string }>; sources?: { paint?: string } } } }[] = []
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON()
+      if (String(body?.id || '').startsWith('theme-media:')) saves.push(body)
+      return route.fulfill({ status: 201, json: [] })
+    }
+    return route.fulfill({ json: [] })
+  })
+  page.on('dialog', (dialog) => dialog.accept())
+
+  await page.goto('/admin?tab=packages')
+  await page.getByRole('button', { name: /^דינוזאורים/ }).first().click()
+  await page.getByRole('button', { name: /ניהול הדמיות וטיזרים/ }).click()
+  await page.getByRole('button', { name: /יצירת גרסאות עם AI/ }).click()
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+  await page.locator('div.space-y-1', { has: page.getByText('הדמיית מקור · צביעה', { exact: true }) }).locator('input[type="file"]').setInputFiles({ name: 'source.png', mimeType: 'image/png', buffer: png })
+  await expect.poll(() => saves.at(-1)?.data.media.sources?.paint ?? '').toContain('package-images')
+  // Three other color scales → three paint versions, with the cost shown before running.
+  await expect(page.getByRole('button', { name: /יצירה \(3 תמונות · כ-\$0\.30\)/ })).toBeVisible()
+  await page.getByRole('button', { name: /יצירה \(3 תמונות/ }).click()
+  await expect(page.getByText(/אישור הגרסאות \(3\)/)).toBeVisible({ timeout: 15000 })
+  expect(generated.every((g) => g.kind === 'render' && g.wall === 'paint')).toBe(true)
+  // Nothing reaches customers before approval.
+  expect(Object.keys(saves.at(-1)!.data.media.renders)).toEqual([])
+  await page.getByRole('button', { name: 'אישור', exact: true }).first().click()
+  await expect.poll(() => Object.keys(saves.at(-1)!.data.media.renders).length).toBe(1)
+  expect(Object.keys(saves.at(-1)!.data.media.drafts ?? {})).toHaveLength(2)
+})

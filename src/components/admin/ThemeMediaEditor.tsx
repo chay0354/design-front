@@ -8,6 +8,7 @@ import { renderKey, type ThemeMedia } from '../../data/themeMedia'
 import { WALL_LABEL, WALL_TYPES, type WallType } from '../../data/themeProducts'
 import { apiFetch } from '../../utils/backend'
 import { cardClass, primaryButton, secondaryButton } from './shared'
+import { AiStudio } from './AiStudio'
 
 /**
  * Admin › a theme › "הדמיות וטיזרים": a teaser per color scale and a room
@@ -83,9 +84,8 @@ export function ThemeMediaEditor({
   onClose: () => void
 }) {
   const { getThemeMediaFor, saveThemeMedia, uploadImage } = useData()
-  const saved = getThemeMediaFor(gender, ageId, theme.id)
-  const [draft, setDraft] = useState<ThemeMedia>(() => clone(saved))
-  const [savedJson, setSavedJson] = useState(() => JSON.stringify(saved))
+  // Always the stored media: every change is saved at once, and AI results arrive in the background.
+  const draft = getThemeMediaFor(gender, ageId, theme.id)
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [pending, setPending] = useState<Pending[]>([])
@@ -93,12 +93,8 @@ export function ThemeMediaEditor({
 
   const scales = useMemo(() => scaleIds.map((id) => colorScales.find((s) => s.id === id)).filter((s): s is ColorScale => Boolean(s)), [scaleIds, colorScales])
   const label = `${theme.name} · ${GENDER_LABEL[gender]} ${ageId}`
-  const dirty = JSON.stringify(draft) !== savedJson
-
   const persist = async (next: ThemeMedia, text: string) => {
     await saveThemeMedia(gender, ageId, theme.id, next, label)
-    setDraft(next)
-    setSavedJson(JSON.stringify(next))
     setMessage({ ok: true, text })
   }
 
@@ -276,7 +272,7 @@ export function ThemeMediaEditor({
     <div className="space-y-4">
       <button
         type="button"
-        onClick={() => (!dirty || confirm('יש שינויים שלא נשמרו. לצאת?')) && onClose()}
+        onClick={onClose}
         className="inline-flex items-center gap-1 text-sm text-[#8B7340] hover:underline"
       >
         <ArrowRight className="h-4 w-4" /> חזרה לנושא
@@ -399,6 +395,17 @@ export function ThemeMediaEditor({
           })}
         </div>
       </section>
+
+      <AiStudio
+        gender={gender}
+        ageId={ageId}
+        theme={theme}
+        scales={scales}
+        media={draft}
+        label={label}
+        onSave={persist}
+        onUpload={(file) => uploadImage(file, 'package-gallery')}
+      />
 
       {message && (
         <p className={`flex items-center gap-1 text-sm ${message.ok ? 'text-[#4F6B47]' : 'text-[#A05A5A]'}`}>

@@ -16,9 +16,34 @@ export interface RenderSlot {
   gallery: string[]
 }
 
+/** References for one version (color scale × wall type) used by the AI — never its own choices. */
+export interface VersionRefs {
+  colorCode?: string
+  colorImage?: string
+  coveringImage?: string
+  extra?: string[]
+  note?: string
+}
+
+/** An AI result waiting for the admin: shown only in the admin until approved. */
+export interface AiDraft {
+  url: string
+  sourceUrl: string
+  createdAt: string
+  fixNote?: string
+}
+
 export interface ThemeMedia {
   teasers: Record<string, string>
   renders: Record<string, RenderSlot>
+  /** Source images the AI versions are made from (usually the warm color scale). */
+  sources?: { paint?: string; covering?: string; teaser?: string; scaleId?: string }
+  /** `${scaleId}:${wall}` → references for that version. */
+  refs?: Record<string, VersionRefs>
+  /** A note for every AI version of this theme. */
+  aiNote?: string
+  /** Target ("teaser:<scale>" / "render:<scale>:<wall>") → result waiting for approval. */
+  drafts?: Record<string, AiDraft>
 }
 
 export const THEME_MEDIA_PREFIX = 'theme-media:'
@@ -46,7 +71,14 @@ export function normalizeThemeMedia(value: unknown): ThemeMedia {
   }
   const teasers: Record<string, string> = {}
   for (const [key, url] of Object.entries(raw.teasers ?? {})) if (url) teasers[key] = String(url)
-  return { teasers, renders }
+  return {
+    teasers,
+    renders,
+    ...(raw.sources ? { sources: raw.sources } : {}),
+    ...(raw.refs ? { refs: raw.refs } : {}),
+    ...(raw.aiNote ? { aiNote: raw.aiNote } : {}),
+    ...(raw.drafts ? { drafts: raw.drafts } : {}),
+  }
 }
 
 /** The teaser for a version: wall-specific if set, otherwise the scale's. */
