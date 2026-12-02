@@ -87,7 +87,7 @@ test('home page: the new story page, the questionnaire call to action and the gi
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: /עיצוב גדול/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: /חדר החלומות שלהם/ })).toBeVisible()
-  await page.getByRole('slider', { name: 'השוואה לפני ואחרי' }).fill('20')
+  await expect(page.getByRole('img', { name: 'אותו החדר לפני ואחרי ההלבשה' })).toBeVisible()
   await page.getByRole('link', { name: /בואו נמצא את העיצוב שלכם/ }).click()
   await expect(page).toHaveURL(/\/questionnaire/)
   await page.goto('/')

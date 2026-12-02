@@ -1,5 +1,5 @@
-﻿import { useState, type ReactNode } from 'react'
-import { ArrowLeft, ChevronsLeftRight } from 'lucide-react'
+﻿import type { ReactNode } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Header } from '../components/Header'
 import { EditableText } from '../components/EditableText'
@@ -10,30 +10,29 @@ import { EditableImage } from '../components/EditableImage'
  * Every text and image can be changed by the admin (admin › טקסטים באתר › עמוד הבית).
  */
 
-const P = '/assets/design-packages'
+const H = '/assets/home'
 const IMG = {
-  hero: `${P}/boy/3-5/nature-explore/shared/room-c4377b1e3e.png`,
-  growA: '/assets/about-hero.jpg',
-  growB: `${P}/boy/0-2/safari/warm-natural/room-e9c9520640.png`,
-  curateA: `${P}/boy/0-2/safari/fresh-greens/other-5e3bcf8ddb.jpg`,
-  curateB: `${P}/boy/0-2/safari/fresh-greens/closeup-4b8dd219ea.png`,
-  saveA: `${P}/boy/0-2/safari/fresh-greens/closeup-20de1e961d.png`,
-  saveB: `${P}/boy/0-2/safari/warm-natural/room-b286258654.png`,
-  before: '/assets/room-visualization.png',
-  after: `${P}/boy/3-5/dinosaurs/shared/room-3f4b7842f9.png`,
-  world1: `${P}/boy/0-2/safari/warm-natural/room-c41aaebc8a.png`,
-  world2: `${P}/unisex/0-2/beaches-shells/shared/room-ab1d36c888.png`,
-  world3: `${P}/unisex/0-2/clouds-dreams/shared/room-e99acf20af.png`,
-  world4: `${P}/boy/3-5/space/shared/room-bc23883d46.jpg`,
-  packageA: `${P}/boy/0-2/adventures/warm-natural/teaser-1a0533d466.png`,
-  packageB: `${P}/boy/0-2/safari/shared/teaser-c500e570fb.png`,
-  cardMix: `${P}/boy/0-2/safari/fresh-greens/room-abfdf707fb.png`,
-  cardVisual: '/assets/room-visualization.png',
-  cardList: `${P}/boy/0-2/safari/fresh-greens/closeup-e6d87a7ad1.png`,
-  cardTools: `${P}/boy/3-5/junior-superheroes/shared/teaser-05fbd063c8.jpg`,
-  familyA: `${P}/unisex/0-2/clouds-dreams/shared/room-f909ef65f6.png`,
-  familyB: `${P}/boy/3-5/space/shared/room-4a513a2a2b.jpg`,
-  finale: `${P}/boy/3-5/dinosaurs/shared/room-3f4b7842f9.png`,
+  hero: `${H}/01-hero-adventure.jpg`,
+  growA: `${H}/02-nursery-neutral.jpg`,
+  growB: `${H}/03-girls-bedroom.jpg`,
+  curateA: `${H}/04-coastal-detail.jpg`,
+  curateB: `${H}/05-nursery-detail.jpg`,
+  saveA: `${H}/06-wall-art-detail.jpg`,
+  saveB: `${H}/07-rug-detail.jpg`,
+  beforeAfter: `${H}/08-before-after.jpg`,
+  world1: `${H}/09-dream-garden-nursery.jpg`,
+  world2: `${H}/10-ocean-bedroom.jpg`,
+  world3: `${H}/02-nursery-neutral.jpg`,
+  world4: `${H}/11-nordic-acoustic-teen.jpg`,
+  packageA: `${H}/10-ocean-bedroom.jpg`,
+  packageB: `${H}/07-rug-detail.jpg`,
+  cardMix: `${H}/04-coastal-detail.jpg`,
+  cardVisual: `${H}/08-before-after.jpg`,
+  cardList: `${H}/05-nursery-detail.jpg`,
+  cardTools: `${H}/06-wall-art-detail.jpg`,
+  familyA: `${H}/02-nursery-neutral.jpg`,
+  familyB: `${H}/12-dinosaur-bedroom.jpg`,
+  finale: `${H}/12-dinosaur-bedroom.jpg`,
 }
 
 const ink = '#3C3834'
@@ -101,33 +100,9 @@ function CtaButton({ to, k, children }: { to: string; k: string; children: strin
   )
 }
 
-/** Drag to compare the room before and after the styling. */
+/** The room before and after the styling (one designed image, both sides with their labels). */
 function BeforeAfter() {
-  const [split, setSplit] = useState(50)
-  return (
-    <div className="relative mt-7 aspect-[4/3] w-full overflow-hidden rounded-sm select-none" dir="ltr">
-      <EditableImage k="home.styling.after" src={IMG.after} alt="אחרי ההלבשה" className="absolute inset-0 h-full w-full object-cover" />
-      <div className="absolute inset-0 overflow-hidden" style={{ width: `${split}%` }}>
-        <EditableImage k="home.styling.before" src={IMG.before} alt="לפני ההלבשה" className="absolute inset-0 h-full w-full max-w-none object-cover" />
-      </div>
-      <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white" style={{ left: `${split}%` }}>
-        <span className="absolute top-1/2 left-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#6B6B6B] shadow">
-          <ChevronsLeftRight className="h-4 w-4" />
-        </span>
-      </div>
-      <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1 text-xs text-[#4A4A4A]">לפני</span>
-      <span className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-white/90 px-3 py-1 text-xs text-[#4A4A4A]">אחרי</span>
-      <input
-        type="range"
-        min={0}
-        max={100}
-        value={split}
-        onChange={(e) => setSplit(Number(e.target.value))}
-        aria-label="השוואה לפני ואחרי"
-        className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
-      />
-    </div>
-  )
+  return <EditableImage k="home.styling.beforeAfter" src={IMG.beforeAfter} alt="אותו החדר לפני ואחרי ההלבשה" className="mt-7 w-full rounded-sm" />
 }
 
 function Logo({ className = '' }: { className?: string }) {
@@ -135,10 +110,10 @@ function Logo({ className = '' }: { className?: string }) {
 }
 
 const WORLDS = [
-  { k: 'world1', img: IMG.world1, name: 'ספארי' },
-  { k: 'world2', img: IMG.world2, name: 'חופים וצדפים' },
-  { k: 'world3', img: IMG.world3, name: 'עננים וחלומות' },
-  { k: 'world4', img: IMG.world4, name: 'חלל' },
+  { k: 'world1', img: IMG.world1, name: 'גן חלומי' },
+  { k: 'world2', img: IMG.world2, name: 'עולם הים' },
+  { k: 'world3', img: IMG.world3, name: 'חלומות ראשונים' },
+  { k: 'world4', img: IMG.world4, name: 'אקוסטי מודרני' },
 ]
 
 const CARDS = [
@@ -163,7 +138,7 @@ export function LandingPage() {
       <main>
         {/* 01 — hero */}
         <section className="bg-[#F8F6F2]" aria-labelledby="hero-title">
-          <EditableImage k="home.hero.img" src={IMG.hero} alt="חדר ילדים מעוצב בגוונים טבעיים" className="aspect-[4/3] w-full object-cover sm:aspect-[21/9]" />
+          <EditableImage k="home.hero.img" src={IMG.hero} alt="חדר ילדים מעוצב בגוונים טבעיים" className="aspect-[1/1.05] w-full object-cover sm:aspect-[21/9]" />
           <div className="mx-auto max-w-2xl px-5 pt-10 pb-14 text-center sm:pb-20">
             <EditableText k="home.hero.label" as="p" className="text-[10.5px] tracking-[0.28em] text-[#A39A8F] uppercase [direction:ltr]">
               {'01 | BIG DESIGN FOR LITTLE WORLDS'}
