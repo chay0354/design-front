@@ -191,9 +191,9 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-light text-[#4A4A4A]">חבילות ותוכן</h2>
+        <h2 className="text-xl font-light text-[#4A4A4A]">חבילות, מוצרים וקישורים</h2>
         <p className="mt-1 text-sm text-[#6B6B6B]">
-          בוחרים נושא מהרשימה ורואים במקום אחד את החבילות שלו, את הגוונים שבהם הוא מוצע באתר ואת המיפוי שלו לסימניות.
+          כאן מוסיפים ומשנים <b>מוצרים וקישורי קנייה</b> בחבילות: בוחרים נושא מהרשימה ולוחצים על החבילה. כאן גם הגוונים של כל נושא והמיפוי לסימניות.
         </p>
         {loadError && (
           <p className="mt-2 flex items-center gap-1.5 text-xs text-[#A05A5A]">
@@ -350,9 +350,22 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
               }}
             />
           ) : (
-            <div className="flex h-full min-h-64 flex-col items-center justify-center rounded-sm border border-dashed border-[#E8DED2] p-10 text-center text-[#8B8B8B]">
-              <ArrowLeft className="mb-2 h-5 w-5 rotate-180" />
-              בחרו נושא מהרשימה כדי לראות את החבילות, הגוונים והמיפוי שלו
+            <div className="flex min-h-64 flex-col items-center justify-start rounded-sm border border-dashed border-[#D9C9B4] bg-[#FBF9F6] p-8 text-center text-sm leading-7 text-[#5F574F]">
+              <p className="mb-2 text-base font-medium text-[#3C3834]">איך מוסיפים מוצרים וקישורים לחבילה?</p>
+              <p className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#4A4A4A] text-xs text-white">1</span>
+                בוחרים נושא מהרשימה
+                <ArrowLeft className="h-4 w-4 rotate-180 text-[#8B7340]" />
+              </p>
+              <p className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#4A4A4A] text-xs text-white">2</span>
+                לוחצים על החבילה (הגוון) הרצויה — כפתור ״מוצרים וקישורים״
+              </p>
+              <p className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#4A4A4A] text-xs text-white">3</span>
+                ב״רשימת קניות וקישורים״ מוסיפים פריט, מדביקים קישור ולוחצים ״פרסום לאתר״
+              </p>
+              <p className="mt-3 text-xs text-[#8B8B8B]">מוצר שצריך להופיע בכל החבילות של גיל מסוים? ״מוצרים קבועים לפי גיל״ בראש הרשימה.</p>
             </div>
           )}
         </section>
@@ -441,8 +454,10 @@ function ThemePanel({
 
       {/* 1. Packages */}
       <div className={cardClass}>
-        <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">החבילות של הנושא</h4>
-        <p className="mb-3 text-xs text-[#8B8B8B]">חבילה אחת לכל גוון. לחיצה פותחת את עריכת התוכן: תמונות, פריטים וקישורים.</p>
+        <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">מוצרים וקישורים — החבילות של הנושא</h4>
+        <p className="mb-3 text-sm text-[#5F574F]">
+          חבילה אחת לכל גוון. <b>לוחצים על חבילה</b> כדי להוסיף, לשנות או למחוק מוצרים וקישורי קנייה (וגם תמונות).
+        </p>
         <p className="mb-3 flex flex-wrap items-center gap-2 rounded-sm bg-[#F3EDE5] px-3 py-2 text-xs text-[#5F574F]">
           <Layers className="h-3.5 w-3.5 text-[#8B7340]" />
           {sharedCount > 0
@@ -477,7 +492,9 @@ function ThemePanel({
                   {!saved && <span className="rounded-full bg-[#F7F4F0] px-2 py-0.5 text-[10px] text-[#8B8178]">ברירת מחדל, טרם נשמרה</span>}
                 </span>
               </span>
-              <Pencil className="h-4 w-4 shrink-0 text-[#B5A99A] group-hover:text-[#8B7340]" />
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#D9C9B4] bg-white px-2.5 py-1 text-xs text-[#8B7340] group-hover:border-[#8B7340] group-hover:bg-[#F9F5EF]">
+                <Pencil className="h-3.5 w-3.5" /> מוצרים וקישורים
+              </span>
             </button>
           ))}
         </div>

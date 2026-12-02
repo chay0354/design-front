@@ -677,13 +677,13 @@ test('admin "חבילות ותוכן": theme mapping, color scales and packages 
   })
 
   await page.goto('/admin?tab=packages')
-  await expect(page.getByRole('heading', { name: 'חבילות ותוכן' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'חבילות, מוצרים וקישורים' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'מיפוי חבילות' })).toHaveCount(0)
 
   await page.getByRole('button', { name: /גיבורי על ג'וניור/ }).first().click()
   await expect(page.getByRole('heading', { name: "גיבורי על ג'וניור" })).toBeVisible()
   await expect(page.getByText('החבילות של הנושא')).toBeVisible()
-  await expect(page.getByText('מיפוי לסימניות')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'מיפוי לסימניות' })).toBeVisible()
 
   await page.getByRole('button', { name: 'שינוי גוונים' }).click()
   await page.getByRole('button', { name: /סקלת ורודים/ }).click()
@@ -849,4 +849,5 @@ test('admin: a new color scale is created and offered in chosen themes from one 
   // The theme keeps its existing colors; the new one is added at the end.
   expect(saved['girl:0-2:moon-stars-sky']).toEqual(['warm-natural', 'calming-blues', 'happy-colorful', 'elegant-grays', newId])
 })
+
 

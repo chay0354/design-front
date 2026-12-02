@@ -395,6 +395,16 @@ function PackageEditor({
 
   return (
     <div className="space-y-5">
+      <button
+        type="button"
+        onClick={() => document.getElementById('shopping-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        className="flex w-full items-center justify-between rounded-sm border border-[#D9C9B4] bg-[#F9F5EF] px-4 py-3 text-right text-sm text-[#5F4E2E] hover:bg-[#F3EDE5]"
+      >
+        <span>
+          <b>מוצרים וקישורי קנייה</b> — {draft.shoppingCategories.reduce((sum, c) => sum + c.items.length, 0)} פריטים בחבילה. להוספה או שינוי קישורים
+        </span>
+        <span className="shrink-0 underline underline-offset-2">מעבר לרשימה ↓</span>
+      </button>
       <div className={cardClass}>
         <h3 className="mb-4 text-lg font-normal text-[#4A4A4A]">פרטי חבילה</h3>
         <HierarchyPath packageId={draft.id} colorScales={colorScales} />
@@ -540,7 +550,7 @@ function PackageEditor({
 
       <PackageImagesEditor draft={draft} update={update} onUpload={onUploadPackageImage} />
 
-      <div className={cardClass}>
+      <div id="shopping-list" className={`${cardClass} scroll-mt-24`}>
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h3 className="text-lg font-normal text-[#4A4A4A]">רשימת קניות וקישורים</h3>
@@ -882,7 +892,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'influencers', label: 'משפיעניות וקופונים' },
   { id: 'vouchers', label: 'שוברי מתנה' },
   { id: 'links', label: 'קישורים שבורים' },
-  { id: 'packages', label: 'חבילות ותוכן' },
+  { id: 'packages', label: 'חבילות, מוצרים וקישורים' },
   { id: 'colors', label: 'סקלות צבעים' },
   { id: 'settings', label: 'הגדרות' },
 ]
@@ -1047,7 +1057,7 @@ export function AdminPage() {
           ))}
         </div>
 
-        {tab === 'dashboard' && <DashboardTab onShowOrders={showOrders} />}
+        {tab === 'dashboard' && <DashboardTab onShowOrders={showOrders} onGoTo={(next) => setTab(next)} />}
         {tab === 'orders' && <OrdersTab filter={ordersFilter} onClearFilter={() => setOrdersFilter({})} />}
         {tab === 'influencers' && <InfluencersTab onShowOrders={showOrders} />}
         {tab === 'vouchers' && <VouchersTab />}

@@ -83,7 +83,19 @@ const stepLabel: Record<string, string> = {
   wall: 'עיצוב קיר',
 }
 
-export function DashboardTab({ onShowOrders }: { onShowOrders: (filter: { from: string; to: string; label: string }) => void }) {
+const SHORTCUTS: { tab: 'packages' | 'links' | 'colors'; title: string; text: string }[] = [
+  { tab: 'packages', title: 'הוספת מוצרים וקישורים', text: 'עריכת רשימת הקניות של כל חבילה' },
+  { tab: 'links', title: 'קישורים שבורים', text: 'בדיקה והחלפה של קישורים שלא עובדים' },
+  { tab: 'colors', title: 'סקלות צבעים', text: 'הוספת גוונים ובחירת הנושאים שלהם' },
+]
+
+export function DashboardTab({
+  onShowOrders,
+  onGoTo,
+}: {
+  onShowOrders: (filter: { from: string; to: string; label: string }) => void
+  onGoTo?: (tab: 'packages' | 'links' | 'colors') => void
+}) {
   const [to, setTo] = useState(toDateInput(new Date()))
   const [from, setFrom] = useState(toDateInput(new Date(Date.now() - 29 * 86400000)))
   const [granularity, setGranularity] = useState<'day' | 'week' | 'month' | 'year'>('day')
@@ -108,6 +120,21 @@ export function DashboardTab({ onShowOrders }: { onShowOrders: (filter: { from: 
 
   return (
     <div className="space-y-6">
+      {onGoTo && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          {SHORTCUTS.map((shortcut) => (
+            <button
+              key={shortcut.tab}
+              type="button"
+              onClick={() => onGoTo(shortcut.tab)}
+              className="rounded-sm border border-[#E8DED2] bg-white p-4 text-right transition-colors hover:border-[#C8B6A6] hover:bg-[#FBF9F6]"
+            >
+              <span className="block text-sm font-medium text-[#3C3834]">{shortcut.title} ←</span>
+              <span className="mt-0.5 block text-xs text-[#8B8B8B]">{shortcut.text}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex gap-1">
           {presets.map((p) => (
