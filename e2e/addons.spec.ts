@@ -1466,3 +1466,58 @@ test('wall library: paints and covering colors entered once, AI suggests the sca
   expect(saved!.data.library.colors[0]).toMatchObject({ name: 'כחול שמיים', code: 'T-330' })
   expect(saved!.data.library.coverings[0].variants.map((v) => v.scaleIds)).toEqual([['calming-blues'], []])
 })
+
+test('studio on the phone: save a shared product into a package and straight into its list', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  let items: Record<string, unknown>[] = [
+    { id: 'n1', kind: 'image', url: '', image: '/assets/hero-room.jpg', title: 'השראה', note: '', price: '', supplier: '', productKey: '', folderId: 'f1', themeKeys: ['boy:3-5:dinosaurs'], createdAt: new Date().toISOString() },
+  ]
+  await page.route('**/api/admin/studio', (route) => route.fulfill({ json: { items, folders: [{ id: 'f1', name: 'תאורה' }] } }))
+  const added: Record<string, unknown>[] = []
+  await page.route('**/api/admin/studio/items', (route) => {
+    const body = route.request().postDataJSON()
+    added.push(body)
+    const item = { id: `i${added.length}`, createdAt: new Date().toISOString(), ...body }
+    items = [item, ...items]
+    return route.fulfill({ json: { item } })
+  })
+  await page.route('**/api/admin/products/inspect', (route) =>
+    route.fulfill({ json: { products: [{ url: 'https://he.aliexpress.com/item/777.html', key: 'aliexpress:777', title: 'Dino lamp', image: '/assets/hero-room.jpg?p', price: '45', currency: 'ILS', available: true, supplier: 'he.aliexpress.com', problem: '', suggestedName: 'מנורת דינוזאור', suggestedSection: 'base' }] } }),
+  )
+  let listSaved: { data: { products: { master: Record<string, { name: string; link: string }[]> } } } | null = null
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON()
+      if (String(body.id).startsWith('theme-products:')) listSaved = body
+      return route.fulfill({ status: 201, json: [] })
+    }
+    return route.fulfill({ json: [] })
+  })
+
+  await page.goto('/studio')
+  await expect(page.getByRole('heading', { name: 'הסטודיו שלי' })).toBeVisible()
+  await expect(page.getByText('1 במאגר', { exact: false }).first()).toBeVisible()
+  await page.screenshot({ path: '/tmp/claude-0/-home-user/192f08c0-1a59-51a7-9b6f-8aab1e2d3e9b/scratchpad/studio-home.png' })
+  await page.getByRole('button', { name: 'שמירת מוצר' }).click()
+  await page.getByPlaceholder('https://…').fill('https://he.aliexpress.com/item/777.html')
+  await page.getByPlaceholder('https://…').blur()
+  await expect(page.locator('input[value="מנורת דינוזאור"]')).toBeVisible()
+  await page.getByPlaceholder('חיפוש חבילה').fill('דינוזאורים')
+  await page.getByRole('button', { name: /^דינוזאורים/ }).click()
+  await page.getByPlaceholder(/הערה/).fill('הגוון החמים')
+  await page.screenshot({ path: '/tmp/claude-0/-home-user/192f08c0-1a59-51a7-9b6f-8aab1e2d3e9b/scratchpad/studio-save.png', fullPage: true })
+  await page.getByRole('button', { name: 'שמירה והוספה ישר לרשימת המוצרים' }).click()
+  await expect.poll(() => added.length).toBe(1)
+  expect(added[0]).toMatchObject({ kind: 'product', url: 'https://he.aliexpress.com/item/777.html', title: 'מנורת דינוזאור', note: 'הגוון החמים', themeKeys: ['boy:3-5:dinosaurs'], productKey: 'aliexpress:777' })
+  await expect.poll(() => listSaved?.data.products.master.base.map((i) => i.name) ?? []).toContain('מנורת דינוזאור')
+})
+
+test('studio: the app can be installed and receives shares', async ({ page }) => {
+  const manifest = await (await page.request.get('/studio.webmanifest')).json()
+  expect(manifest.start_url).toBe('/studio')
+  expect(manifest.share_target).toMatchObject({ action: '/studio/share', method: 'POST' })
+  expect(manifest.icons.length).toBeGreaterThanOrEqual(2)
+  expect((await page.request.get('/studio-sw.js')).ok()).toBe(true)
+})

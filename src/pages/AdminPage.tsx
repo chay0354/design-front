@@ -24,6 +24,7 @@ import { ColorScalesTab } from '../components/admin/ColorScalesTab'
 import { LinksTab } from '../components/admin/LinksTab'
 import { AffiliateTab } from '../components/admin/AffiliateTab'
 import { WallLibraryTab } from '../components/admin/WallLibraryTab'
+import { StudioApp } from './StudioPage'
 import { convertForItems } from '../utils/affiliate'
 import { PackagesWorkspace } from '../components/admin/PackagesWorkspace'
 import { countSharedItemsFor, packageAgeGroup } from '../data/ageSharedItems'
@@ -899,7 +900,7 @@ function SharedItemsNote({ pkg }: { pkg: ThemePackage }) {
   )
 }
 
-type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'packages' | 'mapping' | 'colors' | 'walls' | 'settings'
+type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'studio' | 'packages' | 'mapping' | 'colors' | 'walls' | 'settings'
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: 'dashboard', label: 'דאשבורד' },
@@ -908,6 +909,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'vouchers', label: 'שוברי מתנה' },
   { id: 'links', label: 'קישורים שבורים' },
   { id: 'affiliate', label: 'אפיליאייט' },
+  { id: 'studio', label: 'סטודיו' },
   { id: 'packages', label: 'חבילות, מוצרים וקישורים' },
   { id: 'colors', label: 'סקלות צבעים' },
   { id: 'walls', label: 'צבעים וחיפויים' },
@@ -934,7 +936,8 @@ export function AdminPage() {
   const tab = (TABS.some((t) => t.id === searchParams.get('tab')) ? searchParams.get('tab') : 'dashboard') as AdminTab
   const setTab = (next: AdminTab) => setSearchParams({ tab: next }, { replace: true })
   const [ordersFilter, setOrdersFilter] = useState<OrdersFilter>({})
-  const [workspaceThemeKey, setWorkspaceThemeKey] = useState<string | null>(null)
+  // ?theme=gender:age:themeId opens that theme (e.g. from the studio on the phone).
+  const [workspaceThemeKey, setWorkspaceThemeKey] = useState<string | null>(() => new URLSearchParams(window.location.search).get('theme'))
   const showOrders = (filter: OrdersFilter) => {
     setOrdersFilter(filter)
     setTab('orders')
@@ -1131,6 +1134,7 @@ export function AdminPage() {
 
         {tab === 'colors' && <ColorScalesTab />}
         {tab === 'walls' && <WallLibraryTab />}
+        {tab === 'studio' && <StudioApp embedded />}
       </div>
     </div>
   )

@@ -1,0 +1,29 @@
+{
+  "name": "Petite Dreams Studio",
+  "short_name": "PD Studio",
+  "description": "הסטודיו של Petite Dreams — שמירת מוצרים, הדמיות וחבילות מהטלפון",
+  "lang": "he",
+  "dir": "rtl",
+  "id": "/studio",
+  "start_url": "/studio",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F7F4EF",
+  "theme_color": "#F7F4EF",
+  "icons": [
+    { "src": "/studio-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/studio-icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/studio-icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "/studio/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [{ "name": "images", "accept": ["image/*"] }]
+    }
+  }
+}
