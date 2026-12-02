@@ -1,364 +1,360 @@
-﻿import type { ReactNode } from 'react'
-import { ArrowDown, Check, Heart } from 'lucide-react'
+﻿import { useState, type ReactNode } from 'react'
+import { ArrowLeft, ChevronsLeftRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { BrushMark, Sparkle } from '../components/BrushTitle'
-import { Footer } from '../components/Footer'
 import { Header } from '../components/Header'
 import { EditableText } from '../components/EditableText'
+import { EditableImage } from '../components/EditableImage'
 
-const heroPhoto = '/assets/hero-room.jpg?v=3'
-const ink = '#4A403A'
+/*
+ * Home page — long-form story, as in the design "Petite-Dreams-full-revised-4".
+ * Every text and image can be changed by the admin (admin › טקסטים באתר › עמוד הבית).
+ */
 
-const steps = [
-  {
-    n: '01',
-    title: 'בוחרים את הסגנון',
-    text: 'עונים על שאלון קצר ובוחרים את הנושא, הגוונים וההעדפות שלכם לחדר הילדים.',
-  },
-  {
-    n: '02',
-    title: 'מקבלים חבילת עיצוב',
-    text: 'חבילה מוכנה בהתאם לבחירות שלכם, עם קונספט עיצובי מגובש, פריטים משלימים וקישורים לרכישה עצמאית.',
-  },
-  {
-    n: '03',
-    title: 'מעצבים בקצב שלכם',
-    text: 'נעזרים בהדמיות, בטיפים מקצועיים ובכלים באזור האישי, ומיישמים את העיצוב בדרך שמתאימה לכם.',
-  },
-  {
-    n: '04',
-    title: 'ממשיכים לגדול יחד',
-    text: 'ההעדפות נשמרות באזור האישי, וכשהילד גדל והטעם משתנה, תוכלו לבחור חבילה חדשה במחיר מופחת.',
-  },
-]
+const P = '/assets/design-packages'
+const IMG = {
+  hero: `${P}/boy/3-5/nature-explore/shared/room-c4377b1e3e.png`,
+  growA: '/assets/about-hero.jpg',
+  growB: `${P}/boy/0-2/safari/warm-natural/room-e9c9520640.png`,
+  curateA: `${P}/boy/0-2/safari/fresh-greens/other-5e3bcf8ddb.jpg`,
+  curateB: `${P}/boy/0-2/safari/fresh-greens/closeup-4b8dd219ea.png`,
+  saveA: `${P}/boy/0-2/safari/fresh-greens/closeup-20de1e961d.png`,
+  saveB: `${P}/boy/0-2/safari/warm-natural/room-b286258654.png`,
+  before: '/assets/room-visualization.png',
+  after: `${P}/boy/3-5/dinosaurs/shared/room-3f4b7842f9.png`,
+  world1: `${P}/boy/0-2/safari/warm-natural/room-c41aaebc8a.png`,
+  world2: `${P}/unisex/0-2/beaches-shells/shared/room-ab1d36c888.png`,
+  world3: `${P}/unisex/0-2/clouds-dreams/shared/room-e99acf20af.png`,
+  world4: `${P}/boy/3-5/space/shared/room-bc23883d46.jpg`,
+  packageA: `${P}/boy/0-2/adventures/warm-natural/teaser-1a0533d466.png`,
+  packageB: `${P}/boy/0-2/safari/shared/teaser-c500e570fb.png`,
+  cardMix: `${P}/boy/0-2/safari/fresh-greens/room-abfdf707fb.png`,
+  cardVisual: '/assets/room-visualization.png',
+  cardList: `${P}/boy/0-2/safari/fresh-greens/closeup-e6d87a7ad1.png`,
+  cardTools: `${P}/boy/3-5/junior-superheroes/shared/teaser-05fbd063c8.jpg`,
+  familyA: `${P}/unisex/0-2/clouds-dreams/shared/room-f909ef65f6.png`,
+  familyB: `${P}/boy/3-5/space/shared/room-4a513a2a2b.jpg`,
+  finale: `${P}/boy/3-5/dinosaurs/shared/room-3f4b7842f9.png`,
+}
 
-const reasons = [
-  {
-    title: 'עיצוב מקצועי במחיר נגיש',
-    text: 'חבילות שנוצרו מתוך ידע וניסיון מקצועי, עם תשומת לב לצבעים, לפרופורציות ולפרטים הקטנים, בעלות נגישה בהשוואה לליווי עיצוב אישי.',
-  },
-  {
-    title: 'הבחירות הקטנות כבר נעשו עבורכם',
-    text: 'איזה גוון מתאים למדבקות הקיר? אילו תמונות ישתלבו עם השטיח? ואיך הכול ייראה יחד? במקום לחפש ולהתלבט, תקבלו קונספט שבו כל הבחירות נעשו מתוך מחשבה על החדר כולו.',
-  },
-  {
-    title: 'עיצוב שמתאים גם לקצב שלכם',
-    text: 'אפשר לרכוש את הפריטים וליישם את העיצוב בהדרגה, בהתאם לזמן ולתקציב שלכם.',
-  },
-]
+const ink = '#3C3834'
+const body = '#5F5852'
+const olive = '#6E7257'
 
-function BagHeartIcon() {
+function Divider() {
   return (
-    <svg viewBox="0 0 48 48" className="h-11 w-11 shrink-0" fill="none" stroke={ink} strokeWidth="1.6" strokeLinejoin="round">
-      <path d="M10 17h28l-2.2 25H12.2z" />
-      <path d="M18 17v-3.5a6 6 0 0 1 12 0V17" strokeLinecap="round" />
-      <path
-        d="M24 36c-4.6-3-7-5.4-7-8.2 0-2 1.5-3.4 3.3-3.4 1.6 0 2.8.9 3.7 2.2.9-1.3 2.1-2.2 3.7-2.2 1.8 0 3.3 1.4 3.3 3.4 0 2.8-2.4 5.2-7 8.2z"
-        fill="#D9C7B5"
-        stroke="none"
-      />
-    </svg>
+    <div className="mx-auto my-5 flex w-32 items-center gap-3" aria-hidden="true">
+      <span className="h-px flex-1 bg-[#D8CFC4]" />
+      <span className="text-[11px] text-[#8B7F73]">✦</span>
+      <span className="h-px flex-1 bg-[#D8CFC4]" />
+    </div>
   )
 }
 
-function SwatchesIcon() {
+function Section({ id, tone = 'light', label, title, children }: { id: string; tone?: 'light' | 'muted'; label: string; title: string; children: ReactNode }) {
   return (
-    <svg viewBox="0 0 48 48" className="h-11 w-11 shrink-0" fill="none" stroke={ink} strokeWidth="1.5" strokeLinejoin="round">
-      <rect x="9" y="12" width="9" height="26" rx="2" transform="rotate(-38 13.5 38)" fill="#C9B6A1" />
-      <rect x="15" y="10" width="9" height="28" rx="2" transform="rotate(-18 19.5 38)" fill="#E6DACB" />
-      <rect x="21" y="9" width="9" height="29" rx="2" fill="#B39A84" />
-      <circle cx="25.5" cy="34" r="1.6" fill="#fff" />
-    </svg>
+    <section className={`${tone === 'muted' ? 'bg-[#EFECE7]' : 'bg-[#F8F6F2]'} px-5 py-14 sm:py-20`} aria-labelledby={`${id}-title`}>
+      <div className="mx-auto max-w-2xl text-center">
+        <EditableText k={`home.${id}.label`} as="p" className="text-[10.5px] tracking-[0.28em] text-[#A39A8F] uppercase [direction:ltr]">
+          {label}
+        </EditableText>
+        <h2 id={`${id}-title`} className="mt-4 text-[1.9rem] leading-[1.25] font-normal text-[#3C3834] sm:text-[2.5rem]" style={{ color: ink }}>
+          <EditableText k={`home.${id}.title`}>{title}</EditableText>
+        </h2>
+        <Divider />
+        {children}
+      </div>
+    </section>
   )
 }
 
-function LaptopIcon() {
+function Para({ k, children, strong = false }: { k: string; children: string; strong?: boolean }) {
   return (
-    <svg viewBox="0 0 48 48" className="h-11 w-11 shrink-0" fill="none" stroke={ink} strokeWidth="1.6" strokeLinejoin="round">
-      <rect x="9" y="11" width="30" height="20" rx="1.8" />
-      <path d="M5 35h38l-2.5 3.5h-33z" />
-      <path d="M19 26v-5.5l5-4 5 4V26z" fill="#E6DACB" />
-      <path d="M23 26v-3h2v3" />
-      <path d="M37 9l4-4M38.5 12.5l2 2" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-function CalendarStarIcon() {
-  return (
-    <svg viewBox="0 0 48 48" className="h-11 w-11 shrink-0" fill="none" stroke={ink} strokeWidth="1.6" strokeLinejoin="round">
-      <rect x="8" y="11" width="32" height="29" rx="3" />
-      <path d="M8 19h32" />
-      <path d="M16 8v6M32 8v6" strokeLinecap="round" />
-      <path
-        d="M24 23.5l1.9 3.9 4.3.6-3.1 3 .7 4.2-3.8-2-3.8 2 .7-4.2-3.1-3 4.3-.6z"
-        fill="#D9C7B5"
-      />
-    </svg>
-  )
-}
-
-function BedIllustration() {
-  return (
-    <svg viewBox="0 0 132 72" className="h-auto w-24 shrink-0 sm:w-32" fill="none" stroke={ink} strokeWidth="1.5" strokeLinejoin="round">
-      <path d="M14 22V10M10 10h8l-1.5-5h-5z" />
-      <circle cx="14" cy="24" r="2" fill="#E6DACB" />
-      <rect x="24" y="14" width="96" height="22" rx="4" fill="#F7F3EE" />
-      <rect x="34" y="22" width="26" height="12" rx="5" fill="#fff" />
-      <rect x="66" y="22" width="26" height="12" rx="5" fill="#fff" />
-      <rect x="20" y="34" width="104" height="18" rx="3" fill="#fff" />
-      <path d="M20 44h104" />
-      <path d="M26 52v6M118 52v6" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-const included: { icon: ReactNode; title: string; text: string }[] = [
-  {
-    icon: <BagHeartIcon />,
-    title: 'פריטים שנבחרו עבורכם',
-    text: 'מבחר מדבקות קיר, תמונות ומסגרות, מדפים, תאורה, שטיחים, טקסטיל ואקססוריז, עם קישורים ישירים לרכישה מאתרי קניות אונליין במחירים נגישים. את הפריטים תוכלו לרכוש בנפרד, בהתאם לתקציב שלכם.',
-  },
-  {
-    icon: <SwatchesIcon />,
-    title: 'קונספט עיצובי ופלטת גוונים',
-    text: 'קונספט מגובש בהתאם לנושא ולהעדפות שבחרתם, עם שילוב מוקפד של צבעים, חומרים ופריטים דקורטיביים. בחבילות הכוללות צביעת קירות תקבלו גם מספר גוון מומלץ וקישור לרכישת הצבע.',
-  },
-  {
-    icon: <LaptopIcon />,
-    title: 'הדמיות להמחשת העיצוב',
-    text: 'הדמיות הממחישות את הקונספט ואת שילובי הצבעים והפריטים, כדי שתוכלו לראות כיצד הכול מתחבר למראה שלם והרמוני.',
-  },
-  {
-    icon: <CalendarStarIcon />,
-    title: 'טיפים וכלים ליישום',
-    text: 'טיפים מקצועיים למיקום פריטים, מידות וגבהי תלייה, רעיונות ליצירת פינות מעוצבות ולהתאמת הקונספט לחדר שלכם. לצידם, כלים באזור האישי לשמירת רעיונות, תיעוד מידות ומעקב אחר משימות.',
-  },
-]
-
-function StartLink({ children }: { children: string }) {
-  return (
-    <Link
-      to="/questionnaire"
-      className="inline-flex items-center justify-center rounded-lg bg-[#7E7355] px-7 py-2.5 text-[15px] font-medium text-white shadow-[0_2px_6px_rgba(60,50,30,0.18)] transition-colors hover:bg-[#6C6248] sm:px-9 sm:py-3 sm:text-base"
+    <EditableText
+      k={k}
+      as="p"
+      className={strong ? 'mt-6 text-[1.05rem] leading-8 font-bold text-[#3C3834] sm:text-lg' : 'mt-4 text-[15px] leading-8 sm:text-base'}
     >
       {children}
+    </EditableText>
+  )
+}
+
+function Pair({ a, b, k }: { a: string; b: string; k: string }) {
+  return (
+    <div className="mt-7 grid grid-cols-2 gap-3">
+      <EditableImage k={`home.${k}.img1`} src={a} alt="" className="aspect-[4/5] w-full rounded-sm object-cover" />
+      <EditableImage k={`home.${k}.img2`} src={b} alt="" className="aspect-[4/5] w-full rounded-sm object-cover" />
+    </div>
+  )
+}
+
+function CtaButton({ to, k, children }: { to: string; k: string; children: string }) {
+  return (
+    <Link
+      to={to}
+      className="mx-auto mt-8 flex w-full max-w-sm items-center justify-between rounded-full px-7 py-4 text-[15px] text-white shadow-sm transition-opacity hover:opacity-90"
+      style={{ backgroundColor: olive }}
+    >
+      <EditableText k={k}>{children}</EditableText>
+      <ArrowLeft className="h-4 w-4" />
     </Link>
   )
 }
 
-function SectionTitle({ children, brush = false }: { children: string; brush?: boolean }) {
+/** Drag to compare the room before and after the styling. */
+function BeforeAfter() {
+  const [split, setSplit] = useState(50)
   return (
-    <h2 className="flex items-center justify-center gap-4 text-center text-[1.3rem] leading-tight font-semibold whitespace-nowrap text-[#2F2A26] sm:gap-8 sm:text-[1.9rem]">
-      <Sparkle className="h-3 w-3 text-[#A67C52]" />
-      {brush ? <BrushMark className="px-6">{children}</BrushMark> : <span>{children}</span>}
-      <Sparkle className="h-3 w-3 text-[#A67C52]" />
-    </h2>
+    <div className="relative mt-7 aspect-[4/3] w-full overflow-hidden rounded-sm select-none" dir="ltr">
+      <EditableImage k="home.styling.after" src={IMG.after} alt="אחרי ההלבשה" className="absolute inset-0 h-full w-full object-cover" />
+      <div className="absolute inset-0 overflow-hidden" style={{ width: `${split}%` }}>
+        <EditableImage k="home.styling.before" src={IMG.before} alt="לפני ההלבשה" className="absolute inset-0 h-full w-full max-w-none object-cover" />
+      </div>
+      <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white" style={{ left: `${split}%` }}>
+        <span className="absolute top-1/2 left-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#6B6B6B] shadow">
+          <ChevronsLeftRight className="h-4 w-4" />
+        </span>
+      </div>
+      <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1 text-xs text-[#4A4A4A]">לפני</span>
+      <span className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-white/90 px-3 py-1 text-xs text-[#4A4A4A]">אחרי</span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        value={split}
+        onChange={(e) => setSplit(Number(e.target.value))}
+        aria-label="השוואה לפני ואחרי"
+        className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
+      />
+    </div>
   )
 }
 
+function Logo({ className = '' }: { className?: string }) {
+  return <img src="/assets/logo-full.png" alt="Petite dreams — Great design for little ones" className={`mx-auto h-auto ${className}`} />
+}
+
+const WORLDS = [
+  { k: 'world1', img: IMG.world1, name: 'ספארי' },
+  { k: 'world2', img: IMG.world2, name: 'חופים וצדפים' },
+  { k: 'world3', img: IMG.world3, name: 'עננים וחלומות' },
+  { k: 'world4', img: IMG.world4, name: 'חלל' },
+]
+
+const CARDS = [
+  { k: 'mix', img: IMG.cardMix, title: 'Mix & Match', text: 'העיצוב המושלם שלכם, עם התאמה אישית לגוונים ולפריטים שנבחרו להשתלב יחד בהרמוניה.' },
+  { k: 'visual', img: IMG.cardVisual, title: 'לראות את הקסם בחדר שלכם', text: 'הדמיה של העיצוב בחדר הקיים שלכם, עוד לפני רכישת הפריטים.' },
+  { k: 'list', img: IMG.cardList, title: 'רשימת קניות מדויקת', text: 'קישורים ישירים, מידות וגוונים לרכישה מאתרי אונליין בחו״ל, בחיסכון משמעותי בעלויות.' },
+  { k: 'tools', img: IMG.cardTools, title: 'ארגז כלים ליישום', text: 'מדריכי הלבשה, צ׳ק ליסט וטיפים מקצועיים לכל הפרטים הקטנים שעושים את ההבדל.' },
+]
+
+const FOOTER_LINKS: { to: string; label: string }[] = [
+  { to: '/about', label: 'אודות הסטודיו' },
+  { to: '/faq', label: 'לפני שרוכשים' },
+  { to: '/gift', label: 'שובר מתנה' },
+  { to: '/login', label: 'התחברות לאזור האישי' },
+]
+
 export function LandingPage() {
   return (
-    <div className="flex min-h-screen flex-col overflow-x-hidden bg-[#FAF8F6] text-[#3C3631]">
+    <div className="min-h-screen bg-[#F8F6F2]" style={{ color: body }}>
       <Header />
 
       <main>
-        <section className="relative isolate bg-[#EFECE7] lg:flex lg:items-center lg:justify-center lg:gap-14 lg:px-10 lg:py-12 xl:gap-24">
-          <img
-            src={heroPhoto}
-            alt="חדר ילדים מעוצב עם ג'ירפה, נורות דגלים ופינת משחק"
-            width={1152}
-            height={1315}
-            className="hero-photo mx-auto block h-auto w-full sm:h-[680px] sm:w-auto lg:mx-0 lg:h-[440px] lg:w-[620px] lg:rounded-[28px] lg:object-cover lg:object-[center_92%] lg:shadow-[0_18px_50px_rgba(90,70,50,0.14)] xl:h-[500px] xl:w-[720px]"
-          />
-          <div className="absolute inset-x-0 top-0 mx-auto max-w-3xl px-4 pt-4 text-center sm:pt-12 lg:static lg:order-first lg:mx-0 lg:max-w-xl lg:px-0 lg:pt-0 lg:text-right">
-            <h1 className="text-[2.3rem] leading-[0.95] font-semibold text-[#524436] sm:text-[3.6rem] sm:leading-[1.05] lg:text-[3.4rem] xl:text-[4.2rem]">
-              חדר ילדים מעוצב
-              <br />
-              וחלומי בקלות
+        {/* 01 — hero */}
+        <section className="bg-[#F8F6F2]" aria-labelledby="hero-title">
+          <EditableImage k="home.hero.img" src={IMG.hero} alt="חדר ילדים מעוצב בגוונים טבעיים" className="aspect-[4/3] w-full object-cover sm:aspect-[21/9]" />
+          <div className="mx-auto max-w-2xl px-5 pt-10 pb-14 text-center sm:pb-20">
+            <EditableText k="home.hero.label" as="p" className="text-[10.5px] tracking-[0.28em] text-[#A39A8F] uppercase [direction:ltr]">
+              {'01 | BIG DESIGN FOR LITTLE WORLDS'}
+            </EditableText>
+            <h1 id="hero-title" className="mt-4 text-[2.2rem] leading-[1.2] font-normal sm:text-[3rem]" style={{ color: ink }}>
+              <EditableText k="home.hero.title">{'עיצוב גדול\nלעולמות קטנים.'}</EditableText>
             </h1>
-            <div className="relative -mx-4 mt-2.5 px-4 py-[7px] sm:mx-auto sm:mt-5 sm:max-w-2xl sm:py-3 lg:mx-0 lg:mt-7 lg:px-0 lg:py-0">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-[1%] inset-y-0 -z-10 bg-[#D9CFC2] sm:inset-x-[-4%] lg:hidden"
-                style={{
-                  maskImage: 'url(/assets/title-brush.png)',
-                  WebkitMaskImage: 'url(/assets/title-brush.png)',
-                  maskSize: '100% 100%',
-                  WebkitMaskSize: '100% 100%',
-                  maskRepeat: 'no-repeat',
-                  WebkitMaskRepeat: 'no-repeat',
-                }}
-              />
-              <p className="mx-auto max-w-[340px] text-[13.5px] leading-[19px] font-medium text-[#524436] sm:max-w-xl sm:text-[17px] sm:leading-[27px] lg:mx-0 lg:max-w-lg lg:text-[19px] lg:leading-[32px]">
-                כל מה שצריך כדי להפוך את חדר הילדים למקום נעים,
-                <br className="sm:hidden" /> מעוצב ומלא קסם, עם חבילת עיצוב מקצועית שחוסכת לכם
-                <br className="sm:hidden" /> שעות של חיפושים והתלבטויות, במחיר נגיש.
-              </p>
-            </div>
-            <Link
-              to="/questionnaire"
-              className="mt-[15px] inline-flex h-[34px] w-[257px] items-center justify-center rounded-lg bg-[#79715F] text-[15px] font-normal text-[#F3E7D9] transition-colors hover:bg-[#6A6352] sm:mt-6 sm:h-11 sm:w-[330px] sm:text-lg lg:mt-9 lg:h-14 lg:w-[360px] lg:rounded-xl lg:text-xl"
+            <Divider />
+            <Para k="home.hero.p1">{'חבילות עיצוב מקצועיות לחדרי ילדים, המשלבות פריטי הלבשה שנבחרו בקפידה מאתרי אונליין בחו״ל.'}</Para>
+            <Para k="home.hero.p2">{'בלי להחליף את הריהוט הקיים, בלי חיפושים אינסופיים ובלי הוצאות גדולות.'}</Para>
+            <a
+              href="#grow-title"
+              className="mx-auto mt-8 flex w-full max-w-sm items-center justify-between rounded-full px-7 py-4 text-[15px] text-white shadow-sm transition-opacity hover:opacity-90"
+              style={{ backgroundColor: olive }}
             >
-              אני רוצה חדר מעוצב עכשיו!
-            </Link>
+              <EditableText k="home.hero.cta">{'גלו איך זה עובד'}</EditableText>
+              <ArrowLeft className="h-4 w-4" />
+            </a>
           </div>
         </section>
 
-        <section className="mx-auto max-w-xl px-4 pt-8 pb-8 text-center sm:pt-14 sm:pb-12 lg:max-w-3xl lg:pt-20 lg:pb-16 lg:[&_p]:text-[17px] lg:[&_p]:leading-8">
-          <SectionTitle>ברוכים הבאים ל־Petite Dreams</SectionTitle>
-          <EditableText k="home.1" as="p" className="mt-3 text-[13.5px] leading-6 font-medium text-[#3C3631] sm:text-[15px] sm:leading-7">{"בואו נהפוך את חדר הילדים למקום מלא צבע, חמימות ואופי. חדר נעים ומעוצב, שכיף לשחק, לחלום ולגדול בו."}</EditableText>
-          <EditableText k="home.2" as="p" className="mt-2 text-[13.5px] leading-6 font-medium text-[#3C3631] sm:text-[15px] sm:leading-7">{"ב־Petite Dreams יצרנו חבילות עיצוב מקצועיות שבהן הצבעים, הפריטים והשילובים כבר נבחרו בקפידה. אתם בוחרים את הסגנון שאתם אוהבים, ומקבלים את כל מה שצריך כדי להעניק לחדר מראה חדש ומלא קסם."}</EditableText>
-          <div className="mt-4">
-            <StartLink>בואו נתחיל!</StartLink>
-          </div>
-        </section>
+        {/* 02 */}
+        <Section id="grow" tone="muted" label="02 | THEY GROW. THEIR WORLD CHANGES" title={'הם גדלים.\nהעולם שלהם משתנה.'}>
+          <Para k="home.grow.p1">{'חדר הילדים הוא אולי החלל שמשתנה יותר מכל חלל אחר בבית.'}</Para>
+          <Pair k="grow" a={IMG.growA} b={IMG.growB} />
+          <Para k="home.grow.p2">{'אנחנו מאמינים שעיצוב מקצועי ואיכותי צריך להיות נגיש מספיק כדי להשתנות יחד איתם.'}</Para>
+          <Para k="home.grow.p3" strong>
+            {'כי עיצוב טוב לא חייב להיות יקר.'}
+          </Para>
+        </Section>
 
-        <section className="mx-auto max-w-xl px-4 pb-8 sm:pb-12 lg:max-w-6xl lg:pb-20">
-          <SectionTitle brush>איך זה עובד?</SectionTitle>
-          <ol className="mx-auto mt-5 max-w-md lg:mt-10 lg:grid lg:max-w-none lg:grid-cols-4 lg:gap-6">
-            {steps.map((step, index) => (
-              <li
-                key={step.n}
-                className="flex items-stretch gap-4 lg:flex-col lg:items-center lg:gap-3 lg:rounded-2xl lg:border lg:border-[#ECE5DE] lg:bg-white/70 lg:px-6 lg:py-7 lg:text-center lg:shadow-[0_1px_6px_rgba(120,100,80,0.05)]"
-              >
-                <div className="flex w-12 shrink-0 flex-col items-center pt-2 sm:w-14 lg:pt-0">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EEE8E2] text-[15px] font-bold text-[#4A403A] sm:h-14 sm:w-14 sm:text-base">
-                    {step.n}
-                  </span>
-                  {index < steps.length - 1 && (
-                    <ArrowDown className="mt-1.5 h-3.5 w-3.5 text-[#6B6158] lg:hidden" strokeWidth={1.6} />
-                  )}
-                </div>
-                <div
-                  className={`flex-1 py-2.5 text-right lg:py-0 lg:text-center ${index < steps.length - 1 ? 'border-b border-[#E6DFD8] lg:border-0' : ''}`}
-                >
-                  <h3 className="text-[16px] leading-6 font-bold text-[#2F2A26] sm:text-[17px] lg:mb-1.5 lg:text-[19px]">{step.title}</h3>
-                  <p className="text-[13px] leading-5 font-medium text-[#3C3631] sm:text-[14px] sm:leading-6">
-                    {step.text}
-                  </p>
-                </div>
-              </li>
+        {/* 03 */}
+        <Section id="curation" label="03 | THE ART OF CURATION" title={'אינסוף אפשרויות.\nעיצוב אחד שמרגיש נכון.'}>
+          <Para k="home.curation.p1">{'בעולם של אינסוף השראות, מוצרים והדמיות, קל ללכת לאיבוד. ככל שיש יותר אפשרויות, לפעמים קשה יותר לבחור.'}</Para>
+          <Pair k="curation" a={IMG.curateA} b={IMG.curateB} />
+          <Para k="home.curation.p2" strong>
+            {'כאן נכנסת העין המקצועית.'}
+          </Para>
+          <Para k="home.curation.p3">{'לדעת במה להתמקד, מה לבחור, איך לשלב ועל מה לוותר.'}</Para>
+          <Para k="home.curation.p4">{'את כל הידע, הניסיון והחשיבה העיצובית כבר גיבשנו עבורכם לכדי עיצוב הרמוני, עם אפשרויות ממוקדות להתאמה אישית.'}</Para>
+          <Para k="home.curation.p5" strong>
+            {'פחות חיפושים. פחות התלבטויות.\nיותר ביטחון בתוצאה.'}
+          </Para>
+        </Section>
+
+        {/* 04 */}
+        <Section id="smart" tone="muted" label="04 | SMART DESIGN. SMART CHOICES." title={'עיצוב חכם.\nבחירות חכמות.'}>
+          <Para k="home.smart.p1">{'עיצוב איכותי אינו נמדד במחיר הפריטים, אלא בבחירה שלהם ובחיבור ביניהם.'}</Para>
+          <EditableText k="home.smart.label1" as="p" className="mt-8 text-[11px] tracking-[0.2em] text-[#A39A8F]">
+            {'01 | מומחיות בעלות נגישה'}
+          </EditableText>
+          <Para k="home.smart.p2" strong>
+            {'מומחיות של סטודיו לעיצוב.\nבמחיר נגיש הרבה יותר.'}
+          </Para>
+          <Para k="home.smart.p3">{'הסטודיו הוקם ומובל על ידי מעצבת פנים בעלת תואר שני בעיצוב מאיטליה ולמעלה מ־15 שנות ניסיון בתכנון ועיצוב בתים ודירות בארץ ובעולם.'}</Para>
+          <Para k="home.smart.p4">{'עיצוב מקצועי ומוקפד בשבריר מעלות שירות הלבשת חדר פרטני, שעשויה להגיע ל־2,500–3,000 ₪ ואף יותר.'}</Para>
+          <Divider />
+          <EditableText k="home.smart.label2" as="p" className="text-[11px] tracking-[0.2em] text-[#A39A8F]">
+            {'02 | חיסכון בעלות הפריטים'}
+          </EditableText>
+          <p className="mt-3 text-[2.4rem] leading-tight font-normal sm:text-[3rem]" style={{ color: ink }}>
+            <EditableText k="home.smart.big">{'עד 70% חיסכון'}</EditableText>
+          </p>
+          <Pair k="smart" a={IMG.saveA} b={IMG.saveB} />
+          <Para k="home.smart.p5">{'פריטי הלבשה שנבחרו בקפידה מאתרים כמו AliExpress, ברכישה ישירה ובחיסכון של מאות שקלים לעומת פריטים מקבילים בארץ.'}</Para>
+          <Para k="home.smart.p6" strong>
+            {'בלי להתפשר על העיצוב.\nבלי להוציא יותר ממה שצריך.'}
+          </Para>
+        </Section>
+
+        {/* 05 */}
+        <Section id="styling" label="05 | THE POWER OF STYLING" title="אותו החדר. עולם אחר.">
+          <Para k="home.styling.p1">{'זה כמה אפשר לשנות באמצעות הלבשה נכונה, בלי להחליף את הריהוט הקיים.'}</Para>
+          <BeforeAfter />
+          <Para k="home.styling.p2">{'השילוב המדויק בין גוונים, טקסטיל, תאורה ופריטי דקורציה הופך גם את החדר הפשוט ביותר לחלל מעוצב, הרמוני ומלא אופי.'}</Para>
+          <Para k="home.styling.p3" strong>
+            {'אותו ריהוט, תחושה חדשה לגמרי.'}
+          </Para>
+        </Section>
+
+        {/* 06 */}
+        <Section id="unique" tone="muted" label="06 | EVERY CHILD IS UNIQUE" title="לכל ילד עולם משלו.">
+          <Para k="home.unique.p1">{'באמצעות שאלון קצר, נעזור לכם למצוא את חבילת העיצוב המתאימה לגיל הילדים, לתחומי העניין שלהם ולגוונים שאתם אוהבים.'}</Para>
+          <div className="mt-7 grid grid-cols-2 gap-x-3 gap-y-5">
+            {WORLDS.map((w) => (
+              <figure key={w.k}>
+                <EditableImage k={`home.unique.${w.k}.img`} src={w.img} alt={w.name} className="aspect-square w-full rounded-sm object-cover" />
+                <figcaption className="mt-2 text-right text-sm font-bold" style={{ color: ink }}>
+                  <EditableText k={`home.unique.${w.k}.name`}>{w.name}</EditableText>
+                </figcaption>
+              </figure>
             ))}
-          </ol>
-          <div className="mx-auto mt-5 flex max-w-md items-center gap-2.5 rounded-full bg-[#EFEAE5] px-4 py-3 sm:gap-4 sm:px-6 lg:mt-8 lg:max-w-xl lg:px-8 lg:py-4">
-            <p className="min-w-0 flex-1 text-[11.5px] leading-5 text-[#2F2A26] sm:text-[15px] sm:leading-6">
-              <EditableText k="home.3" as="span" className="block whitespace-nowrap font-bold">{"מעצבים גם את החדר של האח או האחות?"}</EditableText>
-              <EditableText k="home.4" as="span" className="block whitespace-nowrap font-medium">{"תקבלו 20% הנחה על החבילה הנוספת."}</EditableText>
-            </p>
-            <Heart className="h-6 w-6 shrink-0 text-[#4A403A] sm:h-8 sm:w-8" strokeWidth={1.2} />
           </div>
-        </section>
+          <Para k="home.unique.p2" strong>
+            {'עולמות שונים. אותה הקפדה על כל פרט.'}
+          </Para>
+        </Section>
 
-        <section className="mx-auto max-w-xl px-4 pb-8 sm:pb-12 lg:max-w-6xl lg:pb-20">
-          <SectionTitle brush>למה Petite Dreams?</SectionTitle>
-          <div className="mx-auto mt-3 max-w-lg divide-y divide-[#E6DFD8] text-center lg:mt-10 lg:grid lg:max-w-none lg:grid-cols-3 lg:gap-10 lg:divide-y-0">
-            {reasons.map((reason) => (
-              <div key={reason.title} className="py-3 lg:border-t-2 lg:border-[#D9C7B5] lg:px-2 lg:pt-6">
-                <h3 className="text-[16px] leading-6 font-bold text-[#2F2A26] sm:text-[17px]">{reason.title}</h3>
-                <p className="mt-0.5 text-[13px] leading-6 font-medium text-[#3C3631] sm:text-[14px]">{reason.text}</p>
+        {/* 07 */}
+        <Section id="package" label="07 | THE COMPLETE DESIGN PACKAGE" title="מהרעיון ועד הפרט האחרון.">
+          <Para k="home.package.p1">{'כל מה שצריך כדי להפוך עיצוב לתוצאה, במקום אחד.'}</Para>
+          <Pair k="package" a={IMG.packageA} b={IMG.packageB} />
+          <Para k="home.package.p2" strong>
+            {'עיצוב מקצועי שלם, מותאם עבורכם'}
+          </Para>
+          <Para k="home.package.p3">{'קונספט עיצובי מגובש, פלטת גוונים ושילוב מדויק של פריטי הלבשה בהתאם לבחירות שלכם בשאלון.'}</Para>
+          <div className="mt-7 grid grid-cols-2 gap-3 text-right">
+            {CARDS.map((c) => (
+              <div key={c.k} className="overflow-hidden rounded-sm bg-[#EFECE7] shadow-[0_1px_4px_rgba(60,56,52,0.06)]">
+                <div className="bg-white p-3">
+                  <EditableImage k={`home.package.${c.k}.img`} src={c.img} alt="" className="aspect-[4/3] w-full rounded-sm object-cover" />
+                </div>
+                <div className="p-3 sm:p-4">
+                  <EditableText k={`home.package.${c.k}.title`} as="h3" className="text-[15px] leading-6 font-bold" >
+                    {c.title}
+                  </EditableText>
+                  <EditableText k={`home.package.${c.k}.text`} as="p" className="mt-1.5 text-[13px] leading-6">
+                    {c.text}
+                  </EditableText>
+                </div>
               </div>
             ))}
           </div>
-        </section>
+          <Para k="home.package.p4">{'הכל מחכה לכם באזור האישי. בזמן שלכם, בקצב שלכם. ללא הגבלת זמן.'}</Para>
+          <EditableText k="home.package.note" as="p" className="mt-3 text-[12px] leading-6 text-[#A39A8F]">
+            {'פריטי ההלבשה אינם כלולים במחיר החבילה ונרכשים בנפרד, ישירות מהאתרים המומלצים.'}
+          </EditableText>
+          <div className="mt-8 rounded-sm bg-[#EFECE7] px-5 py-7">
+            <EditableText k="home.package.selfTitle" as="h3" className="text-[1.25rem] font-bold" >
+              {'מיישמים בעצמכם, אבל לא לבד.'}
+            </EditableText>
+            <Para k="home.package.selfText">{'החבילה כוללת את כל הכלים ליישום עצמאי. ואם תרצו ליווי צמוד, תוכלו להוסיף ייעוץ אישי עם מעצבת מצוות הסטודיו.'}</Para>
+            <EditableText k="home.package.selfNote" as="p" className="mt-3 text-[12px] text-[#A39A8F]">
+              {'שירות אופציונלי בתוספת תשלום.'}
+            </EditableText>
+          </div>
+        </Section>
 
-        <section className="mx-auto max-w-3xl px-3 pb-6 sm:px-6 sm:pb-10 lg:max-w-6xl lg:pb-16">
-          <SectionTitle brush>מה כלול בחבילה שלכם?</SectionTitle>
-          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:gap-5 lg:mt-10 lg:grid-cols-4 lg:gap-6">
-            {included.map((item) => (
-              <article
-                key={item.title}
-                className="rounded-xl border border-[#ECE5DE] bg-white/70 px-2.5 py-3 text-center shadow-[0_1px_6px_rgba(120,100,80,0.05)] sm:px-5 sm:py-5"
-              >
-                <div className="mb-2 flex items-center justify-center gap-2 lg:mb-3 lg:flex-col-reverse lg:gap-3">
-                  <h3 className="max-w-[7.5rem] text-[14px] leading-5 font-bold text-[#2F2A26] sm:max-w-none sm:text-[16px]">
-                    {item.title}
-                  </h3>
-                  {item.icon}
-                </div>
-                <p className="text-[11.5px] leading-[1.15rem] font-medium text-[#3C3631] sm:text-[13.5px] sm:leading-6">
-                  {item.text}
-                </p>
-              </article>
-            ))}
-          </div>
-        </section>
+        {/* 08 */}
+        <Section id="family" tone="muted" label="08 | THE FAMILY GROWS. THE DESIGN EVOLVES" title={'המשפחה משתנה.\nהעיצוב מתחדש.\nהכל נשאר שלכם.'}>
+          <Para k="home.family.p1">{'ילדים גדלים, עוברים חדרים, עוברים דירות. האזור האישי מותאם לחיים המשתנים שלכם.'}</Para>
+          <Pair k="family" a={IMG.familyA} b={IMG.familyB} />
+          <Para k="home.family.p2">{'תוכלו לעדכן את החדרים בהתאם לילדים ולצרכים המשתנים שלהם, ולרכוש חבילות חדשות בהתאמה לשלב החדש ובהנחה מיוחדת.'}</Para>
+          <Para k="home.family.p3">{'העיצובים הקודמים נשמרים בארכיון, לשימוש מחודש אם תרצו.'}</Para>
+        </Section>
 
-        <section className="mx-auto max-w-3xl px-3 pb-6 sm:px-6 sm:pb-10 lg:max-w-5xl lg:pb-16">
-          <div className="flex items-center gap-3 rounded-2xl bg-[#EFEBE7] px-4 py-3.5 sm:gap-6 sm:px-8 sm:py-5">
-            <div className="flex-1 text-center">
-              <h2 className="flex items-center justify-center gap-1.5 text-[14.5px] font-bold whitespace-nowrap text-[#2F2A26] sm:text-[18px]">
-                לא צריך להחליף את הרהיטים!
-                <Check className="h-4 w-4 text-[#4A403A]" strokeWidth={2.2} />
-              </h2>
-              <EditableText k="home.5" as="p" className="mt-1 text-[12.5px] leading-5 font-medium text-[#3C3631] sm:text-[14px] sm:leading-6">{"החבילה מתמקדת בסטיילינג ובהלבשת הקירות, הרצפה והתקרה, כך שתוכלו לשדרג את החדר גם עם הרהיטים הקיימים שלכם."}</EditableText>
-            </div>
-            <BedIllustration />
+        {/* Finale */}
+        <section className="bg-[#FBFAF8] pt-12 text-center" aria-labelledby="finale-title">
+          <Logo className="w-44" />
+          <EditableImage k="home.finale.img" src={IMG.finale} alt="חדר ילדים מעוצב" className="mt-8 aspect-[4/3] w-full object-cover sm:aspect-[21/9]" />
+          <div className="mx-auto max-w-xl px-5 pt-10 pb-16">
+            <h2 id="finale-title" className="text-[2rem] leading-[1.25] font-bold sm:text-[2.6rem]" style={{ color: ink }}>
+              <EditableText k="home.finale.title">{'חדר החלומות שלהם\nמתחיל כאן.'}</EditableText>
+            </h2>
+            <Para k="home.finale.p1">{'השילוב בין מה שהם אוהבים, לגוונים ולסגנון שמתאימים לכם, עם העיצוב המקצועי שלנו.'}</Para>
+            <CtaButton to="/questionnaire" k="home.finale.cta">
+              {'בואו נמצא את העיצוב שלכם'}
+            </CtaButton>
+            <EditableText k="home.finale.note" as="p" className="mt-3 text-xs text-[#8B8B8B]">
+              {'שאלון קצר, ללא התחייבות לרכישה.'}
+            </EditableText>
           </div>
-          <div className="mt-3 text-center">
-            <EditableText k="home.6" as="h3" className="text-[16px] font-bold text-[#2F2A26] sm:text-[18px]">{"ובכל זאת רוצים להתחדש ברהיטים?"}</EditableText>
-            <EditableText k="home.7" as="p" className="mx-auto mt-0.5 max-w-xl text-[12.5px] leading-5 font-medium text-[#3C3631] sm:text-[14px] sm:leading-6">{"באזור האישי תמצאו גם טיפים מקצועיים ממעצבת פנים לבחירת מיטות, ארונות ורהיטים גדולים, תוך שמירה על השפה העיצובית של החדר."}</EditableText>
-          </div>
-        </section>
-
-        <section className="mx-auto w-full max-w-3xl px-4 pt-6 pb-4 lg:max-w-5xl lg:pb-10">
-          <div className="flex flex-col items-center gap-3 rounded-3xl border border-[#EDE4D8] bg-[#FBF8F3] px-5 py-5 text-center sm:flex-row sm:gap-4 sm:px-6 sm:py-5 sm:text-right">
-            <img
-              src="/assets/gift-icon.png"
-              alt=""
-              aria-hidden="true"
-              width={1010}
-              height={1053}
-              loading="lazy"
-              className="h-12 w-12 shrink-0 object-contain sm:h-14 sm:w-14"
-            />
-            <div className="flex-1">
-              <EditableText k="home.8" as="h2" className="text-[1.35rem] leading-tight font-bold text-[#2F2A26] sm:text-[1.7rem]">{"שובר מתנה"}</EditableText>
-              <EditableText k="home.9" as="p" className="mt-0.5 text-[13px] font-medium text-[#A88A72] sm:text-[14px]">{"מתנה קטנה, חלומות גדולים"}</EditableText>
-              <EditableText k="home.10" as="p" className="mt-1.5 text-[13px] leading-5 text-[#3C3631] sm:text-[14.5px] sm:leading-6">{"יש מתנות שנשארות הרבה מעבר לרגע שבו מקבלים אותן. העניקו מתנה עיצוב לחדר הילדים, מקום לגדול בו, לחלום בו וליצור זיכרונות יפים."}</EditableText>
-            </div>
-            <Link
-              to="/gift"
-              className="shrink-0 rounded-full bg-[#C4B49A] px-6 py-2.5 text-sm text-white hover:bg-[#B3A288]"
-            >
-              לרכישת שובר מתנה
-            </Link>
-          </div>
-        </section>
-
-        <section className="relative mx-auto w-full max-w-5xl px-4 pt-4 pb-5 text-center sm:pt-8">
-          <EditableText k="home.11" as="h2" className="text-[1.75rem] leading-tight font-bold text-[#2F2A26] sm:text-[2.3rem]">{"אז איך ייראה החדר שלכם?"}</EditableText>
-          <EditableText k="home.12" as="p" className="mx-auto mt-2 max-w-md text-[13.5px] leading-6 font-medium text-[#3C3631] sm:text-[15px]">{"בחרו את הסגנון שאתם אוהבים וגלו את חבילת העיצוב שמחכה לכם."}</EditableText>
-          <div className="mt-4">
-            <StartLink>בואו נמצא את העיצוב שלכם!</StartLink>
-          </div>
-          <img
-            src="/assets/logo-full.png?v=6"
-            alt="Petite dreams, Great design for little ones"
-            className="relative z-10 mx-auto mt-6 h-12 w-auto sm:h-16"
-          />
-          <img
-            src="/assets/home-toys-left.png"
-            alt=""
-            aria-hidden="true"
-            width={520}
-            height={313}
-            loading="lazy"
-            className="pointer-events-none absolute bottom-4 left-1 w-[24%] max-w-[220px]"
-          />
-          <img
-            src="/assets/home-toys-right.png"
-            alt=""
-            aria-hidden="true"
-            width={520}
-            height={512}
-            loading="lazy"
-            className="pointer-events-none absolute right-1 bottom-4 w-[21%] max-w-[190px]"
-          />
+          <svg viewBox="0 0 1440 80" preserveAspectRatio="none" className="block h-10 w-full sm:h-16" aria-hidden="true">
+            <path d="M0,40 C360,90 1080,-10 1440,40 L1440,80 L0,80 Z" fill="#ECE8E2" />
+          </svg>
         </section>
       </main>
 
-      <Footer />
+      <footer className="bg-[#ECE8E2] px-5 pt-6 pb-10 text-center">
+        <Logo className="w-56 rounded-sm bg-[#E6E1DA] px-6 py-3" />
+        <nav aria-label="קישורים" className="mt-8 flex flex-col items-center gap-4 text-[15px]" style={{ color: ink }}>
+          {FOOTER_LINKS.map((l) => (
+            <Link key={l.to + l.label} to={l.to} className="hover:underline">
+              {l.label}
+            </Link>
+          ))}
+          <a href="mailto:studio@petite-dreams.com" className="hover:underline">
+            יצירת קשר
+          </a>
+          <span className="flex gap-2">
+            <Link to="/terms" className="hover:underline">
+              תקנון
+            </Link>
+            ·
+            <Link to="/privacy" className="hover:underline">
+              פרטיות
+            </Link>
+          </span>
+        </nav>
+        <p className="mt-8 text-[11px] tracking-[0.2em] text-[#A39A8F]">© Petite Dreams</p>
+      </footer>
     </div>
   )
 }

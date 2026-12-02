@@ -83,12 +83,16 @@ test('referral link is recorded only after cookie consent', async ({ page }) => 
   expect(JSON.parse(stored!)).toMatchObject({ ref: 'maya' })
 })
 
-test('home page and menu link to the gift voucher', async ({ page }) => {
+test('home page: the new story page, the questionnaire call to action and the gift voucher link', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'שובר מתנה' })).toBeVisible()
-  await page.getByRole('link', { name: 'לרכישת שובר מתנה' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: /עיצוב גדול/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /חדר החלומות שלהם/ })).toBeVisible()
+  await page.getByRole('slider', { name: 'השוואה לפני ואחרי' }).fill('20')
+  await page.getByRole('link', { name: /בואו נמצא את העיצוב שלכם/ }).click()
+  await expect(page).toHaveURL(/\/questionnaire/)
+  await page.goto('/')
+  await page.locator('footer').getByRole('link', { name: 'שובר מתנה' }).click()
   await expect(page).toHaveURL(/\/gift$/)
-  await expect(page.getByRole('link', { name: 'שובר מתנה' }).first()).toBeVisible()
 })
 
 test('buying a gift voucher shows the voucher and WhatsApp share', async ({ page }) => {
