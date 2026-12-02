@@ -339,6 +339,7 @@ export function AiStudio({
         <h4 className="flex items-center gap-1.5 text-base font-medium text-[#3C3834]">
           <Sparkles className="h-4 w-4 text-[#8B7340]" /> יצירת הדמיות עם AI
         </h4>
+        <AiConnection />
         <button type="button" className="text-xs text-[#8B8B8B] hover:underline" onClick={() => setOpen(false)}>
           סגירה
         </button>
@@ -761,5 +762,34 @@ export function AiStudio({
       </div>
       <p className="text-[11px] text-[#8B8B8B]">{label} · מומלץ להתחיל בחבילה אחת ולבדוק דיוק, איכות ועלות לפני הפעלה רחבה.</p>
     </section>
+  )
+}
+
+interface AiCheck {
+  configured: boolean
+  ok: boolean
+  imageModel?: string | null
+  message: string
+}
+
+/** Is the AI connected? Checked live when the AI screen opens. */
+function AiConnection() {
+  const [check, setCheck] = useState<AiCheck | null>(null)
+  const [loading, setLoading] = useState(false)
+  const run = () => {
+    setLoading(true)
+    apiFetch<AiCheck>('/api/admin/ai/check')
+      .then(setCheck)
+      .catch((err) => setCheck({ configured: false, ok: false, message: err instanceof Error ? err.message : 'הבדיקה נכשלה' }))
+      .finally(() => setLoading(false))
+  }
+  useEffect(run, [])
+  return (
+    <button type="button" onClick={run} title="בדיקת החיבור מחדש" data-ai-connection className={`mr-auto ml-3 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] ${
+      loading || !check ? 'bg-[#F3EDE5] text-[#8B8B8B]' : check.ok ? 'bg-[#E8F0E1] text-[#55634A]' : 'bg-[#F6DCDC] text-[#A05A5A]'
+    }`}>
+      {loading || !check ? <Loader2 className="h-3 w-3 animate-spin" /> : check.ok ? <Check className="h-3 w-3" /> : <AlertCircle className="h-3 w-3" />}
+      {loading || !check ? 'בודקים חיבור…' : check.ok ? `AI מחובר${check.imageModel ? ` · ${check.imageModel}` : ''}` : check.message}
+    </button>
   )
 }
