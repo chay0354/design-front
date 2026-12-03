@@ -9,6 +9,10 @@ export interface ThemeShoppingItem {
   image: string
   /** More images after the main one, in display order. */
   images?: string[]
+  /** For AI-cleaned images: cleaned image → the original photo (both kept in our storage). */
+  originals?: Record<string, string>
+  /** The model chosen on a page with several (the link opens with it selected). */
+  variant?: { name: string; skuId: string }
   /** Hidden from customers without deleting it. */
   hidden?: boolean
   /** Affiliate link made for `affiliateFor` (the link at the time); customers get it instead of `link`. */

@@ -1705,3 +1705,39 @@ test('mobile menus: X closes, outside tap closes without moving the page, user m
   await page.getByRole('menuitem', { name: 'האזור האישי' }).click()
   await expect(page).toHaveURL(/\/account$/)
 })
+
+test('admin: product models from the page, a link that opens the chosen model, and AI cleanup keeping the original', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/settings', (route) => route.fulfill({ json: { packageMapping: null, themeColorScales: {} } }))
+  await page.route('**/api/admin/products/gallery**', (route) =>
+    route.fulfill({ json: { images: ['/assets/hero-room.jpg?g1'], variants: [{ name: 'Grey', image: '/assets/hero-room.jpg?grey', skuId: '12000022222' }] } }),
+  )
+  await page.route('**/api/admin/products/clean-image', (route) => route.fulfill({ json: { original: '/assets/hero-room.jpg?orig', cleaned: '/assets/hero-room.jpg?clean' } }))
+  let saved: { data: { products: { master: Record<string, { link: string; notes: string; image: string; originals?: Record<string, string>; variant?: { name: string } }[]> } } } | null = null
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON()
+      if (String(body.id).startsWith('theme-products:')) saved = body
+      return route.fulfill({ status: 201, json: [] })
+    }
+    return route.fulfill({
+      json: [{ id: 'theme-products:boy:3-5:dinosaurs', data: { products: { master: { base: [{ id: 'x', name: 'כרית', link: 'https://he.aliexpress.com/item/1005001.html?spm=x', notes: '', image: '/assets/hero-room.jpg?main' }], magic: [], furniture: [] }, layers: {} } } }],
+    })
+  })
+  await page.goto('/admin?tab=packages')
+  await page.getByRole('button', { name: /^דינוזאורים/ }).first().click()
+  await page.locator('[data-setup-steps]').getByRole('button', { name: /מוצרים וקישורים/ }).click()
+  const images = page.locator('[data-product-images]').first()
+  await images.getByRole('button', { name: 'מהגלריה' }).click()
+  await images.getByRole('button', { name: 'זה הדגם' }).click()
+  await images.getByRole('button', { name: 'ניקוי התמונה ב-AI' }).first().click()
+  await expect(images.locator('img[src="/assets/hero-room.jpg?clean"]')).toBeVisible()
+  await page.getByRole('button', { name: /שמירה ופרסום/ }).first().click()
+  await expect.poll(() => saved?.data.products.master.base[0].link).toBe('https://www.aliexpress.com/item/1005001.html?sku_id=12000022222')
+  const item = saved!.data.products.master.base[0]
+  expect(item.variant?.name).toBe('Grey')
+  expect(item.notes).toContain('דגם: Grey')
+  expect(item.image).toBe('/assets/hero-room.jpg?clean')
+  expect(item.originals?.['/assets/hero-room.jpg?clean']).toBe('/assets/hero-room.jpg?orig')
+})
