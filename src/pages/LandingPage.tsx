@@ -1,10 +1,9 @@
 ﻿import type { ReactNode } from 'react'
-import { ArrowLeft, Facebook, Instagram } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Header } from '../components/Header'
+import { Footer } from '../components/Footer'
 import { BrandDivider } from '../components/brand'
-import { useAuth } from '../contexts/AuthContext'
-import { useSiteTexts } from '../data/siteTexts'
 import { EditableText } from '../components/EditableText'
 import { EditableImage } from '../components/EditableImage'
 
@@ -189,39 +188,6 @@ function ToolboxArt() {
   )
 }
 
-/**
- * Instagram / Facebook icons. Until the admin enters the studio's addresses (admin › טקסטים באתר),
- * they show without a link.
- */
-function SocialLinks() {
-  const { saved } = useSiteTexts()
-  const links = [
-    { href: saved['social.instagram'], label: 'אינסטגרם', Icon: Instagram },
-    { href: saved['social.facebook'], label: 'פייסבוק', Icon: Facebook },
-  ]
-  return (
-    <div className="mt-8 flex items-center justify-center gap-6" data-social-icons>
-      {links.map(({ href, label, Icon }, i) => (
-        <span key={label} className="flex items-center gap-6">
-          {i > 0 && <span className="h-7 w-px bg-[#CFC6BA]" aria-hidden="true" />}
-          {href && /^https?:\/\//.test(href) ? (
-            <a href={href} target="_blank" rel="noreferrer" aria-label={label} className="text-[#8B6A3E] hover:opacity-80">
-              <Icon className="h-7 w-7" strokeWidth={1.6} />
-            </a>
-          ) : (
-            <span role="img" aria-label={label} className="text-[#8B6A3E]">
-              <Icon className="h-7 w-7" strokeWidth={1.6} />
-            </span>
-          )}
-        </span>
-      ))}
-    </div>
-  )
-}
-
-function Logo({ className = '' }: { className?: string }) {
-  return <img src="/assets/logo-full.png" alt="Petite dreams — Great design for little ones" className={`mx-auto h-auto ${className}`} />
-}
 
 const WORLDS = [
   { k: 'world1', img: IMG.world1, name: 'גן חלומי' },
@@ -237,14 +203,8 @@ const CARDS = [
   { k: 'tools', img: IMG.cardTools, title: 'ארגז כלים ליישום', text: 'מדריכי הלבשה, צ׳ק ליסט וטיפים מקצועיים לכל הפרטים הקטנים שעושים את ההבדל.' },
 ]
 
-const FOOTER_LINKS: { to: string; label: string }[] = [
-  { to: '/about', label: 'אודות הסטודיו' },
-  { to: '/faq', label: 'לפני שרוכשים' },
-  { to: '/gift', label: 'שובר מתנה' },
-]
 
 export function LandingPage() {
-  const { user } = useAuth()
   return (
     <div className="min-h-screen bg-[#F8F6F2]" style={{ color: body }}>
       <Header />
@@ -440,39 +400,7 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="bg-[#ECE8E2] px-5 pt-6 pb-10 text-center">
-        <Logo className="w-56" />
-        <nav aria-label="קישורים" className="mt-8 flex flex-col items-center gap-4 text-[15px]" style={{ color: ink }}>
-          {FOOTER_LINKS.map((l) => (
-            <Link key={l.to + l.label} to={l.to} className="hover:underline">
-              {l.label}
-            </Link>
-          ))}
-          {user ? (
-            <Link to="/account" className="hover:underline">
-              האזור האישי
-            </Link>
-          ) : (
-            <Link to="/login" className="hover:underline">
-              התחברות לאזור האישי
-            </Link>
-          )}
-          <a href="mailto:studio@petite-dreams.com" className="hover:underline">
-            יצירת קשר
-          </a>
-          <span className="flex gap-2">
-            <Link to="/terms" className="hover:underline">
-              תקנון
-            </Link>
-            ·
-            <Link to="/privacy" className="hover:underline">
-              פרטיות
-            </Link>
-          </span>
-        </nav>
-        <SocialLinks />
-        <p className="mt-8 text-[11px] tracking-[0.2em] text-[#7E7469]">© Petite Dreams</p>
-      </footer>
+      <Footer />
     </div>
   )
 }

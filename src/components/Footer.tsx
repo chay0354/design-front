@@ -1,75 +1,81 @@
 import { Link } from 'react-router-dom'
-import { Heart, Mail } from 'lucide-react'
-import { EditableText } from './EditableText'
+import { Facebook, Instagram } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { useSiteTexts } from '../data/siteTexts'
+import { BRAND } from './brand'
 
+const LINKS: { to: string; label: string }[] = [
+  { to: '/about', label: 'אודות הסטודיו' },
+  { to: '/faq', label: 'לפני שרוכשים' },
+  { to: '/gift', label: 'שובר מתנה' },
+]
+
+/**
+ * Instagram / Facebook icons. Until the admin enters the studio's addresses (admin › טקסטים באתר),
+ * they show without a link.
+ */
+function SocialLinks() {
+  const { saved } = useSiteTexts()
+  const links = [
+    { href: saved['social.instagram'], label: 'אינסטגרם', Icon: Instagram },
+    { href: saved['social.facebook'], label: 'פייסבוק', Icon: Facebook },
+  ]
+  return (
+    <div className="mt-8 flex items-center justify-center gap-6" data-social-icons>
+      {links.map(({ href, label, Icon }, i) => (
+        <span key={label} className="flex items-center gap-6">
+          {i > 0 && <span className="h-7 w-px bg-[#CFC6BA]" aria-hidden="true" />}
+          {href && /^https?:\/\//.test(href) ? (
+            <a href={href} target="_blank" rel="noreferrer" aria-label={label} className="text-[#8B6A3E] hover:opacity-80">
+              <Icon className="h-7 w-7" strokeWidth={1.6} />
+            </a>
+          ) : (
+            <span role="img" aria-label={label} className="text-[#8B6A3E]">
+              <Icon className="h-7 w-7" strokeWidth={1.6} />
+            </span>
+          )}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/** The site footer (same on every page): logo, links, social icons. */
 export function Footer() {
   const { user } = useAuth()
   return (
-    <footer className="mt-auto border-t border-[#E8DED2] bg-white">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="mb-8 grid gap-8 md:grid-cols-4">
-          <div>
-            <div className="mb-4 text-2xl font-light tracking-wide text-[#4A4A4A]">
-              PETITE DREAMS
-            </div>
-            <EditableText k="footer.1" as="p" className="text-sm text-[#6B6B6B]">{"הופכים עיצובי חדרים יפים לנגישים לכל משפחה"}</EditableText>
-          </div>
-
-          <div>
-            <EditableText k="footer.2" as="h3" className="mb-4 font-normal text-[#4A4A4A]">{"קישורים מהירים"}</EditableText>
-            <ul className="space-y-2">
-              {[
-                ['/', 'בית'],
-                ['/about', 'אודות'],
-                ['/questionnaire', 'התחל'],
-                user ? ['/account', 'האזור האישי'] : ['/login', 'התחברות לאזור האישי'],
-                ['/faq', 'לפני שרוכשים'],
-              ].map(([to, label]) => (
-                <li key={to}>
-                  <Link to={to} className="text-sm text-[#6B6B6B] hover:text-[#C8B6A6]">
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <EditableText k="footer.3" as="h3" className="mb-4 font-normal text-[#4A4A4A]">{"משפטי"}</EditableText>
-            <ul className="space-y-2">
-              <li>
-                <Link to="/terms" className="text-sm text-[#6B6B6B] hover:text-[#C8B6A6]">
-                  תנאי שימוש
-                </Link>
-              </li>
-              <li>
-                <Link to="/privacy" className="text-sm text-[#6B6B6B] hover:text-[#C8B6A6]">
-                  מדיניות פרטיות
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <EditableText k="footer.4" as="h3" className="mb-4 font-normal text-[#4A4A4A]">{"יצירת קשר"}</EditableText>
-            <a
-              href="mailto:studio@petite-dreams.com"
-              className="flex items-center gap-2 text-sm text-[#6B6B6B] hover:text-[#C8B6A6]"
-            >
-              <Mail className="h-4 w-4" />
-              studio@petite-dreams.com
-            </a>
-          </div>
-        </div>
-
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-[#E8DED2] pt-8 md:flex-row">
-          <EditableText k="footer.5" as="p" className="text-sm text-[#6B6B6B]">{"© 2026 PETITE DREAMS. כל הזכויות שמורות."}</EditableText>
-          <p className="flex items-center gap-1 text-sm text-[#6B6B6B]">
-            נוצר עם <Heart className="h-4 w-4 fill-current text-[#C8B6A6]" /> למשפחות
-          </p>
-        </div>
-      </div>
+    <footer className="bg-[#ECE8E2] px-5 pt-10 pb-10 text-center">
+      <img src="/assets/logo-full.png" alt="Petite dreams — Great design for little ones" className="mx-auto h-auto w-56" />
+      <nav aria-label="קישורים" className="mt-8 flex flex-col items-center gap-4 text-[15px]" style={{ color: BRAND.ink }}>
+        {LINKS.map((l) => (
+          <Link key={l.to} to={l.to} className="hover:underline">
+            {l.label}
+          </Link>
+        ))}
+        {user ? (
+          <Link to="/account" className="hover:underline">
+            האזור האישי
+          </Link>
+        ) : (
+          <Link to="/login" className="hover:underline">
+            התחברות לאזור האישי
+          </Link>
+        )}
+        <a href="mailto:studio@petite-dreams.com" className="hover:underline">
+          יצירת קשר
+        </a>
+        <span className="flex gap-2">
+          <Link to="/terms" className="hover:underline">
+            תקנון
+          </Link>
+          ·
+          <Link to="/privacy" className="hover:underline">
+            פרטיות
+          </Link>
+        </span>
+      </nav>
+      <SocialLinks />
+      <p className="mt-8 text-[11px] tracking-[0.2em] text-[#7E7469]">© Petite Dreams</p>
     </footer>
   )
 }
