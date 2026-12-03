@@ -622,9 +622,9 @@ export function AccountPage() {
           <>
             <section className="relative text-center">
               <h1 className="flex items-center justify-center gap-2.5 text-[2rem] font-medium leading-tight text-[#3B302A] sm:gap-3 sm:text-4xl">
-                <Sparkle className="h-3.5 w-3.5 shrink-0 text-[#C9A991] sm:h-4 sm:w-4" />
+                <Sparkle className="h-3.5 w-3.5 shrink-0 text-[#8B6A3E] sm:h-4 sm:w-4" />
                 <span>החדרים שלי</span>
-                <Sparkle className="h-3.5 w-3.5 shrink-0 text-[#C9A991] sm:h-4 sm:w-4" />
+                <Sparkle className="h-3.5 w-3.5 shrink-0 text-[#8B6A3E] sm:h-4 sm:w-4" />
               </h1>
               <p className="mx-auto mt-3 inline-block max-w-md rounded-2xl bg-[#EFE6DE] px-5 py-2.5 text-[15px] font-medium leading-6 text-[#3B302A] sm:text-base">
                 כל חבילות העיצוב שרכשתם במקום אחד,
@@ -657,7 +657,7 @@ export function AccountPage() {
 
             {!hasAnything ? (
               <section className={`${CARD} px-6 py-14 text-center`}>
-                <Sparkles className="mx-auto mb-5 h-8 w-8 text-[#C4B8A8]" strokeWidth={1.25} />
+                <Sparkles className="mx-auto mb-5 h-8 w-8 text-[#8B6A3E]" strokeWidth={1.25} />
                 <h2 className="mb-2 text-2xl font-light text-[#4A4A4A]">עדיין אין חבילות</h2>
                 <p className="mb-8 text-sm text-[#8B8B8B]">התחילו ליצור את חדר החלומות של הילדים.</p>
                 <button
@@ -741,7 +741,7 @@ export function AccountPage() {
             <RoomNotes userId={user.id} />
 
             <p className="flex items-center justify-center gap-2 pt-2 text-center text-xs text-[#A39587]">
-              <Sparkle className="h-2.5 w-2.5 text-[#C9A991]" />
+              <Sparkle className="h-2.5 w-2.5 text-[#8B6A3E]" />
               כל חבילה כוללת פריטים שנבחרו בקפידה, קישורים לרכישה והנחיות לעיצוב שמתאימים לכם.
             </p>
           </>

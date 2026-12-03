@@ -16,7 +16,7 @@ export function ExtraSuggestions({ user }: { user: User }) {
   return (
     <section className="rounded-[28px] border border-[#EFE5DA] bg-white px-4 py-6 sm:px-7" data-extra-suggestions>
       <h2 className="mb-1 flex items-center justify-center gap-2 text-center text-xl font-medium text-[#3B302A]">
-        <Sparkles className="h-5 w-5 text-[#C9A27E]" strokeWidth={1.4} /> עוד חבילות שיכולות לאהוב
+        <Sparkles className="h-5 w-5 text-[#8B6A3E]" strokeWidth={1.4} /> עוד חבילות שיכולות לאהוב
       </h2>
       <p className="mb-4 text-center text-sm text-[#7A6F66]">לפי הגילאים של הילדים, ורק נושאים שעוד לא רכשתם.</p>
       <div className="grid gap-3 sm:grid-cols-3">

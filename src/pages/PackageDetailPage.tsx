@@ -247,9 +247,9 @@ export function PackageDetailPage() {
 
         <header className="text-center">
           <h1 className="flex items-center justify-center gap-2.5 text-[1.9rem] font-medium leading-tight text-[#3B302A] sm:gap-3 sm:text-4xl">
-            <Sparkle className="h-3.5 w-3.5 shrink-0 text-[#C9A991] sm:h-4 sm:w-4" />
+            <Sparkle className="h-3.5 w-3.5 shrink-0 text-[#8B6A3E] sm:h-4 sm:w-4" />
             <span className="min-w-0">{title}</span>
-            <Sparkle className="h-3.5 w-3.5 shrink-0 text-[#C9A991] sm:h-4 sm:w-4" />
+            <Sparkle className="h-3.5 w-3.5 shrink-0 text-[#8B6A3E] sm:h-4 sm:w-4" />
           </h1>
           <p className="mx-auto mt-3 inline-block rounded-full bg-[#EFE6DE] px-5 py-1.5 text-[17px] font-medium text-[#3B302A] sm:text-xl">
             חבילת {themeName}
@@ -403,7 +403,7 @@ export function PackageDetailPage() {
           )}
 
           <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] text-[#A39587]">
-            <Sparkle className="h-2.5 w-2.5 text-[#C9A991]" />
+            <Sparkle className="h-2.5 w-2.5 text-[#8B6A3E]" />
             חלק מהקישורים למוצרים עשויים לתמוך ב-Petite Dreams, ללא עלות נוספת עבורכם.
           </p>
         </section>

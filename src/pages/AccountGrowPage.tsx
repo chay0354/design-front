@@ -48,9 +48,9 @@ export function AccountGrowPage() {
 
         <section className="mb-7 text-center">
           <div className="mb-2 flex items-end justify-center gap-6 text-[#9C7E66]">
-            <Sparkle className="mb-3 h-3.5 w-3.5 text-[#9C7E66]" />
+            <Sparkle className="mb-3 h-3.5 w-3.5 text-[#8B6A3E]" />
             <Sprout className="h-14 w-14" strokeWidth={1.1} />
-            <Sparkle className="mb-3 h-3.5 w-3.5 text-[#9C7E66]" />
+            <Sparkle className="mb-3 h-3.5 w-3.5 text-[#8B6A3E]" />
           </div>
           <h1 className="text-[2rem] font-medium text-[#3B302A] sm:text-4xl">המקום שלי כשאגדל</h1>
           <p className="mx-auto mt-3 max-w-md text-[15px] leading-7 text-[#5F554C] sm:text-lg">

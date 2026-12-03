@@ -452,9 +452,9 @@ export function CheckoutPage() {
         <Header />
         <main className="mx-auto max-w-md px-4 py-12 text-center">
           <div className="relative mx-auto w-fit">
-            <Sparkle className="absolute -top-2 -right-7 h-4 w-4 text-[#C9A991]" />
-            <Sparkle className="absolute top-6 -left-8 h-3 w-3 text-[#C9A991]" />
-            <Sparkle className="absolute -bottom-1 -right-9 h-3 w-3 text-[#C9A991]" />
+            <Sparkle className="absolute -top-2 -right-7 h-4 w-4 text-[#8B6A3E]" />
+            <Sparkle className="absolute top-6 -left-8 h-3 w-3 text-[#8B6A3E]" />
+            <Sparkle className="absolute -bottom-1 -right-9 h-3 w-3 text-[#8B6A3E]" />
             <CircleCheck className="h-20 w-20" style={{ color: '#6F7564' }} strokeWidth={1.2} />
           </div>
           <h1 className="mt-4 text-[30px] font-bold text-[#2F2A26]">הקסם מתחיל כאן!</h1>

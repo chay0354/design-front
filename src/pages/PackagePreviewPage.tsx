@@ -47,7 +47,7 @@ function TeaserTiles({ src }: { src: string }) {
 function ThemeCard({ theme }: { theme: string }) {
   return (
     <div className="flex w-full flex-col items-center justify-center rounded-xl border border-[#EFE5DA] bg-[#FBF7F2] px-6 py-9 text-center">
-      <Sparkle className="h-4 w-4 text-[#C9A27E]" />
+      <Sparkle className="h-4 w-4 text-[#8B6A3E]" />
       <p className="mt-2 text-[24px] leading-tight font-semibold text-[#2F3A4A]">{theme}</p>
       <p className="mt-2 text-[13px] text-[#8A7A6B]">טעימה מהסגנון שלכם</p>
     </div>
@@ -80,9 +80,9 @@ function RoomPreview({ card }: { card: RoomCard }) {
   return (
     <section className="text-center">
       <h1 className="flex items-center justify-center gap-3 text-[26px] leading-tight font-bold text-[#2A2522] sm:text-[30px]">
-        <Sparkle className="h-5 w-5 text-[#D9A06C]" />
+        <Sparkle className="h-5 w-5 text-[#8B6A3E]" />
         חבילת העיצוב של {card.name || 'הילד/ה'}
-        <Sparkle className="h-5 w-5 text-[#D9A06C]" />
+        <Sparkle className="h-5 w-5 text-[#8B6A3E]" />
       </h1>
       <p className="mx-auto mt-3 inline-block rounded-full bg-[#F4E7DB] px-6 py-1.5 text-[16px] font-medium text-[#6B4A35]">
         חבילת {themeName} {card.ageLabel}

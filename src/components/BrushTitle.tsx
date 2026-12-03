@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-export function Sparkle({ className = 'h-3 w-3 text-[#A88A72]' }: { className?: string }) {
+export function Sparkle({ className = 'h-3 w-3 text-[#8B6A3E]' }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" className={`shrink-0 ${className}`} aria-hidden="true">
       <path

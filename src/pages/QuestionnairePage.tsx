@@ -298,9 +298,9 @@ function ColorPicker({
     <div className="px-1 py-1 sm:px-4">
       <h2 className="mb-2 text-center text-[1.75rem] leading-snug font-normal text-[#3C3834] sm:text-[2.1rem]">
         <span className="mx-auto flex w-full max-w-full items-center justify-center gap-2">
-          <Sparkle className="h-3 w-3 shrink-0 text-[#D2A98F] sm:h-3.5 sm:w-3.5" />
+          <Sparkle className="h-3 w-3 shrink-0 text-[#8B6A3E] sm:h-3.5 sm:w-3.5" />
           <span className="min-w-0 text-balance">בחרי את סקלת הגוונים</span>
-          <Sparkle className="h-3 w-3 shrink-0 text-[#D2A98F] sm:h-3.5 sm:w-3.5" />
+          <Sparkle className="h-3 w-3 shrink-0 text-[#8B6A3E] sm:h-3.5 sm:w-3.5" />
         </span>
         <span className="mt-1 block text-[1.2rem] sm:text-[1.35rem]">{roomPhrase(room, 'le')}</span>
       </h2>
@@ -324,9 +324,9 @@ function ColorPicker({
               <div className="mt-4 flex flex-col items-center gap-1.5">
                 <PaletteIcon scaleId={pref.scaleId} />
                 <h3 className="flex items-center gap-2 text-center text-[1.6rem] font-light leading-tight text-[#3C3834]">
-                  {isSelected && <Sparkle className="h-3 w-3 text-[#B39A86]" />}
+                  {isSelected && <Sparkle className="h-3 w-3 text-[#8B6A3E]" />}
                   {scaleTitle(pref.name)}
-                  {isSelected && <Sparkle className="h-3 w-3 text-[#B39A86]" />}
+                  {isSelected && <Sparkle className="h-3 w-3 text-[#8B6A3E]" />}
                 </h3>
             </div>
               {pref.benefit && (
@@ -337,9 +337,9 @@ function ColorPicker({
         })}
       </div>
       <div className="mt-6 flex items-center gap-2" aria-hidden="true">
-        <span className="h-px flex-1 bg-[#E9E1D8]" />
-        <Heart className="h-3 w-3 text-[#B8A899]" strokeWidth={1.4} />
-        <span className="h-px flex-1 bg-[#E9E1D8]" />
+        <span className="h-[1.5px] flex-1 bg-[#A9AA97]" />
+        <Heart className="h-3 w-3 text-[#8B6A3E]" strokeWidth={1.6} />
+        <span className="h-[1.5px] flex-1 bg-[#A9AA97]" />
       </div>
       <p className="mt-2 flex items-center justify-center gap-2 text-center text-[13px] text-[#5A544E]">
         <Leaf className="h-4 w-4 shrink-0 text-[#B8AD9C]" strokeWidth={1.4} />
@@ -403,7 +403,7 @@ function WallDesignPicker({
                 <div>
                   <h3 className="mb-1.5 flex items-center gap-2 text-lg font-medium text-[#3C3834] sm:text-xl">
                     {option.title}
-                    {isSelected && <Sparkle className="h-3 w-3 text-[#B39A86]" />}
+                    {isSelected && <Sparkle className="h-3 w-3 text-[#8B6A3E]" />}
                   </h3>
                   <p className="text-[13px] leading-6 text-[#5A544E]">{option.text}</p>
                     </div>
@@ -1054,9 +1054,9 @@ function ChildStep({
   return (
     <div>
       <h2 className="flex items-center justify-center gap-2.5 text-center text-[1.55rem] font-normal tracking-tight text-[#3A342F]">
-        <Sparkle className="h-3 w-3 text-[#C6A882]" />
+        <Sparkle className="h-3 w-3 text-[#8B6A3E]" />
         קצת על {child.name}
-        <Sparkle className="h-3 w-3 text-[#C6A882]" />
+        <Sparkle className="h-3 w-3 text-[#8B6A3E]" />
       </h2>
       <p className="mt-1.5 text-center text-[14px] text-[#7E7469]">ספרו לנו עוד קצת</p>
       <BrandDivider className="mt-3 mb-1" />

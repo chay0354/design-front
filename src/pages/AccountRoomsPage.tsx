@@ -477,7 +477,7 @@ export function AccountRoomsPage() {
                       <div className="min-w-0 flex-1">
                         <h2 className="flex items-start gap-2 text-xl font-medium leading-snug text-[#3B302A] sm:text-2xl">
                           איך תרצו לעצב את החדר של {room.names}?
-                          <Sparkle className="mt-1 h-4 w-4 text-[#B4967E]" />
+                          <Sparkle className="mt-1 h-4 w-4 text-[#8B6A3E]" />
                         </h2>
                         <p className="mt-1 text-sm leading-6 text-[#5F554C]">
                           {intro.line1}
