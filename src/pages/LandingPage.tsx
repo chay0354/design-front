@@ -6,6 +6,7 @@ import { Footer } from '../components/Footer'
 import { BrandDivider } from '../components/brand'
 import { EditableText } from '../components/EditableText'
 import { EditableImage } from '../components/EditableImage'
+import { useSiteTexts } from '../data/siteTexts'
 
 /*
  * Home page — long-form story, as in the design "Petite-Dreams-full-revised-4".
@@ -138,6 +139,25 @@ function CtaButton({ to, k, children }: { to: string; k: string; children: strin
 /** The room before and after the styling (one designed image, both sides with their labels). */
 function BeforeAfter() {
   return <EditableImage k="home.styling.beforeAfter" src={IMG.beforeAfter} alt="אותו החדר לפני ואחרי ההלבשה" className="mt-5 aspect-[2/1] w-full rounded-sm object-cover sm:mt-7" />
+}
+
+/**
+ * A card picture that starts as drawn art; once the admin uploads an image for it
+ * (admin › טקסטים באתר › עמוד הבית › "החלפת תמונה"), the image shows instead.
+ */
+function ArtOrImage({ k, alt, children }: { k: string; alt: string; children: ReactNode }) {
+  const { saved, editing, pending } = useSiteTexts()
+  const uploaded = pending[k] || saved[k]
+  if (uploaded) return <EditableImage k={k} src={uploaded} alt={alt} className="aspect-[4/3] w-full rounded-sm object-cover" />
+  if (!editing) return <>{children}</>
+  return (
+    <span className="relative block">
+      {children}
+      <span className="absolute inset-0">
+        <EditableImage k={k} src="" alt={alt} className="h-full w-full opacity-0" />
+      </span>
+    </span>
+  )
 }
 
 /** Card art: a few lines of the shopping list — product, size and color. */
@@ -325,10 +345,10 @@ export function LandingPage() {
             {CARDS.map((c) => (
               <div key={c.k} className="overflow-hidden rounded-sm bg-[#EFECE7] shadow-[0_1px_4px_rgba(60,56,52,0.06)]">
                 <div className="bg-white p-3">
-                  {c.k === 'list' ? (
-                    <ShoppingListArt />
-                  ) : c.k === 'tools' ? (
-                    <ToolboxArt />
+                  {c.k === 'list' || c.k === 'tools' ? (
+                    <ArtOrImage k={`home.package.${c.k}.img`} alt={c.title}>
+                      {c.k === 'list' ? <ShoppingListArt /> : <ToolboxArt />}
+                    </ArtOrImage>
                   ) : (
                     <EditableImage
                       k={`home.package.${c.k}.img`}
