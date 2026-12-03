@@ -130,7 +130,7 @@ function FooterForm() {
   return (
     <div className={cardClass} data-footer-form>
       <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">כותרת תחתונה (בכל העמודים)</h4>
-      <p className="mb-3 text-xs text-[#6F6A64]">הקישורים, פרטי הקשר והרשתות החברתיות שבתחתית האתר. אייקון של רשת חברתית מופיע רק כשיש לו כתובת.</p>
+      <p className="mb-3 text-xs text-[#6F6A64]">הקישורים, פרטי הקשר והרשתות החברתיות שבתחתית האתר. אייקוני אינסטגרם ופייסבוק תמיד מופיעים, והופכים לקישור כשיש להם כתובת. טיקטוק מופיע רק כשיש לו כתובת.</p>
       <p className={labelClass}>קישורים</p>
       <div className="space-y-2">
         {config.links.map((l, i) => (
