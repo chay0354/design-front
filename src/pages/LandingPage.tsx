@@ -26,8 +26,6 @@ const IMG = {
   world2: `${H}/10-ocean-bedroom.jpg`,
   world3: `${H}/02-nursery-neutral.jpg`,
   world4: `${H}/11-nordic-acoustic-teen.jpg`,
-  packageA: `${H}/10-ocean-bedroom.jpg`,
-  packageB: `${H}/07-rug-detail.jpg`,
   cardMix: `${H}/04-coastal-detail.jpg`,
   cardVisual: `${H}/08-before-after.jpg`,
   cardList: `${H}/05-nursery-detail.jpg`,
@@ -319,13 +317,11 @@ export function LandingPage() {
 
         {/* 07 */}
         <Section id="package" tightBottom label="07 | THE COMPLETE DESIGN PACKAGE" title="מהרעיון ועד הפרט האחרון.">
-          <Para k="home.package.p1">{'כל מה שצריך כדי להפוך עיצוב לתוצאה, במקום אחד.'}</Para>
-          <Pair k="package" a={IMG.packageA} b={IMG.packageB} />
-          <Para k="home.package.p2" strong>
+          <EditableText k="home.package.p2" as="p" className="mt-1 text-[1.05rem] leading-7 font-bold text-[#3C3834] sm:mt-2 sm:text-lg sm:leading-8">
             {'עיצוב מקצועי שלם, מותאם עבורכם'}
-          </Para>
+          </EditableText>
           <Para k="home.package.p3">{'קונספט עיצובי מגובש, פלטת גוונים ושילוב מדויק של פריטי הלבשה בהתאם לבחירות שלכם בשאלון.'}</Para>
-          <div className="mt-5 grid grid-cols-2 gap-3 text-right sm:mt-7">
+          <div className="mt-5 grid grid-cols-2 gap-3 text-right sm:mt-6">
             {CARDS.map((c) => (
               <div key={c.k} className="overflow-hidden rounded-sm bg-[#EFECE7] shadow-[0_1px_4px_rgba(60,56,52,0.06)]">
                 <div className="bg-white p-3">
