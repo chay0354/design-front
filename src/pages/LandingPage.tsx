@@ -148,7 +148,7 @@ function BeforeAfter() {
 function ArtOrImage({ k, alt, children }: { k: string; alt: string; children: ReactNode }) {
   const { saved, editing, pending } = useSiteTexts()
   const uploaded = pending[k] || saved[k]
-  if (uploaded) return <EditableImage k={k} src={uploaded} alt={alt} className="aspect-[4/3] w-full rounded-sm object-cover" />
+  if (uploaded) return <EditableImage k={k} src={uploaded} alt={alt} className="block aspect-[4/3] w-full object-cover" />
   if (!editing) return <>{children}</>
   return (
     <span className="relative block">
@@ -168,7 +168,7 @@ function ShoppingListArt() {
     { img: `${H}/list-rug.jpg`, name: 'שטיח עגול', meta: '120 ס״מ · חול' },
   ]
   return (
-    <div className="flex aspect-[4/3] w-full flex-col justify-center gap-1.5 rounded-sm bg-[#F7F4EF] px-2" aria-hidden="true">
+    <div className="flex aspect-[4/3] w-full flex-col justify-center gap-1.5 bg-[#F7F4EF] px-2" aria-hidden="true">
       {rows.map((r) => (
         <div key={r.name} className="flex items-center gap-2 border-b border-[#E8E1D6] pb-1.5 last:border-0 last:pb-0">
           <img src={r.img} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-sm bg-white object-contain" />
@@ -185,7 +185,7 @@ function ShoppingListArt() {
 /** Card art: three frames on a wall with their measurements, as in the application guides. */
 function ToolboxArt() {
   return (
-    <div className="relative flex aspect-[4/3] w-full flex-col items-center justify-center rounded-sm bg-[#F7F4EF] px-3" aria-hidden="true" dir="ltr">
+    <div className="relative flex aspect-[4/3] w-full flex-col items-center justify-center bg-[#F7F4EF] px-3" aria-hidden="true" dir="ltr">
       <div className="mb-1 flex w-full items-center gap-1 text-[9px] text-[#7E7469]">
         <span className="h-px flex-1 bg-[#9A8F82]" />
         <span>120 ס״מ</span>
@@ -344,7 +344,7 @@ export function LandingPage() {
           <div className="mt-5 grid grid-cols-2 gap-3 text-right sm:mt-6">
             {CARDS.map((c) => (
               <div key={c.k} className="overflow-hidden rounded-sm bg-[#EFECE7] shadow-[0_1px_4px_rgba(60,56,52,0.06)]">
-                <div className="bg-white p-3">
+                <div>
                   {c.k === 'list' || c.k === 'tools' ? (
                     <ArtOrImage k={`home.package.${c.k}.img`} alt={c.title}>
                       {c.k === 'list' ? <ShoppingListArt /> : <ToolboxArt />}
@@ -354,11 +354,11 @@ export function LandingPage() {
                       k={`home.package.${c.k}.img`}
                       src={c.img}
                       alt=""
-                      className={`aspect-[4/3] w-full rounded-sm ${c.k === 'visual' ? 'bg-[#F4F1EC] object-contain' : 'object-cover'}`}
+                      className={`block aspect-[4/3] w-full ${c.k === 'visual' ? 'bg-[#EFECE7] object-contain' : 'object-cover'}`}
                     />
                   )}
                 </div>
-                <div className="p-3 sm:p-4">
+                <div className="px-3 pt-3.5 pb-3.5 sm:px-4 sm:pt-4">
                   <EditableText k={`home.package.${c.k}.title`} as="h3" className="text-[15px] leading-6 font-bold" >
                     {c.title}
                   </EditableText>
