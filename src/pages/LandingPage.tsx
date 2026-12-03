@@ -1,5 +1,5 @@
-﻿import type { ReactNode } from 'react'
-import { ArrowLeft } from 'lucide-react'
+﻿import { useState, type ReactNode } from 'react'
+import { ArrowLeft, ChevronsLeftRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Header } from '../components/Header'
 import { Footer } from '../components/Footer'
@@ -22,7 +22,8 @@ const IMG = {
   curateB: `${H}/05-nursery-detail.jpg`,
   saveA: `${H}/06-wall-art-detail.jpg`,
   saveB: `${H}/07-rug-detail.jpg`,
-  beforeAfter: `${H}/08-before-after.jpg`,
+  before: `${H}/ba-before.jpg`,
+  after: `${H}/ba-after.jpg`,
   world1: `${H}/09-dream-garden-nursery.jpg`,
   world2: `${H}/10-ocean-bedroom.jpg`,
   world3: `${H}/02-nursery-neutral.jpg`,
@@ -138,7 +139,33 @@ function CtaButton({ to, k, children }: { to: string; k: string; children: strin
 
 /** The room before and after the styling (one designed image, both sides with their labels). */
 function BeforeAfter() {
-  return <EditableImage k="home.styling.beforeAfter" src={IMG.beforeAfter} alt="אותו החדר לפני ואחרי ההלבשה" className="mt-5 aspect-[2/1] w-full rounded-sm object-cover sm:mt-7" />
+  const [split, setSplit] = useState(50)
+  // While the admin edits the page, the drag layer steps aside so both pictures can be replaced.
+  const { editing } = useSiteTexts()
+  return (
+    <div className="relative mt-5 aspect-[2/1] w-full overflow-hidden rounded-sm select-none sm:mt-7" dir="ltr" data-before-after>
+      <EditableImage k="home.styling.after" src={IMG.after} alt="אחרי ההלבשה" className="absolute inset-0 h-full w-full object-cover" />
+      <div className="absolute inset-0 overflow-hidden" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}>
+        <EditableImage k="home.styling.before" src={IMG.before} alt="לפני ההלבשה" className="absolute inset-0 h-full w-full object-cover" />
+      </div>
+      <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white/90" style={{ left: `${split}%` }}>
+        <span className="absolute top-1/2 left-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#6B6B6B] shadow">
+          <ChevronsLeftRight className="h-4 w-4" />
+        </span>
+      </div>
+      <span className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-white/90 px-3 py-0.5 text-xs text-[#3C3834]">לפני</span>
+      <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-white/90 px-3 py-0.5 text-xs text-[#3C3834]">אחרי</span>
+      {!editing && <input
+        type="range"
+        min={0}
+        max={100}
+        value={split}
+        onChange={(e) => setSplit(Number(e.target.value))}
+        aria-label="השוואה לפני ואחרי — גוררים לצדדים"
+        className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
+      />}
+    </div>
+  )
 }
 
 /**
