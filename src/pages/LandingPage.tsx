@@ -399,7 +399,7 @@ export function LandingPage() {
         <section className="bg-[#FBFAF8] text-center" aria-labelledby="finale-title">
           <EditableImage k="home.finale.img" src={IMG.finale} alt="חדר ילדים מעוצב" className="block aspect-[4/3] w-full object-cover sm:aspect-[21/9]" />
           <div className="mx-auto max-w-xl px-5 pt-7 pb-12 sm:pt-10 sm:pb-16">
-            <h2 id="finale-title" className="text-[2rem] leading-[1.25] font-bold sm:text-[2.6rem]" style={{ color: ink }}>
+            <h2 id="finale-title" className="text-[2rem] leading-[1.25] font-normal sm:text-[2.6rem]" style={{ color: ink }}>
               <EditableText k="home.finale.title">{'חדר החלומות שלהם\nמתחיל כאן.'}</EditableText>
             </h2>
             <Para k="home.finale.p1">{'השילוב בין מה שהם אוהבים, לגוונים ולסגנון שמתאימים לכם, עם העיצוב המקצועי שלנו.'}</Para>
