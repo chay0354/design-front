@@ -1743,3 +1743,32 @@ test('admin: product models from the page, a link that opens the chosen model, a
   expect(item.image).toBe('/assets/hero-room.jpg?clean')
   expect(item.originals?.['/assets/hero-room.jpg?clean']).toBe('/assets/hero-room.jpg?orig')
 })
+
+test('admin: personal consult — master switch, Google connect, weekly hours and the slots preview', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  let settings = { enabled: true, price: 290, meetingMinutes: 20, slotMinutes: 30, eligibilityDays: 90, minNoticeHours: 24, horizonDays: 30, maxPerDay: 4, rescheduleHours: 24, holdMinutes: 15, weekly: { 0: [{ from: '10:00', to: '12:00' }], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] }, blocked: [], designers: [] }
+  const saves: typeof settings[] = []
+  await page.route('**/api/admin/consult/settings', (route) => {
+    if (route.request().method() === 'PUT') {
+      settings = route.request().postDataJSON()
+      saves.push(settings)
+      return route.fulfill({ json: { settings } })
+    }
+    return route.fulfill({ json: { settings, google: { configured: true, connected: false, email: '', connectedAt: null } } })
+  })
+  await page.route('**/api/admin/consult/slots', (route) =>
+    route.fulfill({ json: { calendar: 'not-connected', slots: [{ start: '2026-12-06T08:00:00.000Z', day: '2026-12-06', time: '10:00' }, { start: '2026-12-06T08:30:00.000Z', day: '2026-12-06', time: '10:30' }] } }),
+  )
+  await page.goto('/admin?tab=consult')
+  await expect(page.getByText('שירות ייעוץ אישי | פעיל')).toBeVisible()
+  await expect(page.getByRole('button', { name: /חיבור יומן Google/ })).toBeVisible()
+  page.on('dialog', (d) => d.accept())
+  await page.getByRole('switch').click()
+  await expect.poll(() => saves.at(-1)?.enabled).toBe(false)
+  await page.getByLabel('מחיר הייעוץ').fill('320')
+  await page.getByRole('button', { name: 'שמירת ההגדרות' }).click()
+  await expect.poll(() => saves.at(-1)?.price).toBe(320)
+  await page.getByRole('button', { name: 'תצוגת המועדים הפנויים' }).click()
+  await expect(page.locator('[data-slots-preview]')).toContainText('10:30')
+})

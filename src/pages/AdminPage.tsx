@@ -1,4 +1,5 @@
 import { SiteTextsTab } from '../components/admin/SiteTextsTab'
+import { ConsultTab } from '../components/admin/ConsultTab'
 import { isEditingTexts, setEditingTexts } from '../data/siteTexts'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -902,7 +903,7 @@ function SharedItemsNote({ pkg }: { pkg: ThemePackage }) {
   )
 }
 
-type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'studio' | 'packages' | 'mapping' | 'colors' | 'walls' | 'texts' | 'settings'
+type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'studio' | 'packages' | 'mapping' | 'colors' | 'walls' | 'texts' | 'consult' | 'settings'
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: 'dashboard', label: 'דאשבורד' },
@@ -916,6 +917,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'colors', label: 'סקלות צבעים' },
   { id: 'walls', label: 'צבעים וחיפויים' },
   { id: 'texts', label: 'טקסטים באתר' },
+  { id: 'consult', label: 'ייעוץ אישי' },
   { id: 'settings', label: 'הגדרות' },
 ]
 
@@ -1144,6 +1146,7 @@ export function AdminPage() {
         {tab === 'colors' && <ColorScalesTab />}
         {tab === 'walls' && <WallLibraryTab />}
         {tab === 'texts' && <SiteTextsTab />}
+        {tab === 'consult' && <ConsultTab />}
         {tab === 'studio' && <StudioApp embedded />}
       </div>
     </div>
