@@ -475,13 +475,13 @@ async function openRoomRedesign(page: Page, ages: [number, number]) {
 test('shared room, neighbouring ages: family picks whose age the design follows', async ({ page }) => {
   await openRoomRedesign(page, [2, 4])
   // rooms, 2 children, design gender, design age, theme, color, wall
-  await expect(page.getByText('01 / 08')).toBeVisible()
+  await expect(page.locator('[data-progress="1/8"]')).toBeVisible()
 })
 
 test('shared room, ages far apart: goes straight to cross-age themes', async ({ page }) => {
   await openRoomRedesign(page, [2, 7])
   // rooms, 2 children, design gender, theme, color, wall — no "whose age" step
-  await expect(page.getByText('01 / 07')).toBeVisible()
+  await expect(page.locator('[data-progress="1/7"]')).toBeVisible()
   for (let i = 0; i < 3; i += 1) await page.getByRole('button', { name: 'המשך' }).click()
   await page.getByRole('button', { name: /חדר ניטרלי/ }).click()
   await page.getByRole('button', { name: 'המשך' }).click()

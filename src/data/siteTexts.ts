@@ -112,3 +112,11 @@ export async function resetSiteText(key: string) {
   delete next[key]
   await writeTexts(next)
 }
+
+/** Saves one value directly (e.g. a social link from the admin form); empty removes it. */
+export async function saveSiteText(key: string, value: string) {
+  const next = { ...texts }
+  if (value.trim()) next[key] = value.trim()
+  else delete next[key]
+  await writeTexts(next)
+}

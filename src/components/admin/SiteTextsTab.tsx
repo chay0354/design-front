@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ExternalLink, Loader2, PencilLine, RotateCcw } from 'lucide-react'
-import { resetSiteText, setEditingTexts, useSiteTexts } from '../../data/siteTexts'
-import { cardClass, primaryButton } from './shared'
+import { resetSiteText, saveSiteText, setEditingTexts, useSiteTexts } from '../../data/siteTexts'
+import { cardClass, inputClass, primaryButton, secondaryButton } from './shared'
 
 const PAGES: { prefix: string; label: string; path: string }[] = [
   { prefix: 'home', label: 'עמוד הבית', path: '/' },
@@ -68,6 +68,8 @@ export function SiteTextsTab() {
         </button>
       </div>
 
+      <SocialLinksForm />
+
       <div className={cardClass}>
         <h4 className="mb-2 text-base font-medium text-[#4A4A4A]">טקסטים ששונו ({changed.length})</h4>
         {changed.length === 0 ? (
@@ -85,6 +87,42 @@ export function SiteTextsTab() {
             ))}
           </ul>
         )}
+      </div>
+    </div>
+  )
+}
+
+/** The studio's Instagram / Facebook addresses — the icons in the home page footer. */
+function SocialLinksForm() {
+  const { saved } = useSiteTexts()
+  const [instagram, setInstagram] = useState(saved['social.instagram'] ?? '')
+  const [facebook, setFacebook] = useState(saved['social.facebook'] ?? '')
+  const [state, setState] = useState('')
+  const valid = (v: string) => !v.trim() || /^https?:\/\/\S+$/.test(v.trim())
+  const save = async () => {
+    if (!valid(instagram) || !valid(facebook)) return setState('כתובת צריכה להתחיל ב-https://')
+    setState('שומרים…')
+    try {
+      await saveSiteText('social.instagram', instagram)
+      await saveSiteText('social.facebook', facebook)
+      setState('נשמר — האייקונים מופיעים בתחתית דף הבית')
+    } catch (err) {
+      setState(err instanceof Error ? err.message : 'השמירה נכשלה')
+    }
+  }
+  return (
+    <div className={cardClass}>
+      <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">רשתות חברתיות</h4>
+      <p className="mb-3 text-xs text-[#8B8B8B]">הכתובות של העמודים של הסטודיו. אייקון מופיע בתחתית דף הבית רק כשיש לו כתובת.</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <input className={`${inputClass} text-left`} dir="ltr" placeholder="https://www.instagram.com/…" value={instagram} onChange={(e) => setInstagram(e.target.value)} aria-label="כתובת אינסטגרם" />
+        <input className={`${inputClass} text-left`} dir="ltr" placeholder="https://www.facebook.com/…" value={facebook} onChange={(e) => setFacebook(e.target.value)} aria-label="כתובת פייסבוק" />
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <button type="button" className={secondaryButton} onClick={() => void save()}>
+          שמירת הקישורים
+        </button>
+        {state && <span className="text-xs text-[#6B6B6B]">{state}</span>}
       </div>
     </div>
   )

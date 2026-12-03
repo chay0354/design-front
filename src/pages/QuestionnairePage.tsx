@@ -68,6 +68,7 @@ import {
 import { getAgeGroup } from '../data/packageCatalog'
 import { themeBought } from '../data/extraPackages'
 import type { CatalogTheme } from '../data/packageCatalog'
+import { BrandDivider, SectionLabel } from '../components/brand'
 
 const genderOptions = [
   { value: 'boy' as const, label: 'בן' },
@@ -187,7 +188,7 @@ function ThemePicker({
 
   return (
     <div>
-      <h2 className="mb-2 text-center text-[1.7rem] font-light text-[#3C3834] sm:text-3xl">{title}</h2>
+      <h2 className="mb-2 text-center text-[1.9rem] leading-tight font-normal text-[#3C3834] sm:text-[2.2rem]">{title}</h2>
       {crossAge ? (
         <div className="mb-6 flex items-start gap-2 rounded-2xl bg-[#F8F4EF] px-4 py-3 text-sm leading-6 text-[#6F6A64]">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#C4B39A]" strokeWidth={1.6} />
@@ -197,7 +198,10 @@ function ThemePicker({
           </p>
         </div>
       ) : (
-        <p className="mb-6 text-center text-[#8A847C]">נושאים מותאמים ל{ageGroup.label.toLowerCase()}</p>
+        <>
+          <p className="mb-1 text-center text-[#7E7469]">נושאים מותאמים ל{ageGroup.label.toLowerCase()}</p>
+          <BrandDivider className="mt-1 mb-6" />
+        </>
       )}
       <div className="grid grid-cols-2 gap-3">
         {themes.map((theme) => {
@@ -330,8 +334,8 @@ function ColorPicker({
   )
 
   return (
-    <div className="rounded-lg bg-[#F8F4EF] px-3 py-6 sm:px-8 sm:py-8">
-      <h2 className="mb-2 text-center text-[1.55rem] font-light leading-snug text-[#3C3834] sm:text-[1.9rem]">
+    <div className="px-1 py-1 sm:px-4">
+      <h2 className="mb-2 text-center text-[1.75rem] leading-snug font-normal text-[#3C3834] sm:text-[2.1rem]">
         <span className="mx-auto flex w-full max-w-full items-center justify-center gap-2">
           <Sparkle className="h-3 w-3 shrink-0 text-[#D2A98F] sm:h-3.5 sm:w-3.5" />
           <span className="min-w-0 text-balance">בחרי את סקלת הגוונים</span>
@@ -339,7 +343,8 @@ function ColorPicker({
         </span>
         <span className="mt-1 block text-[1.2rem] sm:text-[1.35rem]">{roomPhrase(room, 'le')}</span>
       </h2>
-      <p className="mb-8 text-center text-base text-[#7A726A]">סגנונות מותאמים לחלומות גדולים</p>
+      <p className="mb-1 text-center text-base text-[#7E7469]">סגנונות מותאמים לחלומות גדולים</p>
+      <BrandDivider className="mt-1 mb-6" />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
         {options.map((pref) => {
           const isSelected = value === pref.name
@@ -411,12 +416,13 @@ function WallDesignPicker({
 
   return (
             <div>
-      <h2 className="mb-2 text-center text-2xl font-light text-[#3C3834] sm:text-[2rem]">
+      <h2 className="mb-2 text-center text-[1.75rem] leading-snug font-normal text-[#3C3834] sm:text-[2.1rem]">
         איך תרצו לעצב את הקיר המרכזי
         <br />
         {roomPhrase(room, 'be')}?
               </h2>
-      <p className="mb-6 text-center text-sm text-[#6B6B6B]">בחר/י את האופציה המתאימה {roomPhrase(room, 'le')}</p>
+      <p className="mb-1 text-center text-sm text-[#7E7469]">בחר/י את האופציה המתאימה {roomPhrase(room, 'le')}</p>
+      <BrandDivider className="mt-1 mb-6" />
       <div className="grid gap-5 sm:grid-cols-2">
         {options.map((option) => {
           const isSelected = value === option.value
@@ -457,6 +463,16 @@ function PanelIcon() {
       <path d="M6 9h28M6 31h28M12 9v22M18 9v22M24 9v22M30 9v22" />
     </svg>
   )
+}
+
+const STEP_LABELS: Record<string, string> = {
+  rooms: 'WHO IS IT FOR',
+  child: 'A LITTLE ABOUT THEM',
+  'design-gender': 'DESIGN DIRECTION',
+  'design-age': 'DESIGN BY AGE',
+  theme: 'CHOOSE A THEME',
+  color: 'THE COLOR PALETTE',
+  wall: 'THE FEATURE WALL',
 }
 
 export function QuestionnairePage() {
@@ -522,7 +538,6 @@ export function QuestionnairePage() {
     if (safeIndex > 0) trackQuestionnaire('step', { stepKind: current.kind, stepIndex: safeIndex })
   }, [safeIndex, current.kind])
   const stepNumber = safeIndex + 1
-  const totalSteps = steps.length
 
   const updateRoom = (roomIndex: number, recipe: (room: QuestionnaireRoom) => QuestionnaireRoom) => {
     setRooms((currentRooms) =>
@@ -606,22 +621,17 @@ export function QuestionnairePage() {
   const childStep = current.kind === 'child'
 
   return (
-    <div className="min-h-screen bg-[#F3EEE8]">
+    <div className="min-h-screen bg-[#F8F6F2]">
       <Header />
 
       <div className={`mx-auto px-4 pb-8 sm:px-6 ${childStep ? 'max-w-[340px] pt-4' : `pt-3 sm:py-12 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}`}>
         {!childStep && (
           <>
-            <div className="mb-2 flex justify-start px-1 text-[13px] text-[#5C564F]">
-              <span dir="ltr">
-                {pad(stepNumber)} / {pad(totalSteps)}
-              </span>
-            </div>
-            <div className="mb-4 flex gap-2 px-1">
+            <div className="mb-4 flex gap-2 px-1" data-progress={`${stepNumber}/${steps.length}`} aria-label={`שלב ${stepNumber} מתוך ${steps.length}`}>
               {steps.map((item, index) => (
                 <span
                   key={`${item.kind}-${index}`}
-                  className={`h-1.5 flex-1 rounded-full ${index <= safeIndex ? 'bg-[#7E8B74]' : 'bg-[#E7E0D6]'}`}
+                  className={`h-[5px] flex-1 rounded-full ${index <= safeIndex ? 'bg-[#6F5B4B]' : 'bg-[#E3D9CE]'}`}
                 />
               ))}
             </div>
@@ -637,7 +647,8 @@ export function QuestionnairePage() {
           </p>
         )}
 
-        <div className={`border border-[#E7E1D8] bg-white shadow-[0_8px_28px_rgba(120,100,80,0.05)] ${childStep ? 'rounded-[26px] px-6 py-7' : 'rounded-[28px] px-5 py-7 sm:px-8'}`}>
+        <div className={childStep ? 'px-2 py-5' : 'px-1 py-5 sm:px-4'}>
+          <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>
           {current.kind === 'rooms' && (
             <RoomsStep
               rooms={rooms}
@@ -725,8 +736,8 @@ export function QuestionnairePage() {
               disabled={!canProceed()}
               className={`inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-[15px] transition-colors ${
                 canProceed()
-                  ? 'bg-[#E8DDD0] text-[#8A7B6A] hover:bg-[#DDD0C2]'
-                  : 'cursor-not-allowed bg-[#E8DDD0] text-[#8A7B6A]'
+                  ? 'bg-[#6E7257] text-white shadow-sm hover:bg-[#5F634A]'
+                  : 'cursor-not-allowed bg-[#E3DED4] text-[#9C9488]'
               }`}
             >
               {safeIndex === steps.length - 1 ? 'סיום' : 'המשך'}
@@ -774,14 +785,15 @@ function DesignGenderStep({
 
   return (
             <div>
-      <h2 className="mb-3 text-center text-[1.65rem] leading-tight font-light text-[#3C3834]">
+      <h2 className="mb-3 text-center text-[1.85rem] leading-tight font-normal text-[#3C3834]">
         {roomPhrase(room)} יעוצב כ:
               </h2>
-      <p className="mb-6 text-center text-sm leading-6 text-[#8A847C]">
+      <p className="mb-1 text-center text-sm leading-6 text-[#7E7469]">
         כך נוכל להתאים לכם נושאי עיצוב, צבעים
         <br />
         והשראה שיתאימו בדיוק לכם.
       </p>
+      <BrandDivider className="mt-1 mb-6" />
       <div className="space-y-3">
         {options.map((option) => {
           const selected = value === option.value
@@ -824,19 +836,20 @@ function DesignAgeStep({
 
   return (
             <div>
-      <h2 className="mb-3 text-center text-[1.65rem] leading-tight font-light text-[#3C3834]">
+      <h2 className="mb-3 text-center text-[1.85rem] leading-tight font-normal text-[#3C3834]">
         לפי איזה גיל תרצו לבחור
         <br />
         את נושא העיצוב
         <br />
         {roomPhrase(room, 'le')}?
               </h2>
-      <p className="mb-6 text-center text-sm leading-6 text-[#8A847C]">
+      <p className="mb-1 text-center text-sm leading-6 text-[#7E7469]">
         כשאתם בגילאים שונים חולקים חדר, תוכלו
         <br />
         לבחור את נושא העיצוב לפי גילו של אחד מהם
         .
       </p>
+      <BrandDivider className="mt-1 mb-6" />
       <div className="flex flex-col gap-3">
         {room.children.map((child, index) => {
           const key = `child-${index}`
@@ -917,24 +930,25 @@ function RoomsStep({
 
   return (
             <div>
-      <h2 className="mb-2 text-center text-[1.7rem] font-light text-[#3C3834] sm:text-3xl">
+      <h2 className="mb-2 text-center text-[2rem] leading-tight font-normal text-[#3C3834] sm:text-[2.3rem]">
         למי מעצבים את החדר?
               </h2>
-      <p className="mb-4 text-center text-sm leading-6 text-[#8A847C] sm:mb-6">
+      <p className="mb-1 text-center text-[15px] leading-6 text-[#7E7469]">
         ספרו לנו את שמות הילדים
         <br />
         וחלקו אותם לחדרים
       </p>
+      <BrandDivider className="mt-1 mb-6" />
 
-      <div className="mb-3 rounded-2xl border border-[#E7E1D8] bg-[#FBF9F6] px-3 py-3.5 text-center">
-        <p className="text-sm leading-5 text-[#4A4540]">כמה חדרים תרצו לעצב?</p>
+      <div className="mb-4 px-3 py-1 text-center">
+        <p className="text-[17px] leading-6 font-bold text-[#3C3834]">כמה חדרים תרצו לעצב?</p>
         <div className="mt-2.5 flex items-center justify-center gap-3" dir="ltr">
           <button
             type="button"
             aria-label="הורדת חדר"
             disabled={rooms.length <= 1}
             onClick={() => setRoomCount(rooms.length - 1)}
-            className={`flex h-9 w-9 items-center justify-center rounded-full border ${
+            className={`flex h-11 w-11 items-center justify-center rounded-[3px] border ${
               rooms.length <= 1
                 ? 'cursor-not-allowed border-[#E8DED2] text-[#C5C5C5]'
                 : 'border-[#D5CBBF] text-[#6F6A64] hover:bg-white'
@@ -942,7 +956,7 @@ function RoomsStep({
           >
             <Minus className="h-4 w-4" strokeWidth={2} />
           </button>
-          <span className="min-w-10 text-center text-3xl font-light leading-none text-[#3C3834]">
+          <span className="min-w-14 text-center text-[2.4rem] leading-none font-light text-[#3C3834]">
             {rooms.length}
           </span>
           <button
@@ -950,7 +964,7 @@ function RoomsStep({
             aria-label="הוספת חדר"
             disabled={rooms.length >= MAX_ROOMS}
             onClick={() => setRoomCount(rooms.length + 1)}
-            className={`flex h-9 w-9 items-center justify-center rounded-full border ${
+            className={`flex h-11 w-11 items-center justify-center rounded-[3px] border ${
               rooms.length >= MAX_ROOMS
                 ? 'cursor-not-allowed border-[#E8DED2] text-[#C5C5C5]'
                 : 'border-[#D5CBBF] text-[#6F6A64] hover:bg-white'
@@ -961,8 +975,9 @@ function RoomsStep({
         </div>
       </div>
 
-      <div className="mb-4 flex items-center gap-3 rounded-2xl bg-[#FBF6EE] px-4 py-2.5 text-sm leading-5 text-[#6F6254]">
-        <img src="/assets/gift-icon.png" alt="" className="h-9 w-9 shrink-0 object-contain" />
+      <div className="mb-5 flex items-center gap-4 rounded-[2px] bg-[#EFE6DD] px-4 py-3 text-sm leading-6 text-[#4F4842]">
+        <img src="/assets/gift-icon.png" alt="" className="h-10 w-10 shrink-0 object-contain" />
+        <span className="h-10 w-px shrink-0 bg-[#CDBFAF]" aria-hidden="true" />
         <p>
           מעצבים יותר מחדר אחד?
           <br />
@@ -1083,7 +1098,8 @@ function ChildStep({
         קצת על {child.name}
         <Sparkle className="h-3 w-3 text-[#C6A882]" />
       </h2>
-      <p className="mt-1.5 text-center text-[14px] text-[#9A938C]">ספרו לנו עוד קצת</p>
+      <p className="mt-1.5 text-center text-[14px] text-[#7E7469]">ספרו לנו עוד קצת</p>
+      <BrandDivider className="mt-3 mb-1" />
 
       <p className="mt-7 text-center text-[16px] text-[#3C3834]">בן או בת?</p>
       <div dir="ltr" className="mx-auto mt-3 flex w-fit items-center justify-center gap-3">

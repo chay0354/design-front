@@ -1,8 +1,10 @@
 ﻿import type { ReactNode } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Facebook, Instagram } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Header } from '../components/Header'
+import { BrandDivider } from '../components/brand'
 import { useAuth } from '../contexts/AuthContext'
+import { useSiteTexts } from '../data/siteTexts'
 import { EditableText } from '../components/EditableText'
 import { EditableImage } from '../components/EditableImage'
 
@@ -55,13 +57,7 @@ function scrollToSection(id: string) {
 }
 
 function Divider() {
-  return (
-    <div className="mx-auto my-3.5 flex w-32 items-center gap-3 sm:my-5" aria-hidden="true">
-      <span className="h-px flex-1 bg-[#CDC2B4]" />
-      <span className="text-[11px] text-[#7A6E61]">✦</span>
-      <span className="h-px flex-1 bg-[#D8CFC4]" />
-    </div>
-  )
+  return <BrandDivider />
 }
 
 function Section({ id, tone = 'light', label, title, children, tightBottom = false }: { id: string; tone?: 'light' | 'muted'; label: string; title: string; children: ReactNode; tightBottom?: boolean }) {
@@ -147,6 +143,74 @@ function BeforeAfter() {
   return <EditableImage k="home.styling.beforeAfter" src={IMG.beforeAfter} alt="אותו החדר לפני ואחרי ההלבשה" className="mt-5 aspect-[2/1] w-full rounded-sm object-cover sm:mt-7" />
 }
 
+/** Card art: a few lines of the shopping list — product, size and color. */
+function ShoppingListArt() {
+  const rows = [
+    { img: `${H}/list-lamp.jpg`, name: 'אהיל תליה', meta: '40 ס״מ · טבעי' },
+    { img: `${H}/list-pillow.jpg`, name: 'כרית נוי', meta: '45×45 ס״מ · שמנת' },
+    { img: `${H}/list-rug.jpg`, name: 'שטיח עגול', meta: '120 ס״מ · חול' },
+  ]
+  return (
+    <div className="flex aspect-[4/3] w-full flex-col justify-center gap-1.5 rounded-sm bg-[#F7F4EF] px-2" aria-hidden="true">
+      {rows.map((r) => (
+        <div key={r.name} className="flex items-center gap-2 border-b border-[#E8E1D6] pb-1.5 last:border-0 last:pb-0">
+          <img src={r.img} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-sm bg-white object-contain" />
+          <div className="min-w-0 text-right leading-tight">
+            <p className="truncate text-[10.5px] font-bold text-[#3C3834]">{r.name}</p>
+            <p className="truncate text-[9.5px] text-[#7E7469]">{r.meta}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Card art: three frames on a wall with their measurements, as in the application guides. */
+function ToolboxArt() {
+  return (
+    <div className="relative flex aspect-[4/3] w-full flex-col items-center justify-center rounded-sm bg-[#F7F4EF] px-3" aria-hidden="true" dir="ltr">
+      <div className="mb-1 flex w-full items-center gap-1 text-[9px] text-[#7E7469]">
+        <span className="h-px flex-1 bg-[#9A8F82]" />
+        <span>120 ס״מ</span>
+        <span className="h-px flex-1 bg-[#9A8F82]" />
+      </div>
+      <div className="flex w-full justify-between gap-1.5">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="block aspect-[4/5] flex-1 border-[3px] border-[#B08A5E] bg-white p-[3px]">
+            <span className="block h-full w-full bg-gradient-to-b from-[#EDE7DB] via-[#E3D7BF] to-[#C9B48C]" />
+          </span>
+        ))}
+      </div>
+      <div className="mt-1 flex items-center gap-1 text-[9px] text-[#7E7469]">
+        <span className="h-px w-3 bg-[#9A8F82]" />
+        <span>10 ס״מ</span>
+      </div>
+    </div>
+  )
+}
+
+/** Instagram / Facebook — shown once the admin enters the studio's addresses (admin › טקסטים באתר). */
+function SocialLinks() {
+  const { saved } = useSiteTexts()
+  const links = [
+    { href: saved['social.instagram'], label: 'אינסטגרם', Icon: Instagram },
+    { href: saved['social.facebook'], label: 'פייסבוק', Icon: Facebook },
+  ].filter((l) => l.href && /^https?:\/\//.test(l.href))
+  if (!links.length) return null
+  return (
+    <div className="mt-8 flex items-center justify-center gap-6">
+      {links.map(({ href, label, Icon }, i) => (
+        <span key={label} className="flex items-center gap-6">
+          {i > 0 && <span className="h-7 w-px bg-[#CFC6BA]" aria-hidden="true" />}
+          <a href={href} target="_blank" rel="noreferrer" aria-label={label} className="text-[#8B6A3E] hover:opacity-80">
+            <Icon className="h-7 w-7" strokeWidth={1.6} />
+          </a>
+        </span>
+      ))}
+    </div>
+  )
+}
+
 function Logo({ className = '' }: { className?: string }) {
   return <img src="/assets/logo-full.png" alt="Petite dreams — Great design for little ones" className={`mx-auto h-auto ${className}`} />
 }
@@ -192,10 +256,10 @@ export function LandingPage() {
             <Para k="home.hero.p1">{'חבילות עיצוב מקצועיות לחדרי ילדים, המשלבות פריטי הלבשה שנבחרו בקפידה מאתרי אונליין בחו״ל.'}</Para>
             <Para k="home.hero.p2">{'בלי להחליף את הריהוט הקיים, בלי חיפושים אינסופיים ובלי הוצאות גדולות.'}</Para>
             <a
-              href="#section-grow"
+              href="#section-curation"
               onClick={(e) => {
                 e.preventDefault()
-                scrollToSection('section-grow')
+                scrollToSection('section-curation')
               }}
               className="mx-auto mt-8 flex w-full max-w-sm items-center justify-between rounded-full px-7 py-4 text-[15px] text-white shadow-sm transition-opacity hover:opacity-90"
               style={{ backgroundColor: olive }}
@@ -254,7 +318,13 @@ export function LandingPage() {
         {/* 05 */}
         <Section id="styling" label="05 | THE POWER OF STYLING" title="אותו החדר. עולם אחר.">
           <Para k="home.styling.p1">{'זה כמה אפשר לשנות באמצעות הלבשה נכונה, בלי להחליף את הריהוט הקיים.'}</Para>
+          <EditableText k="home.styling.aiTitle" as="h3" className="mt-6 text-[1.25rem] leading-snug font-bold sm:mt-8 sm:text-[1.4rem]">
+            {'עין של מעצבת. קסם של טכנולוגיה.'}
+          </EditableText>
           <BeforeAfter />
+          <Para k="home.styling.aiText">
+            {'כל חבילות העיצוב שלנו נוצרו על ידי אנשי מקצוע, מתוך ידע, ניסיון וחשיבה עיצובית מוקפדת. בטכנולוגיית AI אנחנו נעזרים כדי להמחיש לכם כיצד העיצוב שבחרתם יכול להיראות בחדר שלכם.'}
+          </Para>
           <Para k="home.styling.p2">{'השילוב המדויק בין גוונים, טקסטיל, תאורה ופריטי דקורציה הופך גם את החדר הפשוט ביותר לחלל מעוצב, הרמוני ומלא אופי.'}</Para>
           <Para k="home.styling.p3" strong>
             {'אותו ריהוט, תחושה חדשה לגמרי.'}
@@ -291,7 +361,18 @@ export function LandingPage() {
             {CARDS.map((c) => (
               <div key={c.k} className="overflow-hidden rounded-sm bg-[#EFECE7] shadow-[0_1px_4px_rgba(60,56,52,0.06)]">
                 <div className="bg-white p-3">
-                  <EditableImage k={`home.package.${c.k}.img`} src={c.img} alt="" className="aspect-[4/3] w-full rounded-sm object-cover" />
+                  {c.k === 'list' ? (
+                    <ShoppingListArt />
+                  ) : c.k === 'tools' ? (
+                    <ToolboxArt />
+                  ) : (
+                    <EditableImage
+                      k={`home.package.${c.k}.img`}
+                      src={c.img}
+                      alt=""
+                      className={`aspect-[4/3] w-full rounded-sm ${c.k === 'visual' ? 'bg-[#F4F1EC] object-contain' : 'object-cover'}`}
+                    />
+                  )}
                 </div>
                 <div className="p-3 sm:p-4">
                   <EditableText k={`home.package.${c.k}.title`} as="h3" className="text-[15px] leading-6 font-bold" >
@@ -331,9 +412,8 @@ export function LandingPage() {
         </Section>
 
         {/* Finale */}
-        <section className="bg-[#FBFAF8] pt-9 text-center sm:pt-12" aria-labelledby="finale-title">
-          <Logo className="w-44" />
-          <EditableImage k="home.finale.img" src={IMG.finale} alt="חדר ילדים מעוצב" className="mt-6 aspect-[4/3] w-full object-cover sm:mt-8 sm:aspect-[21/9]" />
+        <section className="bg-[#FBFAF8] text-center" aria-labelledby="finale-title">
+          <EditableImage k="home.finale.img" src={IMG.finale} alt="חדר ילדים מעוצב" className="block aspect-[4/3] w-full object-cover sm:aspect-[21/9]" />
           <div className="mx-auto max-w-xl px-5 pt-7 pb-12 sm:pt-10 sm:pb-16">
             <h2 id="finale-title" className="text-[2rem] leading-[1.25] font-bold sm:text-[2.6rem]" style={{ color: ink }}>
               <EditableText k="home.finale.title">{'חדר החלומות שלהם\nמתחיל כאן.'}</EditableText>
@@ -382,6 +462,7 @@ export function LandingPage() {
             </Link>
           </span>
         </nav>
+        <SocialLinks />
         <p className="mt-8 text-[11px] tracking-[0.2em] text-[#7E7469]">© Petite Dreams</p>
       </footer>
     </div>
