@@ -132,7 +132,7 @@ function DiagnosisBox({ diagnosis, onClose }: { diagnosis: Diagnosis; onClose: (
     <div className="mt-2 rounded-sm border border-[#E8DED2] bg-[#FBF9F6] p-3 text-xs">
       <div className="mb-2 flex items-center justify-between">
         <p className="font-medium text-[#3C3834]">אבחון ({Math.round(diagnosis.ms / 1000)} שניות)</p>
-        <button type="button" onClick={onClose} className="text-[#8B8B8B] hover:text-[#3C3834]">סגירה</button>
+        <button type="button" onClick={onClose} className="text-[#6F6A64] hover:text-[#3C3834]">סגירה</button>
       </div>
       <ol className="space-y-1">
         {steps.map((step) => (
@@ -207,9 +207,11 @@ function priorityOf(group: { status: LinkCheck['status']; purchases: number; rep
   const bought = group.purchases > 0
   // Links only in packages that are not offered come last among the problems.
   if (group.status !== 'ok' && !bought && !group.rows.some((r) => isActivePackage(r.package_id))) return 5
-  if (group.status === 'broken' && !availabilityProblem(group.rep)) return bought ? 0 : 2
-  if (group.status === 'broken') return bought ? 1 : 3
-  if (group.status === 'unverified') return 4
+  // Links in packages customers already bought come first, whatever the problem.
+  if (bought && group.status === 'broken') return availabilityProblem(group.rep) ? 1 : 0
+  if (bought && group.status === 'unverified') return 2
+  if (group.status === 'broken') return availabilityProblem(group.rep) ? 4 : 3
+  if (group.status === 'unverified') return 4.5
   return 6
 }
 
@@ -245,6 +247,7 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
   const [showPackages, setShowPackages] = useState(false)
   const [busy, setBusy] = useState(false)
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null)
+  const [diagnostics, setDiagnostics] = useState<string[]>([])
   const [original, setOriginal] = useState<{ name: string; image: string } | null>(null)
 
   const [picking, setPicking] = useState<{ suggestion: Suggestion; images: string[] | null; chosen: string } | null>(null)
@@ -317,8 +320,9 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
   const findSuggestions = async () => {
     setSearching(true)
     try {
-      const result = await apiFetch<{ suggestions: Suggestion[]; original?: { name: string; image: string } }>(`/api/admin/links/${link.id}/suggestions`)
+      const result = await apiFetch<{ suggestions: Suggestion[]; original?: { name: string; image: string }; diagnostics?: string[] }>(`/api/admin/links/${link.id}/suggestions`)
       setSuggestions(result.suggestions)
+      setDiagnostics(result.diagnostics ?? [])
       setOriginal(result.original ?? null)
     } catch (err) {
       alert(err instanceof Error ? err.message : 'החיפוש נכשל')
@@ -339,7 +343,8 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
         ) : (
           <Badge>טרם נבדק</Badge>
         )}
-        {group.handled && <Badge>סומן כטופל</Badge>}
+        {group.handled && group.status === 'ok' && <Badge>סומן כטופל</Badge>}
+        {group.handled && group.status !== 'ok' && <Badge tone="bad">סומן כטופל — אבל הקישור עדיין לא תקין</Badge>}
         {!group.rows.some((r) => isActivePackage(r.package_id)) && <Badge>בחבילות שאינן פעילות</Badge>}
         {recentlyChanged(link) && <Badge tone="warn">שינה סטטוס{link.previous_problem ? ` (היה: ${link.previous_problem === 'ok' ? 'תקין' : link.previous_problem})` : ''}</Badge>}
         {group.purchases > 0 && group.status !== 'ok' && <Badge tone="bad">נרכש ע״י {group.purchases} לקוחות — דחוף</Badge>}
@@ -356,7 +361,7 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
           {group.rows.length > 1 && (showPackages ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}
         </button>
       </div>
-      <p dir="ltr" className="mt-0.5 truncate text-right text-[11px] text-[#A39A8F]" title={group.url}>
+      <p dir="ltr" className="mt-0.5 truncate text-right text-[11px] text-[#7E7469]" title={group.url}>
         {readableUrl(group.url)}
       </p>
       {/aliexpress\./i.test(group.url) && link.last_checked_at && (
@@ -375,7 +380,7 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
         <ul className="mt-2 grid gap-x-4 gap-y-0.5 rounded-sm bg-[#FBF9F6] p-2 text-xs text-[#5F574F] sm:grid-cols-2">
           {group.rows.map((row) => (
             <li key={row.id} className="truncate">
-              {row.package_name} <span className="text-[#A39A8F]">· {row.category}</span>
+              {row.package_name} <span className="text-[#7E7469]">· {row.category}</span>
             </li>
           ))}
         </ul>
@@ -430,14 +435,21 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
       {suggestions && (
         <div className="mt-2 rounded-sm border border-[#E8DED2] bg-[#FBF9F6] p-3">
           {suggestions.length === 0 ? (
-            <p className="text-xs text-[#6B6B6B]">
-              לא נמצא מוצר חלופי שמתאים מספיק לעיצוב. עדיף להדביק קישור ידנית מאשר להחליף במוצר שלא מתאים.
-            </p>
+            <div className="text-xs text-[#6B6B6B]">
+              <p>לא נמצא מוצר חלופי שמתאים מספיק לעיצוב. עדיף להדביק קישור ידנית מאשר להחליף במוצר שלא מתאים.</p>
+              {diagnostics.length > 0 && (
+                <ul className="mt-1.5 list-disc pr-4 text-[11px] text-[#6F6A64]" aria-label="מה נבדק">
+                  {diagnostics.map((d) => (
+                    <li key={d}>{d}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
           ) : (
             <div className="space-y-2">
               {original && (
                 <div className="flex items-center gap-2 text-xs text-[#6B6B6B]">
-                  {original.image && <img src={original.image} alt="" className="h-14 w-14 rounded-sm border border-[#E8DED2] object-cover" />}
+                  {original.image && <img referrerPolicy="no-referrer" src={original.image} alt="" className="h-14 w-14 rounded-sm border border-[#E8DED2] object-cover" />}
                   <span>
                     המוצר המקורי: <b className="text-[#3C3834]">{original.name}</b> — השוו לתמונות למטה לפני החלפה
                   </span>
@@ -448,9 +460,9 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
                   <div key={suggestion.url} className="space-y-2 rounded-sm border border-[#EFE8DF] bg-white p-2 text-xs">
                     <div className="flex gap-2">
                       {suggestion.image ? (
-                        <img src={suggestion.image} alt="" className="h-20 w-20 shrink-0 rounded-sm border border-[#E8DED2] object-cover" />
+                        <img referrerPolicy="no-referrer" src={suggestion.image} alt="" className="h-20 w-20 shrink-0 rounded-sm border border-[#E8DED2] object-cover" />
                       ) : (
-                        <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-sm bg-[#F3EEE8] text-[10px] text-[#8B8B8B]">{suggestion.source === 'variant' ? 'אותו מוצר' : 'אין תמונה'}</span>
+                        <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-sm bg-[#F3EEE8] text-[10px] text-[#6F6A64]">{suggestion.source === 'variant' ? 'אותו מוצר' : 'אין תמונה'}</span>
                       )}
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-1">
@@ -464,21 +476,21 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
                     </div>
                     {suggestion.source === 'search' && (
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] text-[#5F574F]">
-                        <dt className="text-[#8B8B8B]">דירוג</dt>
+                        <dt className="text-[#6F6A64]">דירוג</dt>
                         <dd>{suggestion.rating ? `${suggestion.rating} ★` : '—'}</dd>
-                        <dt className="text-[#8B8B8B]">דירוג החנות</dt>
+                        <dt className="text-[#6F6A64]">דירוג החנות</dt>
                         <dd>{suggestion.storeRating ? `${suggestion.storeRating}% משוב חיובי` : '—'}</dd>
-                        <dt className="text-[#8B8B8B]">נמכרו</dt>
+                        <dt className="text-[#6F6A64]">נמכרו</dt>
                         <dd>{suggestion.sold ? suggestion.sold.toLocaleString('he-IL') : '—'}</dd>
-                        <dt className="text-[#8B8B8B]">מחיר</dt>
+                        <dt className="text-[#6F6A64]">מחיר</dt>
                         <dd>{suggestion.price || '—'}</dd>
-                        <dt className="text-[#8B8B8B]">משלוח לישראל</dt>
+                        <dt className="text-[#6F6A64]">משלוח לישראל</dt>
                         <dd>{suggestion.shipping === 'ok' ? suggestion.shippingCost || 'זמין' : suggestion.shipping === 'none' ? 'לא נשלח' : 'לא אומת'}</dd>
-                        <dt className="text-[#8B8B8B]">זמן משלוח</dt>
+                        <dt className="text-[#6F6A64]">זמן משלוח</dt>
                         <dd>{suggestion.delivery || '—'}</dd>
-                        <dt className="text-[#8B8B8B]">אפיליאייט</dt>
+                        <dt className="text-[#6F6A64]">אפיליאייט</dt>
                         <dd>{suggestion.affiliate === 'converted' ? 'מזכה בעמלה' : suggestion.affiliate === 'not_eligible' ? 'לא מזכה' : '—'}</dd>
-                        <dt className="text-[#8B8B8B]">ציון משוקלל</dt>
+                        <dt className="text-[#6F6A64]">ציון משוקלל</dt>
                         <dd>{suggestion.score ?? '—'}</dd>
                       </dl>
                     )}
@@ -502,7 +514,7 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
                     <div className="flex flex-wrap gap-2">
                       {[...new Set([picking.suggestion.image, ...picking.images].filter(Boolean) as string[])].map((img) => (
                         <button key={img} type="button" onClick={() => setPicking({ ...picking, chosen: img })} className={`h-20 w-20 overflow-hidden rounded-sm border-2 ${picking.chosen === img ? 'border-[#8B7340]' : 'border-transparent'}`}>
-                          <img src={img} alt="" className="h-full w-full object-cover" />
+                          <img referrerPolicy="no-referrer" src={img} alt="" className="h-full w-full object-cover" />
                         </button>
                       ))}
                     </div>
@@ -513,7 +525,7 @@ function LinkRow({ group, onChanged }: { group: LinkGroup; onChanged: () => void
                       {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                       {group.rows.length > 1 ? `החלפה בכל ${group.rows.length} החבילות` : 'החלפה'}
                     </button>
-                    <button type="button" className="text-xs text-[#8B8B8B] hover:underline" onClick={() => setPicking(null)}>
+                    <button type="button" className="text-xs text-[#6F6A64] hover:underline" onClick={() => setPicking(null)}>
                       ביטול
                     </button>
                   </div>
@@ -651,7 +663,7 @@ export function LinksTab() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-light text-[#4A4A4A]">ניטור קישורי מוצרים</h2>
-          <p className="text-xs text-[#8B8B8B]">
+          <p className="text-xs text-[#6F6A64]">
             סריקה אוטומטית פעם בשבוע ודוח במייל. קישור מסומן כשבור רק אחרי בדיקה חוזרת; חסימות של אתר הספק מסומנות "לא ניתן לאמת".
           </p>
         </div>
@@ -697,7 +709,7 @@ export function LinksTab() {
                 </p>
               </div>
             )}
-            <p className="text-xs text-[#8B8B8B]">
+            <p className="text-xs text-[#6F6A64]">
               בדיקה אחרונה: {data.lastRun ? formatDate(data.lastRun.finished_at) : 'עדיין לא בוצעה'}
               {data.activeRun ? ` · בדיקה בתהליך (${data.activeRun.checked_links}/${data.activeRun.total_links})` : ''}
             </p>
@@ -722,7 +734,7 @@ export function LinksTab() {
             </div>
             <div className={cardClass}>
               {groups.length === 0 ? (
-                <p className="text-sm text-[#A39A8F]">{filter === 'problems' ? 'אין קישורים שדורשים טיפול 🎉' : 'אין קישורים'}</p>
+                <p className="text-sm text-[#7E7469]">{filter === 'problems' ? 'אין קישורים שדורשים טיפול 🎉' : 'אין קישורים'}</p>
               ) : (
                 groups.map((group) => <LinkRow key={group.url} group={group} onChanged={reload} />)
               )}
@@ -737,9 +749,9 @@ export function LinksTab() {
 function Count({ label, value, highlight, hint }: { label: string; value: number; highlight?: boolean; hint?: string }) {
   return (
     <div className={`rounded-sm border border-[#E8DED2] p-3 ${highlight && value > 0 ? 'bg-[#FCEDED]' : 'bg-white'}`}>
-      <p className="text-xs text-[#8B8B8B]">{label}</p>
+      <p className="text-xs text-[#6F6A64]">{label}</p>
       <p className="text-2xl font-light text-[#3C3834]">{value}</p>
-      {hint && <p className="text-[11px] text-[#A39A8F]">{hint}</p>}
+      {hint && <p className="text-[11px] text-[#7E7469]">{hint}</p>}
     </div>
   )
 }
@@ -817,17 +829,17 @@ function WatchedProducts({ onChanged }: { onChanged: () => void }) {
           {busy === 'check' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} בדיקה עכשיו
         </button>
       </div>
-      <p className="text-xs text-[#8B8B8B]">מוצרים שהוחלפו כשלא היו זמינים זמנית. ממשיכים לבדוק אותם בכל בדיקה שבועית; החזרה לחבילות רק באישורך.</p>
+      <p className="text-xs text-[#6F6A64]">מוצרים שהוחלפו כשלא היו זמינים זמנית. ממשיכים לבדוק אותם בכל בדיקה שבועית; החזרה לחבילות רק באישורך.</p>
       <ul className="divide-y divide-[#F1ECE5]">
         {list.map((w) => (
           <li key={w.url} className="flex flex-wrap items-center gap-3 py-2 text-sm">
-            {w.image ? <img src={w.image} alt="" className="h-11 w-11 rounded-sm object-cover" /> : null}
+            {w.image ? <img referrerPolicy="no-referrer" src={w.image} alt="" className="h-11 w-11 rounded-sm object-cover" /> : null}
             <div className="min-w-0 flex-1">
               <p className="text-[#3C3834]">
                 {w.name || 'מוצר'}{' '}
                 {w.status === 'available' ? <Badge tone="ok">חזר לזמינות</Badge> : <Badge tone="warn">{w.lastProblem || w.reason}</Badge>}
               </p>
-              <p className="truncate text-[11px] text-[#8B8B8B]">
+              <p className="truncate text-[11px] text-[#6F6A64]">
                 הוחלף ב-{formatDate(w.since)} · {w.packages.slice(0, 3).join(', ')}
                 {w.packages.length > 3 ? ` ועוד ${w.packages.length - 3}` : ''}
                 {w.lastCheckedAt ? ` · נבדק ב-${formatDate(w.lastCheckedAt)}` : ''}
@@ -849,7 +861,7 @@ function WatchedProducts({ onChanged }: { onChanged: () => void }) {
                 החזרה לחבילות
               </button>
             )}
-            <button type="button" className="text-xs text-[#8B8B8B] hover:underline" disabled={Boolean(busy)} onClick={() => void act('remove', { url: w.url }, w.url)}>
+            <button type="button" className="text-xs text-[#6F6A64] hover:underline" disabled={Boolean(busy)} onClick={() => void act('remove', { url: w.url }, w.url)}>
               הסרה מהמעקב
             </button>
           </li>
@@ -882,11 +894,11 @@ function VisualMatch({ checkId, image, title }: { checkId: string; image: string
       cancelled = true
     }
   }, [checkId, image, title])
-  const tone = result?.score == null ? 'text-[#8B8B8B]' : result.score >= 75 ? 'text-[#55634A]' : result.score >= 55 ? 'text-[#8B6A2B]' : 'text-[#A05A5A]'
+  const tone = result?.score == null ? 'text-[#6F6A64]' : result.score >= 75 ? 'text-[#55634A]' : result.score >= 55 ? 'text-[#8B6A2B]' : 'text-[#A05A5A]'
   return (
     <div className="flex items-start gap-3 rounded-sm bg-[#FBF8F4] p-2" data-visual-match>
-      {result?.render && <img src={result.render} alt="ההדמיה של החבילה" className="h-20 w-28 shrink-0 rounded-sm object-cover" />}
-      {image && <img src={image} alt="המוצר החלופי" className="h-20 w-20 shrink-0 rounded-sm object-cover" />}
+      {result?.render && <img referrerPolicy="no-referrer" src={result.render} alt="ההדמיה של החבילה" className="h-20 w-28 shrink-0 rounded-sm object-cover" />}
+      {image && <img referrerPolicy="no-referrer" src={image} alt="המוצר החלופי" className="h-20 w-20 shrink-0 rounded-sm object-cover" />}
       <div className="text-xs">
         <p className="font-medium text-[#3C3834]">התאמה להדמיה</p>
         {loading ? (

@@ -68,7 +68,7 @@ export function ProductImages<T extends ThemeShoppingItem>({
       <div className="flex flex-wrap items-center gap-2">
         {list.map((src, index) => (
           <div key={src} className={`relative h-16 w-16 overflow-hidden rounded-sm border bg-white ${index === 0 ? 'border-[#8B7340] ring-1 ring-[#8B7340]' : 'border-[#E8DED2]'}`}>
-            <img src={src} alt="" className="h-full w-full object-cover" />
+            <img referrerPolicy="no-referrer" src={src} alt="" className="h-full w-full object-cover" />
             {index === 0 && <span className="absolute right-0 top-0 bg-[#8B7340] px-1 text-[9px] text-white">ראשית</span>}
             <div className="absolute inset-x-0 bottom-0 flex justify-between bg-white/85 px-0.5 text-[#4A4A4A]">
               <button type="button" aria-label="הזזה ימינה" onClick={() => move(index, -1)} disabled={index === 0} className="disabled:opacity-30">
@@ -111,13 +111,13 @@ export function ProductImages<T extends ThemeShoppingItem>({
           <div className="flex flex-wrap gap-1.5">
             {gallery.map((src) => (
               <button key={src} type="button" disabled={list.includes(src)} onClick={() => set([...list, src])} className="h-14 w-14 overflow-hidden rounded-sm border border-[#E8DED2] disabled:opacity-40">
-                <img src={src} alt="" className="h-full w-full object-cover" />
+                <img referrerPolicy="no-referrer" src={src} alt="" className="h-full w-full object-cover" />
               </button>
             ))}
           </div>
         </div>
       )}
-      <p className="text-[10px] text-[#A39A8F]">התמונה הראשונה היא הראשית. החצים משנים את הסדר.</p>
+      <p className="text-[10px] text-[#7E7469]">התמונה הראשונה היא הראשית. החצים משנים את הסדר.</p>
     </div>
   )
 }

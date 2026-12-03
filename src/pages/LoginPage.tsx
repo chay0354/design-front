@@ -4,6 +4,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import { Header } from '../components/Header'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
+import { apiFetch } from '../utils/backend'
 
 type AuthMode = 'signin' | 'signup' | 'forgot'
 
@@ -59,9 +60,19 @@ export function LoginPage() {
         return
       }
       setSubmitting(true)
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-        redirectTo: `${window.location.origin}/reset-password`,
-      })
+      // The reset email comes from the business (branded); if that service is unavailable, Supabase sends its own.
+      let sentByUs = false
+      try {
+        const result = await apiFetch<{ sent: boolean }>('/api/auth/reset-password', { body: { email: email.trim().toLowerCase() }, auth: false })
+        sentByUs = Boolean(result?.sent)
+      } catch {
+        sentByUs = false
+      }
+      const { error: resetError } = sentByUs
+        ? { error: null }
+        : await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+            redirectTo: `${window.location.origin}/reset-password`,
+          })
       setSubmitting(false)
       if (resetError) {
         setError('לא הצלחנו לשלוח את הקישור. נסו שוב בעוד רגע.')

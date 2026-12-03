@@ -329,7 +329,7 @@ export function AdminCollagePage() {
                       {item.sourceUrl}
                     </p>
                     {item.imageUrl ? (
-                      <img
+                      <img referrerPolicy="no-referrer"
                         src={proxyImageUrl(item.imageUrl)}
                         alt=""
                         className="aspect-square w-full rounded-sm object-cover"
@@ -359,7 +359,7 @@ export function AdminCollagePage() {
           {collageUrl && (
             <div className="rounded-sm border border-[#E8DED2] p-4">
               <h2 className="mb-3 text-lg font-light text-[#4A4A4A]">תצוגה מקדימה</h2>
-              <img src={collageUrl} alt="Collage preview" className="max-w-full rounded-sm border border-[#E8DED2]" />
+              <img referrerPolicy="no-referrer" src={collageUrl} alt="Collage preview" className="max-w-full rounded-sm border border-[#E8DED2]" />
             </div>
           )}
         </div>

@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ExternalLink, Loader2, PencilLine, RotateCcw } from 'lucide-react'
 import { resetSiteText, saveSiteText, setEditingTexts, useSiteTexts } from '../../data/siteTexts'
-import { cardClass, inputClass, primaryButton, secondaryButton } from './shared'
+import { cardClass, inputClass, labelClass, primaryButton } from './shared'
+import { readFooterConfig, type FooterConfig, type FooterLink } from '../Footer'
 
 const PAGES: { prefix: string; label: string; path: string }[] = [
   { prefix: 'home', label: 'עמוד הבית', path: '/' },
@@ -12,7 +13,6 @@ const PAGES: { prefix: string; label: string; path: string }[] = [
   { prefix: 'gift', label: 'שובר מתנה', path: '/gift' },
   { prefix: 'terms', label: 'תקנון', path: '/terms' },
   { prefix: 'privacy', label: 'מדיניות פרטיות', path: '/privacy' },
-  { prefix: 'footer', label: 'כותרת תחתונה (בכל העמודים)', path: '/about' },
 ]
 
 /** Admin › טקסטים באתר: opens a page in edit mode, and lists the texts that were changed. */
@@ -35,7 +35,8 @@ export function SiteTextsTab() {
       setBusy('')
     }
   }
-  const changed = Object.entries(saved)
+  // Footer and social settings have their own form below.
+  const changed = Object.entries(saved).filter(([key]) => key !== 'footer.config' && !key.startsWith('social.'))
 
   return (
     <div className="space-y-4">
@@ -55,7 +56,7 @@ export function SiteTextsTab() {
                   <PencilLine className="h-4 w-4 text-[#8B7340]" />
                   {page.label}
                 </span>
-                <span className="flex items-center gap-2 text-xs text-[#8B8B8B]">
+                <span className="flex items-center gap-2 text-xs text-[#6F6A64]">
                   {count > 0 && <span className="rounded-full bg-[#F3EDE5] px-2 py-0.5 text-[#8B7340]">{count} שונו</span>}
                   <ExternalLink className="h-3.5 w-3.5" />
                 </span>
@@ -68,17 +69,17 @@ export function SiteTextsTab() {
         </button>
       </div>
 
-      <SocialLinksForm />
+      <FooterForm />
 
       <div className={cardClass}>
         <h4 className="mb-2 text-base font-medium text-[#4A4A4A]">טקסטים ששונו ({changed.length})</h4>
         {changed.length === 0 ? (
-          <p className="text-sm text-[#8B8B8B]">עדיין לא שונו טקסטים — האתר מציג את הטקסטים המקוריים.</p>
+          <p className="text-sm text-[#6F6A64]">עדיין לא שונו טקסטים — האתר מציג את הטקסטים המקוריים.</p>
         ) : (
           <ul className="divide-y divide-[#EFE8DF]">
             {changed.map(([key, text]) => (
               <li key={key} className="flex items-start gap-3 py-2 text-sm" data-site-text-row={key}>
-                <span className="w-28 shrink-0 text-xs text-[#A39A8F]">{PAGES.find((p) => key.startsWith(`${p.prefix}.`))?.label ?? key}</span>
+                <span className="w-28 shrink-0 text-xs text-[#7E7469]">{PAGES.find((p) => key.startsWith(`${p.prefix}.`))?.label ?? key}</span>
                 <span className="flex-1 whitespace-pre-line text-[#3C3834]">{text}</span>
                 <button type="button" disabled={busy === key} onClick={() => void reset(key)} className="inline-flex shrink-0 items-center gap-1 text-xs text-[#A05A5A] hover:underline">
                   {busy === key ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCcw className="h-3 w-3" />} החזרה למקור
@@ -92,37 +93,91 @@ export function SiteTextsTab() {
   )
 }
 
-/** The studio's Instagram / Facebook addresses — the icons in the home page footer. */
-function SocialLinksForm() {
+/** The footer of every page: links, contact details, copyright, social addresses. */
+function FooterForm() {
   const { saved } = useSiteTexts()
-  const [instagram, setInstagram] = useState(saved['social.instagram'] ?? '')
-  const [facebook, setFacebook] = useState(saved['social.facebook'] ?? '')
+  const [config, setConfig] = useState<FooterConfig>(() => readFooterConfig(saved))
   const [state, setState] = useState('')
-  const valid = (v: string) => !v.trim() || /^https?:\/\/\S+$/.test(v.trim())
+  const [dirty, setDirty] = useState(false)
+  const set = (partial: Partial<FooterConfig>) => {
+    setConfig((c) => ({ ...c, ...partial }))
+    setDirty(true)
+    setState('')
+  }
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+  const bad = (v: string) => Boolean(v.trim()) && !/^https?:\/\/\S+$/.test(v.trim())
   const save = async () => {
-    if (!valid(instagram) || !valid(facebook)) return setState('כתובת צריכה להתחיל ב-https://')
+    if (bad(config.instagram) || bad(config.facebook) || bad(config.tiktok)) return setState('כתובת של רשת חברתית צריכה להתחיל ב-https://')
+    if (config.links.some((l) => !l.label.trim() || !l.url.trim())) return setState('לכל קישור צריך טקסט וכתובת')
     setState('שומרים…')
     try {
-      await saveSiteText('social.instagram', instagram)
-      await saveSiteText('social.facebook', facebook)
-      setState('נשמר — האייקונים מופיעים בתחתית דף הבית')
+      await saveSiteText('footer.config', JSON.stringify({ ...config, links: config.links.map((l) => ({ label: l.label.trim(), url: l.url.trim() })) }))
+      setDirty(false)
+      setState('נשמר ✓ — התחתית עודכנה בכל עמודי האתר')
     } catch (err) {
       setState(err instanceof Error ? err.message : 'השמירה נכשלה')
     }
   }
+  const updateLink = (i: number, partial: Partial<FooterLink>) => set({ links: config.links.map((l, idx) => (idx === i ? { ...l, ...partial } : l)) })
   return (
-    <div className={cardClass}>
-      <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">רשתות חברתיות</h4>
-      <p className="mb-3 text-xs text-[#8B8B8B]">הכתובות של העמודים של הסטודיו. אייקון מופיע בתחתית דף הבית רק כשיש לו כתובת.</p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <input className={`${inputClass} text-left`} dir="ltr" placeholder="https://www.instagram.com/…" value={instagram} onChange={(e) => setInstagram(e.target.value)} aria-label="כתובת אינסטגרם" />
-        <input className={`${inputClass} text-left`} dir="ltr" placeholder="https://www.facebook.com/…" value={facebook} onChange={(e) => setFacebook(e.target.value)} aria-label="כתובת פייסבוק" />
-      </div>
-      <div className="mt-3 flex items-center gap-3">
-        <button type="button" className={secondaryButton} onClick={() => void save()}>
-          שמירת הקישורים
+    <div className={cardClass} data-footer-form>
+      <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">כותרת תחתונה (בכל העמודים)</h4>
+      <p className="mb-3 text-xs text-[#6F6A64]">הקישורים, פרטי הקשר והרשתות החברתיות שבתחתית האתר. אייקון של רשת חברתית מופיע רק כשיש לו כתובת.</p>
+      <p className={labelClass}>קישורים</p>
+      <div className="space-y-2">
+        {config.links.map((l, i) => (
+          <div key={i} className="flex flex-wrap items-center gap-2">
+            <input className={`${inputClass} min-w-0 flex-1`} value={l.label} onChange={(e) => updateLink(i, { label: e.target.value })} placeholder="טקסט הקישור" aria-label={`טקסט קישור ${i + 1}`} />
+            <input className={`${inputClass} min-w-0 flex-1 text-left`} dir="ltr" value={l.url} onChange={(e) => updateLink(i, { url: e.target.value })} placeholder="/about או https://…" aria-label={`כתובת קישור ${i + 1}`} />
+            <button type="button" className="text-xs text-[#A05A5A] hover:underline" onClick={() => set({ links: config.links.filter((_, idx) => idx !== i) })}>
+              הסרה
+            </button>
+          </div>
+        ))}
+        <button type="button" className="text-xs text-[#8B7340] hover:underline" onClick={() => set({ links: [...config.links, { label: '', url: '' }] })}>
+          + הוספת קישור
         </button>
-        {state && <span className="text-xs text-[#6B6B6B]">{state}</span>}
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <label>
+          <span className={labelClass}>אימייל ליצירת קשר</span>
+          <input className={`${inputClass} text-left`} dir="ltr" value={config.email} onChange={(e) => set({ email: e.target.value })} />
+        </label>
+        <label>
+          <span className={labelClass}>טלפון (לא חובה)</span>
+          <input className={`${inputClass} text-left`} dir="ltr" value={config.phone} onChange={(e) => set({ phone: e.target.value })} />
+        </label>
+        <label className="sm:col-span-2">
+          <span className={labelClass}>שורת זכויות יוצרים</span>
+          <input className={inputClass} value={config.copyright} onChange={(e) => set({ copyright: e.target.value })} />
+        </label>
+        <label>
+          <span className={labelClass}>אינסטגרם</span>
+          <input className={`${inputClass} text-left`} dir="ltr" placeholder="https://www.instagram.com/…" value={config.instagram} onChange={(e) => set({ instagram: e.target.value })} aria-label="כתובת אינסטגרם" />
+        </label>
+        <label>
+          <span className={labelClass}>פייסבוק</span>
+          <input className={`${inputClass} text-left`} dir="ltr" placeholder="https://www.facebook.com/…" value={config.facebook} onChange={(e) => set({ facebook: e.target.value })} aria-label="כתובת פייסבוק" />
+        </label>
+        <label>
+          <span className={labelClass}>טיקטוק</span>
+          <input className={`${inputClass} text-left`} dir="ltr" placeholder="https://www.tiktok.com/@…" value={config.tiktok} onChange={(e) => set({ tiktok: e.target.value })} aria-label="כתובת טיקטוק" />
+        </label>
+      </div>
+      <div className="mt-4 flex items-center gap-3">
+        <button type="button" className={primaryButton} onClick={() => void save()}>
+          שמירת התחתית
+        </button>
+        {dirty && !state && <span className="text-xs text-[#8B6A2B]">יש שינויים שלא נשמרו</span>}
+        {state && <span className="text-xs text-[#55634A]">{state}</span>}
       </div>
     </div>
   )

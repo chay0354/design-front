@@ -79,15 +79,15 @@ export function HistoryPanel({ entityId, onRestored }: { entityId: string; onRes
       {!entries ? (
         <Loader2 className="h-4 w-4 animate-spin" />
       ) : entries.length === 0 ? (
-        <p className="text-xs text-[#8B8B8B]">אין עדיין שינויים שמורים.</p>
+        <p className="text-xs text-[#6F6A64]">אין עדיין שינויים שמורים.</p>
       ) : (
         <ul className="divide-y divide-[#F1ECE5]">
           {entries.map((entry) => (
             <li key={entry.id} className="flex flex-wrap items-center gap-2 py-1.5 text-xs">
-              <span className="text-[#8B8B8B]">{new Date(entry.created_at).toLocaleString('he-IL')}</span>
+              <span className="text-[#6F6A64]">{new Date(entry.created_at).toLocaleString('he-IL')}</span>
               <span className="text-[#3C3834]">{ACTION_LABEL[entry.action] ?? entry.action}</span>
               {entry.summary && <span className="min-w-0 flex-1 truncate text-[#6B6B6B]">{entry.summary}</span>}
-              {entry.actor && <span className="text-[#A39A8F]">{entry.actor}</span>}
+              {entry.actor && <span className="text-[#7E7469]">{entry.actor}</span>}
               <button type="button" className="inline-flex items-center gap-1 text-[#8B7340] hover:underline" disabled={busy === entry.id} onClick={() => void restore(entry)}>
                 <RotateCcw className="h-3 w-3" /> שחזור למצב שלפני
               </button>

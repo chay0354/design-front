@@ -155,7 +155,7 @@ export function SettingsPanel() {
 
           <div className={cardClass}>
             <h3 className="mb-3 text-lg font-normal text-[#4A4A4A]">תוכן המייל לשובר מתנה</h3>
-            <p className="mb-3 text-xs text-[#8B8B8B]">שמות המקבלים, מספר החבילות, שם הנותן והקוד מתמלאים אוטומטית. הסכום לא מוצג במייל.</p>
+            <p className="mb-3 text-xs text-[#6F6A64]">שמות המקבלים, מספר החבילות, שם הנותן והקוד מתמלאים אוטומטית. הסכום לא מוצג במייל.</p>
             <div className="space-y-3">
               {emailFields.map((field) => (
                 <label key={field.key} className="block">
@@ -180,7 +180,7 @@ export function SettingsPanel() {
 
           <div className={cardClass}>
             <h3 className="mb-1 text-lg font-normal text-[#4A4A4A]">סרטוני הדרכה באזור האישי (Masterclass)</h3>
-            <p className="mb-3 text-xs text-[#8B8B8B]">קישור YouTube, Vimeo או קובץ וידאו (https). בלי קישור יוצג "בקרוב".</p>
+            <p className="mb-3 text-xs text-[#6F6A64]">קישור YouTube, Vimeo או קובץ וידאו (https). בלי קישור יוצג "בקרוב".</p>
             <div className="space-y-4">
               {draft.guideVideos.map((video, index) => {
                 const set = (partial: Partial<GuideVideo>) => {
@@ -202,7 +202,7 @@ export function SettingsPanel() {
 
           <div className={cardClass}>
             <h3 className="mb-1 text-lg font-normal text-[#4A4A4A]">מדריכי יישום (ארגז הכלים באזור האישי)</h3>
-            <p className="mb-3 text-xs text-[#8B8B8B]">
+            <p className="mb-3 text-xs text-[#6F6A64]">
               טקסט המדריך המלא: שורה ריקה מפרידה בין פסקאות, ושורות שמתחילות ב־"- " יוצגו כרשימה. בלי טקסט מלא הכפתור מוביל
               לעמוד הטיפים.
             </p>
@@ -282,7 +282,7 @@ export function VouchersTab() {
         {viewing && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setViewing(null)}>
             <div className="max-h-full w-full max-w-md overflow-auto rounded-2xl bg-white p-4" onClick={(e) => e.stopPropagation()}>
-              <button type="button" onClick={() => setViewing(null)} className="mb-2 text-[#8B8B8B]" aria-label="סגירה">
+              <button type="button" onClick={() => setViewing(null)} className="mb-2 text-[#6F6A64]" aria-label="סגירה">
                 <X className="h-5 w-5" />
               </button>
               <VoucherCard {...viewing} />
@@ -291,7 +291,7 @@ export function VouchersTab() {
         )}
 
         <LoadingState loading={loading} error={error}>
-          {vouchers.length === 0 && <p className="text-sm text-[#A39A8F]">אין שוברים</p>}
+          {vouchers.length === 0 && <p className="text-sm text-[#7E7469]">אין שוברים</p>}
           <div className="space-y-2">
             {vouchers.map((v) => (
               <article key={v.id} className={`${cardClass} text-sm`}>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, Loader2, PencilLine, RotateCcw, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
@@ -11,8 +11,17 @@ export function SiteTextsBar() {
   const { editing, pending } = useSiteTexts()
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
-  if (!editing || !user?.isAdmin) return null
   const count = Object.keys(pending).length
+  useEffect(() => {
+    if (!editing || !count) return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [editing, count])
+  if (!editing || !user?.isAdmin) return null
   const save = async () => {
     setSaving(true)
     setMessage('')

@@ -59,7 +59,7 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="rounded-sm border border-[#E8DED2] bg-white px-3 py-2.5">
       <b className="block text-xl font-semibold text-[#4A4A4A]">{value}</b>
-      <span className="text-[11px] text-[#8B8B8B]">{label}</span>
+      <span className="text-[11px] text-[#6F6A64]">{label}</span>
     </div>
   )
 }
@@ -155,7 +155,7 @@ export function AffiliateTab() {
             </button>
           )}
         </div>
-        <p className="mt-1 text-[11px] text-[#8B8B8B]">
+        <p className="mt-1 text-[11px] text-[#6F6A64]">
           סורק את כל החבילות, כל הגוונים, המוצרים הקבועים לגיל וספריית המוצרים. מדלג על קישורים שכבר הומרו לחשבון שלך, שומר את הקישור המקורי לצד קישור האפיליאייט, ומעדכן גם חבילות שכבר נרכשו.
           הקישורים נשלחים ל-AliExpress בקבוצות של 50.
         </p>
@@ -170,7 +170,7 @@ export function AffiliateTab() {
                   נבדקו {convertResult.links} קישורים: <b className="text-[#4F6B47]">{convertResult.converted} הומרו</b> ·{' '}
                   <b className="text-[#A05A5A]">{convertResult.error} נכשלו</b> · {convertResult.not_eligible} אינם זכאים לעמלה · {convertResult.no_program} מספקים ללא תוכנית
                 </p>
-                <p className="text-xs text-[#8B8B8B]">עודכנו {convertResult.rows} חבילות ורשימות.</p>
+                <p className="text-xs text-[#6F6A64]">עודכנו {convertResult.rows} חבילות ורשימות.</p>
                 {convertResult.failed.length > 0 && (
                   <ul className="mt-2 space-y-0.5 text-xs text-[#A05A5A]">
                     {convertResult.failed.slice(0, 10).map((f) => (
@@ -202,7 +202,7 @@ export function AffiliateTab() {
               <li key={productKey(a.link)} className="flex flex-wrap items-center gap-2 py-2">
                 <span className={`rounded-full px-2 py-0.5 text-[11px] ${AFFILIATE_LABEL[a.state].tone}`}>{AFFILIATE_LABEL[a.state].text}</span>
                 <span className="text-[#3C3834]">{a.name}</span>
-                <span className="text-[11px] text-[#8B8B8B]">{a.usedIn.slice(0, 3).join(', ')}</span>
+                <span className="text-[11px] text-[#6F6A64]">{a.usedIn.slice(0, 3).join(', ')}</span>
                 {a.message && <span className="text-[11px] text-[#A05A5A]">{a.message}</span>}
               </li>
             ))}
@@ -235,7 +235,7 @@ export function AffiliateTab() {
                 <Stat label="עמלות צפויות" value={data.orders ? money(orders.filter((o) => !o.settled).reduce((s, o) => s + o.estimatedCommission, 0), currency) : '—'} />
                 <Stat label="עמלות שאושרו / שולמו" value={data.orders ? money(orders.filter((o) => o.settled).reduce((s, o) => s + o.estimatedCommission, 0), currency) : '—'} />
               </div>
-              <p className="text-xs text-[#8B8B8B]">
+              <p className="text-xs text-[#6F6A64]">
                 הקלקות נמדדות באתר (לפני המעבר לחנות). רכישות ועמלות מגיעות מ-AliExpress כפי שדווחו בפועל. הכנסות האפיליאייט מוצגות בנפרד ממכירות חבילות העיצוב.
               </p>
               {data.clicksError && <p className="text-xs text-[#8B6A2B]">{data.clicksError}</p>}
@@ -264,12 +264,12 @@ export function AffiliateTab() {
                   <ul className="divide-y divide-[#F1ECE5] text-xs">
                     {orders.slice(0, 100).map((o) => (
                       <li key={o.orderId} className="flex flex-wrap gap-3 py-1.5">
-                        <span className="text-[#8B8B8B]">{o.paidAt ? formatDate(o.paidAt) : ''}</span>
+                        <span className="text-[#6F6A64]">{o.paidAt ? formatDate(o.paidAt) : ''}</span>
                         <span className="min-w-0 flex-1 truncate text-[#3C3834]">{o.productTitle || o.productId}</span>
                         <span>{money(o.paidAmount, o.currency)}</span>
                         <span className="text-[#55634A]">עמלה {money(o.estimatedCommission, o.currency)}</span>
                         <span className="text-[#8B6A2B]">{o.packageId ? `מחבילה: ${packageLabel(o.packageId)}` : 'חבילה לא ידועה'}</span>
-                        <span className="text-[#8B8B8B]">{o.status}</span>
+                        <span className="text-[#6F6A64]">{o.status}</span>
                       </li>
                     ))}
                   </ul>

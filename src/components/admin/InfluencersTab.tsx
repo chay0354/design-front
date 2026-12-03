@@ -213,12 +213,12 @@ function CouponRow({ coupon, onEdit, onToggle }: { coupon: Coupon; onEdit: () =>
       <span dir="ltr" className="font-medium text-[#3C3834]">{coupon.code}</span>
       <span>{Number(coupon.discount_percent)}% הנחה</span>
       {couponStatus(coupon)}
-      <span className="text-[#8B8B8B]">
+      <span className="text-[#6F6A64]">
         {coupon.uses ?? 0}
         {coupon.max_uses ? `/${coupon.max_uses}` : ''} שימושים
       </span>
-      {coupon.valid_until && <span className="text-[#8B8B8B]">עד {formatDate(coupon.valid_until)}</span>}
-      {coupon.influencer && <span className="text-[#8B8B8B]">· {coupon.influencer.name}</span>}
+      {coupon.valid_until && <span className="text-[#6F6A64]">עד {formatDate(coupon.valid_until)}</span>}
+      {coupon.influencer && <span className="text-[#6F6A64]">· {coupon.influencer.name}</span>}
       <span className="ms-auto flex gap-2">
         <button type="button" onClick={onToggle} className="text-xs text-[#8B7340] hover:underline">
           {coupon.active ? 'השבתה' : 'הפעלה'}
@@ -409,7 +409,7 @@ export function InfluencersTab({ onShowOrders }: { onShowOrders: (filter: { infl
 
         <LoadingState loading={influencers.loading} error={influencers.error}>
           {influencers.data?.influencers.length === 0 && (
-            <p className="rounded-sm border border-dashed border-[#E8DED2] p-8 text-center text-sm text-[#8B8B8B]">
+            <p className="rounded-sm border border-dashed border-[#E8DED2] p-8 text-center text-sm text-[#6F6A64]">
               עדיין אין משפיעניות. הוסיפי את הראשונה — ייווצרו לה קוד קופון וקישור הפניה אישי.
             </p>
           )}
@@ -422,7 +422,7 @@ export function InfluencersTab({ onShowOrders }: { onShowOrders: (filter: { infl
                       {inf.name}
                       {!inf.active && <Badge>מושבתת</Badge>}
                     </h3>
-                    <p className="text-xs text-[#8B8B8B]">
+                    <p className="text-xs text-[#6F6A64]">
                       {[inf.instagram, inf.email, inf.phone].filter(Boolean).join(' · ')} · עמלה {Number(inf.commission_percent)}%
                     </p>
                     <p className="mt-1 flex items-center gap-2 text-xs text-[#6B6B6B]" dir="ltr">
@@ -443,8 +443,8 @@ export function InfluencersTab({ onShowOrders }: { onShowOrders: (filter: { infl
                 </div>
 
                 <div className="mt-4">
-                  <p className="mb-1 text-xs text-[#8B8B8B]">קודי קופון</p>
-                  {inf.coupons.length === 0 && <p className="text-sm text-[#A39A8F]">אין קוד קופון</p>}
+                  <p className="mb-1 text-xs text-[#6F6A64]">קודי קופון</p>
+                  {inf.coupons.length === 0 && <p className="text-sm text-[#7E7469]">אין קוד קופון</p>}
                   {inf.coupons.map((c) => {
                     const full = couponsById.get(c.id) || c
                     return (
@@ -495,7 +495,7 @@ export function InfluencersTab({ onShowOrders }: { onShowOrders: (filter: { infl
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h2 className="text-xl font-light text-[#4A4A4A]">קופוני הנחה כלליים</h2>
-            <p className="text-xs text-[#8B8B8B]">קופונים שאינם קשורים למשפיענית. קופון אחד לכל הזמנה, ללא כפל הנחות.</p>
+            <p className="text-xs text-[#6F6A64]">קופונים שאינם קשורים למשפיענית. קופון אחד לכל הזמנה, ללא כפל הנחות.</p>
           </div>
           <button type="button" onClick={() => setCouponDraft({ influencer_id: null, active: true })} className={primaryButton}>
             <Plus className="h-4 w-4" /> קופון חדש
@@ -516,7 +516,7 @@ export function InfluencersTab({ onShowOrders }: { onShowOrders: (filter: { infl
         <LoadingState loading={coupons.loading} error={coupons.error}>
           <div className={cardClass}>
             {generalCoupons.length === 0 ? (
-              <p className="text-sm text-[#A39A8F]">אין קופונים כלליים</p>
+              <p className="text-sm text-[#7E7469]">אין קופונים כלליים</p>
             ) : (
               generalCoupons.map((coupon) => (
                 <div key={coupon.id} className="flex items-center gap-2">
@@ -543,9 +543,9 @@ export function InfluencersTab({ onShowOrders }: { onShowOrders: (filter: { infl
 function Mini({ label, value, hint, highlight }: { label: string; value: string; hint?: string; highlight?: boolean }) {
   return (
     <div className={`rounded-sm p-3 ${highlight ? 'bg-[#FBF3E3]' : 'bg-[#F9F7F4]'}`}>
-      <p className="text-xs text-[#8B8B8B]">{label}</p>
+      <p className="text-xs text-[#6F6A64]">{label}</p>
       <p className="text-lg text-[#3C3834]">{value}</p>
-      {hint && <p className="text-[11px] text-[#A39A8F]">{hint}</p>}
+      {hint && <p className="text-[11px] text-[#7E7469]">{hint}</p>}
     </div>
   )
 }

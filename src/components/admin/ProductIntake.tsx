@@ -200,7 +200,7 @@ export function ProductIntake({
                 onChange={(e) => setText(e.target.value)}
                 placeholder={'https://he.aliexpress.com/item/...\nhttps://www.ikea.com/il/he/p/...'}
               />
-              <p className="text-xs text-[#8B8B8B]">
+              <p className="text-xs text-[#6F6A64]">
                 קישור בכל שורה. המערכת תשלוף תמונה, שם, מחיר וזמינות, תציע שם קצר וקטגוריה, ותזהה מוצרים שכבר קיימים במערכת. שום דבר לא נוסף לפני האישור.
               </p>
               <button type="button" className={primaryButton} disabled={Boolean(loading)} onClick={() => void readLinks()}>
@@ -218,7 +218,7 @@ export function ProductIntake({
                     <div key={row.product.url} className={`rounded-sm border p-2 ${row.include ? 'border-[#EFE8DF]' : 'border-dashed border-[#E8DED2] opacity-60'}`}>
                       <div className="flex flex-wrap items-start gap-3">
                         <input type="checkbox" className="mt-1" checked={row.include} onChange={(e) => update({ include: e.target.checked })} aria-label="להוסיף" />
-                        <img src={image || PLACEHOLDER} alt="" className="h-16 w-16 rounded-sm border border-[#EFE8DF] object-cover" />
+                        <img referrerPolicy="no-referrer" src={image || PLACEHOLDER} alt="" className="h-16 w-16 rounded-sm border border-[#EFE8DF] object-cover" />
                         <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="grid gap-2 sm:grid-cols-[1fr_12rem]">
                             <input className={inputClass} value={row.name} onChange={(e) => update({ name: e.target.value })} placeholder="שם המוצר" />
@@ -230,7 +230,7 @@ export function ProductIntake({
                               ))}
                             </select>
                           </div>
-                          <p className="truncate text-[11px] text-[#8B8B8B]" dir="ltr">
+                          <p className="truncate text-[11px] text-[#6F6A64]" dir="ltr">
                             {row.product.url}
                           </p>
                           <p className="flex flex-wrap gap-x-3 text-[11px] text-[#6B6B6B]">
@@ -292,15 +292,15 @@ export function ProductIntake({
               ))}
             </select>
           </div>
-          {query.trim() && matches.length === 0 && <p className="text-xs text-[#8B8B8B]">לא נמצאו מוצרים מתאימים במאגר.</p>}
+          {query.trim() && matches.length === 0 && <p className="text-xs text-[#6F6A64]">לא נמצאו מוצרים מתאימים במאגר.</p>}
           {matches.map((entry) => {
             const inList = existingKeys.has(entry.key)
             return (
               <div key={entry.key} className="flex items-center gap-3 rounded-sm border border-[#EFE8DF] p-2">
-                <img src={entry.item.image || PLACEHOLDER} alt="" className="h-11 w-11 rounded-sm object-cover" />
+                <img referrerPolicy="no-referrer" src={entry.item.image || PLACEHOLDER} alt="" className="h-11 w-11 rounded-sm object-cover" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-[#3C3834]">{entry.item.name}</p>
-                  <p className="truncate text-[11px] text-[#8B8B8B]">בשימוש ב: {entry.usedIn.join(', ')}</p>
+                  <p className="truncate text-[11px] text-[#6F6A64]">בשימוש ב: {entry.usedIn.join(', ')}</p>
                 </div>
                 <button
                   type="button"
@@ -313,7 +313,7 @@ export function ProductIntake({
               </div>
             )
           })}
-          <button type="button" className="inline-flex items-center gap-1 text-xs text-[#8B8B8B] hover:underline" onClick={() => setMode('closed')}>
+          <button type="button" className="inline-flex items-center gap-1 text-xs text-[#6F6A64] hover:underline" onClick={() => setMode('closed')}>
             <X className="h-3 w-3" /> סגירה
           </button>
         </div>

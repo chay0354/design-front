@@ -132,7 +132,7 @@ export function DashboardTab({
               className="rounded-sm border border-[#E8DED2] bg-white p-4 text-right transition-colors hover:border-[#C8B6A6] hover:bg-[#FBF9F6]"
             >
               <span className="block text-sm font-medium text-[#3C3834]">{shortcut.title} ←</span>
-              <span className="mt-0.5 block text-xs text-[#8B8B8B]">{shortcut.text}</span>
+              <span className="mt-0.5 block text-xs text-[#6F6A64]">{shortcut.text}</span>
             </button>
           ))}
         </div>
@@ -297,7 +297,7 @@ function Section({ title, note, children }: { title: string; note?: string; chil
   return (
     <section>
       <h2 className="text-xl font-light text-[#4A4A4A]">{title}</h2>
-      {note && <p className="mb-2 text-xs text-[#8B8B8B]">{note}</p>}
+      {note && <p className="mb-2 text-xs text-[#6F6A64]">{note}</p>}
       <div className="mt-3">{children}</div>
     </section>
   )
@@ -314,12 +314,12 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 
 function Nested({ groups, labelFor }: { groups: Record<string, Entry[]>; labelFor: (key: string) => string }) {
   const keys = Object.keys(groups).sort()
-  if (keys.length === 0) return <p className="text-sm text-[#A39A8F]">אין נתונים</p>
+  if (keys.length === 0) return <p className="text-sm text-[#7E7469]">אין נתונים</p>
   return (
     <div className="space-y-4">
       {keys.map((key) => (
         <div key={key}>
-          <p className="mb-1 text-xs text-[#8B8B8B]">{labelFor(key)}</p>
+          <p className="mb-1 text-xs text-[#6F6A64]">{labelFor(key)}</p>
           <BarList items={groups[key].slice(0, 4)} />
         </div>
       ))}

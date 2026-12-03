@@ -164,7 +164,7 @@ export function OrdersTab({ filter, onClearFilter }: { filter: OrdersFilter; onC
       {filter.label && (
         <p className="flex items-center gap-2 text-sm text-[#4A4A4A]">
           <Badge>{filter.label}</Badge>
-          <button type="button" onClick={onClearFilter} aria-label="הסרת הסינון" className="text-[#8B8B8B]">
+          <button type="button" onClick={onClearFilter} aria-label="הסרת הסינון" className="text-[#6F6A64]">
             <X className="h-4 w-4" />
           </button>
         </p>
@@ -183,17 +183,17 @@ export function OrdersTab({ filter, onClearFilter }: { filter: OrdersFilter; onC
                 className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 p-4 text-right text-sm"
               >
                 <span className="font-medium text-[#3C3834]">#{order.order_number}</span>
-                <span className="text-[#8B8B8B]">{formatDate(order.created_at)}</span>
+                <span className="text-[#6F6A64]">{formatDate(order.created_at)}</span>
                 {order.customer_name && <span className="text-[#3C3834]">{order.customer_name}</span>}
                 <span className="truncate text-[#6B6B6B]">{order.email}</span>
                 {order.kind === 'packages' && order.items.length > 0 && (
-                  <span className="text-xs text-[#8B8B8B]">ילדים: {[...new Set(order.items.flatMap((i) => i.children.map((c) => c.name)))].join(', ')}</span>
+                  <span className="text-xs text-[#6F6A64]">ילדים: {[...new Set(order.items.flatMap((i) => i.children.map((c) => c.name)))].join(', ')}</span>
                 )}
                 {order.is_test && <Badge tone="warn">הזמנת ניסיון</Badge>}
                 <Badge tone={statusTone[order.status]}>{statusLabel[order.status]}</Badge>
                 {order.kind === 'gift_voucher' ? <Badge>שובר מתנה</Badge> : <span>{order.items.length} חבילות</span>}
                 {order.coupon_code && <Badge>{order.coupon_code}</Badge>}
-                {order.influencer && <span className="text-xs text-[#8B8B8B]">{order.influencer.name} ({order.attribution === 'coupon' ? 'קוד' : 'קישור'})</span>}
+                {order.influencer && <span className="text-xs text-[#6F6A64]">{order.influencer.name} ({order.attribution === 'coupon' ? 'קוד' : 'קישור'})</span>}
                 <span className="ms-auto font-medium">{shekel(order.total)}</span>
                 {open === order.id ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               </button>
@@ -202,8 +202,8 @@ export function OrdersTab({ filter, onClearFilter }: { filter: OrdersFilter; onC
                   {order.items.map((item) => (
                     <div key={item.id} className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[#F7F3EE] py-2 last:border-0">
                       <span className="text-[#3C3834]">{item.package_name || item.theme}</span>
-                      <span className="text-[#8B8B8B]">{item.children.map((c) => `${c.name} (${c.age})`).join(', ')}</span>
-                      {item.color_preference && <span className="text-[#8B8B8B]">{item.color_preference}</span>}
+                      <span className="text-[#6F6A64]">{item.children.map((c) => `${c.name} (${c.age})`).join(', ')}</span>
+                      {item.color_preference && <span className="text-[#6F6A64]">{item.color_preference}</span>}
                       {item.is_upgrade && <Badge tone="warn">שדרוג חדר קיים</Badge>}
                       {item.archived_at && <Badge>בארכיון</Badge>}
                       <span className="ms-auto">

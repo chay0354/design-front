@@ -5,6 +5,7 @@ import { BrushMark } from '../components/BrushTitle'
 import { Footer } from '../components/Footer'
 import { Header } from '../components/Header'
 import { EditableText } from '../components/EditableText'
+import { EditableImage } from '../components/EditableImage'
 import { useSiteTexts } from '../data/siteTexts'
 
 type FaqSectionId = 'package' | 'purchase' | 'service'
@@ -207,11 +208,9 @@ export function FaqPage() {
               })}
             </div>
           </div>
-          <img
-            src="/assets/faq-hero.jpg"
-            alt=""
-            className="hidden h-full w-full rounded-tr-[10rem] object-cover md:block"
-          />
+          <span className="hidden md:block">
+            <EditableImage k="faq.heroImg" src="/assets/faq-hero.jpg" alt="" className="h-full w-full rounded-tr-[10rem] object-cover" />
+          </span>
         </div>
       </section>
 
@@ -287,7 +286,7 @@ export function FaqPage() {
               התחילו עכשיו
             </Link>
           </div>
-          <img src="/assets/faq-cta.jpg" alt="" className="h-full min-h-[260px] w-full object-cover" />
+          <EditableImage k="faq.ctaImg" src="/assets/faq-cta.jpg" alt="" className="h-full min-h-[260px] w-full object-cover" />
         </section>
 
         <div className="grid grid-cols-2 gap-y-6 text-center sm:grid-cols-4">

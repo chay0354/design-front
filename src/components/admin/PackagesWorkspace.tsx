@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertCircle, ArrowLeft, Check, Layers, Pencil, Plus, Search, Star, Trash2, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Check, ImageOff, Layers, Loader2, Pencil, Plus, Search, Star, Trash2, X } from 'lucide-react'
 import { apiFetch } from '../../utils/backend'
 import { useData } from '../../contexts/DataContext'
 import type { ColorScale } from '../../data/colorScales'
@@ -266,7 +266,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
         {stats.map((stat) => (
           <div key={stat.label} className="rounded-sm border border-[#E8DED2] bg-white px-3 py-2.5">
             <b className="block text-xl font-semibold text-[#4A4A4A]">{stat.value}</b>
-            <span className="text-[11px] text-[#8B8B8B]">{stat.label}</span>
+            <span className="text-[11px] text-[#6F6A64]">{stat.label}</span>
           </div>
         ))}
       </div>
@@ -285,6 +285,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
           >
             <Plus className="h-4 w-4" /> נושא חדש
           </button>
+          <BrokenImagesTool />
           <button
             type="button"
             onClick={() => {
@@ -300,7 +301,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
             <Layers className="h-5 w-5 shrink-0 text-[#8B7340]" strokeWidth={1.5} />
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium text-[#3C3834]">מוצרים קבועים לפי גיל</span>
-              <span className="block text-[11px] text-[#8B8B8B]">
+              <span className="block text-[11px] text-[#6F6A64]">
                 מוצר אחד שנכנס לכל החבילות באותו גיל ·{' '}
                 {Object.values(ageSharedItems).reduce((sum, cats) => sum + cats.reduce((s2, c) => s2 + c.items.length, 0), 0)} מוצרים
               </span>
@@ -308,7 +309,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
           </button>
 
           <label className="relative block">
-            <Search className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#B5A99A]" />
+            <Search className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#8C8177]" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="חיפוש נושא" className={`${inputClass} pr-9`} />
           </label>
           <div className="flex flex-wrap gap-1.5">
@@ -334,13 +335,13 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
           <div className="max-h-[70vh] space-y-3 overflow-y-auto pe-1">
             {CATALOG_GENDERS.filter(({ id }) => gender === 'all' || gender === id).map(({ id: g }) => (
               <div key={g}>
-                <p className="mb-1 text-xs font-medium text-[#8B8B8B]">{GENDER_LABEL[g]}</p>
+                <p className="mb-1 text-xs font-medium text-[#6F6A64]">{GENDER_LABEL[g]}</p>
                 {PACKAGE_AGE_GROUPS.map(({ id: ageId, label }) => {
                   const refs = ALL_THEMES.filter((ref) => ref.gender === g && ref.ageId === ageId && matchesFilters(ref))
                   if (refs.length === 0) return null
                   return (
                     <div key={ageId} className="mb-2 overflow-hidden rounded-sm border border-[#E8DED2] bg-white">
-                      <p className="border-b border-[#F0EBE4] bg-[#FBF8F4] px-3 py-1.5 text-[11px] text-[#8B8B8B]">{label}</p>
+                      <p className="border-b border-[#F0EBE4] bg-[#FBF8F4] px-3 py-1.5 text-[11px] text-[#6F6A64]">{label}</p>
                       {refs.map((ref) => {
                         const count = productCountFor(ref)
                         const active = ref.key === selectedKey && !showExtras && !showAgeItems
@@ -359,7 +360,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
                                 {ref.theme.custom && <span className="rounded-full bg-[#EEF3E8] px-1.5 text-[10px] text-[#55634A]">נוסף ידנית</span>}
                                 {ref.theme.hidden && <span className="rounded-full bg-[#FBF4E6] px-1.5 text-[10px] text-[#8B6A2B]">טיוטה</span>}
                               </span>
-                              <span className={`mt-0.5 block text-[11px] ${count ? 'text-[#8B8B8B]' : 'text-[#B07A4F]'}`}>
+                              <span className={`mt-0.5 block text-[11px] ${count ? 'text-[#6F6A64]' : 'text-[#B07A4F]'}`}>
                                 {count ? `${count} מוצרים בחבילה` : 'אין מוצרים עדיין'}
                               </span>
                             </span>
@@ -511,7 +512,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#4A4A4A] text-xs text-white">3</span>
                 מוסיפים מוצר בקטגוריה, מדביקים קישור ולוחצים ״שמירה ופרסום לאתר״
               </p>
-              <p className="mt-3 text-xs text-[#8B8B8B]">מוצר שצריך להופיע בכל החבילות של גיל מסוים? ״מוצרים קבועים לפי גיל״ בראש הרשימה.</p>
+              <p className="mt-3 text-xs text-[#6F6A64]">מוצר שצריך להופיע בכל החבילות של גיל מסוים? ״מוצרים קבועים לפי גיל״ בראש הרשימה.</p>
             </div>
           )}
         </section>
@@ -606,7 +607,7 @@ function ThemePanel({
     <div className="space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs text-[#8B8B8B]">
+          <p className="text-xs text-[#6F6A64]">
             {GENDER_LABEL[themeRef.gender]} · גילאי {themeRef.ageId}
           </p>
           <h3 className="text-2xl font-light text-[#3C3834]">{themeRef.theme.name}</h3>
@@ -630,7 +631,7 @@ function ThemePanel({
             <input className={inputClass} value={renaming} onChange={(e) => setRenaming(e.target.value)} autoFocus />
           </label>
           {themeRef.theme.aliases && themeRef.theme.aliases.length > 0 && (
-            <p className="text-xs text-[#8B8B8B]">שמות קודמים (רכישות ישנות ממשיכות להיות מזוהות לפיהם): {themeRef.theme.aliases.join(', ')}</p>
+            <p className="text-xs text-[#6F6A64]">שמות קודמים (רכישות ישנות ממשיכות להיות מזוהות לפיהם): {themeRef.theme.aliases.join(', ')}</p>
           )}
           {renameError && <p className="text-xs text-[#A05A5A]">{renameError}</p>}
           <div className="flex gap-2">
@@ -722,14 +723,14 @@ function ThemePanel({
               className="group flex items-center gap-3 rounded-sm border border-[#E8DED2] bg-[#FDFCFB] p-2.5 text-right transition-colors hover:border-[#C8B6A6] hover:bg-white disabled:opacity-50"
             >
               <span className="h-16 w-16 shrink-0 overflow-hidden rounded-sm bg-[#F3EEE8]">
-                {pkg && imageFor(pkg) && <img src={imageFor(pkg)} alt="" className="h-full w-full object-cover" />}
+                {pkg && imageFor(pkg) && <img referrerPolicy="no-referrer" src={imageFor(pkg)} alt="" className="h-full w-full object-cover" />}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 text-sm text-[#3C3834]">
                   {scale.name}
                   <Swatches scale={scale} />
                 </span>
-                <span className="mt-0.5 block text-xs text-[#8B8B8B]">
+                <span className="mt-0.5 block text-xs text-[#6F6A64]">
                   {scale.colors.slice(0, 3).map((c) => c.name).join(' · ')}
                 </span>
                 <span className="mt-1 flex gap-1">
@@ -750,7 +751,7 @@ function ThemePanel({
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
             <h4 className="text-base font-medium text-[#4A4A4A]">גוונים</h4>
-            <p className="text-xs text-[#8B8B8B]">אלה הגוונים שהשאלון מציע בנושא הזה, וכל גוון הוא חבילה.</p>
+            <p className="text-xs text-[#6F6A64]">אלה הגוונים שהשאלון מציע בנושא הזה, וכל גוון הוא חבילה.</p>
           </div>
           {!editingScales && (
             <button type="button" className={secondaryButton} onClick={() => setEditingScales(true)}>
@@ -771,7 +772,7 @@ function ThemePanel({
                     type="button"
                     onClick={() => toggleScale(scale.id)}
                     className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
-                      on ? 'border-[#8B7340] bg-[#F3EDE5] text-[#3C3834]' : 'border-[#E8DED2] bg-white text-[#8B8B8B]'
+                      on ? 'border-[#8B7340] bg-[#F3EDE5] text-[#3C3834]' : 'border-[#E8DED2] bg-white text-[#6F6A64]'
                     }`}
                   >
                     {on && <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#8B7340] text-[10px] text-white">{index + 1}</span>}
@@ -781,7 +782,7 @@ function ThemePanel({
                 )
               })}
             </div>
-            <p className="text-xs text-[#8B8B8B]">המספר הוא סדר ההצגה בשאלון. מומלץ 4 גוונים.</p>
+            <p className="text-xs text-[#6F6A64]">המספר הוא סדר ההצגה בשאלון. מומלץ 4 גוונים.</p>
             <div className="flex gap-2">
               {!sameList(scales, defaultScaleIds) && defaultScaleIds.length > 0 && (
                 <button type="button" className={secondaryButton} onClick={() => setScales(defaultScaleIds)}>
@@ -804,7 +805,7 @@ function ThemePanel({
           <div className="flex flex-wrap gap-2">
             {scales.map((id, index) => (
               <span key={id} className="inline-flex items-center gap-2 rounded-full border border-[#E8DED2] bg-white px-3 py-1.5 text-sm text-[#3C3834]">
-                <span className="text-[11px] text-[#A39A8F]">{index + 1}</span>
+                <span className="text-[11px] text-[#7E7469]">{index + 1}</span>
                 <Swatches scale={colorScales.find((s) => s.id === id)} />
                 {scaleName(id)}
               </span>
@@ -834,7 +835,7 @@ function ThemePanel({
         <button type="button" className="flex w-full items-center justify-between text-right" onClick={() => setShowMapping((v) => !v)}>
           <span>
             <h4 className="text-base font-medium text-[#4A4A4A]">מיפוי לסימניות</h4>
-            <span className="text-xs text-[#8B8B8B]">הערות פנימיות על חומרי המקור (הסימניות). לא מוצג באתר ולא משפיע על החבילות.</span>
+            <span className="text-xs text-[#6F6A64]">הערות פנימיות על חומרי המקור (הסימניות). לא מוצג באתר ולא משפיע על החבילות.</span>
           </span>
           <span className="shrink-0 text-xs text-[#8B7340]">{showMapping ? 'הסתרה' : 'הצגה'}</span>
         </button>
@@ -973,7 +974,7 @@ function ExtrasPanel({ extras, onSave }: { extras: ExtraBookmark[]; onSave: (ext
             <button
               type="button"
               aria-label="מחיקה"
-              className="mt-6 text-[#B5A99A] hover:text-[#A05A5A]"
+              className="mt-6 text-[#8C8177] hover:text-[#A05A5A]"
               onClick={() => setRows((current) => current.filter((_, i) => i !== index))}
             >
               <Trash2 className="h-4 w-4" />
@@ -1051,11 +1052,12 @@ function ReadinessTable({
     <div className={cardClass}>
       <h4 className="mb-1 flex items-center justify-between text-base font-medium text-[#4A4A4A]">
         מוכנות לפרסום
-        <span className="text-xs font-normal text-[#8B8B8B]">
+        <span className="text-xs font-normal text-[#6F6A64]">
           {complete} מתוך {rows.length} גוונים מוכנים
         </span>
       </h4>
-      <p className="mb-3 text-xs text-[#8B8B8B]">לחיצה על תא פותחת את המקום שבו משלימים אותו.</p>
+      <p className="mb-3 text-xs text-[#6F6A64]">לחיצה על תא פותחת את המקום שבו משלימים אותו.</p>
+      <p className="mb-1 text-[11px] text-[#7E7469] sm:hidden">← גוללים את הטבלה הצידה לראות את כל העמודות</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[30rem] border-separate border-spacing-1 text-center text-xs">
           <thead>
@@ -1165,10 +1167,72 @@ function ThemeSetupSteps({
           </span>
           <span className="min-w-0">
             <span className="block truncate">{step.label}</span>
-            <span className={`block text-[11px] ${active === step.id ? 'text-white/70' : 'text-[#8B8B8B]'}`}>{step.hint}</span>
+            <span className={`block text-[11px] ${active === step.id ? 'text-white/70' : 'text-[#6F6A64]'}`}>{step.hint}</span>
           </span>
         </button>
       ))}
     </nav>
+  )
+}
+
+interface RepairReport {
+  checked: number
+  broken: { rowId: string; label: string; url: string }[]
+  moved: { rowId: string; label: string; url: string }[]
+  fixedRows: number
+  applied: boolean
+}
+
+/** Finds images in the packages that no longer load, and fixes them in one step. */
+function BrokenImagesTool() {
+  const { reload } = useData()
+  const [report, setReport] = useState<RepairReport | null>(null)
+  const [busy, setBusy] = useState(false)
+  const run = async (apply: boolean) => {
+    if (apply && !confirm('לתקן? תמונות שעדיין נטענות יועתקו לאחסון של האתר, ותמונות שכבר לא קיימות יוסרו (האתר יציג במקומן את התמונות שלו).')) return
+    setBusy(true)
+    try {
+      const result = await apiFetch<RepairReport>('/api/admin/images/repair', { body: { apply } })
+      setReport(result)
+      if (apply) await reload()
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'הבדיקה נכשלה')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const problems = report ? report.broken.length + report.moved.length : 0
+  return (
+    <div className="rounded-sm border border-[#E8DED2] bg-white px-3 py-2.5 text-sm" data-broken-images>
+      <button type="button" disabled={busy} onClick={() => void run(false)} className="flex w-full items-center gap-2 text-right text-[#4A4A4A]">
+        {busy ? <Loader2 className="h-4 w-4 animate-spin text-[#8B7340]" /> : <ImageOff className="h-4 w-4 text-[#8B7340]" />}
+        בדיקת תמונות שבורות
+      </button>
+      {report && (
+        <div className="mt-2 space-y-1.5 text-xs text-[#5F574F]">
+          {report.applied ? (
+            <p className="text-[#55634A]">תוקן: {report.fixedRows} חבילות עודכנו.</p>
+          ) : problems === 0 ? (
+            <p className="text-[#55634A]">כל {report.checked} התמונות נטענות.</p>
+          ) : (
+            <>
+              <p>
+                מתוך {report.checked} תמונות: {report.broken.length} לא נטענות{report.moved.length ? `, ${report.moved.length} שמורות באחסון ישן` : ''}.
+              </p>
+              <ul className="max-h-32 list-disc overflow-y-auto pr-4">
+                {[...report.broken, ...report.moved].slice(0, 30).map((b, i) => (
+                  <li key={i} className="truncate" title={b.url}>
+                    {b.label}
+                  </li>
+                ))}
+              </ul>
+              <button type="button" disabled={busy} onClick={() => void run(true)} className={`${primaryButton} w-full justify-center`}>
+                תיקון אוטומטי
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
   )
 }

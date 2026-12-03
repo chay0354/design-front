@@ -11,6 +11,7 @@ import {
   themeCatalogKey,
 } from '../../data/themeColorScales'
 import { cardClass, inputClass, labelClass, primaryButton, secondaryButton } from './shared'
+import { HebrewColorPicker } from './HebrewColorPicker'
 
 /**
  * Admin › "סקלות צבעים": create a color scale and choose the themes it is offered
@@ -90,7 +91,7 @@ function Step({ n, title, hint, children }: { n: number; title: string; hint?: s
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#4A4A4A] text-sm text-white">{n}</span>
         <div>
           <h3 className="text-base font-medium text-[#3C3834]">{title}</h3>
-          {hint && <p className="mt-0.5 text-xs text-[#8B8B8B]">{hint}</p>}
+          {hint && <p className="mt-0.5 text-xs text-[#6F6A64]">{hint}</p>}
         </div>
       </div>
       {children}
@@ -111,6 +112,18 @@ export function ColorScalesTab() {
   const [showPaste, setShowPaste] = useState(false)
   const [pasteText, setPasteText] = useState('')
   const [showAdvanced, setShowAdvanced] = useState(false)
+  // The scale as last saved — to warn before leaving with unsaved changes.
+  const [savedJson, setSavedJson] = useState('')
+  const dirty = Boolean(draft) && JSON.stringify(draft) !== savedJson
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
 
   useEffect(() => {
     apiFetch<{ themeColorScales: Record<string, string[]> | null }>('/api/admin/settings')
@@ -124,6 +137,7 @@ export function ColorScalesTab() {
   const themesUsing = (scaleId: string) => ALL_THEMES.filter((ref) => scalesOf(ref.key).includes(scaleId))
 
   const open = (scale: ColorScale | null, fresh = false) => {
+    if (dirty && !confirm('יש שינויים בסקלה שלא נשמרו. להמשיך בלי לשמור?')) return
     setMessage('')
     setShowPaste(false)
     setShowAdvanced(false)
@@ -132,6 +146,7 @@ export function ColorScalesTab() {
       return
     }
     setDraft(structuredClone(scale))
+    setSavedJson(fresh ? '' : JSON.stringify(scale))
     setIsNew(fresh)
     setThemeKeys(new Set(fresh ? [] : themesUsing(scale.id).map((ref) => ref.key)))
   }
@@ -200,6 +215,34 @@ export function ColorScalesTab() {
       alert(`אי אפשר להוריד את הסקלה מ"${emptied.join('", "')}" — זו הסקלה היחידה בנושא. הוסיפו לנושא סקלה אחרת קודם.`)
       return
     }
+    // Changing the colors of a scale that published themes already use would change those packages too.
+    const original = !isNew ? colorScales.find((c) => c.id === scale.id) : undefined
+    const colorsChanged = original && JSON.stringify(original.colors.map((c) => c.hex.toUpperCase())) !== JSON.stringify(scale.colors.map((c) => c.hex))
+    const usedBy = original ? themesUsing(original.id).length : 0
+    if (colorsChanged && usedBy > 0) {
+      const updateAll = confirm(
+        `הסקלה "${original!.name}" כבר מוצעת ב-${usedBy} נושאים שפורסמו.\n\n` +
+          'אישור — לעדכן את הגוונים גם בחבילות האלה.\n' +
+          'ביטול — לשמור כסקלה חדשה, והחבילות הקיימות יישארו בדיוק כמו שהן.',
+      )
+      if (!updateAll) {
+        const copy: ColorScale = { ...scale, id: newScaleId(), name: scale.name === original!.name ? `${scale.name} (חדשה)` : scale.name }
+        setSaving(true)
+        try {
+          await saveColorScale(copy, colorScales.length)
+          setDraft(copy)
+          setIsNew(false)
+          setThemeKeys(new Set())
+          setSavedJson(JSON.stringify(copy))
+          setMessage('נשמרה כסקלה חדשה ✓ — החבילות הקיימות לא השתנו. אפשר לשייך אותה לנושאים למטה.')
+        } catch (err) {
+          alert(err instanceof Error ? `השמירה נכשלה: ${err.message}` : 'השמירה נכשלה')
+        } finally {
+          setSaving(false)
+        }
+        return
+      }
+    }
     setSaving(true)
     setMessage('')
     try {
@@ -213,6 +256,7 @@ export function ColorScalesTab() {
       }
       setDraft(scale)
       setIsNew(false)
+      setSavedJson(JSON.stringify(scale))
       setMessage(`נשמר ✓ — הסקלה מוצעת ב-${themeKeys.size} נושאים באתר.`)
     } catch (err) {
       alert(err instanceof Error ? `השמירה נכשלה: ${err.message}` : 'השמירה נכשלה')
@@ -273,7 +317,7 @@ export function ColorScalesTab() {
         <button type="button" onClick={() => open(emptyScale(), true)} className={`${primaryButton} w-full justify-center`}>
           <Plus className="h-4 w-4" /> סקלת צבעים חדשה
         </button>
-        <p className="px-1 pt-2 text-xs text-[#8B8B8B]">הסקלות באתר ({colorScales.length})</p>
+        <p className="px-1 pt-2 text-xs text-[#6F6A64]">הסקלות באתר ({colorScales.length})</p>
         {colorScales.map((scale) => {
           const count = themesUsing(scale.id).length
           const active = draft && !isNew && draft.id === scale.id
@@ -290,7 +334,7 @@ export function ColorScalesTab() {
                 <span className="text-sm text-[#3C3834]">{scale.name || 'ללא שם'}</span>
                 <Swatches colors={scale.colors} />
               </div>
-              <p className={`mt-1 text-[11px] ${count ? 'text-[#8B8B8B]' : 'text-[#A05A5A]'}`}>
+              <p className={`mt-1 text-[11px] ${count ? 'text-[#6F6A64]' : 'text-[#A05A5A]'}`}>
                 {count ? `מוצעת ב-${count} נושאים` : 'לא מוצעת באף נושא'}
               </p>
             </button>
@@ -305,7 +349,7 @@ export function ColorScalesTab() {
             <p>1. לוחצים "סקלת צבעים חדשה" ונותנים לה שם.</p>
             <p>2. בוחרים את הגוונים (אפשר להדביק רשימת קודים).</p>
             <p>3. מסמנים באילו נושאים להציע אותה — ושומרים.</p>
-            <p className="mt-2 text-xs text-[#8B8B8B]">או בוחרים סקלה קיימת מהרשימה כדי לערוך אותה.</p>
+            <p className="mt-2 text-xs text-[#6F6A64]">או בוחרים סקלה קיימת מהרשימה כדי לערוך אותה.</p>
           </div>
         ) : (
           <>
@@ -348,13 +392,7 @@ export function ColorScalesTab() {
               <div className="space-y-2">
                 {draft.colors.map((color, index) => (
                   <div key={index} className="grid grid-cols-[auto_1fr_auto] items-center gap-2 rounded-sm bg-[#F9F7F4] p-2 sm:grid-cols-[auto_7rem_1fr_1fr_6rem_auto]">
-                    <input
-                      type="color"
-                      aria-label="בחירת צבע"
-                      value={HEX_RE.test(color.hex) ? color.hex : '#ffffff'}
-                      onChange={(e) => updateColor(index, { hex: e.target.value.toUpperCase() })}
-                      className="h-9 w-9 cursor-pointer rounded-full border border-[#E8DED2]"
-                    />
+                    <HebrewColorPicker value={color.hex} onChange={(hex) => updateColor(index, { hex })} />
                     <input
                       dir="ltr"
                       aria-label="קוד צבע"
@@ -372,13 +410,13 @@ export function ColorScalesTab() {
                       <input dir="ltr" className={`${inputClass} text-left`} value={color.code ?? ''} onChange={(e) => updateColor(index, { code: e.target.value })} placeholder="קוד טמבור" />
                     </div>
                     <div className="col-start-3 row-start-1 flex items-center gap-1 sm:col-start-auto sm:row-start-auto">
-                      <button type="button" aria-label="הזזה למעלה" className="text-[#B5A99A] hover:text-[#4A4A4A] disabled:opacity-30" disabled={index === 0} onClick={() => moveColor(index, -1)}>
+                      <button type="button" aria-label="הזזה למעלה" className="text-[#8C8177] hover:text-[#4A4A4A] disabled:opacity-30" disabled={index === 0} onClick={() => moveColor(index, -1)}>
                         <ChevronUp className="h-4 w-4" />
                       </button>
-                      <button type="button" aria-label="הזזה למטה" className="text-[#B5A99A] hover:text-[#4A4A4A] disabled:opacity-30" disabled={index === draft.colors.length - 1} onClick={() => moveColor(index, 1)}>
+                      <button type="button" aria-label="הזזה למטה" className="text-[#8C8177] hover:text-[#4A4A4A] disabled:opacity-30" disabled={index === draft.colors.length - 1} onClick={() => moveColor(index, 1)}>
                         <ChevronDown className="h-4 w-4" />
                       </button>
-                      <button type="button" aria-label="מחיקת גוון" className="text-[#B5A99A] hover:text-[#A05A5A]" onClick={() => update({ colors: draft.colors.filter((_, i) => i !== index) })}>
+                      <button type="button" aria-label="מחיקת גוון" className="text-[#8C8177] hover:text-[#A05A5A]" onClick={() => update({ colors: draft.colors.filter((_, i) => i !== index) })}>
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
@@ -454,7 +492,7 @@ export function ColorScalesTab() {
                                     aria-pressed={on}
                                     onClick={() => toggleThemes([ref.key], !on)}
                                     className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors ${
-                                      on ? 'border-[#8B7340] bg-[#F3EDE5] text-[#3C3834]' : 'border-[#E8DED2] bg-white text-[#8B8B8B] hover:bg-[#F9F7F4]'
+                                      on ? 'border-[#8B7340] bg-[#F3EDE5] text-[#3C3834]' : 'border-[#E8DED2] bg-white text-[#6F6A64] hover:bg-[#F9F7F4]'
                                     }`}
                                   >
                                     {on && <Check className="h-3 w-3" />}
@@ -488,7 +526,7 @@ export function ColorScalesTab() {
                       placeholder="סגול, לבנדר"
                     />
                   </div>
-                  {draft.id && <p className="text-xs text-[#A39A8F]" dir="ltr">id: {draft.id}</p>}
+                  {draft.id && <p className="text-xs text-[#7E7469]" dir="ltr">id: {draft.id}</p>}
                 </div>
               )}
             </div>
@@ -499,6 +537,7 @@ export function ColorScalesTab() {
               </p>
             )}
             {message && <p className="text-sm text-[#55634A]">{message}</p>}
+            {dirty && !message && <p className="text-xs text-[#8B6A2B]">יש שינויים שלא נשמרו</p>}
 
             <div className="flex flex-wrap items-center gap-3">
               <button type="button" className={primaryButton} disabled={saving || problems.length > 0} onClick={save}>

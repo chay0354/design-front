@@ -63,7 +63,7 @@ function Slot({ label, url, onFile, onClear }: { label: string; url?: string; on
     <div className="space-y-1">
       <span className="block text-[11px] text-[#6B6B6B]">{label}</span>
       <label className="relative flex aspect-square w-full cursor-pointer items-center justify-center overflow-hidden rounded-sm border border-dashed border-[#D9C9B4] bg-[#FBF9F6]">
-        {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <Upload className="h-4 w-4 text-[#B5A99A]" />}
+        {url ? <img referrerPolicy="no-referrer" src={url} alt="" className="h-full w-full object-cover" /> : <Upload className="h-4 w-4 text-[#8C8177]" />}
         <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
       </label>
       {url && onClear && (
@@ -320,7 +320,7 @@ export function AiStudio({
             <span className="flex items-center gap-1.5 text-base font-medium text-[#3C3834]">
               <Sparkles className="h-4 w-4 text-[#8B7340]" /> יצירת הדמיות עם AI
             </span>
-            <span className="text-xs text-[#8B8B8B]">הדמיות בסיס + צבעים וחיפויים מהספרייה → כל הגרסאות של החבילה, לאישורך.</span>
+            <span className="text-xs text-[#6F6A64]">הדמיות בסיס + צבעים וחיפויים מהספרייה → כל הגרסאות של החבילה, לאישורך.</span>
           </span>
           <span className="text-xs text-[#8B7340]">פתיחה</span>
         </button>
@@ -340,7 +340,7 @@ export function AiStudio({
           <Sparkles className="h-4 w-4 text-[#8B7340]" /> יצירת הדמיות עם AI
         </h4>
         <AiConnection />
-        <button type="button" className="text-xs text-[#8B8B8B] hover:underline" onClick={() => setOpen(false)}>
+        <button type="button" className="text-xs text-[#6F6A64] hover:underline" onClick={() => setOpen(false)}>
           סגירה
         </button>
       </div>
@@ -375,7 +375,7 @@ export function AiStudio({
             />
           ))}
         </div>
-        <p className="mt-1 text-[11px] text-[#8B8B8B]">אפשר לעבוד עם הדמיית צביעה בלבד: גרסאות החיפוי ייווצרו ממנה (קיר לבן + חיפוי בשליש התחתון).</p>
+        <p className="mt-1 text-[11px] text-[#6F6A64]">אפשר לעבוד עם הדמיית צביעה בלבד: גרסאות החיפוי ייווצרו ממנה (קיר לבן + חיפוי בשליש התחתון).</p>
       </div>
 
       {/* 2. Paints and covering from the library */}
@@ -414,7 +414,7 @@ export function AiStudio({
               <div key={scale.id} className="grid items-center gap-2 rounded-sm border border-[#EFE8DF] p-2 text-xs sm:grid-cols-[7rem_1fr_1fr]">
                 <span className="text-sm text-[#3C3834]">{scale.name}</span>
                 <div className="flex items-center gap-2">
-                  {paint?.image && <img src={paint.image} alt="" className="h-8 w-8 rounded-sm object-cover" />}
+                  {paint?.image && <img referrerPolicy="no-referrer" src={paint.image} alt="" className="h-8 w-8 rounded-sm object-cover" />}
                   <select
                     className={inputClass}
                     value={wall.perScale?.[scale.id]?.colorId ?? paint?.id ?? ''}
@@ -430,7 +430,7 @@ export function AiStudio({
                   </select>
                 </div>
                 <div className="flex items-center gap-2">
-                  {variant?.image ? <img src={variant.image} alt="" className="h-8 w-8 rounded-sm object-cover" /> : <span className={`rounded-full px-2 py-0.5 ${STATUS.missing_ref.tone}`}>חסר רפרנס</span>}
+                  {variant?.image ? <img referrerPolicy="no-referrer" src={variant.image} alt="" className="h-8 w-8 rounded-sm object-cover" /> : <span className={`rounded-full px-2 py-0.5 ${STATUS.missing_ref.tone}`}>חסר רפרנס</span>}
                   <select
                     className={inputClass}
                     value={wall.perScale?.[scale.id]?.coveringId ?? ''}
@@ -448,7 +448,7 @@ export function AiStudio({
             )
           })}
         </div>
-        <p className="mt-1 text-[11px] text-[#8B8B8B]">הבחירה כאן ממלאת אוטומטית גם את פריט הקיר (צבע / חיפוי) ברשימת המוצרים, עם הלינק וקישור האפיליאייט.</p>
+        <p className="mt-1 text-[11px] text-[#6F6A64]">הבחירה כאן ממלאת אוטומטית גם את פריט הקיר (צבע / חיפוי) ברשימת המוצרים, עם הלינק וקישור האפיליאייט.</p>
         <label className="mt-2 block text-[11px] text-[#6B6B6B]">
           הנחיה לכל ההדמיות של החבילה (לא חובה)
           <input className={inputClass} defaultValue={media.aiNote ?? ''} onBlur={(e) => e.target.value !== (media.aiNote ?? '') && void update((n) => (n.aiNote = e.target.value), 'נשמר')} />
@@ -491,6 +491,7 @@ export function AiStudio({
       )}
 
       {/* 4. The grid */}
+      <p className="mb-1 text-[11px] text-[#7E7469] sm:hidden">← גוללים את הטבלה הצידה לראות את כל העמודות</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[40rem] border-separate border-spacing-2 text-xs">
           <thead>
@@ -508,7 +509,7 @@ export function AiStudio({
               <tr key={scale.id}>
                 <td className="align-top text-sm text-[#3C3834]">
                   {scale.name}
-                  {scale.id === baseScaleId && <span className="block text-[10px] text-[#8B8B8B]">סקאלת הבסיס</span>}
+                  {scale.id === baseScaleId && <span className="block text-[10px] text-[#6F6A64]">סקאלת הבסיס</span>}
                 </td>
                 {COLUMNS.map(({ id: col }) => {
                   const target = targetOf(scale.id, col)
@@ -535,7 +536,7 @@ export function AiStudio({
                           </label>
                         </div>
                         <button type="button" className="block aspect-square w-full overflow-hidden rounded-sm bg-[#F7F4F0]" onClick={() => setPanel({ target, mode: 'menu' })}>
-                          {shown ? <img src={shown} alt="" className="h-full w-full object-cover" /> : <span className="text-[10px] text-[#8B8B8B]">{status === 'missing_ref' ? requestFor(scale, col).missing : '—'}</span>}
+                          {shown ? <img referrerPolicy="no-referrer" src={shown} alt="" className="h-full w-full object-cover" /> : <span className="text-[10px] text-[#6F6A64]">{status === 'missing_ref' ? requestFor(scale, col).missing : '—'}</span>}
                         </button>
                         {draft && approvedUrl(target) && <p className="text-[10px] text-[#8B6A2B]">מועמדת להחלפה של הדמיה מאושרת</p>}
                         {job?.status === 'failed' && (
@@ -560,7 +561,7 @@ export function AiStudio({
           <div className="flex items-center justify-between">
             <p className="text-sm font-medium text-[#3C3834]">{labelOf(panel.target)}</p>
             <button type="button" aria-label="סגירה" onClick={() => setPanel(null)}>
-              <X className="h-4 w-4 text-[#8B8B8B]" />
+              <X className="h-4 w-4 text-[#6F6A64]" />
             </button>
           </div>
           {(() => {
@@ -574,19 +575,19 @@ export function AiStudio({
               <>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <figure>
-                    <figcaption className="text-[11px] text-[#8B8B8B]">{draft ? 'הגרסה החדשה (ממתינה)' : 'הנוכחית'}</figcaption>
-                    {current ? <img src={current} alt="" className="aspect-square w-full rounded-sm object-cover" /> : <div className="aspect-square rounded-sm bg-white" />}
+                    <figcaption className="text-[11px] text-[#6F6A64]">{draft ? 'הגרסה החדשה (ממתינה)' : 'הנוכחית'}</figcaption>
+                    {current ? <img referrerPolicy="no-referrer" src={current} alt="" className="aspect-square w-full rounded-sm object-cover" /> : <div className="aspect-square rounded-sm bg-white" />}
                   </figure>
                   {base && (
                     <figure>
-                      <figcaption className="text-[11px] text-[#8B8B8B]">הדמיית הבסיס</figcaption>
-                      <img src={base} alt="" className="aspect-square w-full rounded-sm object-cover" />
+                      <figcaption className="text-[11px] text-[#6F6A64]">הדמיית הבסיס</figcaption>
+                      <img referrerPolicy="no-referrer" src={base} alt="" className="aspect-square w-full rounded-sm object-cover" />
                     </figure>
                   )}
                   {(draft ? approvedUrl(target) : previous) && (
                     <figure>
-                      <figcaption className="text-[11px] text-[#8B8B8B]">{draft ? 'המאושרת כרגע' : 'הגרסה הקודמת'}</figcaption>
-                      <img src={draft ? approvedUrl(target) : previous} alt="" className="aspect-square w-full rounded-sm object-cover" />
+                      <figcaption className="text-[11px] text-[#6F6A64]">{draft ? 'המאושרת כרגע' : 'הגרסה הקודמת'}</figcaption>
+                      <img referrerPolicy="no-referrer" src={draft ? approvedUrl(target) : previous} alt="" className="aspect-square w-full rounded-sm object-cover" />
                     </figure>
                   )}
                 </div>
@@ -658,7 +659,7 @@ export function AiStudio({
                     />
                     <div className="flex flex-wrap items-center gap-2">
                       {extraRefs.map((url) => (
-                        <img key={url} src={url} alt="" className="h-10 w-10 rounded-sm object-cover" />
+                        <img referrerPolicy="no-referrer" key={url} src={url} alt="" className="h-10 w-10 rounded-sm object-cover" />
                       ))}
                       <label className={`${secondaryButton} cursor-pointer`}>
                         <Upload className="h-3.5 w-3.5" /> הוספת רפרנסים
@@ -707,11 +708,11 @@ export function AiStudio({
         <div className="rounded-sm bg-[#FBF9F6] p-3 text-xs">
           <p className="mb-1 flex items-center justify-between font-medium text-[#4A4A4A]">
             תהליכים ברקע ({jobs.filter((j) => j.status === 'running' || j.status === 'queued').length} פעילים)
-            <button type="button" className="font-normal text-[#8B8B8B] hover:underline" onClick={() => clearFinishedJobs(themeKey)}>
+            <button type="button" className="font-normal text-[#6F6A64] hover:underline" onClick={() => clearFinishedJobs(themeKey)}>
               ניקוי שהושלמו
             </button>
           </p>
-          <p className="text-[#8B8B8B]">אפשר לעבור לחבילות אחרות בזמן היצירה — התוצאות יחכו כאן לאישור.</p>
+          <p className="text-[#6F6A64]">אפשר לעבור לחבילות אחרות בזמן היצירה — התוצאות יחכו כאן לאישור.</p>
         </div>
       )}
 
@@ -756,11 +757,11 @@ export function AiStudio({
                 חזרה לברירת המחדל
               </button>
             </div>
-            <p className="text-[11px] text-[#8B8B8B]">מודל: {settings.model}. ההנחיות של החבילה, הסקלה והרפרנסים מתווספות לפרומפט הקבוע.</p>
+            <p className="text-[11px] text-[#6F6A64]">מודל: {settings.model}. ההנחיות של החבילה, הסקלה והרפרנסים מתווספות לפרומפט הקבוע.</p>
           </div>
         )}
       </div>
-      <p className="text-[11px] text-[#8B8B8B]">{label} · מומלץ להתחיל בחבילה אחת ולבדוק דיוק, איכות ועלות לפני הפעלה רחבה.</p>
+      <p className="text-[11px] text-[#6F6A64]">{label} · מומלץ להתחיל בחבילה אחת ולבדוק דיוק, איכות ועלות לפני הפעלה רחבה.</p>
     </section>
   )
 }
@@ -786,7 +787,7 @@ function AiConnection() {
   useEffect(run, [])
   return (
     <button type="button" onClick={run} title="בדיקת החיבור מחדש" data-ai-connection className={`mr-auto ml-3 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] ${
-      loading || !check ? 'bg-[#F3EDE5] text-[#8B8B8B]' : check.ok ? 'bg-[#E8F0E1] text-[#55634A]' : 'bg-[#F6DCDC] text-[#A05A5A]'
+      loading || !check ? 'bg-[#F3EDE5] text-[#6F6A64]' : check.ok ? 'bg-[#E8F0E1] text-[#55634A]' : 'bg-[#F6DCDC] text-[#A05A5A]'
     }`}>
       {loading || !check ? <Loader2 className="h-3 w-3 animate-spin" /> : check.ok ? <Check className="h-3 w-3" /> : <AlertCircle className="h-3 w-3" />}
       {loading || !check ? 'בודקים חיבור…' : check.ok ? `AI מחובר${check.imageModel ? ` · ${check.imageModel}` : ''}` : check.message}

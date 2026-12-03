@@ -232,7 +232,7 @@ export function ThemeMediaEditor({
       <div className="space-y-1.5">
         <div className="relative aspect-square overflow-hidden rounded-sm border border-[#E8DED2] bg-[#F7F4F0]">
           {shown ? (
-            <img src={shown} alt="" className="h-full w-full object-cover" />
+            <img referrerPolicy="no-referrer" src={shown} alt="" className="h-full w-full object-cover" />
           ) : (
             <span className="flex h-full items-center justify-center text-xs text-[#B07A4F]">חסר</span>
           )}
@@ -259,7 +259,7 @@ export function ThemeMediaEditor({
             />
           </label>
           {url && (
-            <button type="button" aria-label="הסרה" className="text-[#B5A99A] hover:text-[#A05A5A]" onClick={() => void removeFrom(target)}>
+            <button type="button" aria-label="הסרה" className="text-[#8C8177] hover:text-[#A05A5A]" onClick={() => void removeFrom(target)}>
               <Trash2 className="h-4 w-4" />
             </button>
           )}
@@ -278,7 +278,7 @@ export function ThemeMediaEditor({
         <ArrowRight className="h-4 w-4" /> חזרה לנושא
       </button>
       <header>
-        <p className="text-xs text-[#8B8B8B]">
+        <p className="text-xs text-[#6F6A64]">
           {GENDER_LABEL[gender]} · גילאי {ageId}
         </p>
         <h3 className="text-2xl font-light text-[#3C3834]">הדמיות וטיזרים — {theme.name}</h3>
@@ -289,7 +289,7 @@ export function ThemeMediaEditor({
 
       <section className={cardClass}>
         <h4 className="mb-1 text-base font-medium text-[#3C3834]">העלאה מרוכזת</h4>
-        <p className="mb-3 text-xs text-[#8B8B8B]">
+        <p className="mb-3 text-xs text-[#6F6A64]">
           בוחרים את כל התמונות של הנושא בבת אחת. המערכת משייכת לפי שם הקובץ (למשל ״כחולים-חיפוי.jpg״, ״teaser-warm.png״), ומה שלא זוהה אפשר לזהות עם AI או לבחור ידנית. שום דבר לא נשמר לפני האישור.
         </p>
         <label className={`${primaryButton} cursor-pointer`}>
@@ -304,7 +304,7 @@ export function ThemeMediaEditor({
               const dup = item.target && duplicates(item.target)
               return (
                 <div key={item.preview} className={`flex flex-wrap items-center gap-3 rounded-sm border p-2 ${item.target && !dup ? 'border-[#EFE8DF]' : 'border-[#E9D3A8] bg-[#FFFBF3]'}`}>
-                  <img src={item.preview} alt="" className="h-16 w-16 rounded-sm object-cover" />
+                  <img referrerPolicy="no-referrer" src={item.preview} alt="" className="h-16 w-16 rounded-sm object-cover" />
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="truncate text-xs text-[#6B6B6B]" dir="ltr">
                       {item.file.name}
@@ -322,7 +322,7 @@ export function ThemeMediaEditor({
                         </option>
                       ))}
                     </select>
-                    <p className="text-[11px] text-[#8B8B8B]">{dup ? 'שתי תמונות לאותו מיקום — יש לבחור אחת' : item.reason}</p>
+                    <p className="text-[11px] text-[#6F6A64]">{dup ? 'שתי תמונות לאותו מיקום — יש לבחור אחת' : item.reason}</p>
                     {taken && !dup && (
                       <label className="flex items-center gap-1.5 text-[11px] text-[#8B6A2B]">
                         <input
@@ -337,7 +337,7 @@ export function ThemeMediaEditor({
                   <button
                     type="button"
                     aria-label="הסרה מהרשימה"
-                    className="text-[#B5A99A] hover:text-[#A05A5A]"
+                    className="text-[#8C8177] hover:text-[#A05A5A]"
                     onClick={() => setPending((current) => current.filter((_, i) => i !== index))}
                   >
                     <X className="h-4 w-4" />
@@ -382,7 +382,7 @@ export function ThemeMediaEditor({
                   {/* By default both wall types share the teaser; a covering-only one is optional. */}
                   {draft.teasers[`${scale.id}:covering`] ? (
                     <div className="flex items-center gap-1 text-[11px] text-[#6B6B6B]">
-                      <img src={draft.teasers[`${scale.id}:covering`]} alt="" className="h-8 w-8 rounded-sm object-cover" /> טיזר נפרד לחיפוי
+                      <img referrerPolicy="no-referrer" src={draft.teasers[`${scale.id}:covering`]} alt="" className="h-8 w-8 rounded-sm object-cover" /> טיזר נפרד לחיפוי
                       <button
                         type="button"
                         className="text-[#A05A5A] hover:underline"

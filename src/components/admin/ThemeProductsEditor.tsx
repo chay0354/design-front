@@ -45,6 +45,7 @@ import {
 import { cardClass, inputClass, labelClass, primaryButton, secondaryButton } from './shared'
 import { ProductIntake, inspectLinks } from './ProductIntake'
 import { ProductImages } from './ProductImages'
+import { AssignToThemes } from './AssignToThemes'
 import { productKey } from '../../utils/productKey'
 import { AFFILIATE_LABEL, affiliateStateOf, convertForItems } from '../../utils/affiliate'
 import { HistoryPanel, logHistory } from './HistoryPanel'
@@ -59,7 +60,7 @@ const GENDER_LABEL: Record<CatalogGender, string> = { boy: 'בנים', girl: 'ב
 const PLACEHOLDER = '/assets/packages/item-decor.svg'
 
 type Version = { scaleId: string; wall: WallType }
-type Scope = 'variant' | 'scale' | 'wall:paint' | 'wall:covering' | 'all'
+type Scope = 'variant' | 'scale' | 'scales' | 'wall:paint' | 'wall:covering' | 'all'
 
 const clone = <T,>(value: T): T => structuredClone(value)
 const emptyItem = (): ProductItem => ({ id: newItemId(), name: '', link: '', notes: '', image: '' })
@@ -133,7 +134,7 @@ function ItemFields({
 function ItemSummary({ item, dim = false }: { item: ProductItem; dim?: boolean }) {
   return (
     <div className={`flex min-w-0 flex-1 items-center gap-3 ${dim ? 'opacity-50' : ''}`}>
-      <img src={item.image || PLACEHOLDER} alt="" className="h-11 w-11 shrink-0 rounded-sm border border-[#EFE8DF] object-cover" />
+      <img referrerPolicy="no-referrer" src={item.image || PLACEHOLDER} alt="" className="h-11 w-11 shrink-0 rounded-sm border border-[#EFE8DF] object-cover" />
       <div className="min-w-0">
         <p className={`truncate text-sm text-[#3C3834] ${dim ? 'line-through' : ''}`}>{item.name || 'מוצר ללא שם'}</p>
         {item.link ? (
@@ -144,7 +145,7 @@ function ItemSummary({ item, dim = false }: { item: ProductItem; dim?: boolean }
         ) : (
           <p className="text-[11px] text-[#B07A4F]">אין קישור קנייה</p>
         )}
-        {item.notes && <p className="truncate text-[11px] text-[#8B8B8B]">{item.notes}</p>}
+        {item.notes && <p className="truncate text-[11px] text-[#6F6A64]">{item.notes}</p>}
       </div>
       <AffiliateBadge item={item} />
     </div>
@@ -192,6 +193,8 @@ export function ThemeProductsEditor({
   const [action, setAction] = useState<{ key: string; kind: 'replace' | 'remove' | 'edit' | 'add'; section: SectionId; item: ProductItem; r?: ResolvedItem } | null>(null)
   const [scope, setScope] = useState<Scope>('variant')
   const [overrideLocal, setOverrideLocal] = useState(false)
+  /** Color scales chosen for the "several scales" scope. */
+  const [pickedScales, setPickedScales] = useState<string[]>([])
 
   const scaleById = new Map(colorScales.map((scale) => [scale.id, scale]))
   const scaleName = (id: string) => scaleById.get(id)?.name ?? id
@@ -339,10 +342,10 @@ export function ThemeProductsEditor({
         >
           <h4 className="mb-3 flex items-center justify-between text-base font-medium text-[#3C3834]">
             {label}
-            <span className="text-xs font-normal text-[#8B8B8B]">{draft.master[section].length} מוצרים</span>
+            <span className="text-xs font-normal text-[#6F6A64]">{draft.master[section].length} מוצרים</span>
           </h4>
           {section === 'base' && (
-            <p className="mb-2 rounded-sm border border-dashed border-[#E8DED2] px-3 py-2 text-xs text-[#8B8B8B]">
+            <p className="mb-2 rounded-sm border border-dashed border-[#E8DED2] px-3 py-2 text-xs text-[#6F6A64]">
               ראשון תמיד: פריט עיצוב הקיר (צבע או חיפוי) — נקבע לכל גוון וסוג קיר בלשונית הגרסה.
             </p>
           )}
@@ -364,7 +367,7 @@ export function ThemeProductsEditor({
                   }`}
                 >
                   <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-[#6B6B6B]">
-                    <GripVertical className="h-4 w-4 cursor-grab text-[#B5A99A]" aria-label="גרירה" />
+                    <GripVertical className="h-4 w-4 cursor-grab text-[#8C8177]" aria-label="גרירה" />
                     <button type="button" aria-label="למעלה" disabled={index === 0} className="disabled:opacity-30" onClick={() => moveMaster(section, index, section, index - 1)}>
                       <ArrowUp className="h-3.5 w-3.5" />
                     </button>
@@ -402,7 +405,7 @@ export function ThemeProductsEditor({
                     <button
                       type="button"
                       aria-label="מחיקת מוצר"
-                      className="mr-auto text-[#B5A99A] hover:text-[#A05A5A]"
+                      className="mr-auto text-[#8C8177] hover:text-[#A05A5A]"
                       onClick={() => {
                         if (!confirm(`למחוק את "${item.name || 'המוצר'}" מהרשימה הראשית? הוא יוסר מכל הגרסאות.`)) return
                         change((next) => {
@@ -418,6 +421,7 @@ export function ThemeProductsEditor({
                     </button>
                   </div>
                   <ItemFields item={item} onUpload={upload} onChange={(updated) => change((next) => (next.master[section][index] = updated))} />
+                  <AssignToThemes item={item} section={section} current={{ gender, ageId, themeId: theme.id }} />
                 </div>
               )
             })}
@@ -430,7 +434,7 @@ export function ThemeProductsEditor({
       {sharedForTheme.length > 0 && (
         <section className={cardClass}>
           <h4 className="mb-1 text-base font-medium text-[#3C3834]">מוצרים קבועים לגילאי {ageId}</h4>
-          <p className="mb-3 text-xs text-[#8B8B8B]">
+          <p className="mb-3 text-xs text-[#6F6A64]">
             מגיעים אוטומטית לכל החבילות בגיל הזה (מנוהלים ב״מוצרים קבועים לפי גיל״). כאן אפשר להסיר או להחליף אותם לנושא הזה בלבד.
           </p>
           <div className="space-y-2">
@@ -522,6 +526,7 @@ export function ThemeProductsEditor({
     ? [
         { id: 'variant', label: `רק בגרסה הזו (${scaleName(version.scaleId)} · ${WALL_LABEL[version.wall]})` },
         { id: 'scale', label: `${scaleName(version.scaleId)} — בשני סוגי הקיר` },
+        { id: 'scales', label: 'כמה גוונים לבחירה (שני סוגי הקיר)…' },
         { id: 'wall:paint', label: 'כל הגוונים — קיר בצביעה בלבד' },
         { id: 'wall:covering', label: 'כל הגוונים — חיפוי קיר בלבד' },
         { id: 'all', label: 'כל הגרסאות בחבילה (הרשימה הראשית)' },
@@ -532,6 +537,7 @@ export function ThemeProductsEditor({
     setAction({ key: `${kind}:${section}:${item.id}`, kind, section, item: clone(item), r })
     setScope('variant')
     setOverrideLocal(false)
+    setPickedScales(version ? [version.scaleId] : [])
   }
 
   const conflictsFor = (itemId: string, target: string) => localAdjustments(draft, itemId, target === 'all' ? '' : target)
@@ -539,7 +545,14 @@ export function ThemeProductsEditor({
   const applyAction = () => {
     if (!action || !version) return
     const { kind, section, item, r } = action
-    const target = scopeKey(scope)
+    if (scope === 'scales' && pickedScales.length === 0) return alert('בחרו לפחות גוון אחד')
+    // "Several scales": the same change in each chosen scale's layer.
+    const targets = scope === 'scales' ? pickedScales.map((id) => scaleLayerKey(id)) : [scopeKey(scope)]
+    for (const target of targets) applyTo(target, kind, section, item, r)
+    setAction(null)
+  }
+
+  const applyTo = (target: string, kind: 'replace' | 'remove' | 'edit' | 'add', section: SectionId, item: ProductItem, r?: ResolvedItem) => {
     change((next) => {
       const clearLocal = (itemId: string) => {
         for (const [key, layer] of Object.entries(next.layers)) {
@@ -586,7 +599,6 @@ export function ThemeProductsEditor({
         if (overrideLocal) clearLocal(id)
       }
     })
-    setAction(null)
   }
 
   const restore = (r: ResolvedItem) => {
@@ -607,7 +619,7 @@ export function ThemeProductsEditor({
     // Items added by a version can be changed where they were added, or only in this version.
     const options = isMasterItem || kind === 'add' ? scopeOptions : scopeOptions.filter((o) => o.id === 'variant' || scopeKey(o.id) === fromAddedLayer)
     const target = scopeKey(scope)
-    const conflicts = (kind === 'replace' || kind === 'remove') && isMasterItem && scope !== 'variant' ? conflictsFor(r!.masterItem!.id, target) : []
+    const conflicts = (kind === 'replace' || kind === 'remove') && isMasterItem && scope !== 'variant' && scope !== 'scales' ? conflictsFor(r!.masterItem!.id, target) : []
     return (
       <div data-action-form className="mt-2 space-y-3 rounded-sm border border-[#D9C9B4] bg-white p-3">
         {kind !== 'remove' && <ItemFields item={action.item} onUpload={upload} onChange={(item) => setAction({ ...action, item })} />}
@@ -623,7 +635,26 @@ export function ThemeProductsEditor({
             </select>
           </label>
         )}
-        {kind === 'edit' && <p className="text-xs text-[#8B8B8B]">השינוי חל {scopeLabel(r?.layer)}.</p>}
+        {kind !== 'edit' && scope === 'scales' && (
+          <div className="flex flex-wrap gap-1.5" aria-label="בחירת גוונים">
+            {scaleIds.map((id) => {
+              const on = pickedScales.includes(id)
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setPickedScales((list) => (on ? list.filter((x) => x !== id) : [...list, id]))}
+                  className={`rounded-full border px-2.5 py-1 text-xs ${on ? 'border-[#8B7340] bg-[#F3EDE5] text-[#3C3834]' : 'border-[#E8DED2] bg-white text-[#6F6A64]'}`}
+                >
+                  {on ? '✓ ' : ''}
+                  {scaleName(id)}
+                </button>
+              )
+            })}
+          </div>
+        )}
+        {kind === 'edit' && <p className="text-xs text-[#6F6A64]">השינוי חל {scopeLabel(r?.layer)}.</p>}
         {conflicts.length > 0 && (
           <label className="flex items-start gap-2 rounded-sm bg-[#FBF4E6] px-3 py-2 text-xs text-[#8B6A2B]">
             <input type="checkbox" checked={overrideLocal} onChange={(e) => setOverrideLocal(e.target.checked)} className="mt-0.5" />
@@ -728,7 +759,7 @@ export function ThemeProductsEditor({
 
       <section className={cardClass}>
         <h4 className="mb-1 text-base font-medium text-[#3C3834]">פריט עיצוב הקיר</h4>
-        <p className="mb-3 text-xs text-[#8B8B8B]">
+        <p className="mb-3 text-xs text-[#6F6A64]">
           תמיד ראשון ב״מוצרי בסיס״. {version.wall === 'paint' ? 'ברירת המחדל: גוון הקיר של הסקלה.' : 'פריט החיפוי שמתאים לגוון הזה.'}
         </p>
         <ItemFields
@@ -818,7 +849,7 @@ export function ThemeProductsEditor({
                       )
                     })()}
                     {r.source === 'replaced' && r.masterItem && (
-                      <p className="mt-1 text-[11px] text-[#8B8B8B]">במקום: {r.masterItem.name}</p>
+                      <p className="mt-1 text-[11px] text-[#6F6A64]">במקום: {r.masterItem.name}</p>
                     )}
                     {open && actionForm(r)}
                   </div>
@@ -856,7 +887,7 @@ export function ThemeProductsEditor({
         <ArrowRight className="h-4 w-4" /> חזרה לנושא
       </button>
       <header>
-        <p className="text-xs text-[#8B8B8B]">
+        <p className="text-xs text-[#6F6A64]">
           {GENDER_LABEL[gender]} · גילאי {ageId}
         </p>
         <h3 className="text-2xl font-light text-[#3C3834]">מוצרים וקישורים — {theme.name}</h3>

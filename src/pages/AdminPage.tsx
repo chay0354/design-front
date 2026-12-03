@@ -123,10 +123,10 @@ function ImageField({
   return (
     <div className="space-y-2">
       {label && <label className={labelClass}>{label}</label>}
-      {hint && <p className="text-xs leading-relaxed text-[#8B8B8B]">{hint}</p>}
+      {hint && <p className="text-xs leading-relaxed text-[#6F6A64]">{hint}</p>}
       {size === 'lg' && value ? (
         <div className={`relative overflow-hidden rounded-sm border border-[#E8DED2] ${previewSize}`}>
-          <img src={previewSrc} alt="" className="h-full w-full object-cover" />
+          <img referrerPolicy="no-referrer" src={previewSrc} alt="" className="h-full w-full object-cover" />
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
@@ -141,7 +141,7 @@ function ImageField({
           type="button"
           onClick={() => fileRef.current?.click()}
           disabled={busy}
-          className={`flex ${previewSize} flex-col items-center justify-center gap-2 rounded-sm border-2 border-dashed border-[#E8DED2] bg-[#F9F7F4] text-sm text-[#B5A99A] transition-colors hover:border-[#C8B6A6] hover:text-[#8B7340] disabled:opacity-50`}
+          className={`flex ${previewSize} flex-col items-center justify-center gap-2 rounded-sm border-2 border-dashed border-[#E8DED2] bg-[#F9F7F4] text-sm text-[#8C8177] transition-colors hover:border-[#C8B6A6] hover:text-[#8B7340] disabled:opacity-50`}
         >
           {busy ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
           העלאת תמונה
@@ -149,13 +149,13 @@ function ImageField({
       ) : (
         <div className="flex items-center gap-3">
           {value ? (
-            <img
+            <img referrerPolicy="no-referrer"
               src={previewSrc}
               alt=""
               className={`${previewSize} rounded-sm border border-[#E8DED2] object-cover`}
             />
           ) : (
-            <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-sm border border-dashed border-[#E8DED2] text-[10px] text-[#B5A99A]">
+            <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-sm border border-dashed border-[#E8DED2] text-[10px] text-[#8C8177]">
               אין
             </div>
           )}
@@ -243,7 +243,7 @@ function PackageImagesEditor({
         <div className="mb-3 flex items-center justify-between">
           <div>
             <label className={labelClass}>גלריית עיצוב</label>
-            <p className="text-xs text-[#8B8B8B]">תמונות נוספות — פינות חדר, פרטים, השראה</p>
+            <p className="text-xs text-[#6F6A64]">תמונות נוספות — פינות חדר, פרטים, השראה</p>
           </div>
           <button
             type="button"
@@ -255,7 +255,7 @@ function PackageImagesEditor({
         </div>
 
         {draft.galleryImages.length === 0 ? (
-          <p className="rounded-sm border border-dashed border-[#E8DED2] bg-[#F9F7F4] px-4 py-6 text-center text-sm text-[#B5A99A]">
+          <p className="rounded-sm border border-dashed border-[#E8DED2] bg-[#F9F7F4] px-4 py-6 text-center text-sm text-[#8C8177]">
             אין תמונות בגלריה — לחצי &quot;תמונה&quot; להוספה
           </p>
         ) : (
@@ -267,7 +267,7 @@ function PackageImagesEditor({
                   onClick={() =>
                     update({ galleryImages: draft.galleryImages.filter((_, i) => i !== index) })
                   }
-                  className="absolute top-2 left-2 z-10 rounded-sm bg-white/90 p-1 text-[#B5A99A] shadow-sm hover:text-[#A05A5A]"
+                  className="absolute top-2 left-2 z-10 rounded-sm bg-white/90 p-1 text-[#8C8177] shadow-sm hover:text-[#A05A5A]"
                   aria-label="הסרת תמונה"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -304,16 +304,16 @@ function HierarchyPath({ packageId, colorScales }: { packageId: string; colorSca
 
   return (
     <div className="mb-4 rounded-sm border border-[#E8DED2] bg-[#FBF9F6] px-4 py-3">
-      <p className="mb-1 text-xs text-[#8B8B8B]">מיקום בהיררכיה: מין ← גיל ← נושא ← סקלת צבעים</p>
+      <p className="mb-1 text-xs text-[#6F6A64]">מיקום בהיררכיה: מין ← גיל ← נושא ← סקלת צבעים</p>
       <p className="flex flex-wrap items-center gap-1.5 text-sm text-[#4A4A4A]">
         {steps.map((step, index) => (
           <span key={`${step}-${index}`} className="flex items-center gap-1.5">
-            {index > 0 && <ChevronLeft className="h-3.5 w-3.5 text-[#B5A99A]" />}
+            {index > 0 && <ChevronLeft className="h-3.5 w-3.5 text-[#8C8177]" />}
             <span className={index === steps.length - 1 ? 'font-normal' : ''}>{step}</span>
           </span>
         ))}
       </p>
-      <p className="mt-1 text-xs text-[#8B8B8B]">המין, הגיל והנושא נקבעים לפי המקום בעץ ולכן נעולים לעריכה.</p>
+      <p className="mt-1 text-xs text-[#6F6A64]">המין, הגיל והנושא נקבעים לפי המקום בעץ ולכן נעולים לעריכה.</p>
     </div>
   )
 }
@@ -555,7 +555,7 @@ function PackageEditor({
                 onClick={() =>
                   update({ colorPalette: draft.colorPalette.filter((_, i) => i !== index) })
                 }
-                className="text-[#B5A99A] hover:text-[#A05A5A]"
+                className="text-[#8C8177] hover:text-[#A05A5A]"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -626,7 +626,7 @@ function PackageEditor({
                   aria-label="הזזת הקטגוריה למעלה"
                   disabled={catIndex === 0}
                   onClick={() => update({ shoppingCategories: moveInList(draft.shoppingCategories, catIndex, catIndex - 1) })}
-                  className="flex-shrink-0 text-[#B5A99A] hover:text-[#4A4A4A] disabled:opacity-30"
+                  className="flex-shrink-0 text-[#8C8177] hover:text-[#4A4A4A] disabled:opacity-30"
                 >
                   <ArrowUp className="h-4 w-4" />
                 </button>
@@ -635,7 +635,7 @@ function PackageEditor({
                   aria-label="הזזת הקטגוריה למטה"
                   disabled={catIndex === draft.shoppingCategories.length - 1}
                   onClick={() => update({ shoppingCategories: moveInList(draft.shoppingCategories, catIndex, catIndex + 1) })}
-                  className="flex-shrink-0 text-[#B5A99A] hover:text-[#4A4A4A] disabled:opacity-30"
+                  className="flex-shrink-0 text-[#8C8177] hover:text-[#4A4A4A] disabled:opacity-30"
                 >
                   <ArrowDown className="h-4 w-4" />
                 </button>
@@ -647,7 +647,7 @@ function PackageEditor({
                       shoppingCategories: draft.shoppingCategories.filter((_, i) => i !== catIndex),
                     })
                   }}
-                  className="flex-shrink-0 text-[#B5A99A] hover:text-[#A05A5A]"
+                  className="flex-shrink-0 text-[#8C8177] hover:text-[#A05A5A]"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -758,7 +758,7 @@ function PackageEditor({
                             }
                             update({ shoppingCategories: next })
                           }}
-                          className="flex-shrink-0 text-[#B5A99A] hover:text-[#A05A5A]"
+                          className="flex-shrink-0 text-[#8C8177] hover:text-[#A05A5A]"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -853,10 +853,10 @@ function PackagePreviewModal({ pkg, onClose }: { pkg: ThemePackage; onClose: () 
       <div className="w-full max-w-3xl rounded-lg bg-white p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <p className="text-xs text-[#8B8B8B]">תצוגה מקדימה — כך הלקוחות יראו את החבילה</p>
+            <p className="text-xs text-[#6F6A64]">תצוגה מקדימה — כך הלקוחות יראו את החבילה</p>
             <h2 className="text-2xl font-light text-[#3C3834]">{pkg.name}</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="סגירה" className="text-[#8B8B8B]">
+          <button type="button" onClick={onClose} aria-label="סגירה" className="text-[#6F6A64]">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -864,7 +864,7 @@ function PackagePreviewModal({ pkg, onClose }: { pkg: ThemePackage; onClose: () 
         {images.length > 0 && (
           <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {images.slice(0, 6).map((src, i) => (
-              <img key={i} src={src} alt="" className="aspect-[4/3] w-full rounded-sm object-cover" />
+              <img referrerPolicy="no-referrer" key={i} src={src} alt="" className="aspect-[4/3] w-full rounded-sm object-cover" />
             ))}
           </div>
         )}
@@ -874,10 +874,10 @@ function PackagePreviewModal({ pkg, onClose }: { pkg: ThemePackage; onClose: () 
             <div className="grid gap-2 sm:grid-cols-2">
               {category.items.map((item, j) => (
                 <div key={j} className="flex items-center gap-3 rounded-sm border border-[#F1ECE5] p-2">
-                  <img src={productImagePreviewSrc(item.image)} alt="" className="h-12 w-12 rounded-sm object-cover" />
+                  <img referrerPolicy="no-referrer" src={productImagePreviewSrc(item.image)} alt="" className="h-12 w-12 rounded-sm object-cover" />
                   <div className="min-w-0">
                     <p className="truncate text-sm text-[#3C3834]">{item.name || 'פריט ללא שם'}</p>
-                    {item.notes && <p className="truncate text-xs text-[#8B8B8B]">{item.notes}</p>}
+                    {item.notes && <p className="truncate text-xs text-[#6F6A64]">{item.notes}</p>}
                   </div>
                 </div>
               ))}
@@ -1069,7 +1069,8 @@ export function AdminPage() {
           )}
         </div>
 
-        <div className="mb-6 flex gap-1 overflow-x-auto border-b border-[#E8DED2]">
+        {/* On a phone the tabs wrap into rows, so every tab (and the open one) is always visible. */}
+        <div className="mb-6 flex flex-wrap gap-1.5 border-b border-[#E8DED2] pb-2 sm:flex-nowrap sm:gap-1 sm:overflow-x-auto sm:pb-0">
           {TABS.map((item) => (
             <button
               key={item.id}
@@ -1079,10 +1080,11 @@ export function AdminPage() {
                 setPackageDraft(null)
                 if (item.id !== 'orders') setOrdersFilter({})
               }}
-              className={`shrink-0 px-4 py-2 text-sm whitespace-nowrap transition-colors ${
+              aria-current={tab === item.id ? 'page' : undefined}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-[13px] whitespace-nowrap transition-colors sm:rounded-none sm:px-4 sm:py-2 sm:text-sm ${
                 tab === item.id
-                  ? 'border-b-2 border-[#C8B6A6] text-[#4A4A4A]'
-                  : 'text-[#8B8B8B] hover:text-[#4A4A4A]'
+                  ? 'bg-[#6F5B4B] text-white sm:border-b-2 sm:border-[#6F5B4B] sm:bg-transparent sm:text-[#3C3834]'
+                  : 'bg-[#F3EDE5] text-[#5A544E] hover:text-[#3C3834] sm:bg-transparent'
               }`}
             >
               {item.id === 'colors'

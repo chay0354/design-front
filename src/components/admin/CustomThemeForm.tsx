@@ -117,7 +117,7 @@ export function CustomThemeForm({
                 </button>
               ))}
             </div>
-            {!isNew && <p className="mt-1 text-[11px] text-[#A39A8F]">אי אפשר לשנות מגדר וגיל לנושא קיים — אפשר ליצור נושא חדש במקום.</p>}
+            {!isNew && <p className="mt-1 text-[11px] text-[#7E7469]">אי אפשר לשנות מגדר וגיל לנושא קיים — אפשר ליצור נושא חדש במקום.</p>}
           </div>
           <label>
             <span className={labelClass}>שם הנושא (כך הוא יופיע בשאלון)</span>
@@ -138,7 +138,7 @@ export function CustomThemeForm({
       {isNew && (
         <div className={cardClass}>
           <h4 className="text-base font-medium text-[#4A4A4A]">גוונים</h4>
-          <p className="mb-3 text-xs text-[#8B8B8B]">כל גוון שמסמנים הוא חבילה. המספר הוא סדר ההצגה בשאלון. מומלץ 4 גוונים.</p>
+          <p className="mb-3 text-xs text-[#6F6A64]">כל גוון שמסמנים הוא חבילה. המספר הוא סדר ההצגה בשאלון. מומלץ 4 גוונים.</p>
           <div className="flex flex-wrap gap-2">
             {colorScales.map((scale) => {
               const index = scales.indexOf(scale.id)
@@ -150,7 +150,7 @@ export function CustomThemeForm({
                   aria-pressed={on}
                   onClick={() => toggleScale(scale.id)}
                   className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
-                    on ? 'border-[#8B7340] bg-[#F3EDE5] text-[#3C3834]' : 'border-[#E8DED2] bg-white text-[#8B8B8B]'
+                    on ? 'border-[#8B7340] bg-[#F3EDE5] text-[#3C3834]' : 'border-[#E8DED2] bg-white text-[#6F6A64]'
                   }`}
                 >
                   {on && <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#8B7340] text-[10px] text-white">{index + 1}</span>}
@@ -190,7 +190,7 @@ export function CustomThemeForm({
               </ul>
             </div>
           )}
-          <p className="mt-1 text-xs text-[#8B8B8B]">טיוטה נשמרת עם כל המוצרים וההדמיות שלה, רק לא מוצעת בשאלון.</p>
+          <p className="mt-1 text-xs text-[#6F6A64]">טיוטה נשמרת עם כל המוצרים וההדמיות שלה, רק לא מוצעת בשאלון.</p>
         </div>
       )}
 

@@ -116,7 +116,7 @@ function PackagePicker({ themes, value, onChange, multiple = true }: { themes: T
               className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-right text-sm ${on ? 'bg-[#F3EAE1] text-[#3B302A]' : 'bg-[#FBF9F6] text-[#6B6158]'}`}
             >
               <span>
-                {t.theme.name} <span className="text-[11px] text-[#A39A8F]">· {GENDER_LABEL[t.gender]} {t.ageId}</span>
+                {t.theme.name} <span className="text-[11px] text-[#7E7469]">· {GENDER_LABEL[t.gender]} {t.ageId}</span>
               </span>
               {on && <Check className="h-4 w-4 text-[#8A6A52]" />}
             </button>
@@ -305,7 +305,7 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
               ))}
             </div>
             <div className="mt-6 flex items-center gap-2 rounded-2xl bg-white px-3 py-2">
-              <Search className="h-4 w-4 text-[#A39A8F]" />
+              <Search className="h-4 w-4 text-[#7E7469]" />
               <input className="w-full bg-transparent py-1.5 text-sm focus:outline-none" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="חיפוש חבילה" />
             </div>
             <h3 className="mb-3 mt-6 text-lg font-medium">חבילות בעבודה</h3>
@@ -315,17 +315,17 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
               <div className="divide-y divide-[#EFE6DA] rounded-3xl bg-white">
                 {(working.length ? working : themes.slice(0, 6).map((ref) => ({ ref, ...stats(ref) }))).map((t) => (
                   <button key={t.ref.key} type="button" onClick={() => go('package', t.ref.key)} className="flex w-full items-center gap-4 p-4 text-right">
-                    <span className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-[#F3EEE8]">{t.hero && <img src={t.hero} alt="" className="h-full w-full object-cover" />}</span>
+                    <span className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-[#F3EEE8]">{t.hero && <img referrerPolicy="no-referrer" src={t.hero} alt="" className="h-full w-full object-cover" />}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-lg font-semibold">{t.ref.theme.name}</span>
-                      <span className="block text-xs text-[#A39A8F]">
+                      <span className="block text-xs text-[#7E7469]">
                         {GENDER_LABEL[t.ref.gender]} · {t.ref.ageId}
                       </span>
                       <span className="mt-1 block text-sm text-[#6B6158]">
                         {t.pool} במאגר · {t.chosen} נבחרים · {t.renders} הדמיות
                       </span>
                     </span>
-                    <ChevronLeft className="h-5 w-5 text-[#A39A8F]" />
+                    <ChevronLeft className="h-5 w-5 text-[#7E7469]" />
                   </button>
                 ))}
               </div>
@@ -450,7 +450,7 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
                     const url = media.renders[renderKey(scaleId, wall)]?.hero || media.drafts?.[`render:${scaleId}:${wall}`]?.url
                     return (
                       <div key={`${scaleId}:${wall}`} className="overflow-hidden rounded-2xl bg-white">
-                        <div className="aspect-square bg-[#F3EEE8]">{url && <img src={url} alt="" className="h-full w-full object-cover" />}</div>
+                        <div className="aspect-square bg-[#F3EEE8]">{url && <img referrerPolicy="no-referrer" src={url} alt="" className="h-full w-full object-cover" />}</div>
                         <p className="truncate px-2 py-1 text-[10px] text-[#6B6158]">
                           {colorScales.find((c) => c.id === scaleId)?.name} · {WALL_LABEL[wall]}
                           {!media.renders[renderKey(scaleId, wall)]?.hero && url ? ' · ממתינה' : ''}
@@ -462,7 +462,7 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
               </div>
               <h3 className="mb-2 font-medium">במאגר ({pool.length})</h3>
               <div className="space-y-2">
-                {pool.length === 0 && <p className="text-sm text-[#A39A8F]">אין עדיין מוצרים שמורים לחבילה הזו.</p>}
+                {pool.length === 0 && <p className="text-sm text-[#7E7469]">אין עדיין מוצרים שמורים לחבילה הזו.</p>}
                 {pool.map((item) => (
                   <ItemCard key={item.id} item={item} folders={folders} themes={themes} onUpdate={updateItem} onRemove={removeItem} onAddToList={addToList} />
                 ))}
@@ -600,7 +600,7 @@ function SaveProduct({
         {loading && <Loader2 className="mt-3 h-4 w-4 animate-spin text-[#8A6A52]" />}
         {info && (
           <div className="mt-3 flex gap-3">
-            <img src={info.image || PLACEHOLDER} alt="" className="h-20 w-20 rounded-2xl object-cover" />
+            <img referrerPolicy="no-referrer" src={info.image || PLACEHOLDER} alt="" className="h-20 w-20 rounded-2xl object-cover" />
             <div className="min-w-0 text-xs text-[#6B6158]">
               <p className="line-clamp-2 text-[#3B302A]">{info.title}</p>
               {info.price && (
@@ -689,7 +689,7 @@ function UploadRender({
         {previews.length > 0 && (
           <div className="mt-3 grid grid-cols-3 gap-2">
             {previews.map((src) => (
-              <img key={src} src={src} alt="" className="aspect-square rounded-2xl object-cover" />
+              <img referrerPolicy="no-referrer" key={src} src={src} alt="" className="aspect-square rounded-2xl object-cover" />
             ))}
           </div>
         )}
@@ -763,11 +763,11 @@ function ItemCard({
   return (
     <div className="rounded-3xl bg-white p-3">
       <button type="button" className="flex w-full gap-3 text-right" onClick={() => setOpen((v) => !v)}>
-        {item.kind !== 'note' && <img src={item.image || PLACEHOLDER} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover" />}
+        {item.kind !== 'note' && <img referrerPolicy="no-referrer" src={item.image || PLACEHOLDER} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover" />}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] text-[#3B302A]">{item.title || item.url || item.note}</span>
           {item.note && item.kind !== 'note' && <span className="block truncate text-xs text-[#8B8178]">{item.note}</span>}
-          <span className="block truncate text-[11px] text-[#A39A8F]">
+          <span className="block truncate text-[11px] text-[#7E7469]">
             {[folders.find((f) => f.id === item.folderId)?.name, names.join(', '), item.price].filter(Boolean).join(' · ')}
           </span>
         </span>
@@ -867,6 +867,8 @@ function Board({
   const [kind, setKind] = useState<'all' | StudioItem['kind']>('all')
   const [q, setQ] = useState('')
   const [newFolder, setNewFolder] = useState('')
+  const [addingFolder, setAddingFolder] = useState(false)
+  const [folderMessage, setFolderMessage] = useState('')
   const [note, setNote] = useState('')
   const [importing, setImporting] = useState(false)
   const shown = items.filter(
@@ -879,7 +881,7 @@ function Board({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2">
-        <Search className="h-4 w-4 text-[#A39A8F]" />
+        <Search className="h-4 w-4 text-[#7E7469]" />
         <input className="w-full bg-transparent py-1.5 text-sm focus:outline-none" value={q} onChange={(e) => setQ(e.target.value)} placeholder="חיפוש בלוח" />
       </div>
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
@@ -910,7 +912,7 @@ function Board({
         ))}
       </div>
       <div className="space-y-2">
-        {shown.length === 0 && <p className="py-6 text-center text-sm text-[#A39A8F]">אין פריטים כאן עדיין.</p>}
+        {shown.length === 0 && <p className="py-6 text-center text-sm text-[#7E7469]">אין פריטים כאן עדיין.</p>}
         {shown.map((item) => (
           <ItemCard key={item.id} item={item} folders={folders} themes={themes} onUpdate={onUpdate} onRemove={onRemove} onAddToList={onAddToList} />
         ))}
@@ -929,16 +931,32 @@ function Board({
           <button
             type="button"
             className={secondary}
-            disabled={!newFolder.trim()}
+            disabled={!newFolder.trim() || addingFolder}
             onClick={async () => {
-              const { folders: next } = await apiFetch<{ folders: Folder[] }>('/api/admin/studio/folders', { body: { name: newFolder } })
-              onFolders(next)
-              setNewFolder('')
+              const name = newFolder.trim()
+              if (folders.some((f) => f.name.trim().toLowerCase() === name.toLowerCase())) {
+                setFolderMessage(`כבר יש תיקייה בשם "${name}"`)
+                return
+              }
+              setAddingFolder(true)
+              setFolderMessage('')
+              try {
+                const { folders: next } = await apiFetch<{ folders: Folder[] }>('/api/admin/studio/folders', { body: { name } })
+                onFolders(next)
+                setNewFolder('')
+                setFolderMessage(`התיקייה "${name}" נוספה`)
+              } catch (err) {
+                setFolderMessage(err instanceof Error ? err.message : 'ההוספה נכשלה')
+              } finally {
+                setAddingFolder(false)
+              }
             }}
           >
-            הוספה
+            {addingFolder ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {addingFolder ? 'מוסיפה…' : 'הוספה'}
           </button>
         </div>
+        {folderMessage && <p className="text-xs text-[#6B6158]">{folderMessage}</p>}
         {folders.map((f) => (
           <div key={f.id} className="flex items-center justify-between text-sm text-[#6B6158]">
             {f.name}

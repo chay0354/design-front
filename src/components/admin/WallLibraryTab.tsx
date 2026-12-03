@@ -44,7 +44,7 @@ function ScalePicker({ scales, value, onChange }: { scales: ColorScale[]; value:
             key={s.id}
             type="button"
             onClick={() => onChange(on ? value.filter((x) => x !== s.id) : [...value, s.id])}
-            className={`rounded-full border px-2 py-0.5 text-[11px] ${on ? 'border-[#8B7340] bg-[#F3EDE5] text-[#3C3834]' : 'border-[#E8DED2] bg-white text-[#8B8B8B]'}`}
+            className={`rounded-full border px-2 py-0.5 text-[11px] ${on ? 'border-[#8B7340] bg-[#F3EDE5] text-[#3C3834]' : 'border-[#E8DED2] bg-white text-[#6F6A64]'}`}
           >
             {s.name}
           </button>
@@ -57,7 +57,7 @@ function ScalePicker({ scales, value, onChange }: { scales: ColorScale[]; value:
 function ImageInput({ url, onFile, busy }: { url: string; onFile: (file: File) => void; busy?: boolean }) {
   return (
     <label className="relative block h-16 w-16 shrink-0 cursor-pointer overflow-hidden rounded-sm border border-[#E8DED2] bg-[#FBF9F6]">
-      <img src={url || PLACEHOLDER} alt="" className="h-full w-full object-cover" />
+      <img referrerPolicy="no-referrer" src={url || PLACEHOLDER} alt="" className="h-full w-full object-cover" />
       <span className="absolute inset-x-0 bottom-0 flex justify-center bg-white/80 py-0.5">{busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3 text-[#8B7340]" />}</span>
       <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
     </label>
@@ -168,7 +168,7 @@ export function WallLibraryTab() {
           <ScalePicker scales={colorScales} value={color.scaleIds} onChange={(ids) => change((n) => (n.colors[index].scaleIds = ids))} />
         </div>
       </div>
-      <button type="button" aria-label="מחיקה" className="text-[#B5A99A] hover:text-[#A05A5A]" onClick={() => confirm(`למחוק את "${color.name}"?`) && change((n) => n.colors.splice(index, 1))}>
+      <button type="button" aria-label="מחיקה" className="text-[#8C8177] hover:text-[#A05A5A]" onClick={() => confirm(`למחוק את "${color.name}"?`) && change((n) => n.colors.splice(index, 1))}>
         <Trash2 className="h-4 w-4" />
       </button>
     </div>
@@ -207,7 +207,7 @@ export function WallLibraryTab() {
                 {!v.scaleIds.length && <p className="mt-0.5 text-[11px] text-[#8B6A2B]">בחרו לאיזו סקלה הגוון הזה שייך</p>}
               </div>
             </div>
-            <button type="button" aria-label="מחיקת גוון" className="text-[#B5A99A] hover:text-[#A05A5A]" onClick={() => change((n) => n.coverings[pi].variants.splice(vi, 1))}>
+            <button type="button" aria-label="מחיקת גוון" className="text-[#8C8177] hover:text-[#A05A5A]" onClick={() => change((n) => n.coverings[pi].variants.splice(vi, 1))}>
               <Trash2 className="h-4 w-4" />
             </button>
           </div>

@@ -146,7 +146,7 @@ export function AgeSharedItemsPanel() {
             <button
               type="button"
               aria-label="מחיקת הקטגוריה"
-              className="shrink-0 text-[#B5A99A] hover:text-[#A05A5A]"
+              className="shrink-0 text-[#8C8177] hover:text-[#A05A5A]"
               onClick={() => {
                 if (category.items.length && !confirm(`למחוק את "${category.category}" ואת ${category.items.length} המוצרים בה?`)) return
                 setCategories((current) => current.filter((_, i) => i !== catIndex))
@@ -251,7 +251,7 @@ function ItemRow({
     <div className={`rounded-sm p-3 ${item.hidden ? 'bg-[#F1EEEA] opacity-70' : 'bg-[#F9F7F4]'}`}>
       <div className="flex gap-3">
         <div className="shrink-0 text-center">
-          <img src={productImagePreviewSrc(item.image || PLACEHOLDER)} alt="" className="h-20 w-20 rounded-sm border border-[#E8DED2] bg-white object-cover" />
+          <img referrerPolicy="no-referrer" src={productImagePreviewSrc(item.image || PLACEHOLDER)} alt="" className="h-20 w-20 rounded-sm border border-[#E8DED2] bg-white object-cover" />
           <div className="mt-1 flex justify-center gap-1">
             <button
               type="button"
@@ -317,7 +317,7 @@ function ItemRow({
               <button
                 type="button"
                 onClick={() => onChange({ genders: [] })}
-                className={`rounded-full border px-2.5 py-0.5 text-xs ${allGenders ? 'border-[#8B7340] bg-[#F3EDE5]' : 'border-[#E8DED2] bg-white text-[#8B8B8B]'}`}
+                className={`rounded-full border px-2.5 py-0.5 text-xs ${allGenders ? 'border-[#8B7340] bg-[#F3EDE5]' : 'border-[#E8DED2] bg-white text-[#6F6A64]'}`}
               >
                 כל החבילות
               </button>
@@ -328,18 +328,18 @@ function ItemRow({
                     key={id}
                     type="button"
                     onClick={() => toggleGender(id)}
-                    className={`rounded-full border px-2.5 py-0.5 text-xs ${on ? 'border-[#8B7340] bg-[#F3EDE5]' : 'border-[#E8DED2] bg-white text-[#8B8B8B]'}`}
+                    className={`rounded-full border px-2.5 py-0.5 text-xs ${on ? 'border-[#8B7340] bg-[#F3EDE5]' : 'border-[#E8DED2] bg-white text-[#6F6A64]'}`}
                   >
                     רק {GENDER_LABEL[id]}
                   </button>
                 )
               })}
-              <span className="text-[11px] text-[#A39A8F]">· יופיע ב-{packagesReached(ageId, item.genders, scaleCount)} חבילות</span>
+              <span className="text-[11px] text-[#7E7469]">· יופיע ב-{packagesReached(ageId, item.genders, scaleCount)} חבילות</span>
             </div>
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-col items-center gap-1.5 text-[#B5A99A]">
+        <div className="flex shrink-0 flex-col items-center gap-1.5 text-[#8C8177]">
           <button type="button" aria-label="למעלה" disabled={first} onClick={() => onMove(-1)} className="hover:text-[#4A4A4A] disabled:opacity-30">
             <ArrowUp className="h-4 w-4" />
           </button>
