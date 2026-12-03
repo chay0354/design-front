@@ -1772,3 +1772,88 @@ test('admin: personal consult — master switch, Google connect, weekly hours an
   await page.getByRole('button', { name: 'תצוגת המועדים הפנויים' }).click()
   await expect(page.locator('[data-slots-preview]')).toContainText('10:30')
 })
+
+test('admin: personal consult — connected calendar: test, back-from-Google message, disconnect', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  const settings = { enabled: true, price: 290, meetingMinutes: 20, slotMinutes: 30, eligibilityDays: 90, minNoticeHours: 24, horizonDays: 30, maxPerDay: 4, rescheduleHours: 24, holdMinutes: 15, weekly: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] }, blocked: [], designers: [] }
+  await page.route('**/api/admin/consult/settings', (route) =>
+    route.fulfill({ json: { settings, google: { configured: true, connected: true, email: 'meet@petite-dreams.com', connectedAt: '2026-12-01T10:00:00Z' } } }),
+  )
+  await page.route('**/api/admin/google/test', (route) => route.fulfill({ json: { busyCount: 3 } }))
+  let disconnected = false
+  await page.route('**/api/admin/google/disconnect', (route) => {
+    disconnected = true
+    return route.fulfill({ json: { configured: true, connected: false, email: '', connectedAt: null } })
+  })
+  await page.route('**/api/admin/consult/slots', (route) => route.fulfill({ json: { calendar: 'checked', slots: [] } }))
+  await page.goto('/admin?tab=consult&google=connected:meet@petite-dreams.com')
+  await expect(page.getByText('היומן חובר ✓ meet@petite-dreams.com')).toBeVisible()
+  await expect(page.locator('[data-google-card]')).toContainText('מחובר: meet@petite-dreams.com')
+  await page.getByRole('button', { name: 'בדיקת חיבור' }).click()
+  await expect(page.getByText('החיבור עובד ✓ — 3 אירועים תפוסים בשבוע הקרוב')).toBeVisible()
+  await page.getByRole('button', { name: 'תצוגת המועדים הפנויים' }).click()
+  await expect(page.locator('[data-slots-preview]')).toContainText('כולל בדיקה מול יומן Google ✓')
+  await expect(page.locator('[data-slots-preview]')).toContainText('כרגע אין מועדים פנויים')
+  page.on('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'ניתוק' }).click()
+  await expect.poll(() => disconnected).toBe(true)
+  await expect(page.getByRole('button', { name: /חיבור יומן Google/ })).toBeVisible()
+})
+
+test('admin: personal consult — hours, blocked days and designers are saved; Google errors are explained', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  let settings: Record<string, unknown> = { enabled: true, price: 290, meetingMinutes: 20, slotMinutes: 30, eligibilityDays: 90, minNoticeHours: 24, horizonDays: 30, maxPerDay: 4, rescheduleHours: 24, holdMinutes: 15, weekly: { 0: [{ from: '10:00', to: '12:00' }], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] }, blocked: [], designers: [] }
+  const saves: Record<string, any>[] = []
+  await page.route('**/api/admin/consult/settings', (route) => {
+    if (route.request().method() === 'PUT') {
+      settings = route.request().postDataJSON()
+      saves.push(settings)
+      return route.fulfill({ json: { settings } })
+    }
+    return route.fulfill({ json: { settings, google: { configured: false, connected: false, email: '', connectedAt: null } } })
+  })
+  await page.route('**/api/admin/consult/slots', (route) => route.fulfill({ json: { calendar: 'invalid_grant', slots: [] } }))
+  await page.goto('/admin?tab=consult&google=denied')
+  await expect(page.getByText('החיבור בוטל בגוגל')).toBeVisible()
+  await expect(page.locator('[data-google-card]')).toContainText('מפתחות Google לא מוגדרים בשרת')
+
+  // Weekly hours: remove Sunday's window, add one on Tuesday and change it.
+  const weekly = page.locator('[data-weekly]')
+  await weekly.getByRole('button', { name: 'הסרת שעות' }).click()
+  await expect(page.getByText('יש שינויים שלא נשמרו')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'תצוגת המועדים הפנויים' })).toBeDisabled()
+  await weekly.getByRole('button', { name: 'שעות' }).nth(2).click()
+  await page.getByLabel('שלישי מ').fill('16:00')
+  await page.getByLabel('שלישי עד').fill('18:30')
+
+  // A blocked day and a designer.
+  await page.getByLabel('תאריך חסום').fill('2026-12-25')
+  await page.getByPlaceholder('הערה (לא חובה)').fill('חג')
+  await page.getByRole('button', { name: 'חסימה' }).click()
+  await page.getByRole('button', { name: 'הוספת מעצבת' }).click()
+  await page.getByPlaceholder('שם').fill('דנה')
+  await page.getByPlaceholder('name@petite-dreams.com').fill('dana@petite-dreams.com')
+
+  await page.getByRole('button', { name: 'שמירת ההגדרות' }).click()
+  await expect.poll(() => saves.length).toBe(1)
+  const saved = saves[0]
+  expect(saved.weekly[0]).toEqual([])
+  expect(saved.weekly[2]).toEqual([{ from: '16:00', to: '18:30' }])
+  expect(saved.blocked).toEqual([{ date: '2026-12-25', note: 'חג' }])
+  expect(saved.designers[0]).toMatchObject({ name: 'דנה', email: 'dana@petite-dreams.com', active: true })
+  await expect(page.getByText('נשמר ✓')).toBeVisible()
+  await expect(page.getByText('יש שינויים שלא נשמרו')).toBeHidden()
+
+  // Removing them again.
+  await page.getByRole('button', { name: 'הסרת חסימה' }).click()
+  await page.getByRole('button', { name: 'הסרת מעצבת' }).click()
+  await page.getByRole('button', { name: 'שמירת ההגדרות' }).click()
+  await expect.poll(() => saves.length).toBe(2)
+  expect(saves[1].blocked).toEqual([])
+  expect(saves[1].designers).toEqual([])
+
+  await page.getByRole('button', { name: 'תצוגת המועדים הפנויים' }).click()
+  await expect(page.locator('[data-slots-preview]')).toContainText('בדיקת היומן נכשלה: invalid_grant')
+})
