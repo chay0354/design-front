@@ -92,8 +92,8 @@ function Statement({ children, big = false }: { children: ReactNode; big?: boole
   return (
     <div className="mt-4 flex justify-center sm:mt-6">
       <p
-        className={`border-r-[5px] border-[#A9AE96] pr-4 text-right ${
-          big ? 'text-[2.3rem] leading-tight font-bold sm:text-[2.8rem]' : 'text-[1.1rem] leading-7 font-bold sm:text-xl sm:leading-8'
+        className={`${big ? 'border-r-[3px]' : 'border-r-[5px]'} border-[#A9AE96] pr-4 text-right ${
+          big ? 'text-[1.8rem] leading-tight font-normal sm:text-[2.2rem]' : 'text-[1.1rem] leading-7 font-bold sm:text-xl sm:leading-8'
         }`}
         style={{ color: ink }}
       >
