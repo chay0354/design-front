@@ -4,46 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { getYearsSincePurchase } from '../utils/auth'
 import { trackQuestionnaire } from '../utils/tracking'
-import {
-  ArrowLeft,
-  Atom,
-  Bird,
-  Bone,
-  Car,
-  Cloud,
-  Compass,
-  Crown,
-  FerrisWheel,
-  Fish,
-  Flower2,
-  Gamepad2,
-  Heart,
-  Info,
-  Leaf,
-  Minus,
-  MoonStar,
-  Mountain,
-  Music,
-  PaintRoller,
-  Palette,
-  PawPrint,
-  Plus,
-  Rainbow,
-  Rocket,
-  Shell,
-  Ship,
-  Shirt,
-  Sparkles,
-  Users,
-  Star,
-  Tent,
-  TreePine,
-  Trophy,
-  User,
-  Waves,
-  X,
-  type LucideIcon,
-} from 'lucide-react'
+import { ArrowLeft, Atom, Bird, Bone, Car, Cloud, Compass, Crown, FerrisWheel, Fish, Flower2, Gamepad2, Gift, Heart, Info, Leaf, Minus, MoonStar, Mountain, Music, PaintRoller, Palette, PawPrint, Plus, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Star, Tent, TreePine, Trophy, User, Users, Waves, X, type LucideIcon } from 'lucide-react'
 import { Sparkle } from '../components/BrushTitle'
 import { Header } from '../components/Header'
 import { Slider } from '../components/ui/slider'
@@ -976,28 +937,25 @@ function RoomsStep({
       </div>
 
       <div className="mb-5 flex items-center gap-4 rounded-[2px] bg-[#EFE6DD] px-4 py-3 text-sm leading-6 text-[#4F4842]">
-        <img src="/assets/gift-icon.png" alt="" className="h-10 w-10 shrink-0 object-contain" />
+        <Gift className="h-10 w-10 shrink-0 text-[#7A6352]" strokeWidth={1.2} aria-hidden="true" />
         <span className="h-10 w-px shrink-0 bg-[#CDBFAF]" aria-hidden="true" />
         <p>
           מעצבים יותר מחדר אחד?
           <br />
-          נהנים מ־20% הנחה על כל חדר נוסף!
+          נהנים מ־<strong className="font-bold text-[#3C3834]">20% הנחה</strong>
+          <br />
+          על כל חדר נוסף.
         </p>
       </div>
 
       <div className="space-y-4">
         {rooms.map((room, roomIndex) => (
-          <div key={roomIndex} className="rounded-2xl border border-[#E7E1D8] p-4">
-            <div className="mb-3 flex items-center justify-center text-[#6F6A64]">
-              <span className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap leading-none">
-                <Sparkle className="h-2.5 w-2.5 shrink-0 text-[#C4A574]" />
-                <span className="leading-none">{roomDesignLabel(roomIndex)}</span>
-                <Sparkle className="h-2.5 w-2.5 shrink-0 text-[#C4A574]" />
-              </span>
-            </div>
+          <div key={roomIndex} className={roomIndex > 0 ? 'border-t border-[#E3D9CE] pt-5' : ''}>
+            <h3 className="mb-3 text-center text-[17px] font-bold text-[#3C3834]">{roomDesignLabel(roomIndex)}</h3>
             <div className="space-y-2">
               {room.children.map((child, childIndex) => (
-                <div key={childIndex} className="flex items-center gap-2">
+                <div key={childIndex} className="relative flex items-center gap-1">
+                  {(room.children.length > 1 || rooms.length > 1) && (
                   <button
                     type="button"
                     aria-label={
@@ -1029,6 +987,7 @@ function RoomsStep({
                   >
                     <X className="h-4 w-4" />
                   </button>
+                  )}
                   <input
                     type="text"
                     value={child.name}
@@ -1047,9 +1006,9 @@ function RoomsStep({
                       )
                     }
                     placeholder="שם הילד/ה"
-                    className="w-full rounded-full border border-[#E8DED2] bg-[#FBF9F6] px-4 py-2.5 text-center focus:ring-2 focus:ring-[#C8B6A6] focus:outline-none"
+                    className="w-full rounded-[3px] border border-[#DDD3C7] bg-[#FBFAF8] py-3 pr-4 pl-11 text-right text-[15px] focus:ring-2 focus:ring-[#C8B6A6] focus:outline-none"
                   />
-                  <User className="h-4 w-4 shrink-0 text-[#C4B39A]" strokeWidth={1.5} />
+                  <User className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-[#6F5B4B]" strokeWidth={1.4} />
                 </div>
               ))}
             </div>
@@ -1064,22 +1023,23 @@ function RoomsStep({
                   ),
                 )
               }
-              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full border border-[#C4A574] bg-[#FBF6EE] px-4 py-2.5 text-[15px] font-medium text-[#6F5A45]"
+              className="mx-auto mt-4 flex items-center justify-center gap-2 border-b border-[#6F5B4B] pb-1 text-[15px] text-[#3C3834]"
             >
-              <Plus className="h-4 w-4" strokeWidth={2} />
+              <Plus className="h-4 w-4" strokeWidth={1.8} />
               הוספת ילד נוסף המתגורר בחדר
                       </button>
           </div>
                     ))}
                   </div>
 
-      <div className="mt-4 rounded-2xl bg-[#E4EDE0] px-4 py-3 text-center text-[14px] leading-6 text-[#4F5C49]">
-        <p>כבר עיצבתם איתנו ורוצים לחדש את החדר?</p>
-        <Link to="/account" className="inline-flex items-center justify-center gap-1 underline underline-offset-2">
-          לשדרוג במחיר מיוחד באזור האישי
-          <ArrowLeft className="h-3.5 w-3.5" />
-        </Link>
-      </div>
+      <Link
+        to="/account"
+        className="mt-7 flex w-full items-center justify-between rounded-[2px] bg-[#7A6352] px-5 py-3.5 text-[15px] text-white transition-colors hover:bg-[#6A5546]"
+      >
+        <span>כבר עיצבתם איתנו ורוצים לחדש את החדר?</span>
+        <ArrowLeft className="h-4 w-4 shrink-0" />
+      </Link>
+      <p className="mt-1.5 text-center text-[12px] text-[#7E7469]">שדרוג במחיר מיוחד דרך האזור האישי</p>
                 </div>
               )
 }
