@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Check, Gift, Grid3X3, Home, LogOut, Settings, ShoppingBag, User, X } from 'lucide-react'
+import { Check, Gift, Grid3X3, Home, LogOut, Settings, ShoppingBag, User, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 
 function MenuIcon() {
@@ -117,7 +117,6 @@ export function Header() {
         onClick={() => setMenuOpen(false)}
       >
         העיצוב מתחיל כאן
-        <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.8} />
       </NavLink>
       {user && (
         <NavLink to="/account" className={navLink} onClick={() => setMenuOpen(false)}>
