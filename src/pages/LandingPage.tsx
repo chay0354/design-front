@@ -189,22 +189,30 @@ function ToolboxArt() {
   )
 }
 
-/** Instagram / Facebook — shown once the admin enters the studio's addresses (admin › טקסטים באתר). */
+/**
+ * Instagram / Facebook icons. Until the admin enters the studio's addresses (admin › טקסטים באתר),
+ * they show without a link.
+ */
 function SocialLinks() {
   const { saved } = useSiteTexts()
   const links = [
     { href: saved['social.instagram'], label: 'אינסטגרם', Icon: Instagram },
     { href: saved['social.facebook'], label: 'פייסבוק', Icon: Facebook },
-  ].filter((l) => l.href && /^https?:\/\//.test(l.href))
-  if (!links.length) return null
+  ]
   return (
-    <div className="mt-8 flex items-center justify-center gap-6">
+    <div className="mt-8 flex items-center justify-center gap-6" data-social-icons>
       {links.map(({ href, label, Icon }, i) => (
         <span key={label} className="flex items-center gap-6">
           {i > 0 && <span className="h-7 w-px bg-[#CFC6BA]" aria-hidden="true" />}
-          <a href={href} target="_blank" rel="noreferrer" aria-label={label} className="text-[#8B6A3E] hover:opacity-80">
-            <Icon className="h-7 w-7" strokeWidth={1.6} />
-          </a>
+          {href && /^https?:\/\//.test(href) ? (
+            <a href={href} target="_blank" rel="noreferrer" aria-label={label} className="text-[#8B6A3E] hover:opacity-80">
+              <Icon className="h-7 w-7" strokeWidth={1.6} />
+            </a>
+          ) : (
+            <span role="img" aria-label={label} className="text-[#8B6A3E]">
+              <Icon className="h-7 w-7" strokeWidth={1.6} />
+            </span>
+          )}
         </span>
       ))}
     </div>
