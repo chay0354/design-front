@@ -13,6 +13,8 @@ export const BRAND = {
   bgMuted: '#EFECE7',
   progress: '#6F5B4B',
   progressTrack: '#E3D9CE',
+  /** Primary action buttons in the new design language (rectangular, white text). */
+  brown: '#7F5E40',
 }
 
 /** Four-point star between two sage lines. */

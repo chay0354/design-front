@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Heart, Home, Leaf, Minus, Plus, ShoppingBag, Sparkles, User } from 'lucide-react'
-import { BrushMark } from '../components/BrushTitle'
+import { BRAND, BrandDivider } from '../components/brand'
 import { Footer } from '../components/Footer'
 import { Header } from '../components/Header'
 import { EditableText } from '../components/EditableText'
@@ -168,101 +168,78 @@ const PROMISES = [
 ]
 
 export function FaqPage() {
-  const [activeTab, setActiveTab] = useState<FaqSectionId>('package')
   const [openKey, setOpenKey] = useState<string | null>(null)
   const { text, editing } = useSiteTexts()
 
-  const jumpTo = (id: FaqSectionId) => {
-    setActiveTab(id)
-    document.getElementById(`faq-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-[#F8F6F2]">
       <Header />
 
-      <section className="bg-[#F7F2EC]">
-        <div className="mx-auto grid max-w-6xl items-stretch md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-          <div className="px-5 py-10 text-center sm:px-10 md:py-14">
-            <h1 className="mb-2 text-4xl font-normal text-[#2F2B28] sm:text-5xl">שאלות ותשובות</h1>
-            <p className="mb-4 text-lg text-[#3C3834] sm:text-xl">כל מה שכדאי לדעת לפני שמתחילים</p>
-            <EditableText k="faq.intro" as="p" className="mx-auto mb-8 block max-w-lg text-sm leading-7 text-[#3C3834]">
-              {'ריכזנו כאן את כל מה שחשוב לדעת על חבילות העיצוב של PETITE DREAMS, איך הן עובדות, מה תקבלו ואיך תוכלו לקחת את הקונספט שבחרתם ולהפוך אותו לחדר משלכם.'}
-            </EditableText>
-            <div className="mx-auto grid max-w-xl grid-cols-3 overflow-hidden rounded-md border border-[#E3D8CC] bg-white">
-              {SECTIONS.map(({ id, tab, icon: Icon }, index) => {
-                const active = activeTab === id
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => jumpTo(id)}
-                    className={`inline-flex items-center justify-center gap-2 px-2 py-3 text-[13px] transition-colors sm:text-sm ${
-                      active ? 'bg-[#C4AE9C] text-white' : 'text-[#3C3834] hover:bg-[#F7F2EC]'
-                    } ${index > 0 ? 'border-s border-[#E3D8CC]' : ''}`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" strokeWidth={1.4} />
-                    {tab}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-          <span className="hidden md:block">
-            <EditableImage k="faq.heroImg" src="/assets/faq-hero.jpg" alt="" className="h-full w-full rounded-tr-[10rem] object-cover" />
-          </span>
+      <main className="mx-auto max-w-3xl px-5 pt-9 pb-12 sm:px-6 sm:pt-14">
+        <div className="text-center">
+          <p className="text-[11px] tracking-[0.35em] text-[#7E7469] [direction:ltr]">FAQ</p>
+          <h1 className="mt-2 text-[2.2rem] leading-tight font-normal sm:text-[2.8rem]" style={{ color: BRAND.ink }}>
+            <EditableText k="faq.title">{'שאלות ותשובות.'}</EditableText>
+          </h1>
+          <BrandDivider />
+          <EditableText k="faq.subtitle" as="p" className="mt-2 text-[1.05rem] text-[#7E7469] sm:text-lg">
+            {'כל מה שצריך לדעת לפני שמתחילים.'}
+          </EditableText>
         </div>
-      </section>
 
-      <main className="mx-auto max-w-4xl space-y-10 px-4 py-10 sm:px-6">
-        {SECTIONS.map(({ id, title, icon: Icon, items }) => (
-          <section key={id} id={`faq-${id}`} className="scroll-mt-20">
-            <h2 className="mb-4 flex items-center gap-2 text-2xl font-normal text-[#2F2B28]">
-              <Icon className="h-6 w-6 text-[#B39A86]" strokeWidth={1.3} />
-              <BrushMark className="px-3">{title}</BrushMark>
-            </h2>
-            <div className="space-y-2">
-              {items.map((item, itemIndex) => {
-                const key = `${id}:${item.q}`
-                const open = editing || openKey === key
-                const textKey = `faq.${id}.${itemIndex}`
-                return (
-                  <div key={key} className="rounded-md border border-[#ECE6DF] bg-white">
-                    {editing ? (
-                      <div className="px-5 py-3 text-sm text-[#2F2B28]">
-                        <EditableText k={`${textKey}.q`}>{item.q}</EditableText>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setOpenKey(open ? null : key)}
-                        aria-expanded={open}
-                        className="flex w-full items-center justify-between gap-4 px-5 py-3 text-right text-sm text-[#2F2B28]"
-                      >
-                        {text(`${textKey}.q`, item.q)}
-                        {open ? (
-                          <Minus className="h-4 w-4 shrink-0 text-[#5A544E]" />
-                        ) : (
-                          <Plus className="h-4 w-4 shrink-0 text-[#5A544E]" />
-                        )}
-                      </button>
-                    )}
-                    {open && (
-                      <div className="space-y-2 px-5 pb-4 text-sm leading-7 text-[#5A544E]">
-                        {item.a.map((paragraph, paragraphIndex) => (
-                          <EditableText key={paragraph} k={`${textKey}.a${paragraphIndex}`} as="p">
-                            {paragraph}
-                          </EditableText>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-        ))}
+        <div className="mt-8 space-y-9 sm:mt-10">
+          {SECTIONS.map(({ id, title, items }, sectionIndex) => (
+            <section key={id} id={`faq-${id}`} className="scroll-mt-20" data-faq-section={id}>
+              <h2 className="flex items-center gap-3 bg-[#EEE8E0] px-5 py-2.5 text-[1.15rem] font-normal sm:text-xl" style={{ color: BRAND.ink }}>
+                <span className="text-[15px] text-[#7E7469] [direction:ltr]">{String(sectionIndex + 1).padStart(2, '0')}</span>
+                <span className="h-4 w-px bg-[#B9AE9F]" aria-hidden="true" />
+                {title}
+              </h2>
+              <div className="divide-y divide-[#E8E2DA] px-1">
+                {items.map((item, itemIndex) => {
+                  const key = `${id}:${item.q}`
+                  const open = editing || openKey === key
+                  const textKey = `faq.${id}.${itemIndex}`
+                  return (
+                    <div key={key}>
+                      {editing ? (
+                        <div className="px-3 py-3.5 text-[15px] text-[#2F2B28]">
+                          <EditableText k={`${textKey}.q`}>{item.q}</EditableText>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setOpenKey(open ? null : key)}
+                          aria-expanded={open}
+                          className="flex min-h-[3.25rem] w-full items-center justify-between gap-4 px-3 py-3 text-right text-[15px] leading-6 text-[#2F2B28]"
+                        >
+                          {text(`${textKey}.q`, item.q)}
+                          {open ? (
+                            <Minus className="h-4 w-4 shrink-0 text-[#6F6860]" strokeWidth={1.4} />
+                          ) : (
+                            <Plus className="h-4 w-4 shrink-0 text-[#6F6860]" strokeWidth={1.4} />
+                          )}
+                        </button>
+                      )}
+                      {open && (
+                        <div className="space-y-2 px-3 pb-4 text-[14px] leading-7 text-[#5A544E]">
+                          {item.a.map((paragraph, paragraphIndex) => (
+                            <EditableText key={paragraph} k={`${textKey}.a${paragraphIndex}`} as="p">
+                              {paragraph}
+                            </EditableText>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      </main>
 
+      <div className="mx-auto max-w-4xl space-y-10 px-4 pb-12 sm:px-6">
         <section className="grid overflow-hidden rounded-xl bg-[#F3E9DF] md:grid-cols-2">
           <div className="px-6 py-10 text-center sm:px-10">
             <Heart className="mx-auto mb-3 h-7 w-7 text-[#3C3834]" strokeWidth={1.2} />
@@ -300,7 +277,7 @@ export function FaqPage() {
             </div>
           ))}
         </div>
-      </main>
+      </div>
 
       <Footer />
     </div>

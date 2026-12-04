@@ -7,13 +7,21 @@ import { setPendingText, useSiteTexts } from '../data/siteTexts'
  * An image on a general site page that the admin can replace (admin › טקסטים באתר, edit mode).
  * The chosen image is uploaded and saved with the page texts.
  */
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
+
 export function EditableImage({ k, src, alt, className }: { k: string; src: string; alt: string; className?: string }) {
-  const { text, editing } = useSiteTexts()
+  const { text, editing, ready } = useSiteTexts()
   const { uploadImage } = useData()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const current = text(k, src)
-  const img = <img src={current} alt={alt} loading="lazy" className={className} />
+  // Until the saved images are known (first visit on this device), keep the space empty instead of
+  // flashing the built-in image that the admin may have replaced.
+  const img = ready ? (
+    <img src={current} alt={alt} loading="lazy" className={className} />
+  ) : (
+    <img src={BLANK} alt={alt} className={`${className ?? ''} bg-[#EFEBE5]`} data-image-pending />
+  )
   if (!editing) return img
   return (
     <span className="relative block" data-site-image={k}>

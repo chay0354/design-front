@@ -4,6 +4,7 @@ import type { OrderRoomRequest } from '../contexts/AuthContext'
 import { apiFetch, ApiError } from '../utils/backend'
 import { getActiveReferral, getPendingVoucher, peekQuestionnaireSessionId, setPendingVoucher, trackQuestionnaire } from '../utils/tracking'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { TERMS_CONSENT, designModelConsent, useConsultConfig } from '../utils/consultConfig'
 import {
   ArrowLeft,
   ArrowRight,
@@ -391,6 +392,9 @@ export function CheckoutPage() {
   const [cvv, setCvv] = useState('')
   const [acceptDesignModel, setAcceptDesignModel] = useState(false)
   const [acceptTerms, setAcceptTerms] = useState(false)
+  // The first confirmation follows the consult switch in the admin; the approved wording is saved with the order.
+  const consult = useConsultConfig()
+  const designModelText = designModelConsent(consult?.enabled === true)
   const [termsError, setTermsError] = useState('')
   const [processing, setProcessing] = useState(false)
   const [paymentOption, setPaymentOption] = useState<'full' | 'installments'>('installments')
@@ -606,6 +610,7 @@ export function CheckoutPage() {
         marketingOptIn,
         fullName: fullName.trim(),
         acceptedTerms: acceptDesignModel && acceptTerms,
+        acceptedConsents: [designModelText, TERMS_CONSENT],
       })
       if (quote?.voucher) setPendingVoucher(null)
       setCompleted({ orderNumber: result.order.orderNumber, packages: orderRooms.length })
@@ -898,9 +903,9 @@ export function CheckoutPage() {
                   onChange={(event) => setAcceptDesignModel(event.target.checked)}
                   className="mt-1 h-4 w-4 shrink-0 accent-[#8A917D]"
                 />
-                <span className="text-[13px] leading-6 text-[#4A433C]">
-                  <strong className="font-medium">ידוע לי כי</strong> החבילה כוללת הדמיות, הנחיות וקישורים לרכישה, ליישום עצמאי ללא ליווי אישי. הפריטים אינם כלולים במחיר,
-                  והשירות בנוגע למוצרים ולהזמנות ניתן ישירות על ידי הספקים.
+                <span className="text-[13px] leading-6 text-[#4A433C]" data-consent="design-model">
+                  <strong className="font-medium">ידוע לי כי</strong>
+                  {designModelText.slice('ידוע לי כי'.length)}
                 </span>
               </label>
               <label className="mt-3 flex cursor-pointer items-start gap-2.5">

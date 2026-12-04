@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { getYearsSincePurchase } from '../utils/auth'
 import { trackQuestionnaire } from '../utils/tracking'
-import { ArrowLeft, Atom, Bird, Bone, Car, Cloud, Compass, Crown, FerrisWheel, Fish, Flower2, Gamepad2, Gift, Heart, Info, Leaf, Minus, MoonStar, Mountain, Music, PaintRoller, Palette, PawPrint, Plus, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Star, Tent, TreePine, Trophy, User, Users, Waves, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Atom, Bird, Bone, Car, Cloud, Compass, Crown, FerrisWheel, Fish, Flower2, Gamepad2, Gift, Heart, Info, Leaf, Minus, MoonStar, Mountain, Music, PaintRoller, Palette, PawPrint, Plus, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Star, Tent, TreePine, Trophy, User, Waves, X, type LucideIcon } from 'lucide-react'
 import { Sparkle } from '../components/BrushTitle'
 import { Header } from '../components/Header'
 import { Slider } from '../components/ui/slider'
@@ -36,22 +36,48 @@ const genderOptions = [
   { value: 'girl' as const, label: 'בת' },
 ]
 
+/** Gender icons — one thin-line family: a boy (short hair, shirt), a girl (pigtails with bows, dress), and both. */
+const ICON_PROPS = {
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.3,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+}
+
+function BoyIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} {...ICON_PROPS} data-icon="boy">
+      <circle cx="12" cy="7.5" r="3.6" />
+      <path d="M8.5 6.6c1.2-.2 2.4-1 3.1-2.1.7 1.1 2 1.9 3.9 2" />
+      <path d="M6 20.5v-1.8a4.2 4.2 0 0 1 4.2-4.2h3.6a4.2 4.2 0 0 1 4.2 4.2v1.8" />
+    </svg>
+  )
+}
+
 function GirlIcon({ className }: { className?: string }) {
   return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="7" r="3.5" />
-      <path d="M6 20v-1.5a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V20" />
-      <path d="M8.5 7.5 7 11" />
-      <path d="M15.5 7.5 17 11" />
+    <svg className={className} {...ICON_PROPS} data-icon="girl">
+      <circle cx="12" cy="7.5" r="3.6" />
+      <path d="M8.4 7.2c.9-.4 2.6-1.4 3.6-3 1 1.6 2.7 2.6 3.6 3" />
+      <path d="M8.4 7.5c-1.3.4-2 1.8-1.8 3.4M15.6 7.5c1.3.4 2 1.8 1.8 3.4" />
+      <path d="m6.6 4.6 1.3 1.1-1.6.6zM17.4 4.6l-1.3 1.1 1.6.6z" />
+      <path d="M10 14.5h4l3.5 6h-11z" />
+    </svg>
+  )
+}
+
+function SiblingsIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} {...ICON_PROPS} data-icon="unisex">
+      <circle cx="8" cy="8.5" r="2.8" />
+      <path d="M5.6 7.9c.8-.1 1.6-.6 2.1-1.4.5.8 1.3 1.3 2.7 1.4" />
+      <path d="M3.5 20v-1.4a3.3 3.3 0 0 1 3.3-3.3h2.4a3.3 3.3 0 0 1 3.3 3.3V20" />
+      <circle cx="16.5" cy="8.5" r="2.8" />
+      <path d="M14.1 8.2c.7-.3 1.7-1 2.4-2 .7 1 1.7 1.7 2.4 2" />
+      <path d="M15 15.3h3l2.8 4.7h-8.6z" />
     </svg>
   )
 }
@@ -363,14 +389,14 @@ function WallDesignPicker({
       value: 'covering',
       title: 'חיפוי קיר דקורטיבי',
       text: 'פתרון מעוצב ללא לכלוך של צבע, עם אפשרות להסרה בקלות.',
-      image: '/assets/wall-panel.jpg',
+      image: '/assets/wall-panel-v2.jpg',
       icon: <PanelIcon />,
     },
     {
       value: 'paint',
       title: 'קיר מרכזי בצביעה',
       text: 'צביעת קיר אחד – עבודה פשוטה יחסית. בסיס על-זמני שמתאים לכל גיל.',
-      image: '/assets/wall-paint.jpg',
+      image: '/assets/wall-paint-v2.jpg',
       icon: <PaintRoller className="h-12 w-12" strokeWidth={1} />,
     },
   ]
@@ -738,10 +764,10 @@ function DesignGenderStep({
   value: CatalogGender | ''
   onChange: (gender: CatalogGender) => void
 }) {
-  const options: { value: CatalogGender; label: string; hint?: string; icon: LucideIcon }[] = [
-    { value: 'boy', label: 'חדר לבן', icon: User },
-    { value: 'girl', label: 'חדר לבת', icon: User },
-    { value: 'unisex', label: 'חדר ניטרלי', hint: '(מתאים לבנים ולבנות)', icon: Users },
+  const options: { value: CatalogGender; label: string; hint?: string; icon: (p: { className?: string }) => React.ReactElement }[] = [
+    { value: 'boy', label: 'חדר לבן', icon: BoyIcon },
+    { value: 'girl', label: 'חדר לבת', icon: GirlIcon },
+    { value: 'unisex', label: 'חדר ניטרלי', hint: '(מתאים לבנים ולבנות)', icon: SiblingsIcon },
   ]
 
   return (
@@ -768,11 +794,7 @@ function DesignGenderStep({
                 selected ? 'border-[#E7D9C8] bg-[#F8F3EC]' : 'border-[#E7E1D8] bg-white'
               }`}
             >
-              {option.value === 'girl' ? (
-                <GirlIcon className="h-6 w-6 shrink-0 text-[#C4B39A]" />
-              ) : (
-                <Icon className="h-6 w-6 shrink-0 text-[#C4B39A]" strokeWidth={1.4} />
-              )}
+              <Icon className="h-7 w-7 shrink-0 text-[#A8946F]" />
               <span className="flex-1">
                 <span className="block text-[#3C3834]">{option.label}</span>
                 {option.hint && <span className="block text-sm text-[#8A847C]">{option.hint}</span>}
@@ -936,15 +958,15 @@ function RoomsStep({
         </div>
       </div>
 
-      <div className="mb-5 flex items-center gap-4 rounded-[2px] bg-[#EFE6DD] px-4 py-3 text-sm leading-6 text-[#4F4842]">
-        <Gift className="h-10 w-10 shrink-0 text-[#7A6352]" strokeWidth={1.2} aria-hidden="true" />
-        <span className="h-10 w-px shrink-0 bg-[#CDBFAF]" aria-hidden="true" />
+      <div data-sibling-banner className="mb-5 flex items-center gap-3 rounded-[2px] bg-[#EFE6DD] px-3.5 py-2 text-sm leading-6 text-[#4F4842]">
+        <Gift className="h-8 w-8 shrink-0 text-[#7A6352]" strokeWidth={1.2} aria-hidden="true" />
+        <span className="h-8 w-px shrink-0 bg-[#CDBFAF]" aria-hidden="true" />
         <p>
           מעצבים יותר מחדר אחד?
           <br />
-          נהנים מ־<strong className="font-bold text-[#3C3834]">20% הנחה</strong>
-          <br />
-          על כל חדר נוסף.
+          <span className="whitespace-nowrap">
+            נהנים מ־<strong className="font-bold text-[#3C3834]">20% הנחה</strong> על כל חדר נוסף.
+          </span>
         </p>
       </div>
 
@@ -1034,12 +1056,12 @@ function RoomsStep({
 
       <Link
         to="/account"
-        className="mt-7 flex w-full items-center justify-between rounded-[2px] bg-[#7A6352] px-5 py-3.5 text-[15px] text-white transition-colors hover:bg-[#6A5546]"
+        className="mt-7 flex w-full items-center justify-between rounded-[2px] bg-[#7A6352] px-5 py-2.5 text-[15px] text-white transition-colors hover:bg-[#6A5546]"
       >
         <span>כבר עיצבתם איתנו ורוצים לחדש את החדר?</span>
         <ArrowLeft className="h-4 w-4 shrink-0" />
       </Link>
-      <p className="mt-1.5 text-center text-[12px] text-[#7E7469]">שדרוג במחיר מיוחד דרך האזור האישי</p>
+      <p className="mt-1.5 mb-8 text-center text-[12px] text-[#7E7469]">שדרוג במחיר מיוחד דרך האזור האישי</p>
                 </div>
               )
 }

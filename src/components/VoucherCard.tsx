@@ -1,4 +1,3 @@
-import { Sparkle } from './BrushTitle'
 import { apiUrl } from '../utils/api'
 
 export const DEFAULT_GIFT_BLESSING = 'כי לכל ילד מגיע מקום משלו לחלום, לדמיין ולגדול בו.'
@@ -30,62 +29,82 @@ export function receivedPackagesLine(names: string, count: number): string {
   return `${verb} ${packagesPhrase(count)} לחדרי הילדים`
 }
 
-/** The designed gift voucher. Never shows the price. */
+export const VOUCHER_VALIDITY = 'תוקף השובר: 5 שנים ממועד הרכישה'
+
+/** "חבילת עיצוב אחת לחדר ילדים" / "3 חבילות עיצוב לחדרי ילדים". */
+export function packagesForRooms(count: number) {
+  return count === 1 ? 'חבילת עיצוב אחת לחדר ילדים' : `${count} חבילות עיצוב לחדרי ילדים`
+}
+
+/**
+ * The gift voucher card — one design everywhere: the preview while buying, the page the recipient opens,
+ * the admin, and the saved / printed file. A vertical off-white card with a thin inner frame and a linen
+ * ribbon; it reads like a personal greeting card: "ל<name>," → the giver's own words → the giver's name.
+ * Never shows the price.
+ */
 export function VoucherCard({
   recipientNames,
   giverName,
   personalMessage,
   packagesCount,
   code,
+  showValidity = false,
 }: {
   recipientNames: string
   giverName: string
   personalMessage: string
   packagesCount: number
   code?: string
+  showValidity?: boolean
 }) {
+  const ink = '#3C3834'
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-[#E7D9C8] bg-gradient-to-b from-[#FBF8F3] to-[#F4EDE3] px-6 py-8 text-center shadow-sm">
-      <div className="pointer-events-none absolute -top-10 -left-10 h-32 w-32 rounded-full bg-[#EADFD0]/60" />
-      <div className="pointer-events-none absolute -right-12 -bottom-12 h-36 w-36 rounded-full bg-[#EFE5D8]/70" />
-      <div className="relative">
-        <img src="/assets/logo-full.png?v=6" alt="Petite Dreams" className="mx-auto h-10 w-auto" />
-        <p className="mt-4 flex items-center justify-center gap-3 text-[1.9rem] font-light text-[#3C3834]">
-          <Sparkle />
-          שובר מתנה
-          <Sparkle />
-        </p>
-        <p className="text-sm text-[#8A847C]">מתנה קטנה, חלומות גדולים</p>
+    <div
+      data-voucher-card
+      className="relative mx-auto w-full max-w-[340px] bg-[#FBF7F1] p-2.5 shadow-[0_10px_28px_rgba(60,56,52,0.14)]"
+      style={{ color: ink }}
+    >
+      <div className="border border-[#B9A895] px-5 pt-6 pb-6 text-center">
+        <img src="/assets/logo-full.png?v=6" alt="Petite Dreams" className="mx-auto h-11 w-auto" />
+        <img src="/assets/gift/ribbon.png" alt="" aria-hidden="true" className="mx-[-1.25rem] mt-3 block w-[calc(100%+2.5rem)] max-w-none" />
+        <p className="mt-5 text-[1.75rem] leading-tight font-normal">שובר מתנה</p>
+        <p className="mt-1 text-[13px] text-[#7E7469]">מתנה קטנה, חלומות גדולים.</p>
+        <span className="mx-auto my-4 flex items-center justify-center gap-2" aria-hidden="true">
+          <span className="h-px w-10 bg-[#B9A895]" />
+          <svg viewBox="0 0 24 24" className="h-2.5 w-2.5 fill-[#8B6A3E]"><path d="M12 0c.6 6.3 5.7 11.4 12 12-6.3.6-11.4 5.7-12 12-.6-6.3-5.7-11.4-12-12C6.3 11.4 11.4 6.3 12 0z" /></svg>
+          <span className="h-px w-10 bg-[#B9A895]" />
+        </span>
 
-        <p className="mt-5 text-lg text-[#3C3834]">{toRecipientLabel(recipientNames)}</p>
-        <p className="mx-auto mt-2 max-w-sm text-sm leading-6 whitespace-pre-line text-[#5E5852]">
+        <p className="text-[1.15rem]">{toRecipientLabel(recipientNames)},</p>
+        <p className="mx-auto mt-2.5 max-w-[260px] text-[14px] leading-[1.75] break-words whitespace-pre-line text-[#544D47]">
           {(personalMessage || '').trim() || DEFAULT_GIFT_BLESSING}
         </p>
-        <p className="mt-4 text-[15px] text-[#3C3834]">
-          {receivedPackagesLine(recipientNames, packagesCount)}
-        </p>
-        {giverName && <p className="mt-1 text-sm text-[#5E5852]">באהבה, {giverName} ♡</p>}
+        {giverName.trim() && <p className="mt-2.5 text-[15px] whitespace-pre-line">{giverName.trim()}</p>}
 
-        <div className="mt-5 flex flex-col items-center gap-3">
-          <div>
-            <p className="text-xs text-[#8A847C]">קוד השובר</p>
-            <p dir="ltr" className="text-xl tracking-[0.2em] text-[#3C3834]">
-              {code || 'PD-XXXXXXXX'}
-            </p>
-          </div>
-          {code ? (
-            <img
-              src={apiUrl(`/api/vouchers/${encodeURIComponent(code)}/qr.png`)}
-              alt="קוד QR למימוש השובר"
-              className="h-28 w-28 rounded-lg bg-white p-1.5"
-            />
-          ) : (
-            <div className="flex h-28 w-28 items-center justify-center rounded-lg border border-dashed border-[#D9CCBB] bg-white/60 text-xs text-[#A39A8F]">
-              QR
-            </div>
-          )}
-          <p className="text-xs text-[#8A847C]">petite-dreams.com</p>
+        <p className="mt-5 text-[13px] text-[#544D47]">{packagesForRooms(packagesCount)}</p>
+
+        <div className="mx-auto mt-4 bg-[#EFE7DC] px-3 py-2.5">
+          <p className="text-[12px] text-[#7E7469]">קוד מימוש</p>
+          <p dir="ltr" className="mt-0.5 text-[1.2rem] tracking-[0.16em]">
+            {code || 'PD-XXXXXXXX'}
+          </p>
         </div>
+        {code ? (
+          <img
+            src={apiUrl(`/api/vouchers/${encodeURIComponent(code)}/qr.png`)}
+            alt="קוד QR למימוש השובר"
+            crossOrigin="anonymous"
+            className="mx-auto mt-4 h-28 w-28 bg-white p-1.5"
+          />
+        ) : (
+          <div className="mx-auto mt-4 flex h-28 w-28 items-center justify-center border border-dashed border-[#CDBFAF] bg-white/70 text-[11px] leading-4 text-[#9A8F84]">
+            QR
+            <br />
+            להמחשה
+          </div>
+        )}
+        {showValidity && <p className="mt-3 text-[11.5px] text-[#7E7469]">{VOUCHER_VALIDITY}</p>}
+        <p className="mt-2 text-[11.5px] tracking-[0.08em] text-[#7E7469] [direction:ltr]">petite-dreams.com</p>
       </div>
     </div>
   )

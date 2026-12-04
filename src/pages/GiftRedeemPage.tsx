@@ -1,17 +1,17 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { Header } from '../components/Header'
-import { Footer } from '../components/Footer'
+import { Footer, readFooterConfig } from '../components/Footer'
 import { PageLoading } from '../components/PageLoading'
-import { BrushTitle } from '../components/BrushTitle'
-import { VoucherCard, packagesPhrase } from '../components/VoucherCard'
-import { useAuth } from '../contexts/AuthContext'
+import { BRAND, BrandDivider } from '../components/brand'
+import { VoucherCard } from '../components/VoucherCard'
+import { useSiteTexts } from '../data/siteTexts'
 import { apiFetch } from '../utils/backend'
 import { setPendingVoucher } from '../utils/tracking'
 
 interface VoucherStatus {
   valid: boolean
-  reason: 'not_found' | 'cancelled' | 'used' | null
+  reason: 'not_found' | 'cancelled' | 'used' | 'expired' | null
   code?: string
   packagesCount?: number
   packagesRemaining?: number
@@ -21,19 +21,27 @@ interface VoucherStatus {
 }
 
 const reasons: Record<string, string> = {
-  not_found: 'לא מצאנו שובר עם הקוד הזה. כדאי לבדוק שהקישור הועתק במלואו.',
-  cancelled: 'השובר הזה בוטל.',
-  used: 'כל החבילות בשובר הזה כבר מומשו.',
+  not_found: 'לא הצלחנו למצוא את השובר הזה. כדאי לבדוק שהקישור הועתק במלואו.',
+  cancelled: 'השובר הזה אינו פעיל עוד.',
+  used: 'כל חבילות העיצוב שבשובר הזה כבר מומשו. מקווים שנהניתם מהחדר החדש!',
+  expired: 'תוקף השובר הזה הסתיים.',
 }
 
+/**
+ * The gift, opened: the page behind the "לפתיחת המתנה" button in the recipient's email (and the WhatsApp link).
+ * No sign-in needed to open, view or save it — the voucher is redeemed only when an order completes.
+ */
 export function GiftRedeemPage() {
   const { code = '' } = useParams()
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { saved } = useSiteTexts()
+  const supportEmail = readFooterConfig(saved).email || 'studio@petite-dreams.com'
   const [status, setStatus] = useState<VoucherStatus | null>(null)
+  const [saving, setSaving] = useState(false)
+  const card = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    document.title = 'מימוש שובר מתנה | PETITE DREAMS'
+    document.title = 'מתנה מחכה לכם | PETITE DREAMS'
     apiFetch<VoucherStatus>(`/api/vouchers/${encodeURIComponent(code)}`, { auth: false })
       .then(setStatus)
       .catch(() => setStatus({ valid: false, reason: 'not_found' }))
@@ -42,50 +50,86 @@ export function GiftRedeemPage() {
   if (!status) return <PageLoading />
 
   const start = () => {
+    // The code rides along through the questionnaire to the order, where it is redeemed.
     setPendingVoucher(status.code || code)
     navigate('/questionnaire')
   }
 
+  // Saves only the card itself — no header, buttons or page text — as a sharp PNG for sharing or printing.
+  const saveCard = async () => {
+    const node = card.current?.querySelector<HTMLElement>('[data-voucher-card]')
+    if (!node) return
+    setSaving(true)
+    try {
+      const { toPng } = await import('html-to-image')
+      const dataUrl = await toPng(node, { pixelRatio: 3, backgroundColor: '#F8F6F2', cacheBust: true })
+      const link = document.createElement('a')
+      link.href = dataUrl
+      link.download = `petite-dreams-gift-${status.code || code}.png`
+      link.click()
+    } catch {
+      window.print()
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-[#F7F4EF]">
+    <div className="min-h-screen bg-[#F8F6F2]" style={{ color: BRAND.body }}>
       <Header />
-      <main className="mx-auto max-w-xl px-4 py-10 text-center">
-        <BrushTitle as="h1">{status.valid ? 'מחכה לכם מתנה!' : 'מימוש שובר מתנה'}</BrushTitle>
+      <main className="mx-auto max-w-md px-5 pt-8 pb-14 text-center sm:pt-12">
         {status.valid ? (
           <>
-            <p className="mt-4 text-sm leading-6 text-[#6F6A64]">
-              השובר תקף ונותרו בו {packagesPhrase(status.packagesRemaining || 0)} למימוש. ממלאים שאלון קצר על
-              הילדים והחדרים, ובסיום החבילות יופיעו באזור האישי שלכם — ללא חיוב נוסף.
+            <p className="text-[1.35rem] font-light tracking-[0.45em] [word-spacing:0.5em] text-[#6E6A55] [direction:ltr] sm:text-[1.6rem]">
+              JUST FOR YOU
             </p>
-            <div className="mt-6">
+            <BrandDivider />
+            <div ref={card} className="mt-4 print:mt-0">
               <VoucherCard
                 recipientNames={status.recipientNames || ''}
                 giverName={status.giverName || ''}
                 personalMessage={status.personalMessage || ''}
-                packagesCount={status.packagesCount || 1}
+                packagesCount={status.packagesRemaining || status.packagesCount || 1}
                 code={status.code}
+                showValidity
               />
             </div>
-            <button
-              type="button"
-              onClick={start}
-              className="mt-8 rounded-full bg-[#C4B49A] px-8 py-3.5 text-white hover:bg-[#B3A288]"
-            >
-              לבחירת חבילות העיצוב
-            </button>
-            {!user && (
-              <p className="mt-4 text-xs text-[#8A847C]">
-                בסוף השאלון תתבקשו להירשם או להתחבר, כדי שהחבילות יישמרו באזור האישי שלכם.
+            <div className="print:hidden">
+              <button
+                type="button"
+                onClick={start}
+                className="mt-8 w-full max-w-[340px] py-3.5 text-[17px] text-white transition-opacity hover:opacity-90"
+                style={{ backgroundColor: BRAND.brown }}
+              >
+                העיצוב מתחיל כאן
+              </button>
+              <div>
+                <button type="button" onClick={() => void saveCard()} disabled={saving} className="mt-4 text-[15px] underline underline-offset-4 disabled:opacity-60" style={{ color: BRAND.ink }}>
+                  {saving ? 'שומרים…' : 'שמירת השובר'}
+                </button>
+              </div>
+              <p className="mx-auto mt-5 max-w-[340px] text-[14px] leading-7">
+                מממשים את השובר בבחירת חבילת עיצוב לחדר ילדים, ומתחילים לעצב את החלל המושלם עבורכם.
               </p>
-            )}
+            </div>
           </>
         ) : (
-          <>
-            <p className="mt-6 text-[#6F6A64]">{reasons[status.reason || 'not_found']}</p>
-            <Link to="/" className="mt-8 inline-block rounded-full border border-[#E2D8CC] bg-white px-6 py-3 text-[#3C3834]">
-              לדף הבית
-            </Link>
-          </>
+          <div className="pt-6">
+            <p className="text-[12px] tracking-[0.4em] text-[#7E7469] [direction:ltr]">GIFT VOUCHER</p>
+            <h1 className="mt-3 text-[1.9rem] font-normal" style={{ color: BRAND.ink }}>
+              שובר מתנה
+            </h1>
+            <BrandDivider />
+            <p className="mt-2 text-[15px] leading-7">{reasons[status.reason || 'not_found']}</p>
+            <p className="mt-4 text-[14px] leading-7">נשמח לעזור בכל שאלה.</p>
+            <a
+              href={`mailto:${supportEmail}?subject=${encodeURIComponent(`שאלה לגבי שובר מתנה ${status.code || code}`)}`}
+              className="mt-5 inline-block border border-[#3C3834] bg-white/60 px-8 py-3 text-[15px]"
+              style={{ color: BRAND.ink }}
+            >
+              יצירת קשר
+            </a>
+          </div>
         )}
       </main>
       <Footer />

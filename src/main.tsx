@@ -2,6 +2,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
+import { loadSiteTexts } from './data/siteTexts'
+
+// Replaced images and texts load first and on their own; refreshed when the visitor returns to the tab.
+void loadSiteTexts()
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void loadSiteTexts()
+})
 
 // An image that fails to load (an old or blocked address) shows a neat placeholder instead of a broken icon.
 const IMAGE_FALLBACK = '/assets/packages/item-decor.svg'

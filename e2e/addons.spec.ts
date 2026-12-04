@@ -143,16 +143,19 @@ test('buying a gift voucher shows the voucher and WhatsApp share', async ({ page
   await expect(page.getByText('3', { exact: true }).first()).toBeVisible()
 
   await page.getByPlaceholder('שם או שמות מקבלי המתנה').fill('ליאב, ניר ואלון')
-  await page.getByPlaceholder(/שם מעניק המתנה/).fill('סבא וסבתא')
+  await page.getByPlaceholder(/שם מעניקי המתנה/).fill('סבא וסבתא')
   // Email delivery needs a valid recipient email.
   await page.getByRole('button', { name: 'המשך לתשלום' }).click()
   await expect(page.getByText('יש למלא כתובת מייל תקינה של מקבל המתנה')).toBeVisible()
 
-  await page.getByRole('button', { name: 'אשתף בעצמי בוואטסאפ' }).click()
-  await page.getByPlaceholder(/טלפון מקבל המתנה/).fill('050-1234567')
-  await expect(page.getByText('לליאב, ניר ואלון').first()).toBeVisible()
-  await expect(page.getByText('באהבה, סבא וסבתא ♡')).toBeVisible()
-  await expect(page.getByText('קיבלתם 3 חבילות עיצוב לחדרי הילדים').first()).toBeVisible()
+  await page.getByRole('radio', { name: 'אשתף בעצמי בוואטסאפ' }).click()
+  await page.getByPlaceholder(/טלפון מקבלי המתנה/).fill('050-1234567')
+  // The preview card reads like a greeting card: "ל<names>," → the blessing → the giver's name.
+  const card = page.locator('[data-gift-preview] [data-voucher-card]')
+  await expect(card).toContainText('לליאב, ניר ואלון,')
+  await expect(card).toContainText('סבא וסבתא')
+  await expect(card).toContainText('3 חבילות עיצוב לחדרי ילדים')
+  await expect(card).not.toContainText('באהבה')
   await page.getByRole('button', { name: 'המשך לתשלום' }).click()
 
   // Order summary before paying
@@ -190,8 +193,13 @@ test('redeeming a voucher starts the questionnaire with the voucher remembered',
   await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
 
   await page.goto('/gift/redeem/PD-7KQ4M9XA')
-  await expect(page.getByText(/נותרו בו 2 חבילות עיצוב/)).toBeVisible()
-  await page.getByRole('button', { name: 'לבחירת חבילות העיצוב' }).click()
+  await expect(page.getByText('JUST FOR YOU')).toBeVisible()
+  const card = page.locator('[data-voucher-card]')
+  await expect(card).toContainText('לליאב, ניר ואלון,')
+  await expect(card).toContainText('2 חבילות עיצוב לחדרי ילדים')
+  await expect(card).toContainText('PD-7KQ4M9XA')
+  await expect(page.getByRole('button', { name: 'שמירת השובר' })).toBeVisible()
+  await page.getByRole('button', { name: 'העיצוב מתחיל כאן' }).click()
   await expect(page).toHaveURL(/\/questionnaire$/)
   expect(await page.evaluate(() => sessionStorage.getItem('pd_redeem_voucher'))).toBe('PD-7KQ4M9XA')
 })
@@ -199,7 +207,8 @@ test('redeeming a voucher starts the questionnaire with the voucher remembered',
 test('an invalid voucher link explains why', async ({ page }) => {
   await page.route('**/api/vouchers/PD-NOPE2345', (route) => route.fulfill({ json: { valid: false, reason: 'used' } }))
   await page.goto('/gift/redeem/PD-NOPE2345')
-  await expect(page.getByText('כל החבילות בשובר הזה כבר מומשו.')).toBeVisible()
+  await expect(page.getByText(/כל חבילות העיצוב שבשובר הזה כבר מומשו/)).toBeVisible()
+  await expect(page.locator('main').getByRole('link', { name: 'יצירת קשר' })).toHaveAttribute('href', /^mailto:/)
 })
 
 test('checkout: coupon errors, coupon applied, and the order goes to the server', async ({ page }) => {
@@ -612,6 +621,7 @@ test('package preview after the questionnaire matches the new design', async ({ 
 
 test('checkout: the order cannot be completed until both "ידוע לי כי" confirmations are checked', async ({ page }) => {
   await signIn(page)
+  await page.route('**/api/consult/config', (route) => route.fulfill({ json: { enabled: true, price: 290, meetingMinutes: 20, eligibilityDays: 90 } }))
   await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
   await page.route('**/api/checkout/quote', (route) =>
     route.fulfill({
@@ -645,7 +655,8 @@ test('checkout: the order cannot be completed until both "ידוע לי כי" co
   await page.getByRole('button', { name: /המשך לסיכום הזמנה/ }).click()
 
   const pay = page.getByRole('button', { name: /לתשלום ואישור ההזמנה/ })
-  await expect(page.getByText(/ידוע לי כי.*החבילה כוללת הדמיות/)).toBeVisible()
+  // Consult service on: the first confirmation mentions it.
+  await expect(page.locator('[data-consent="design-model"]')).toContainText('ייעוץ אישי זמין לרכישה בנפרד באזור האישי')
   await expect(page.getByText(/ידוע לי כי.*החבילה מוגנת בזכויות יוצרים/)).toBeVisible()
   await expect(pay).toBeDisabled()
   const boxes = page.getByRole('checkbox')
@@ -657,6 +668,10 @@ test('checkout: the order cannot be completed until both "ידוע לי כי" co
   await pay.click()
   await expect.poll(() => order).not.toBeNull()
   expect(order).toMatchObject({ acceptedTerms: true, fullName: 'הגר ברגיל' })
+  // The exact wording the customer approved is sent with the order.
+  const consents = (order as unknown as { acceptedConsents: string[] }).acceptedConsents
+  expect(consents[0]).toContain('ייעוץ אישי זמין לרכישה בנפרד')
+  expect(consents[1]).toContain('מוגנת בזכויות יוצרים')
   await expect(page.getByRole('heading', { name: 'הקסם מתחיל כאן!' })).toBeVisible()
 })
 
@@ -1856,4 +1871,57 @@ test('admin: personal consult — hours, blocked days and designers are saved; G
 
   await page.getByRole('button', { name: 'תצוגת המועדים הפנויים' }).click()
   await expect(page.locator('[data-slots-preview]')).toContainText('בדיקת היומן נכשלה: invalid_grant')
+})
+
+
+test('round 6: the home consult band and checkout wording follow the consult switch', async ({ page }) => {
+  let enabled = true
+  await page.route('**/api/consult/config', (route) => route.fulfill({ json: { enabled, price: 290, meetingMinutes: 20, eligibilityDays: 90 } }))
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.goto('/')
+  const band = page.locator('[data-consult-band]')
+  await expect(band).toHaveAttribute('data-consult-band', 'on')
+  await expect(band).toContainText('מיישמים בעצמכם,')
+  await expect(band).toContainText('שירות אופציונלי בתוספת תשלום.')
+  enabled = false
+  await page.reload()
+  await expect(band).toHaveAttribute('data-consult-band', 'off')
+  await expect(band).toContainText('כל הכלים בידיים שלכם.')
+  await expect(band).not.toContainText('ייעוץ')
+})
+
+test('round 6: mobile menu order with icons, social icons only with links, FAQ and login in the new look', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.goto('/faq')
+  await page.getByRole('button', { name: 'תפריט', exact: true }).click()
+  const menu = page.locator('[data-mobile-menu]')
+  await expect(menu.locator('a')).toHaveText(['בית', 'העיצוב מתחיל כאן', 'שובר מתנה', 'לפני שרוכשים', 'אודות', 'התחברות לאזור האישי'])
+  await expect(menu.locator('a').nth(1).locator('svg')).toHaveCount(1)
+  await page.getByRole('button', { name: 'סגירת התפריט' }).first().click()
+
+  // No social links saved → no icons at all.
+  await expect(page.locator('[data-social-icons]')).toHaveCount(0)
+
+  await expect(page.getByRole('heading', { name: 'שאלות ותשובות.' })).toBeVisible()
+  await expect(page.locator('[data-faq-section="purchase"] h2')).toContainText('02')
+  const first = page.getByRole('button', { name: 'מה בעצם מקבלים בחבילת העיצוב?' })
+  await first.click()
+  await expect(first).toHaveAttribute('aria-expanded', 'true')
+
+  await page.goto('/login')
+  await expect(page.getByText('WELCOME BACK')).toBeVisible()
+  await expect(page.locator('[data-login-new]')).toContainText('עדיין אין לכם חשבון?')
+  await expect(page.locator('[data-login-new]').getByRole('link', { name: 'העיצוב מתחיל כאן' })).toHaveAttribute('href', '/questionnaire')
+})
+
+test('round 6: questionnaire gender icons differ and the sibling banner is two lines', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.addInitScript(() => localStorage.setItem('pd_cookie_consent', 'accepted'))
+  await page.goto('/questionnaire')
+  const banner = page.locator('[data-sibling-banner] p')
+  const box = await banner.boundingBox()
+  const lineHeight = await banner.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
+  expect(Math.round((box?.height ?? 0) / lineHeight)).toBe(2)
 })

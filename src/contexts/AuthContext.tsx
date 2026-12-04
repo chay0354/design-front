@@ -50,6 +50,8 @@ export interface OrderRequest {
   fullName?: string
   /** Both purchase confirmations were checked; the server refuses orders without them. */
   acceptedTerms?: boolean
+  /** The exact confirmation texts the customer approved, saved with the order. */
+  acceptedConsents?: string[]
 }
 
 export interface OrderResult {

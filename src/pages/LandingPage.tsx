@@ -1,4 +1,5 @@
-﻿import { useState, type ReactNode } from 'react'
+﻿import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useConsultConfig } from '../utils/consultConfig'
 import { ArrowLeft, ChevronsLeftRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Header } from '../components/Header'
@@ -103,6 +104,46 @@ function Statement({ children, big = false }: { children: ReactNode; big?: boole
   )
 }
 
+/**
+ * The full-width green band after section 07. Its wording follows the consult switch in the admin
+ * (ייעוץ אישי): with the service on it offers it, with it off it speaks only about the package.
+ * The text stays hidden until the switch is known, so the other version never shows for a moment.
+ */
+function ConsultBand() {
+  const consult = useConsultConfig()
+  const on = consult?.enabled === true
+  return (
+    <section data-consult-band={consult ? (on ? 'on' : 'off') : 'loading'} className="bg-[#CFD0BF] px-5 py-10 text-center sm:py-14" style={{ color: ink }}>
+      <div className={`mx-auto max-w-xl ${consult ? '' : 'invisible'}`}>
+        {on ? (
+          <>
+            <h3 className="text-[1.7rem] leading-[1.3] font-normal sm:text-[2.2rem]">
+              <EditableText k="home.package.selfTitle">{'מיישמים בעצמכם,\nאבל לא לבד.'}</EditableText>
+            </h3>
+            <span className="mx-auto my-5 block h-px w-28 bg-[#3C3834]/70 sm:my-6" aria-hidden="true" />
+            <EditableText k="home.package.selfText" as="p" className="text-[15px] leading-7 sm:text-base sm:leading-8">
+              {'החבילה כוללת את כל הכלים ליישום עצמאי. ואם תרצו הכוונה נוספת, תוכלו להוסיף ייעוץ אישי עם מעצבת מצוות הסטודיו.'}
+            </EditableText>
+            <EditableText k="home.package.selfNote" as="p" className="mt-3 text-[13px] text-[#4F4B40]">
+              {'שירות אופציונלי בתוספת תשלום.'}
+            </EditableText>
+          </>
+        ) : (
+          <>
+            <h3 className="text-[1.7rem] leading-[1.3] font-normal sm:text-[2.2rem]">
+              <EditableText k="home.package.offTitle">{'כל הכלים בידיים שלכם.\nהקסם מתחיל אצלכם.'}</EditableText>
+            </h3>
+            <span className="mx-auto my-5 block h-px w-28 bg-[#3C3834]/70 sm:my-6" aria-hidden="true" />
+            <EditableText k="home.package.offText" as="p" className="text-[15px] leading-7 sm:text-base sm:leading-8">
+              {'כל חבילת עיצוב כוללת את כל הכלים, ההנחיות והידע המקצועי שתצטרכו כדי להפוך את העיצוב למציאות, בקלות, בביטחון ובקצב שלכם.'}
+            </EditableText>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}
+
 function Para({ k, children, strong = false }: { k: string; children: string; strong?: boolean }) {
   return (
     <EditableText
@@ -142,8 +183,60 @@ function BeforeAfter() {
   const [split, setSplit] = useState(50)
   // While the admin edits the page, the drag layer steps aside so both pictures can be replaced.
   const { editing } = useSiteTexts()
+  const box = useRef<HTMLDivElement>(null)
+  const stopIntro = useRef<() => void>(() => undefined)
+
+  // A gentle hint the first time the slider scrolls into view: center → one side → the other → center,
+  // about 2.5s, once per page load. Any touch stops it at once; reduced-motion visitors don't get it.
+  useEffect(() => {
+    const el = box.current
+    if (!el || editing) return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    let frame = 0
+    let done = false
+    const stop = () => {
+      done = true
+      cancelAnimationFrame(frame)
+    }
+    stopIntro.current = stop
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (done || !entries.some((e) => e.isIntersecting)) return
+        observer.disconnect()
+        const start = performance.now()
+        const DURATION = 2500
+        const tick = (now: number) => {
+          if (done) return
+          const t = Math.min(1, (now - start) / DURATION)
+          // One smooth swing: sin over a full turn, eased at both ends.
+          const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
+          setSplit(50 + 22 * Math.sin(eased * Math.PI * 2))
+          if (t < 1) frame = requestAnimationFrame(tick)
+          else {
+            setSplit(50)
+            done = true
+          }
+        }
+        frame = requestAnimationFrame(tick)
+      },
+      { threshold: 0.6 },
+    )
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      stop()
+    }
+  }, [editing])
+
   return (
-    <div className="relative mt-5 aspect-[2/1] w-full overflow-hidden rounded-sm select-none sm:mt-7" dir="ltr" data-before-after>
+    <div
+      ref={box}
+      onPointerDown={() => stopIntro.current()}
+      onTouchStart={() => stopIntro.current()}
+      className="relative mt-5 aspect-[2/1] w-full touch-pan-y overflow-hidden rounded-sm select-none sm:mt-7"
+      dir="ltr"
+      data-before-after
+    >
       <EditableImage k="home.styling.after" src={IMG.after} alt="אחרי ההלבשה" className="absolute inset-0 h-full w-full object-cover" />
       <div className="absolute inset-0 overflow-hidden" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}>
         <EditableImage k="home.styling.before" src={IMG.before} alt="לפני ההלבשה" className="absolute inset-0 h-full w-full object-cover" />
@@ -160,7 +253,10 @@ function BeforeAfter() {
         min={0}
         max={100}
         value={split}
-        onChange={(e) => setSplit(Number(e.target.value))}
+        onChange={(e) => {
+          stopIntro.current()
+          setSplit(Number(e.target.value))
+        }}
         aria-label="השוואה לפני ואחרי — גוררים לצדדים"
         className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
       />}
@@ -402,17 +498,9 @@ export function LandingPage() {
           <EditableText k="home.package.note" as="p" className="mt-2 text-[12px] leading-6 text-[#7E7469]">
             {'פריטי ההלבשה אינם כלולים במחיר החבילה ונרכשים בנפרד, ישירות מהאתרים המומלצים.'}
           </EditableText>
-          <div className="mt-6 rounded-sm bg-[#CFD0BF] px-5 pt-5 pb-6 sm:mt-8 sm:py-8">
-            <span className="mx-auto mb-4 block h-px w-24 bg-[#6E7257]/50" aria-hidden="true" />
-            <EditableText k="home.package.selfTitle" as="h3" className="text-[1.3rem] font-bold text-[#3C3834]" >
-              {'מיישמים בעצמכם, אבל לא לבד.'}
-            </EditableText>
-            <Para k="home.package.selfText">{'החבילה כוללת את כל הכלים ליישום עצמאי. ואם תרצו ליווי צמוד, תוכלו להוסיף ייעוץ אישי עם מעצבת מצוות הסטודיו.'}</Para>
-            <EditableText k="home.package.selfNote" as="p" className="mt-2 text-[12px] text-[#5F5A4C]">
-              {'שירות אופציונלי בתוספת תשלום.'}
-            </EditableText>
-          </div>
         </Section>
+
+        <ConsultBand />
 
         {/* 08 */}
         <Section id="family" tone="muted" label="08 | THE FAMILY GROWS. THE DESIGN EVOLVES" title={'המשפחה משתנה.\nהעיצוב מתחדש.\nהכל נשאר שלכם.'}>

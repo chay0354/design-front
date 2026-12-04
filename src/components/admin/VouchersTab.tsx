@@ -72,13 +72,75 @@ export const DEFAULT_GUIDE_VIDEOS: GuideVideo[] = [
   { id: 'play', title: 'משחקים או למידה?', description: 'פינה אחת שאפשר לשחק בה וגם להכין בה שיעורים.', image: '/assets/masterclass-play.png', videoUrl: '' },
 ]
 
-const emailFields: { key: string; label: string; multiline?: boolean }[] = [
-  { key: 'subject', label: 'נושא המייל' },
-  { key: 'intro', label: 'שורת פתיחה' },
-  { key: 'body', label: 'גוף המייל', multiline: true },
-  { key: 'defaultBlessing', label: 'ברכה קבועה (כשהרוכש לא כתב ברכה)' },
-  { key: 'signature', label: 'חתימה' },
+const EMAIL_KINDS: { kind: string; label: string }[] = [
+  { kind: 'order-one', label: 'אישור רכישה, חדר אחד' },
+  { kind: 'order-many', label: 'אישור רכישה, כמה חדרים' },
+  { kind: 'gift-recipient', label: 'שובר מתנה, למקבלי המתנה' },
+  { kind: 'gift-buyer', label: 'שובר מתנה, אישור לרוכש' },
 ]
+
+/** The automatic emails as customers get them (sample data), with a test send to any address. */
+function EmailPreviews() {
+  const [kind, setKind] = useState('order-one')
+  const [preview, setPreview] = useState<{ subject: string; html: string } | null>(null)
+  const [to, setTo] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    setPreview(null)
+    apiFetch<{ subject: string; html: string }>(`/api/admin/emails/preview?kind=${kind}`)
+      .then(setPreview)
+      .catch((err) => setNote(err instanceof Error ? err.message : 'הטעינה נכשלה'))
+  }, [kind])
+
+  const sendTest = async () => {
+    setBusy(true)
+    setNote('')
+    try {
+      const r = await apiFetch<{ sent: boolean; reason: string; to: string }>('/api/admin/emails/test', { body: { kind, to: to.trim() || undefined } })
+      setNote(r.sent ? `נשלח מייל ניסיון אל ${r.to} ✓` : `לא נשלח: ${r.reason}`)
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'השליחה נכשלה')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className={cardClass} data-email-previews>
+      <h3 className="mb-1 text-lg font-normal text-[#4A4A4A]">המיילים האוטומטיים</h3>
+      <p className="mb-3 text-xs text-[#6F6A64]">כך נראים המיילים שהלקוחות מקבלים (עם נתוני דוגמה). אפשר לשלוח מייל ניסיון לכל כתובת לבדיקה ב-Gmail וב-Outlook.</p>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {EMAIL_KINDS.map((k) => (
+          <button
+            key={k.kind}
+            type="button"
+            onClick={() => setKind(k.kind)}
+            className={`rounded-full border px-3 py-1 text-xs ${kind === k.kind ? 'border-[#7F5E40] bg-[#7F5E40] text-white' : 'border-[#E8DED2] text-[#4A4A4A]'}`}
+          >
+            {k.label}
+          </button>
+        ))}
+      </div>
+      {preview && <p className="mb-2 text-sm text-[#4A4A4A]">נושא: {preview.subject}</p>}
+      <div className="overflow-hidden rounded border border-[#E8DED2] bg-[#F1EEE9]">
+        {preview ? (
+          <iframe title="תצוגת המייל" srcDoc={preview.html} className="h-[560px] w-full" sandbox="" />
+        ) : (
+          <p className="p-6 text-center text-sm text-[#6F6A64]">טוען…</p>
+        )}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <input className={`${inputClass} w-64`} dir="ltr" placeholder="כתובת לניסיון (ברירת מחדל: שלך)" value={to} onChange={(e) => setTo(e.target.value)} />
+        <button type="button" onClick={() => void sendTest()} disabled={busy} className="inline-flex items-center gap-1.5 rounded bg-[#7F5E40] px-4 py-2 text-sm text-white disabled:opacity-60">
+          <Mail className="h-4 w-4" /> {busy ? 'שולח…' : 'שליחת מייל ניסיון'}
+        </button>
+        {note && <span className="text-xs text-[#6F6A64]">{note}</span>}
+      </div>
+    </div>
+  )
+}
 
 export function SettingsPanel() {
   const { data, loading, error, reload } = useAdminData<Settings>('/api/admin/settings')
@@ -153,30 +215,7 @@ export function SettingsPanel() {
             </div>
           </div>
 
-          <div className={cardClass}>
-            <h3 className="mb-3 text-lg font-normal text-[#4A4A4A]">תוכן המייל לשובר מתנה</h3>
-            <p className="mb-3 text-xs text-[#6F6A64]">שמות המקבלים, מספר החבילות, שם הנותן והקוד מתמלאים אוטומטית. הסכום לא מוצג במייל.</p>
-            <div className="space-y-3">
-              {emailFields.map((field) => (
-                <label key={field.key} className="block">
-                  <span className={labelClass}>{field.label}</span>
-                  {field.multiline ? (
-                    <textarea
-                      className={`${inputClass} min-h-20`}
-                      value={draft.giftVoucherEmail[field.key] || ''}
-                      onChange={(e) => setDraft({ ...draft, giftVoucherEmail: { ...draft.giftVoucherEmail, [field.key]: e.target.value } })}
-                    />
-                  ) : (
-                    <input
-                      className={inputClass}
-                      value={draft.giftVoucherEmail[field.key] || ''}
-                      onChange={(e) => setDraft({ ...draft, giftVoucherEmail: { ...draft.giftVoucherEmail, [field.key]: e.target.value } })}
-                    />
-                  )}
-                </label>
-              ))}
-            </div>
-          </div>
+          <EmailPreviews />
 
           <div className={cardClass}>
             <h3 className="mb-1 text-lg font-normal text-[#4A4A4A]">סרטוני הדרכה באזור האישי (Masterclass)</h3>

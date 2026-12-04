@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Check, Gift, Grid3X3, Home, LogOut, Settings, ShoppingBag, User, X } from 'lucide-react'
+import { Check, Gift, Grid3X3, Home, LogOut, Settings, ShoppingBag, User, WandSparkles, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 
 function MenuIcon() {
@@ -113,10 +113,21 @@ export function Header() {
       </NavLink>
       <NavLink
         to="/questionnaire"
-        className="flex items-center gap-1.5 whitespace-nowrap font-medium text-[#6E7257] transition-colors hover:text-[#585C45]"
+        className="flex items-center gap-1.5 whitespace-nowrap font-medium text-[#6E7257] transition-colors hover:text-[#585C45] max-sm:font-normal"
         onClick={() => setMenuOpen(false)}
       >
+        <WandSparkles className="h-4 w-4 sm:hidden" strokeWidth={1.3} />
         העיצוב מתחיל כאן
+      </NavLink>
+      <NavLink to="/gift" className={navLink} onClick={() => setMenuOpen(false)}>
+        <Gift className="h-4 w-4" strokeWidth={1.5} />
+        שובר מתנה
+      </NavLink>
+      <NavLink to="/faq" className={navLink} onClick={() => setMenuOpen(false)}>
+        לפני שרוכשים
+      </NavLink>
+      <NavLink to="/about" className={navLink} onClick={() => setMenuOpen(false)}>
+        אודות
       </NavLink>
       {user && (
         <NavLink to="/account" className={navLink} onClick={() => setMenuOpen(false)}>
@@ -124,16 +135,6 @@ export function Header() {
           האזור האישי
         </NavLink>
       )}
-      <NavLink to="/gift" className={navLink} onClick={() => setMenuOpen(false)}>
-        <Gift className="h-4 w-4" strokeWidth={1.5} />
-        שובר מתנה
-      </NavLink>
-      <NavLink to="/about" className={navLink} onClick={() => setMenuOpen(false)}>
-        אודות
-      </NavLink>
-      <NavLink to="/faq" className={navLink} onClick={() => setMenuOpen(false)}>
-        לפני שרוכשים
-      </NavLink>
       {user ? (
         <button
           type="button"
@@ -231,7 +232,11 @@ export function Header() {
       </div>
 
       {menuOpen && (
-        <nav className="relative z-50 flex flex-col items-start gap-4 border-t border-[#EFEAE4] bg-white px-5 py-4 text-sm sm:hidden">
+        // Mobile menu: one even column, icons to the right of the text, no dividers.
+        <nav
+          data-mobile-menu
+          className="relative z-50 flex flex-col items-start gap-6 border-t border-[#EFEAE4] bg-white px-6 pt-6 pb-7 text-[17px] sm:hidden [&_svg]:h-[22px] [&_svg]:w-[22px] [&>a]:gap-3 [&>a:last-child]:mt-1 [&>a:last-child]:px-6 [&>a:last-child]:py-2.5 [&>a:last-child]:text-[16px] [&>button]:mt-1 [&>button]:px-6 [&>button]:py-2.5"
+        >
           {links}
         </nav>
       )}

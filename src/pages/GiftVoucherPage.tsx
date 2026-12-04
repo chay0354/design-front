@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Check, Copy, Mail, MessageCircle, Minus, Plus, Send } from 'lucide-react'
+import { Check, Copy, Gift, Mail, MessageCircle, Minus, Plus, Send, User } from 'lucide-react'
+import { BRAND } from '../components/brand'
 import { Header } from '../components/Header'
 import { Footer } from '../components/Footer'
 import { BrushTitle } from '../components/BrushTitle'
@@ -80,7 +81,7 @@ function saveDraft(draft: GiftDraft | null) {
 }
 
 const inputClass =
-  'w-full rounded-xl border border-[#E7E1D8] bg-white px-4 py-3 text-[#3C3834] focus:ring-2 focus:ring-[#D9CBB8] focus:outline-none'
+  'w-full rounded-[3px] border border-[#D3C8BC] bg-white/90 py-3 pe-4 ps-11 text-[15px] text-[#3C3834] placeholder:text-[#9A8F84] focus:border-[#A99B8A] focus:outline-none'
 
 function whatsappHref(voucher: PurchasedVoucher) {
   const phone = voucher.recipientPhone.replace(/\D/g, '').replace(/^0/, '972')
@@ -298,7 +299,7 @@ export function GiftVoucherPage() {
 
   if (result) {
     return (
-      <div className="min-h-screen bg-[#F7F4EF]">
+      <div className="min-h-screen bg-[#F8F6F2]">
         <Header />
         <VoucherConfirmation
           voucher={result.voucher}
@@ -318,7 +319,7 @@ export function GiftVoucherPage() {
 
   if (step === 'summary') {
     return (
-      <div className="min-h-screen bg-[#FAF7F2]">
+      <div className="min-h-screen bg-[#F8F6F2]">
         <Header />
         <main className="mx-auto max-w-md px-4 py-8">
           <EditableText k="gift.1" as="h1" className="text-center text-[22px] font-medium text-[#2F2A26]">{"סיכום הזמנה"}</EditableText>
@@ -384,7 +385,8 @@ export function GiftVoucherPage() {
               type="button"
               onClick={handlePay}
               disabled={submitting}
-              className="flex w-full items-center justify-center rounded-[14px] bg-[#8A917D] py-3.5 text-[16px] text-white hover:bg-[#7C8470] disabled:opacity-60"
+              className="flex w-full items-center justify-center py-3.5 text-[16px] text-white hover:opacity-90 disabled:opacity-60"
+              style={{ backgroundColor: BRAND.brown }}
             >
               {submitting ? 'מעבדים את ההזמנה…' : 'לתשלום ואישור ההזמנה'}
             </button>
@@ -406,74 +408,83 @@ export function GiftVoucherPage() {
   }
 
   const deliveryOptions: { value: Delivery; label: string; icon: typeof Mail }[] = [
-    { value: 'email', label: 'שליחה במייל למקבל המתנה', icon: Mail },
+    { value: 'email', label: 'שליחה במייל למקבלי המתנה', icon: Mail },
     { value: 'whatsapp', label: 'אשתף בעצמי בוואטסאפ', icon: MessageCircle },
     { value: 'self', label: 'שלחו אליי ואעביר בעצמי', icon: Send },
   ]
 
   return (
-    <div className="min-h-screen bg-[#F7F4EF]">
+    <div className="min-h-screen bg-[#E6DFD7]" style={{ color: BRAND.body }}>
       <Header />
-      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-        <BrushTitle as="h1">שובר מתנה</BrushTitle>
-        <EditableText k="gift.5" as="p" className="mx-auto mt-3 max-w-lg text-center text-sm leading-6 text-[#6F6A64]">{"יש מתנות שנשארות הרבה מעבר לרגע שבו מקבלים אותן. העניקו מתנה עיצוב לחדר הילדים, מקום לגדול בו, לחלום בו וליצור זיכרונות יפים."}</EditableText>
+      <main className="mx-auto max-w-md px-5 pt-8 pb-14 sm:max-w-lg sm:pt-12">
+        <div className="text-center">
+          <LinedLabel>
+            <EditableText k="gift.label">{'שובר מתנה'}</EditableText>
+          </LinedLabel>
+          <h1 className="mt-3 text-[1.9rem] leading-tight font-normal sm:text-[2.3rem]" style={{ color: BRAND.ink }}>
+            <EditableText k="gift.title">{'מתנה קטנה, חלומות גדולים.'}</EditableText>
+          </h1>
+          <EditableText k="gift.5" as="p" className="mx-auto mt-3 max-w-sm text-[15px] leading-7">
+            {'העניקו לילדים מרחב משלהם לגדול, לחלום וליצור זיכרונות יפים.'}
+          </EditableText>
+        </div>
 
-        <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_380px]">
-          <form onSubmit={handleSubmit} className="space-y-6 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-            <section className="space-y-3">
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E7E1D8] bg-[#FBF9F6] px-3 py-3">
-                <EditableText k="gift.6" as="p" className="min-w-0 flex-1 text-sm leading-5 text-[#4A4540]">{"כמה חבילות עיצוב תרצו להעניק במתנה?"}</EditableText>
-                <div className="flex shrink-0 items-center gap-2" dir="ltr">
-                  <button
-                    type="button"
-                    aria-label="פחות חבילות"
-                    onClick={() => update({ packagesCount: Math.max(1, draft.packagesCount - 1) })}
-                    disabled={draft.packagesCount <= 1}
-                    className={`flex h-8 w-8 items-center justify-center rounded-full border ${
-                      draft.packagesCount <= 1
-                        ? 'cursor-not-allowed border-[#E8DED2] text-[#C5C5C5]'
-                        : 'border-[#D5CBBF] text-[#6F6A64] hover:bg-white'
-                    }`}
-                  >
-                    <Minus className="h-3.5 w-3.5" strokeWidth={2} />
-                  </button>
-                  <span className="min-w-6 text-center text-lg font-medium text-[#3C3834]">
-                    {draft.packagesCount}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="יותר חבילות"
-                    onClick={() => update({ packagesCount: Math.min(maxPackages, draft.packagesCount + 1) })}
-                    disabled={draft.packagesCount >= maxPackages}
-                    className={`flex h-8 w-8 items-center justify-center rounded-full border ${
-                      draft.packagesCount >= maxPackages
-                        ? 'cursor-not-allowed border-[#E8DED2] text-[#C5C5C5]'
-                        : 'border-[#D5CBBF] text-[#6F6A64] hover:bg-white'
-                    }`}
-                  >
-                    <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-                  </button>
-                </div>
-              </div>
-              {SHOW_PACKAGE_PRICE && price ? (
-                <p className="text-center text-sm text-[#8A847C]">
-                  {packagesPhrase(draft.packagesCount)} · ₪{price}
-                </p>
-              ) : null}
-              <div className="flex items-center gap-3 rounded-2xl bg-[#FBF6EE] px-4 py-2.5 text-sm text-[#6F6254]">
-                <img src="/assets/gift-icon.png" alt="" className="h-10 w-10 object-contain" />
-                <p>
-                  <EditableText k="gift.7" as="span" className="font-medium">{"מוסיפים חדר נוסף"}</EditableText>
-                  <br />
-                  ונהנים מ־20% הנחה
-                  <br />
-                  על חבילת העיצוב הנוספת!
-                </p>
-              </div>
-            </section>
+        {/* The horizontal gift card: off-white card, linen ribbon, a soft real shadow on the stone background. */}
+        <img
+          src="/assets/gift/gift-card.jpg"
+          alt="כרטיס מתנה של Petite Dreams"
+          className="mx-auto mt-6 block w-full max-w-[420px] [mask-image:radial-gradient(ellipse_at_center,black_62%,transparent_76%)]"
+        />
 
-            <section className="space-y-3">
-              <EditableText k="gift.8" as="h2" className="text-lg text-[#3C3834]">{"למי המתנה?"}</EditableText>
+        <div data-gift-discount className="mt-8 flex items-center gap-4 bg-[#F1EEEA] px-5 py-3.5">
+          <Gift className="h-8 w-8 shrink-0 text-[#6F5B4B]" strokeWidth={1.1} aria-hidden="true" />
+          <span className="h-9 w-px shrink-0 bg-[#C9BDB0]" aria-hidden="true" />
+          <p className="text-[15px] leading-6" style={{ color: BRAND.ink }}>
+            <EditableText k="gift.7">{'מוסיפים חדר נוסף'}</EditableText>
+            <br />
+            ונהנים מ־20% הנחה
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-10 space-y-10">
+          <section>
+            <div className="flex items-center justify-between gap-4">
+              <EditableText k="gift.6" as="h2" className="min-w-0 flex-1 text-[17px] leading-6" >
+                {'כמה חבילות עיצוב תרצו להעניק במתנה?'}
+              </EditableText>
+              <div className="flex shrink-0 items-center gap-2.5" dir="ltr">
+                <button
+                  type="button"
+                  aria-label="פחות חבילות"
+                  onClick={() => update({ packagesCount: Math.max(1, draft.packagesCount - 1) })}
+                  disabled={draft.packagesCount <= 1}
+                  className="flex h-9 w-9 items-center justify-center border border-[#BFB2A4] bg-white/70 text-[#5A544E] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Minus className="h-3.5 w-3.5" strokeWidth={1.6} />
+                </button>
+                <span className="min-w-6 text-center text-xl" style={{ color: BRAND.ink }}>
+                  {draft.packagesCount}
+                </span>
+                <button
+                  type="button"
+                  aria-label="יותר חבילות"
+                  onClick={() => update({ packagesCount: Math.min(maxPackages, draft.packagesCount + 1) })}
+                  disabled={draft.packagesCount >= maxPackages}
+                  className="flex h-9 w-9 items-center justify-center border border-[#BFB2A4] bg-white/70 text-[#5A544E] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Plus className="h-3.5 w-3.5" strokeWidth={1.6} />
+                </button>
+              </div>
+            </div>
+            <p className="mt-2.5 text-[14px] text-[#6F6860]" data-gift-total>
+              {packagesPhrase(draft.packagesCount)}
+              {SHOW_PACKAGE_PRICE && price ? ` · ₪${price}` : ''}
+            </p>
+          </section>
+
+          <section className="space-y-3">
+            <EditableText k="gift.8" as="h2" className="text-[17px]" >{'למי המתנה?'}</EditableText>
+            <FieldWithIcon icon={User}>
               <input
                 className={inputClass}
                 placeholder="שם או שמות מקבלי המתנה"
@@ -481,91 +492,133 @@ export function GiftVoucherPage() {
                 onChange={(e) => update({ recipientNames: e.target.value })}
                 maxLength={200}
               />
+            </FieldWithIcon>
+            <FieldWithIcon icon={Mail}>
               <input
-                className={inputClass}
+                className={`${inputClass} text-right placeholder:text-right`}
+                style={{ paddingRight: '2.75rem', paddingLeft: '1rem' }}
                 type="email"
                 dir="ltr"
-                placeholder={draft.deliveryMethod === 'email' ? 'כתובת המייל לקבלת המתנה' : 'כתובת המייל לקבלת המתנה (לא חובה)'}
+                placeholder={draft.deliveryMethod === 'email' ? 'כתובת המייל של מקבלי המתנה' : 'כתובת המייל של מקבלי המתנה (לא חובה)'}
                 value={draft.recipientEmail}
                 onChange={(e) => update({ recipientEmail: e.target.value })}
               />
-              {draft.deliveryMethod === 'whatsapp' && (
-                <input
-                  className={inputClass}
-                  type="tel"
-                  dir="ltr"
-                  placeholder="טלפון מקבל המתנה לוואטסאפ (לא חובה)"
-                  value={draft.recipientPhone}
-                  onChange={(e) => update({ recipientPhone: e.target.value })}
-                />
-              )}
-            </section>
-
-            <section className="space-y-3">
-              <EditableText k="gift.9" as="h2" className="text-lg text-[#3C3834]">{"ממי?"}</EditableText>
+            </FieldWithIcon>
+            {draft.deliveryMethod === 'whatsapp' && (
               <input
-                className={inputClass}
-                placeholder="שם מעניק המתנה, למשל: סבא וסבתא"
-                value={draft.giverName}
-                onChange={(e) => update({ giverName: e.target.value })}
-                maxLength={120}
+                className={`${inputClass} ps-4`}
+                type="tel"
+                dir="ltr"
+                placeholder="טלפון מקבלי המתנה לוואטסאפ (לא חובה)"
+                value={draft.recipientPhone}
+                onChange={(e) => update({ recipientPhone: e.target.value })}
               />
-              <div>
-                <label className="mb-1.5 block text-sm text-[#6F6A64]">ברכה אישית</label>
-                <textarea
-                  className={`${inputClass} min-h-28`}
-                  value={draft.personalMessage}
-                  onChange={(e) => update({ personalMessage: e.target.value })}
-                  maxLength={600}
-                />
-                <EditableText k="gift.10" as="p" className="mt-1.5 text-xs text-[#8A847C]">{"אפשר לערוך את הברכה או להשאיר כמו שהיא."}</EditableText>
-              </div>
-            </section>
+            )}
+          </section>
 
-            <section>
-              <EditableText k="gift.11" as="h2" className="mb-3 text-lg text-[#3C3834]">{"איך למסור את המתנה?"}</EditableText>
-              <div className="space-y-2">
-                {deliveryOptions.map((option) => {
-                  const Icon = option.icon
-                  const selected = draft.deliveryMethod === option.value
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => update({ deliveryMethod: option.value })}
-                      className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-right ${
-                        selected ? 'border-[#E7D9C8] bg-[#F8F3EC]' : 'border-[#E7E1D8] bg-white'
-                      }`}
-                    >
-                      <Icon className="h-5 w-5 text-[#C4B39A]" strokeWidth={1.5} />
-                      <span className="flex-1 text-[#3C3834]">{option.label}</span>
-                      <span
-                        className={`h-5 w-5 rounded-full border ${selected ? 'border-[#C4A574] bg-[#C4A574]' : 'border-[#D5CBBF]'}`}
-                      />
-                    </button>
-                  )
-                })}
-              </div>
-            </section>
+          <section className="space-y-3">
+            <EditableText k="gift.9" as="h2" className="text-[17px]" >{'ממי המתנה?'}</EditableText>
+            <input
+              className={`${inputClass} ps-4`}
+              placeholder="שם מעניקי המתנה, למשל: סבא וסבתא"
+              value={draft.giverName}
+              onChange={(e) => update({ giverName: e.target.value })}
+              maxLength={120}
+            />
+            <div className="pt-2">
+              <label htmlFor="gift-blessing" className="mb-2 block text-[17px]">
+                ברכה אישית
+              </label>
+              <textarea
+                id="gift-blessing"
+                className={`${inputClass} min-h-28 ps-4 leading-7`}
+                value={draft.personalMessage}
+                onChange={(e) => update({ personalMessage: e.target.value })}
+                maxLength={600}
+              />
+              <EditableText k="gift.10" as="p" className="mt-1.5 text-[13px] text-[#7E7469]">
+                {'אפשר לערוך את הברכה או להשאיר אותה כפי שהיא.'}
+              </EditableText>
+            </div>
+          </section>
 
-            {error && <p className="text-sm text-[#A05A5A]">{error}</p>}
+          <section>
+            <EditableText k="gift.11" as="h2" className="mb-3 text-[17px]" >{'איך למסור את המתנה?'}</EditableText>
+            <div className="border border-[#D3C8BC] bg-white/70" role="radiogroup">
+              {deliveryOptions.map((option, index) => {
+                const Icon = option.icon
+                const selected = draft.deliveryMethod === option.value
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => update({ deliveryMethod: option.value })}
+                    className={`flex w-full items-center gap-3 px-4 py-3 text-right text-[15px] ${index > 0 ? 'border-t border-[#E3DBD2]' : ''} ${
+                      selected ? 'bg-[#ECE5DC]' : ''
+                    }`}
+                  >
+                    <Icon className="h-[18px] w-[18px] shrink-0 text-[#6F5B4B]" strokeWidth={1.3} />
+                    <span className="flex-1" style={{ color: BRAND.ink }}>
+                      {option.label}
+                    </span>
+                    <span className={`flex h-4 w-4 items-center justify-center rounded-full border ${selected ? 'border-[#6F5B4B]' : 'border-[#BFB2A4]'}`}>
+                      {selected && <span className="h-2 w-2 rounded-full bg-[#6F5B4B]" />}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
 
+          <div>
+            {error && <p className="mb-3 text-sm text-[#A05A5A]">{error}</p>}
             <button
               type="submit"
-              className="w-full rounded-full bg-[#C4B49A] py-3.5 text-white hover:bg-[#B3A288] disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2.5 py-3.5 text-[17px] text-white transition-opacity hover:opacity-90"
+              style={{ backgroundColor: BRAND.brown }}
             >
+              <Gift className="h-5 w-5" strokeWidth={1.3} />
               {user ? 'המשך לתשלום' : 'התחברות והמשך לתשלום'}
             </button>
-            <EditableText k="gift.12" as="p" className="text-center text-xs text-[#8A847C]">{"התשלום מתבצע במערכת התשלום של האתר. השובר נוצר ונשלח רק אחרי אישור התשלום, והחשבונית תונפק על שמך."}</EditableText>
-          </form>
+            <EditableText k="gift.12" as="p" className="mt-3 text-center text-[12.5px] leading-6 text-[#6F6860]">
+              {'התשלום מתבצע במערכת התשלום של האתר. השובר יופק ויישלח בהתאם לאופן המסירה שנבחר, לאחר אישור התשלום בלבד. החשבונית תונפק על שם הרוכש.'}
+            </EditableText>
+          </div>
+        </form>
 
-          <aside className="lg:sticky lg:top-6 lg:self-start">
-            <EditableText k="gift.13" as="p" className="mb-3 text-center text-sm text-[#8A847C]">{"תצוגה מקדימה"}</EditableText>
+        <section className="mt-12" data-gift-preview>
+          <LinedLabel>
+            <EditableText k="gift.13">{'תצוגה מקדימה'}</EditableText>
+          </LinedLabel>
+          <div className="mt-5">
             <VoucherCard {...draft} />
-          </aside>
-        </div>
+          </div>
+          <p className="mt-3 text-center text-[12px] text-[#7E7469]">קוד השובר וה־QR מוצגים להמחשה. הפעילים יופקו לאחר אישור התשלום.</p>
+        </section>
       </main>
       <Footer />
     </div>
+  )
+}
+
+/** A small heading with thin lines on both sides ("שובר מתנה", "תצוגה מקדימה"). */
+function LinedLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-center justify-center gap-4 text-[17px]" style={{ color: BRAND.ink }}>
+      <span className="h-px w-16 bg-[#B9AE9F] sm:w-24" aria-hidden="true" />
+      {children}
+      <span className="h-px w-16 bg-[#B9AE9F] sm:w-24" aria-hidden="true" />
+    </p>
+  )
+}
+
+function FieldWithIcon({ icon: Icon, children }: { icon: typeof Mail; children: React.ReactNode }) {
+  return (
+    <span className="relative block">
+      {children}
+      <Icon className="pointer-events-none absolute top-1/2 right-3.5 h-[18px] w-[18px] -translate-y-1/2 text-[#6F6860]" strokeWidth={1.3} />
+    </span>
   )
 }

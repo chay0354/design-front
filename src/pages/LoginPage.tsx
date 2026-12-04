@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff } from 'lucide-react'
+import { ChevronLeft, Eye, EyeOff, Mail } from 'lucide-react'
+import { BRAND, BrandDivider } from '../components/brand'
 import { Header } from '../components/Header'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
@@ -8,9 +9,8 @@ import { apiFetch } from '../utils/backend'
 
 type AuthMode = 'signin' | 'signup' | 'forgot'
 
-const SAGE = '#7E8B6F'
 const INPUT =
-  'w-full rounded-[12px] border border-[#E4DBD0] bg-white px-4 py-3 text-[15px] text-[#2F2A26] placeholder:text-[#A39A8F] focus:border-[#BFB09E] focus:outline-none'
+  'w-full rounded-[1px] border border-[#DCD4CA] bg-white/80 py-3.5 pe-4 ps-12 text-[15px] text-[#2F2A26] placeholder:text-[#A39A8F] focus:border-[#A99B8A] focus:outline-none'
 
 export function LoginPage() {
   const navigate = useNavigate()
@@ -136,35 +136,45 @@ export function LoginPage() {
         ? 'כניסה לאזור האישי'
         : 'הרשמה'
 
+  const label = isForgot ? 'RESET PASSWORD' : isSignIn ? 'WELCOME BACK' : 'CREATE ACCOUNT'
+  const fromCheckout = Boolean(sessionStorage.getItem('intended_package'))
+
   return (
-    <div className="min-h-screen bg-[#FAF7F2]">
+    <div className="flex min-h-screen flex-col bg-[#F8F6F2]" style={{ color: BRAND.body }}>
       <Header />
 
-      <main className="mx-auto max-w-sm px-4 py-12">
+      <main className="mx-auto w-full max-w-sm px-5 pt-10 pb-12 sm:pt-14">
         <div className="text-center">
-          <h1 className="text-[30px] font-bold text-[#2F2A26]">{title}</h1>
-          <p className="mt-1 text-[16px] text-[#5F574F]">{subtitle}</p>
+          <p className="text-[12px] font-light tracking-[0.42em] [word-spacing:0.4em] text-[#4F4842] [direction:ltr]">{label}</p>
+          <h1 className="mt-3 text-[2.3rem] leading-tight font-normal" style={{ color: BRAND.ink }}>
+            {title}
+          </h1>
+          <p className="mt-1 text-[17px] tracking-[0.06em] text-[#4F4842]">{subtitle}</p>
+          <BrandDivider />
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-8 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
           <label className="block">
-            <span className="mb-1.5 block text-[14px] font-medium text-[#3B342E]">
+            <span className="mb-2 block text-[15px] text-[#3B342E]">
               כתובת אימייל <span className="text-[#B4544F]">*</span>
             </span>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="your@email.com"
-              dir="ltr"
-              className={`${INPUT} text-left`}
-              autoComplete="email"
-            />
+            <span className="relative block">
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="your@email.com"
+                dir="ltr"
+                className={`${INPUT} text-left`}
+                autoComplete="email"
+              />
+              <Mail className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-[#5A544E]" strokeWidth={1.3} />
+            </span>
           </label>
 
           {!isForgot && (
             <label className="block">
-              <span className="mb-1.5 block text-[14px] font-medium text-[#3B342E]">
+              <span className="mb-2 block text-[15px] text-[#3B342E]">
                 סיסמה <span className="text-[#B4544F]">*</span>
               </span>
               <span className="relative block">
@@ -174,59 +184,79 @@ export function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   dir="ltr"
-                  className={`${INPUT} ps-11 text-left`}
+                  className={`${INPUT} text-left`}
                   autoComplete={isSignIn ? 'current-password' : 'new-password'}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
                   aria-label={showPassword ? 'הסתרת הסיסמה' : 'הצגת הסיסמה'}
-                  className="absolute top-1/2 left-3 -translate-y-1/2 text-[#8A8178] hover:text-[#3B342E]"
+                  className="absolute top-1/2 left-4 -translate-y-1/2 text-[#5A544E] hover:text-[#3B342E]"
                 >
-                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  {showPassword ? <EyeOff className="h-5 w-5" strokeWidth={1.3} /> : <Eye className="h-5 w-5" strokeWidth={1.3} />}
                 </button>
               </span>
             </label>
           )}
 
-          {error && (
-            <div className="rounded-[12px] border border-[#F0D6D3] bg-[#FCF2F1] px-4 py-3 text-[14px] text-[#A05A5A]">{error}</div>
-          )}
-          {info && (
-            <div className="rounded-[12px] border border-[#DCE4D2] bg-[#F3F6EE] px-4 py-3 text-[14px] text-[#55634A]">{info}</div>
-          )}
+          {error && <div className="border border-[#F0D6D3] bg-[#FCF2F1] px-4 py-3 text-[14px] text-[#A05A5A]">{error}</div>}
+          {info && <div className="border border-[#DCE4D2] bg-[#F3F6EE] px-4 py-3 text-[14px] text-[#55634A]">{info}</div>}
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-[12px] py-3.5 text-[16px] font-medium text-white shadow-[0_2px_8px_rgba(80,85,70,0.18)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-            style={{ backgroundColor: SAGE }}
+            className="mt-2 w-full py-3.5 text-[17px] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            style={{ backgroundColor: BRAND.brown }}
           >
             {submitLabel}
           </button>
         </form>
 
-        <div className="mt-5 space-y-3 text-center text-[14px] text-[#5F574F]">
+        <div className="mt-6 space-y-3 text-center text-[14px] text-[#5F574F]">
           {isSignIn && (
             <button type="button" onClick={() => switchMode('forgot')} className="underline underline-offset-4 hover:text-[#2F2A26]">
-              שכחת סיסמה?
+              שכחתם סיסמה?
             </button>
           )}
-          <p>
-            {isSignIn ? 'אין לכם עדיין חשבון?' : isForgot ? 'נזכרתם בסיסמה?' : 'כבר יש לכם חשבון?'}{' '}
-            <button
-              type="button"
-              onClick={() => switchMode(isSignIn ? 'signup' : 'signin')}
-              className="font-medium text-[#6F7564] hover:underline"
-            >
-              {isSignIn ? 'הרשמה' : 'כניסה'}
-            </button>
-          </p>
-          <Link to="/" className="block text-[13px] text-[#8A8178] hover:text-[#5F574F]">
-            חזרה לדף הבית
-          </Link>
+          {!isSignIn && (
+            <p>
+              {isForgot ? 'נזכרתם בסיסמה?' : 'כבר יש לכם חשבון?'}{' '}
+              <button type="button" onClick={() => switchMode('signin')} className="underline underline-offset-4 hover:text-[#2F2A26]">
+                כניסה
+              </button>
+            </p>
+          )}
         </div>
       </main>
+
+      {isSignIn && (
+        // New visitors: a full-width band to the bottom of the screen that starts the design journey.
+        <section data-login-new className="flex-1 bg-[#EAE4DD] px-5 pt-9 pb-14 text-center">
+          <div className="mx-auto max-w-sm">
+            <h2 className="text-[1.6rem] font-normal" style={{ color: BRAND.ink }}>
+              עדיין אין לכם חשבון?
+            </h2>
+            <p className="mt-2 text-[15px] leading-7">
+              רכשו חבילת עיצוב לחדר ילדים
+              <br />
+              וקבלו גישה לאזור האישי עם כל התוכן שלכם.
+            </p>
+            <Link
+              to="/questionnaire"
+              className="mt-6 flex w-full items-center justify-center gap-2 border border-[#3C3834] bg-white/60 py-3.5 text-[18px] transition-colors hover:bg-white/90"
+              style={{ color: BRAND.ink }}
+            >
+              העיצוב מתחיל כאן
+              <ChevronLeft className="h-5 w-5" strokeWidth={1.4} />
+            </Link>
+            {fromCheckout && (
+              <button type="button" onClick={() => switchMode('signup')} className="mt-4 text-[14px] underline underline-offset-4">
+                בחרתם חבילה? יצירת חשבון להמשך הרכישה
+              </button>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

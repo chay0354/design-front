@@ -330,6 +330,9 @@ export function PackageDetailPage() {
                 {checkedCount} מתוך {totalItems} פריטים נרכשו
               </p>
             )}
+            <p data-affiliate-note className="mt-3 mb-5 text-[13px] leading-[1.6] font-normal text-[#78736D]">
+              חלק מקישורי הרכישה הם במסגרת שיתופי פעולה עם ספקים, ללא עלות נוספת עבורכם, ולעיתים אף כוללים הטבות והנחות ייחודיות ללקוחות Petite Dreams.
+            </p>
           </div>
 
           {content.shoppingCategories.length === 0 ? (
