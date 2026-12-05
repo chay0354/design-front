@@ -413,7 +413,11 @@ function WallDesignPicker({
         {roomPhrase(room, 'be')}?
       </h2>
       <p className="mb-1 text-center text-sm text-[#7E7469]">בחר/י את האופציה המתאימה {roomPhrase(room, 'le')}</p>
-      <BrandDivider className="mt-1 mb-4 sm:mb-6" />
+      <BrandDivider className="mt-1 mb-4 sm:mb-5" />
+      <p className="mx-auto mb-3 flex max-w-xl items-center justify-center gap-1.5 rounded-full bg-[#EFEAE3] px-3 py-1.5 text-center text-[12px] leading-5 text-[#5A544E] sm:mb-5 sm:text-[13px]" data-wall-note>
+        <Info className="h-3.5 w-3.5 shrink-0 text-[#8B7340]" strokeWidth={1.6} />
+        ההדמיות נועדו להמחשת סוג הקיר המרכזי בלבד ואינן משקפות את עיצוב החדר עצמו
+      </p>
       <div className="grid grid-cols-2 gap-3 sm:gap-5" data-wall-options>
         {options.map((option) => {
           const isSelected = value === option.value

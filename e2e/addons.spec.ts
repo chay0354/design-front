@@ -1978,6 +1978,7 @@ test('questionnaire wall step: the two choices side by side on a phone, images r
   expect(await page.locator('[data-site-image="questionnaire.wallCoveringImg"]').count()).toBe(1)
   expect(await page.locator('[data-site-image="questionnaire.wallPaintImg"]').count()).toBe(1)
   await expect(page.locator('img[src="/assets/wall-panel-v3.jpg"]')).toBeVisible()
+  await expect(page.locator('[data-wall-note]')).toHaveText('ההדמיות נועדו להמחשת סוג הקיר המרכזי בלבד ואינן משקפות את עיצוב החדר עצמו')
   // The "המשך" button is visible without scrolling far.
   await page.getByRole('button', { name: /חיפוי קיר דקורטיבי/ }).click()
   const next = await page.getByRole('button', { name: 'סיום' }).boundingBox()
