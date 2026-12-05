@@ -390,7 +390,7 @@ function WallDesignPicker({
       value: 'covering',
       title: 'חיפוי קיר דקורטיבי',
       text: 'פתרון מעוצב ללא לכלוך של צבע, עם אפשרות להסרה בקלות.',
-      image: '/assets/wall-panel-v3.jpg',
+      image: '/assets/wall-panel-v5.jpg',
       imageKey: 'questionnaire.wallCoveringImg',
       icon: <PanelIcon />,
     },
