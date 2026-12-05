@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { getYearsSincePurchase } from '../utils/auth'
 import { clearQuestionnaireProgress, loadQuestionnaireProgress, saveQuestionnaireProgress, trackQuestionnaire } from '../utils/tracking'
 import { ErrorBoundary } from '../components/ErrorBoundary'
+import { EditableImage } from '../components/EditableImage'
 import { ArrowLeft, Atom, Bird, Bone, Car, Cloud, Compass, Crown, FerrisWheel, Fish, Flower2, Gamepad2, Gift, Heart, Info, Leaf, Minus, MoonStar, Mountain, Music, PaintRoller, Palette, PawPrint, Plus, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Star, Tent, TreePine, Trophy, User, Waves, X, type LucideIcon } from 'lucide-react'
 import { Sparkle } from '../components/BrushTitle'
 import { Header } from '../components/Header'
@@ -390,57 +391,67 @@ function WallDesignPicker({
       value: 'covering',
       title: 'חיפוי קיר דקורטיבי',
       text: 'פתרון מעוצב ללא לכלוך של צבע, עם אפשרות להסרה בקלות.',
-      image: '/assets/wall-panel-v2.jpg',
+      image: '/assets/wall-panel-v3.jpg',
+      imageKey: 'questionnaire.wallCoveringImg',
       icon: <PanelIcon />,
     },
     {
       value: 'paint',
       title: 'קיר מרכזי בצביעה',
       text: 'צביעת קיר אחד – עבודה פשוטה יחסית. בסיס על-זמני שמתאים לכל גיל.',
-      image: '/assets/wall-paint-v2.jpg',
+      image: '/assets/wall-paint-v3.jpg',
+      imageKey: 'questionnaire.wallPaintImg',
       icon: <PaintRoller className="h-12 w-12" strokeWidth={1} />,
     },
   ]
 
   return (
-            <div>
-      <h2 className="mb-2 text-center text-[1.75rem] leading-snug font-normal text-[#3C3834] sm:text-[2.1rem]">
+    <div>
+      <h2 className="mb-1 text-center text-[1.5rem] leading-snug font-normal text-[#3C3834] sm:text-[2.1rem]">
         איך תרצו לעצב את הקיר המרכזי
         <br />
         {roomPhrase(room, 'be')}?
-              </h2>
+      </h2>
       <p className="mb-1 text-center text-sm text-[#7E7469]">בחר/י את האופציה המתאימה {roomPhrase(room, 'le')}</p>
-      <BrandDivider className="mt-1 mb-6" />
-      <div className="grid gap-5 sm:grid-cols-2">
+      <BrandDivider className="mt-1 mb-4 sm:mb-6" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-5" data-wall-options>
         {options.map((option) => {
           const isSelected = value === option.value
           return (
-                  <button
-                    key={option.value}
-                    type="button"
+            <div
+              key={option.value}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isSelected}
               onClick={() => onChange(option.value)}
-              className={`overflow-hidden rounded-[2px] border bg-white text-right transition-all ${
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  onChange(option.value)
+                }
+              }}
+              className={`cursor-pointer overflow-hidden rounded-[2px] border bg-white text-right transition-all ${
                 isSelected
                   ? 'border-[#C9B5A3] shadow-[0_6px_20px_rgba(168,138,114,0.2)] ring-1 ring-[#C9B5A3]'
                   : 'border-[#E3DBD2] hover:border-[#D4C4B0]'
               }`}
             >
-              <img src={option.image} alt="" className="aspect-[3/2] w-full object-cover" />
-              <div className="flex items-start justify-between gap-3 px-4 py-4">
+              <EditableImage k={option.imageKey} src={option.image} alt={option.title} className="aspect-[4/3] w-full object-cover sm:aspect-[16/9]" />
+              <div className="flex items-start justify-between gap-3 px-3 py-3 sm:px-4 sm:py-4">
                 <div>
-                  <h3 className="mb-1.5 flex items-center gap-2 text-lg font-medium text-[#3C3834] sm:text-xl">
+                  <h3 className="mb-1 flex items-center gap-1.5 text-[15px] leading-snug font-medium text-[#3C3834] sm:mb-1.5 sm:gap-2 sm:text-xl">
                     {option.title}
-                    {isSelected && <Sparkle className="h-3 w-3 text-[#8B6A3E]" />}
+                    {isSelected && <Sparkle className="h-3 w-3 shrink-0 text-[#8B6A3E]" />}
                   </h3>
-                  <p className="text-[13px] leading-6 text-[#5A544E]">{option.text}</p>
-                    </div>
-                <span className="shrink-0 text-[#C2A893]">{option.icon}</span>
-              </div>
-                  </button>
-          )
-        })}
+                  <p className="text-[12px] leading-5 text-[#5A544E] sm:text-[13px] sm:leading-6">{option.text}</p>
+                </div>
+                <span className="hidden shrink-0 text-[#C2A893] sm:block">{option.icon}</span>
               </div>
             </div>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 
@@ -468,7 +479,11 @@ export function QuestionnairePage() {
   const { colorScales } = useData()
   const { user } = useAuth()
   const [searchParams] = useSearchParams()
-  const [stepIndex, setStepIndex] = useState(() => (searchParams.get('roomId') ? 0 : restoreRooms()?.stepIndex ?? 0))
+  // Admin › טקסטים באתר opens the wall step directly, with a sample room, to replace its images.
+  const wallPreview = searchParams.get('editWall') === '1'
+  const [stepIndex, setStepIndex] = useState(() =>
+    wallPreview ? 5 : searchParams.get('roomId') ? 0 : restoreRooms()?.stepIndex ?? 0,
+  )
 
   // "New design for these rooms": start from each room's children (ages updated since purchase).
   const redesignRoomIds = (searchParams.get('roomId') || '').split(',').filter(Boolean)
@@ -492,9 +507,15 @@ export function QuestionnairePage() {
       })
     })
   // A tab that was reloaded (by the visitor or by the phone) continues from the saved answers.
-  const [resumed] = useState(() => (redesignRoomIds.length ? null : restoreRooms()))
+  const [resumed] = useState(() => (redesignRoomIds.length || wallPreview ? null : restoreRooms()))
   const [rooms, setRooms] = useState<QuestionnaireRoom[]>(() =>
-    redesignEntries.length ? roomsFromEntries(redesignEntries) : resumed ? resumed.rooms : [emptyRoom()],
+    wallPreview
+      ? [normalizeRoom({ ...emptyRoom(), children: [{ name: 'נועה', gender: 'girl', age: 5 }], designGender: 'girl' })]
+      : redesignEntries.length
+        ? roomsFromEntries(redesignEntries)
+        : resumed
+          ? resumed.rooms
+          : [emptyRoom()],
   )
 
   // Opened directly (e.g. after a refresh) the account may load after the first render:
@@ -511,7 +532,7 @@ export function QuestionnairePage() {
   useEffect(() => {
     if (trackedStart.current) return
     trackedStart.current = true
-    if (!resumed) trackQuestionnaire('start')
+    if (!resumed && !wallPreview) trackQuestionnaire('start')
   }, [])
 
   useEffect(() => {
@@ -527,13 +548,13 @@ export function QuestionnairePage() {
   const current = steps[safeIndex]
 
   useEffect(() => {
-    if (safeIndex > 0) trackQuestionnaire('step', { stepKind: current.kind, stepIndex: safeIndex })
+    if (safeIndex > 0 && !wallPreview) trackQuestionnaire('step', { stepKind: current.kind, stepIndex: safeIndex })
   }, [safeIndex, current.kind])
   const stepNumber = safeIndex + 1
 
   const completed = useRef(false)
   useEffect(() => {
-    if (redesignRoomIds.length === 0 && !completed.current) saveQuestionnaireProgress(rooms, safeIndex)
+    if (redesignRoomIds.length === 0 && !completed.current && !wallPreview) saveQuestionnaireProgress(rooms, safeIndex)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rooms, safeIndex])
 

@@ -11,6 +11,7 @@ const PAGES: { prefix: string; label: string; path: string }[] = [
   { prefix: 'faq', label: 'שאלות נפוצות', path: '/faq' },
   { prefix: 'tips', label: 'טיפים ליישום', path: '/tips' },
   { prefix: 'gift', label: 'שובר מתנה', path: '/gift' },
+  { prefix: 'questionnaire', label: 'שאלון (תמונות הקיר המרכזי)', path: '/questionnaire?editWall=1' },
   { prefix: 'terms', label: 'תקנון', path: '/terms' },
   { prefix: 'privacy', label: 'מדיניות פרטיות', path: '/privacy' },
 ]

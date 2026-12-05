@@ -1960,3 +1960,26 @@ test('questionnaire: a reload continues from the same step with the answers kept
   await page.reload()
   await expect(page.getByRole('heading', { level: 2, name: 'למי מעצבים את החדר?' })).toBeVisible()
 })
+
+test('questionnaire wall step: the two choices side by side on a phone, images replaceable from admin edit mode', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.addInitScript(() => {
+    localStorage.setItem('pd_cookie_consent', 'accepted')
+    sessionStorage.setItem('pd-edit-texts', '1')
+  })
+  await page.goto('/questionnaire?editWall=1')
+  await expect(page.getByRole('heading', { level: 2, name: /הקיר המרכזי/ })).toBeVisible()
+  const [covering, paint] = await Promise.all([
+    page.getByRole('button', { name: /חיפוי קיר דקורטיבי/ }).boundingBox(),
+    page.getByRole('button', { name: /קיר מרכזי בצביעה/ }).boundingBox(),
+  ])
+  expect(Math.abs((covering?.y ?? 0) - (paint?.y ?? 1))).toBeLessThan(2)
+  expect(await page.locator('[data-site-image="questionnaire.wallCoveringImg"]').count()).toBe(1)
+  expect(await page.locator('[data-site-image="questionnaire.wallPaintImg"]').count()).toBe(1)
+  await expect(page.locator('img[src="/assets/wall-panel-v3.jpg"]')).toBeVisible()
+  // The "המשך" button is visible without scrolling far.
+  await page.getByRole('button', { name: /חיפוי קיר דקורטיבי/ }).click()
+  const next = await page.getByRole('button', { name: 'סיום' }).boundingBox()
+  expect((next?.y ?? 9999)).toBeLessThan(844 + 150)
+})
