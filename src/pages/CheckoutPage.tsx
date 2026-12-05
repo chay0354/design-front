@@ -23,6 +23,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
+import { BRAND } from '../components/brand'
 import { Sparkle } from '../components/BrushTitle'
 import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
@@ -44,9 +45,9 @@ import {
 } from '../utils/questionnaire'
 
 const SAGE = '#8A917D'
-const CARD = 'rounded-[18px] border border-[#EEE6DC] bg-white'
+const CARD = 'rounded-[2px] border border-[#E4DDD4] bg-white'
 const INPUT =
-  'w-full rounded-[10px] border border-[#E4DBD0] bg-white px-3.5 py-3 text-[15px] text-[#3B342E] placeholder:text-[#B3A99D] focus:border-[#B9AC9C] focus:outline-none'
+  'w-full rounded-[2px] border border-[#E4DBD0] bg-white px-3.5 py-3 text-[15px] text-[#3B342E] placeholder:text-[#B3A99D] focus:border-[#B9AC9C] focus:outline-none'
 
 function formatCardNumber(value: string) {
   const digits = value.replace(/\D/g, '').slice(0, 16)
@@ -90,32 +91,17 @@ const STEPS: { id: Step; label: string }[] = [
   { id: 3, label: 'סיכום ואישור' },
 ]
 
+/** Thin straight segments with the step names under them — the questionnaire's progress look. */
 function Stepper({ step }: { step: Step }) {
   return (
-    <ol className="mx-auto flex max-w-sm items-start justify-between px-2">
-      {STEPS.map((item, index) => {
-        const done = item.id < step
+    <ol className="mx-auto flex max-w-sm gap-2 px-2" data-checkout-steps>
+      {STEPS.map((item) => {
+        const reached = item.id <= step
         const active = item.id === step
         return (
-          <li key={item.id} className="relative flex flex-1 flex-col items-center">
-            {index < STEPS.length - 1 && (
-              <span
-                aria-hidden="true"
-                className="absolute top-[15px] right-1/2 h-px w-full"
-                style={{ backgroundColor: done ? SAGE : '#DCD3C8' }}
-              />
-            )}
-            <span
-              className="relative z-10 flex h-[30px] w-[30px] items-center justify-center rounded-full border text-[14px] font-medium"
-              style={
-                done || active
-                  ? { backgroundColor: SAGE, borderColor: SAGE, color: '#fff' }
-                  : { backgroundColor: '#fff', borderColor: '#CFC5B9', color: '#6F665D' }
-              }
-            >
-              {done ? <Check className="h-4 w-4" strokeWidth={2.5} /> : item.id}
-            </span>
-            <span className={`mt-1.5 text-[12px] ${active ? 'text-[#3B342E]' : 'text-[#7C746B]'}`}>{item.label}</span>
+          <li key={item.id} className="flex flex-1 flex-col gap-2" aria-current={active ? 'step' : undefined}>
+            <span aria-hidden="true" className="h-[3px] w-full" style={{ backgroundColor: reached ? BRAND.brown : '#E3D9CE' }} />
+            <span className={`text-center text-[12px] ${active ? 'text-[#3B342E]' : 'text-[#7C746B]'}`}>{item.label}</span>
           </li>
         )
       })}
@@ -126,7 +112,7 @@ function Stepper({ step }: { step: Step }) {
 function SectionHeading({ icon, title, subtitle }: { icon: ReactNode; title: string; subtitle?: string }) {
   return (
     <div className="mb-4">
-      <h2 className="flex items-center gap-2 text-[20px] font-semibold text-[#2F2A26]">
+      <h2 className="flex items-center gap-2 text-[20px] font-normal text-[#2F2A26]">
         <span className="text-[#6F665D]">{icon}</span>
         {title}
       </h2>
@@ -141,8 +127,8 @@ function PrimaryButton({ children, onClick, disabled, type = 'button' }: { child
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-center justify-center gap-2 rounded-[12px] py-3.5 text-[16px] font-medium text-white shadow-[0_2px_8px_rgba(80,85,70,0.18)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-      style={{ backgroundColor: SAGE }}
+      className="flex w-full items-center justify-center gap-2 py-3.5 text-[16px] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+      style={{ backgroundColor: BRAND.brown }}
     >
       {children}
     </button>
@@ -202,7 +188,7 @@ function CodeToggle({
       {open && (
         <div className="mt-3">
           {applied ? (
-            <div className="flex items-center gap-2 rounded-[10px] border border-[#E4DBD0] bg-[#FBF8F4] px-3 py-2.5">
+            <div className="flex items-center gap-2 rounded-[2px] border border-[#E4DBD0] bg-[#FBF8F4] px-3 py-2.5">
               <Check className="h-4 w-4 shrink-0" style={{ color: SAGE }} strokeWidth={2.5} />
               <span dir="ltr" className="flex-1 text-right text-[15px] text-[#3B342E]">
                 {appliedText}
@@ -231,7 +217,7 @@ function CodeToggle({
                 type="button"
                 onClick={onApply}
                 disabled={!value.trim() || loading}
-                className="shrink-0 rounded-[10px] px-4 text-[14px] text-white disabled:opacity-50"
+                className="shrink-0 px-4 text-[14px] text-white disabled:opacity-50"
                 style={{ backgroundColor: SAGE }}
               >
                 {loading ? 'בודקים…' : 'החל'}
@@ -262,7 +248,7 @@ function LinePrice({
       {discounted && <span className="text-[12px] text-[#9A9088] line-through">{ils(line.listPrice)}</span>}
       <span className="text-[16px] font-semibold text-[#2F2A26]">{ils(line.price)}</span>
       {discounted && (
-        <span className="rounded-full bg-[#EEF1E6] px-2 py-0.5 text-[11px] font-medium text-[#5C6B4A]">
+        <span className="bg-[#EEF1E6] px-2 py-0.5 text-[11px] font-medium text-[#5C6B4A]">
           {line.paidByVoucher ? 'שובר מתנה' : `${percent}% הנחה`}
         </span>
       )}
@@ -283,7 +269,7 @@ function SummaryRows({ rows, total, installments }: { rows: { label: string; val
           ))}
         </div>
       )}
-      <div className="rounded-[12px] bg-[#F4EDE4] px-4 py-3">
+      <div className="bg-[#F1EEEA] px-4 py-3">
         <div className="flex items-center justify-between">
           <span className="text-[16px] font-medium text-[#2F2A26]">סה״כ</span>
           <span className="text-[24px] font-semibold text-[#2F2A26]">{ils(total)}</span>
@@ -691,7 +677,7 @@ export function CheckoutPage() {
           <section className="mt-7 space-y-4">
             <SectionHeading icon={<CreditCard className="h-5 w-5" strokeWidth={1.6} />} title="פרטי תשלום" subtitle={paidInFull ? undefined : 'בחרו את אופן התשלום'} />
 
-            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-[#E9DFD3] bg-[#F4EDE4] px-4 py-3">
+            <div className="flex items-center justify-between gap-3 border border-[#E4DDD4] bg-[#F1EEEA] px-4 py-3">
               <div>
                 <p className="text-[17px] font-semibold text-[#2F2A26]">{packagesLabel}</p>
                 <p className="text-[14px] text-[#5F574F]">{roomCount === 1 ? 'לחדר ילדים אחד' : `ל-${roomCount} חדרי ילדים`}</p>
@@ -706,7 +692,7 @@ export function CheckoutPage() {
                   return (
                     <label
                       key={option}
-                      className={`flex cursor-pointer items-center gap-3 rounded-[14px] border px-4 py-3 transition-colors ${
+                      className={`flex cursor-pointer items-center gap-3 rounded-[2px] border px-4 py-3 transition-colors ${
                         selected ? 'border-[#9CA58C] bg-[#EEF1E6]' : 'border-[#E4DBD0] bg-white'
                       }`}
                     >
@@ -859,7 +845,7 @@ export function CheckoutPage() {
             <div className={`${CARD} divide-y divide-[#F0E9E0]`}>
               {orderLines.map((line, index) => (
                 <div key={`${line.name}-${index}`} className="flex items-center gap-3 p-3">
-                  <img src={packagePreviewImage(getPackageContent(line.pkg.id))} alt="" className="h-14 w-14 shrink-0 rounded-[10px] object-cover" />
+                  <img src={packagePreviewImage(getPackageContent(line.pkg.id))} alt="" className="h-14 w-14 shrink-0 object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="text-[15px] font-medium text-[#2F2A26]">{line.theme ? `חבילת ${line.theme}` : line.pkg.name}</p>
                     <p className="truncate text-[13px] text-[#6F665D]">
@@ -871,7 +857,7 @@ export function CheckoutPage() {
               ))}
             </div>
 
-            <div className="rounded-[14px] bg-[#F4EDE4] px-4 py-3 text-center">
+            <div className="bg-[#F1EEEA] px-4 py-3 text-center">
               <p className="text-[18px] font-semibold text-[#2F2A26]">סכום לתשלום: {ils(total)}</p>
               {installmentsText && <p className="text-[13px] text-[#6F665D]">{installmentsText}</p>}
             </div>

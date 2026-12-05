@@ -177,7 +177,7 @@ function ThemePicker({
     <div>
       <h2 className="mb-2 text-center text-[1.9rem] leading-tight font-normal text-[#3C3834] sm:text-[2.2rem]">{title}</h2>
       {crossAge ? (
-        <div className="mb-6 flex items-start gap-2 rounded-2xl bg-[#F8F4EF] px-4 py-3 text-sm leading-6 text-[#6F6A64]">
+        <div className="mb-6 flex items-start gap-2 bg-[#F1EEEA] px-4 py-3 text-sm leading-6 text-[#6F6A64]">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#C4B39A]" strokeWidth={1.6} />
           <p>
             הילדים בחדר בגילאים שונים, ולכן ריכזנו נושאים חוצי גילאים — נושאים שמתאימים לחדר משותף, כך שהחדר לא ירגיש
@@ -198,7 +198,7 @@ function ThemePicker({
               key={theme.id}
               type="button"
               onClick={() => onChange(theme.name)}
-              className={`flex flex-col items-center gap-3 rounded-2xl border px-3 py-6 text-center transition-all ${
+              className={`flex flex-col items-center gap-3 rounded-[2px] border px-3 py-6 text-center transition-all ${
                 isSelected
                   ? 'border-[#D2CECA] bg-[#EEECEA] shadow-[0_2px_10px_rgba(120,115,110,0.1)]'
                   : 'border-[#E7E1D8] bg-white hover:border-[#D4C4B0]'
@@ -206,7 +206,7 @@ function ThemePicker({
             >
               <ThemeGlyph themeId={theme.id} />
               <span className="text-[15px] text-[#4A4540]">{theme.name}</span>
-              {isBought?.(theme) && <span className="rounded-full bg-[#F4E7DB] px-2 py-0.5 text-[11px] text-[#8A6A52]">כבר עיצבתם בנושא הזה</span>}
+              {isBought?.(theme) && <span className="bg-[#F1EEEA] px-2 py-0.5 text-[11px] text-[#8A6A52]">כבר עיצבתם בנושא הזה</span>}
             </button>
           )
         })}
@@ -340,7 +340,7 @@ function ColorPicker({
               key={pref.scaleId}
               type="button"
               onClick={() => onChange(pref.name)}
-              className={`rounded-lg border bg-[#FDFBF9] px-3.5 pt-4 pb-5 text-center transition-all ${
+              className={`rounded-[2px] border bg-[#FDFBF9] px-3.5 pt-4 pb-5 text-center transition-all ${
                 isSelected
                   ? 'border-[#C9B5A3] shadow-[0_6px_20px_rgba(168,138,114,0.2)] ring-1 ring-[#C9B5A3]'
                   : 'border-[#E3DBD2] shadow-[0_2px_8px_rgba(120,100,80,0.06)] hover:border-[#D4C4B0]'
@@ -418,7 +418,7 @@ function WallDesignPicker({
                     key={option.value}
                     type="button"
               onClick={() => onChange(option.value)}
-              className={`overflow-hidden rounded-md border bg-white text-right transition-all ${
+              className={`overflow-hidden rounded-[2px] border bg-white text-right transition-all ${
                 isSelected
                   ? 'border-[#C9B5A3] shadow-[0_6px_20px_rgba(168,138,114,0.2)] ring-1 ring-[#C9B5A3]'
                   : 'border-[#E3DBD2] hover:border-[#D4C4B0]'
@@ -618,7 +618,7 @@ export function QuestionnairePage() {
               {steps.map((item, index) => (
                 <span
                   key={`${item.kind}-${index}`}
-                  className={`h-[5px] flex-1 rounded-full ${index <= safeIndex ? 'bg-[#6F5B4B]' : 'bg-[#E3D9CE]'}`}
+                  className={`h-[3px] flex-1 ${index <= safeIndex ? 'bg-[#7F5E40]' : 'bg-[#E3D9CE]'}`}
                 />
               ))}
             </div>
@@ -626,7 +626,7 @@ export function QuestionnairePage() {
         )}
 
         {redesignEntries.length > 0 && rooms.some((room) => room.roomId) && current.kind === 'rooms' && (
-          <p className="mb-3 rounded-2xl bg-[#F8F3EC] px-4 py-3 text-center text-sm leading-6 text-[#6F6A64]">
+          <p className="mb-3 bg-[#F1EEEA] px-4 py-3 text-center text-sm leading-6 text-[#6F6A64]">
             עיצוב חדש{' '}
             {redesignEntries.length === 1 ? 'לחדר' : 'לחדרים'} של{' '}
             {redesignEntries.map((entry) => formatRoomNames(entry.roomChildren ?? [])).join(' ושל ')}, עם 20% הנחה על
@@ -713,7 +713,7 @@ export function QuestionnairePage() {
               type="button"
               onClick={handleBack}
               disabled={safeIndex === 0}
-              className={`text-[16px] ${safeIndex === 0 ? 'cursor-not-allowed text-[#C5C5C5]' : 'text-[#5C564F]'}`}
+              className={`border px-5 py-2.5 text-[15px] ${safeIndex === 0 ? 'cursor-not-allowed border-[#E3DED4] text-[#C5C5C5]' : 'border-[#3C3834] bg-white/60 text-[#3C3834] hover:bg-white'}`}
             >
               חזרה
             </button>
@@ -721,9 +721,9 @@ export function QuestionnairePage() {
               type="button"
               onClick={handleNext}
               disabled={!canProceed()}
-              className={`inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-[15px] transition-colors ${
+              className={`inline-flex items-center gap-2 px-7 py-2.5 text-[15px] transition-colors ${
                 canProceed()
-                  ? 'bg-[#6E7257] text-white shadow-sm hover:bg-[#5F634A]'
+                  ? 'bg-[#7F5E40] text-white hover:bg-[#6F5236]'
                   : 'cursor-not-allowed bg-[#E3DED4] text-[#9C9488]'
               }`}
             >
@@ -790,7 +790,7 @@ function DesignGenderStep({
               key={option.value}
                     type="button"
               onClick={() => onChange(option.value)}
-              className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-right transition-colors ${
+              className={`flex w-full items-center gap-3 rounded-[2px] border px-4 py-3.5 text-right transition-colors ${
                 selected ? 'border-[#E7D9C8] bg-[#F8F3EC]' : 'border-[#E7E1D8] bg-white'
               }`}
             >
@@ -842,7 +842,7 @@ function DesignAgeStep({
               key={key}
                     type="button"
               onClick={() => onChange({ type: 'child', childIndex: index })}
-              className={`flex w-full items-center justify-between rounded-2xl border px-4 py-3.5 transition-colors ${
+              className={`flex w-full items-center justify-between rounded-[2px] border px-4 py-3.5 transition-colors ${
                 selected ? 'border-[#E7D9C8] bg-[#F8F3EC]' : 'border-[#E7E1D8] bg-white'
               }`}
             >
@@ -1092,13 +1092,13 @@ function ChildStep({
               key={option.value}
               type="button"
               onClick={() => onChange({ gender: option.value })}
-              className={`flex h-[112px] w-[86px] flex-col items-center justify-center gap-2 rounded-[18px] border transition-colors ${
+              className={`flex h-[112px] w-[86px] flex-col items-center justify-center gap-2 rounded-[2px] border transition-colors ${
                 selected
                   ? 'border-[#D2CECA] bg-[#EEECEA] ring-1 ring-[#D2CECA]'
                   : 'border-[#E4DDD4] bg-white hover:border-[#D4C4B0]'
               }`}
             >
-              <User className="h-6 w-6 text-[#C4B39A]" strokeWidth={1.4} />
+              {option.value === 'girl' ? <GirlIcon className="h-7 w-7 text-[#B79E7E]" /> : <BoyIcon className="h-7 w-7 text-[#B79E7E]" />}
               <span className="text-[15px] text-[#4A4540]">{option.label}</span>
             </button>
           )
