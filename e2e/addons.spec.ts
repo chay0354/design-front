@@ -1890,7 +1890,7 @@ test('round 6: the home consult band and checkout wording follow the consult swi
   await expect(band).not.toContainText('ייעוץ')
 })
 
-test('round 6: mobile menu order with icons, social icons only with links, FAQ and login in the new look', async ({ page }) => {
+test('round 6: mobile menu order with icons, Instagram and Facebook icons always, FAQ and login in the new look', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
   await page.goto('/faq')
@@ -1900,8 +1900,11 @@ test('round 6: mobile menu order with icons, social icons only with links, FAQ a
   await expect(menu.locator('a').nth(1).locator('svg')).toHaveCount(1)
   await page.getByRole('button', { name: 'סגירת התפריט' }).first().click()
 
-  // No social links saved → no icons at all.
-  await expect(page.locator('[data-social-icons]')).toHaveCount(0)
+  // No social links saved → Instagram and Facebook icons still show (not linked yet), no TikTok.
+  const social = page.locator('[data-social-icons]')
+  await expect(social.getByRole('img', { name: 'אינסטגרם' })).toBeVisible()
+  await expect(social.getByRole('img', { name: 'פייסבוק' })).toBeVisible()
+  await expect(social.getByLabel('טיקטוק')).toHaveCount(0)
 
   await expect(page.getByRole('heading', { name: 'שאלות ותשובות.' })).toBeVisible()
   await expect(page.locator('[data-faq-section="purchase"] h2')).toContainText('02')

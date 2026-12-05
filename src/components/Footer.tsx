@@ -63,23 +63,27 @@ function TikTokIcon({ className }: { className?: string }) {
 
 const validUrl = (href: string) => /^https?:\/\/\S+$/.test(href.trim())
 
-/** Each network shows only once the admin enters its address; the link opens in a new tab. */
+/** Instagram and Facebook always show (linked once the admin enters the address); TikTok only with a link. */
 function SocialLinks({ config }: { config: FooterConfig }) {
   const links = [
-    { href: config.instagram, label: 'אינסטגרם', Icon: Instagram },
-    { href: config.facebook, label: 'פייסבוק', Icon: Facebook },
-    { href: config.tiktok, label: 'טיקטוק', Icon: TikTokIcon },
-  ].filter((l) => l.href && validUrl(l.href))
-  // A network without a link in the admin (טקסטים באתר › פוטר) isn't shown at all.
-  if (links.length === 0) return null
+    { href: config.instagram, label: 'אינסטגרם', Icon: Instagram, always: true },
+    { href: config.facebook, label: 'פייסבוק', Icon: Facebook, always: true },
+    { href: config.tiktok, label: 'טיקטוק', Icon: TikTokIcon, always: false },
+  ].filter((l) => l.always || (l.href && validUrl(l.href)))
   return (
     <div className="mt-8 flex items-center justify-center gap-6" data-social-icons>
       {links.map(({ href, label, Icon }, i) => (
         <span key={label} className="flex items-center gap-6">
           {i > 0 && <span className="h-7 w-px bg-[#CFC6BA]" aria-hidden="true" />}
-          <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="text-[#8B6A3E] hover:opacity-80">
-            <Icon className="h-7 w-7" strokeWidth={1.6} />
-          </a>
+          {href && validUrl(href) ? (
+            <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="text-[#8B6A3E] hover:opacity-80">
+              <Icon className="h-7 w-7" strokeWidth={1.6} />
+            </a>
+          ) : (
+            <span role="img" aria-label={label} className="text-[#8B6A3E]">
+              <Icon className="h-7 w-7" strokeWidth={1.6} />
+            </span>
+          )}
         </span>
       ))}
     </div>
