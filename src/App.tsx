@@ -1,5 +1,6 @@
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { useLayoutEffect, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, type ReactNode } from 'react'
+import { onRouteChange } from './utils/appVersion'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import { DataProvider } from './contexts/DataContext'
@@ -38,6 +39,9 @@ function ScrollToTop() {
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname, search])
+  useEffect(() => {
+    onRouteChange()
+  }, [pathname])
   return null
 }
 

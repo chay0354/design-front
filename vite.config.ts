@@ -22,8 +22,24 @@ function stylesBeforeScripts(): Plugin {
   }
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), stylesBeforeScripts()],
+/**
+ * Each build gets an id, baked into the code and published as /version.json, so a tab that stayed
+ * open across a release notices the new version and reloads itself (see utils/appVersion.ts).
+ */
+const BUILD_ID = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || Date.now().toString(36)
+function versionFile(): Plugin {
+  return {
+    name: 'version-file',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ id: BUILD_ID }) })
+    },
+  }
+}
+
+export default defineConfig(({ command }) => ({
+  plugins: [react(), tailwindcss(), stylesBeforeScripts(), versionFile()],
+  define: { __BUILD_ID__: JSON.stringify(command === 'build' ? BUILD_ID : 'dev') },
   envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   server: {
     port: 5173,
@@ -34,4 +50,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

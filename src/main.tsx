@@ -4,6 +4,9 @@ import App from './App.tsx'
 import './index.css'
 import { loadSiteTexts } from './data/siteTexts'
 import { reportClientError } from './utils/tracking'
+import { watchAppVersion } from './utils/appVersion'
+
+watchAppVersion()
 
 // Replaced images and texts load first and on their own; refreshed when the visitor returns to the tab.
 void loadSiteTexts()
