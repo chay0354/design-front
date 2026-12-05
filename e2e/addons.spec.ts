@@ -1925,3 +1925,38 @@ test('round 6: questionnaire gender icons differ and the sibling banner is two l
   const lineHeight = await banner.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
   expect(Math.round((box?.height ?? 0) / lineHeight)).toBe(2)
 })
+
+test('questionnaire: a reload continues from the same step with the answers kept', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const events: Array<Record<string, unknown>> = []
+  await page.route('**/api/events', async (route) => {
+    events.push(route.request().postDataJSON())
+    await route.fulfill({ json: { ok: true } })
+  })
+  await page.addInitScript(() => localStorage.setItem('pd_cookie_consent', 'accepted'))
+  await page.goto('/questionnaire')
+  await page.getByPlaceholder('שם הילד/ה').fill('מיה')
+  await page.getByRole('button', { name: 'המשך' }).click()
+  await page.getByRole('button', { name: 'בת', exact: true }).click()
+  await page.getByRole('button', { name: 'המשך' }).click()
+  await page.getByRole('button', { name: 'חדר לבת' }).click()
+  await page.getByRole('button', { name: 'המשך' }).click()
+  await expect(page.getByRole('heading', { level: 2, name: /נושא/ })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 2, name: /נושא/ })).toBeVisible()
+  await page.getByRole('button', { name: 'חזרה' }).click()
+  await expect(page.getByRole('button', { name: 'חדר לבת' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'המשך' })).toBeEnabled()
+  // The reload did not start a new questionnaire session.
+  expect(events.filter((event) => event.event === 'start')).toHaveLength(1)
+
+  // Damaged saved answers are ignored: the questionnaire simply starts again.
+  await page.evaluate(() => {
+    const saved = JSON.parse(sessionStorage.getItem('pd_questionnaire_progress') || '{}')
+    saved.rooms[0].children = null
+    sessionStorage.setItem('pd_questionnaire_progress', JSON.stringify(saved))
+  })
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 2, name: 'למי מעצבים את החדר?' })).toBeVisible()
+})

@@ -139,13 +139,52 @@ export function peekQuestionnaireSessionId(): string | null {
 }
 
 export function trackQuestionnaire(
-  event: 'start' | 'step' | 'complete' | 'cart',
+  event: 'start' | 'step' | 'complete' | 'cart' | 'error',
   extra: { stepKind?: string; stepIndex?: number; rooms?: unknown[] } = {},
 ) {
   const sessionId = event === 'start' ? getQuestionnaireSessionId(true) : peekQuestionnaireSessionId()
   if (!sessionId) return
   void apiFetch('/api/events', { body: { sessionId, event, ...extra } }).catch(() => {})
 }
+
+/** A page that crashed in this browser: reported once per message so the cause can be found. */
+const reportedErrors = new Set<string>()
+export function reportClientError(error: unknown, where: { stepKind?: string; stepIndex?: number } = {}) {
+  const err = error instanceof Error ? error : new Error(String(error))
+  const key = `${err.message}|${where.stepKind ?? ''}`
+  if (reportedErrors.has(key) || reportedErrors.size > 5) return
+  reportedErrors.add(key)
+  const sessionId = peekQuestionnaireSessionId() || getVisitorId()
+  void apiFetch('/api/events', {
+    body: {
+      sessionId,
+      event: 'error',
+      stepKind: where.stepKind ?? 'page',
+      stepIndex: where.stepIndex,
+      message: err.message,
+      stack: err.stack,
+      path: typeof window === 'undefined' ? '' : window.location.pathname,
+    },
+  }).catch(() => {})
+}
+
+/** Questionnaire answers kept for this tab, so a reload (or a page the phone reloaded) continues where it stopped. */
+const PROGRESS_KEY = 'pd_questionnaire_progress'
+const PROGRESS_HOURS = 6
+export function loadQuestionnaireProgress<T>(): { rooms: T[]; stepIndex: number } | null {
+  try {
+    const saved = JSON.parse(read(session(), PROGRESS_KEY) || 'null')
+    if (!saved || !Array.isArray(saved.rooms) || !saved.rooms.length || !Number.isInteger(saved.stepIndex)) return null
+    if (Date.now() - Number(saved.savedAt || 0) > PROGRESS_HOURS * 3600_000) return null
+    return { rooms: saved.rooms, stepIndex: saved.stepIndex }
+  } catch {
+    return null
+  }
+}
+export function saveQuestionnaireProgress(rooms: unknown[], stepIndex: number) {
+  write(session(), PROGRESS_KEY, JSON.stringify({ rooms, stepIndex, savedAt: Date.now() }))
+}
+export const clearQuestionnaireProgress = () => write(session(), PROGRESS_KEY, null)
 
 // Gift voucher being redeemed in this browser session (applied automatically at checkout).
 const VOUCHER_KEY = 'pd_redeem_voucher'

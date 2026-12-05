@@ -1,4 +1,5 @@
-import { useLayoutEffect } from 'react'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { useLayoutEffect, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import { DataProvider } from './contexts/DataContext'
@@ -40,6 +41,11 @@ function ScrollToTop() {
   return null
 }
 
+function RouteErrorBoundary({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -48,6 +54,7 @@ export default function App() {
           <ScrollToTop />
           <SiteTextsBar />
           <div className="min-h-screen bg-[#FDFCFB] text-[#4A4A4A]">
+            <RouteErrorBoundary>
             <Routes>
             <Route
               path="/"
@@ -224,6 +231,7 @@ export default function App() {
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </RouteErrorBoundary>
             <ConsentBanner />
           </div>
         </BrowserRouter>

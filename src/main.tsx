@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
 import { loadSiteTexts } from './data/siteTexts'
+import { reportClientError } from './utils/tracking'
 
 // Replaced images and texts load first and on their own; refreshed when the visitor returns to the tab.
 void loadSiteTexts()
@@ -23,6 +24,15 @@ document.addEventListener(
   },
   true,
 )
+
+// Errors outside a page render (event handlers, timers) are reported too.
+window.addEventListener('error', (event) => {
+  if (event.error) reportClientError(event.error, { stepKind: 'window' })
+})
+window.addEventListener('unhandledrejection', (event) => {
+  const reason = event.reason
+  if (reason instanceof Error && !/fetch|network|load failed/i.test(reason.message)) reportClientError(reason, { stepKind: 'promise' })
+})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

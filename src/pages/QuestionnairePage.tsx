@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { getYearsSincePurchase } from '../utils/auth'
-import { trackQuestionnaire } from '../utils/tracking'
+import { clearQuestionnaireProgress, loadQuestionnaireProgress, saveQuestionnaireProgress, trackQuestionnaire } from '../utils/tracking'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 import { ArrowLeft, Atom, Bird, Bone, Car, Cloud, Compass, Crown, FerrisWheel, Fish, Flower2, Gamepad2, Gift, Heart, Info, Leaf, Minus, MoonStar, Mountain, Music, PaintRoller, Palette, PawPrint, Plus, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Star, Tent, TreePine, Trophy, User, Waves, X, type LucideIcon } from 'lucide-react'
 import { Sparkle } from '../components/BrushTitle'
 import { Header } from '../components/Header'
@@ -467,7 +468,7 @@ export function QuestionnairePage() {
   const { colorScales } = useData()
   const { user } = useAuth()
   const [searchParams] = useSearchParams()
-  const [stepIndex, setStepIndex] = useState(0)
+  const [stepIndex, setStepIndex] = useState(() => (searchParams.get('roomId') ? 0 : restoreRooms()?.stepIndex ?? 0))
 
   // "New design for these rooms": start from each room's children (ages updated since purchase).
   const redesignRoomIds = (searchParams.get('roomId') || '').split(',').filter(Boolean)
@@ -490,7 +491,11 @@ export function QuestionnairePage() {
         })),
       })
     })
-  const [rooms, setRooms] = useState<QuestionnaireRoom[]>(() => (redesignEntries.length ? roomsFromEntries(redesignEntries) : [emptyRoom()]))
+  // A tab that was reloaded (by the visitor or by the phone) continues from the saved answers.
+  const [resumed] = useState(() => (redesignRoomIds.length ? null : restoreRooms()))
+  const [rooms, setRooms] = useState<QuestionnaireRoom[]>(() =>
+    redesignEntries.length ? roomsFromEntries(redesignEntries) : resumed ? resumed.rooms : [emptyRoom()],
+  )
 
   // Opened directly (e.g. after a refresh) the account may load after the first render:
   // fill the rooms being redesigned once it arrives, unless the family already started typing.
@@ -506,7 +511,7 @@ export function QuestionnairePage() {
   useEffect(() => {
     if (trackedStart.current) return
     trackedStart.current = true
-    trackQuestionnaire('start')
+    if (!resumed) trackQuestionnaire('start')
   }, [])
 
   useEffect(() => {
@@ -525,6 +530,12 @@ export function QuestionnairePage() {
     if (safeIndex > 0) trackQuestionnaire('step', { stepKind: current.kind, stepIndex: safeIndex })
   }, [safeIndex, current.kind])
   const stepNumber = safeIndex + 1
+
+  const completed = useRef(false)
+  useEffect(() => {
+    if (redesignRoomIds.length === 0 && !completed.current) saveQuestionnaireProgress(rooms, safeIndex)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rooms, safeIndex])
 
   const updateRoom = (roomIndex: number, recipe: (room: QuestionnaireRoom) => QuestionnaireRoom) => {
     setRooms((currentRooms) =>
@@ -591,6 +602,8 @@ export function QuestionnairePage() {
         children: room.children.map((child) => ({ age: child.age, gender: child.gender })),
       })),
     })
+    clearQuestionnaireProgress()
+    completed.current = true
     const queryParams = new URLSearchParams({ rooms: JSON.stringify(rooms) })
     window.scrollTo(0, 0)
     navigate(`/preview/recommended?${queryParams.toString()}`)
@@ -636,6 +649,7 @@ export function QuestionnairePage() {
 
         <div className={childStep ? 'px-2 py-5' : 'px-1 py-5 sm:px-4'}>
           <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>
+          <ErrorBoundary resetKey={`${safeIndex}`} where={() => ({ stepKind: current.kind, stepIndex: safeIndex })}>
           {current.kind === 'rooms' && (
             <RoomsStep
               rooms={rooms}
@@ -708,6 +722,7 @@ export function QuestionnairePage() {
             />
           )}
 
+          </ErrorBoundary>
           <div dir="rtl" className={`${childStep ? 'mt-6' : 'mt-8'} flex items-center justify-between`}>
             <button
               type="button"
@@ -876,6 +891,24 @@ const roomOrdinals = ['הראשון', 'השני', 'השלישי', 'הרביעי'
 function roomDesignLabel(index: number) {
   const ordinal = roomOrdinals[index] ?? `ה-${index + 1}`
   return `החדר ${ordinal} שתרצו לעצב`
+}
+
+/** Saved answers from this tab, used only when they are complete and valid. */
+function restoreRooms(): { rooms: QuestionnaireRoom[]; stepIndex: number } | null {
+  const saved = loadQuestionnaireProgress<QuestionnaireRoom>()
+  if (!saved) return null
+  try {
+    const rooms = saved.rooms.map((room) => {
+      const children = room?.children
+      if (!Array.isArray(children) || !children.length) throw new Error('bad room')
+      if (!children.every((child) => child && typeof child.name === 'string' && Number.isFinite(child.age))) throw new Error('bad child')
+      return normalizeRoom({ ...emptyRoom(), ...room })
+    })
+    return { rooms, stepIndex: Math.max(0, saved.stepIndex) }
+  } catch {
+    clearQuestionnaireProgress()
+    return null
+  }
 }
 
 function roomPhrase(room: QuestionnaireRoom, prefix: 'et' | 'le' | 'be' = 'et') {
