@@ -62,11 +62,10 @@ function BoyIcon({ className }: { className?: string }) {
 function GirlIcon({ className }: { className?: string }) {
   return (
     <svg className={className} {...ICON_PROPS} data-icon="girl">
-      <circle cx="12" cy="7.5" r="3.6" />
-      <path d="M8.4 7.2c.9-.4 2.6-1.4 3.6-3 1 1.6 2.7 2.6 3.6 3" />
-      <path d="M8.4 7.5c-1.3.4-2 1.8-1.8 3.4M15.6 7.5c1.3.4 2 1.8 1.8 3.4" />
-      <path d="m6.6 4.6 1.3 1.1-1.6.6zM17.4 4.6l-1.3 1.1 1.6.6z" />
-      <path d="M10 14.5h4l3.5 6h-11z" />
+      <circle cx="12" cy="7" r="3.5" />
+      <path d="M6 20v-1.5a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V20" />
+      <path d="M8.5 7.5 7 11" />
+      <path d="M15.5 7.5 17 11" />
     </svg>
   )
 }
