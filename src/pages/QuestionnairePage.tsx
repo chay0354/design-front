@@ -398,7 +398,7 @@ function WallDesignPicker({
       value: 'paint',
       title: 'קיר מרכזי בצביעה',
       text: 'צביעת קיר אחד – עבודה פשוטה יחסית. בסיס על-זמני שמתאים לכל גיל.',
-      image: '/assets/wall-paint-v3.jpg',
+      image: '/assets/wall-paint-v4.jpg',
       imageKey: 'questionnaire.wallPaintImg',
       icon: <PaintRoller className="h-12 w-12" strokeWidth={1} />,
     },

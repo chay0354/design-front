@@ -144,7 +144,7 @@ test.describe.serial('qa audit', () => {
 
     await expect(page.getByRole('heading', { name: /הקיר המרכזי/ })).toBeVisible()
     await expect(page.locator('img[src="/assets/wall-panel-v3.jpg"]')).toBeVisible()
-    await expect(page.locator('img[src="/assets/wall-paint-v3.jpg"]')).toBeVisible()
+    await expect(page.locator('img[src="/assets/wall-paint-v4.jpg"]')).toBeVisible()
     const covering = page.getByRole('button', { name: /חיפוי קיר דקורטיבי/ })
     const paint = page.getByRole('button', { name: /קיר מרכזי בצביעה/ })
     const coveringBox = await covering.boundingBox()
