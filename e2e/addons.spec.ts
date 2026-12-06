@@ -1987,3 +1987,68 @@ test('questionnaire wall step: the two choices side by side on a phone, images r
   const next = await page.getByRole('button', { name: 'סיום' }).boundingBox()
   expect((next?.y ?? 9999)).toBeLessThan(844 + 150)
 })
+
+test('AI design assistant: a change is previewed for the admin only, published for everyone, and can be switched off', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  let savedTexts: Record<string, string> = {}
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    const req = route.request()
+    if (req.method() === 'POST') {
+      const body = req.postDataJSON()
+      if (body?.id === 'catalog:site-texts') savedTexts = body.data.texts
+      return route.fulfill({ status: 201, json: [] })
+    }
+    // Both the single-row read and the full catalog read contain the site-texts row.
+    const row = { id: 'catalog:site-texts', sort_order: 100006, data: { id: 'catalog:site-texts', name: 'טקסטים באתר', texts: savedTexts } }
+    return route.fulfill({ json: Object.keys(savedTexts).length ? [row] : [] })
+  })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  const asked: Array<Record<string, unknown>> = []
+  await page.route('**/api/admin/ai-design/style', async (route) => {
+    asked.push(route.request().postDataJSON())
+    await route.fulfill({
+      json: { css: 'html[data-route="/questionnaire"] h2 { color: rgb(200, 0, 0) !important; }', summary: 'צבעתי את הכותרת באדום.', scope: 'page' },
+    })
+  })
+
+  await page.goto('/admin?tab=ai')
+  await page.locator('[data-ai-design-tab]').getByRole('button', { name: 'השאלון' }).click()
+  await expect(page).toHaveURL(/\/questionnaire$/)
+  const panel = page.locator('[data-ai-panel]')
+  await expect(panel).toBeVisible()
+  const heading = page.getByRole('heading', { level: 2, name: 'למי מעצבים את החדר?' })
+  const before = await heading.evaluate((el) => getComputedStyle(el).color)
+
+  await panel.getByPlaceholder('מה לשנות בעמוד הזה?').fill('הכותרת באדום')
+  await panel.getByRole('button', { name: 'שליחה' }).click()
+  await expect(panel.getByText('צבעתי את הכותרת באדום.')).toBeVisible()
+  await expect(heading).toHaveCSS('color', 'rgb(200, 0, 0)')
+  expect(asked[0]).toMatchObject({ request: 'הכותרת באדום', path: '/questionnaire' })
+  expect(String(asked[0].outline)).toContain('למי מעצבים את החדר?')
+  expect(savedTexts['ai.styles']).toBeUndefined()
+
+  // Not published yet: cancelling brings the page back.
+  await panel.getByRole('button', { name: 'ביטול ההצעה' }).click()
+  await expect(heading).toHaveCSS('color', before)
+
+  await panel.getByPlaceholder('מה לשנות בעמוד הזה?').fill('בכל זאת באדום')
+  await panel.getByRole('button', { name: 'שליחה' }).click()
+  await expect(heading).toHaveCSS('color', 'rgb(200, 0, 0)')
+  await panel.getByRole('button', { name: 'פרסום לכולם' }).click()
+  await expect(panel.getByText(/פורסם/)).toBeVisible()
+  const published = JSON.parse(savedTexts['ai.styles'])
+  expect(published).toHaveLength(1)
+  expect(published[0]).toMatchObject({ enabled: true, path: '/questionnaire' })
+  await expect(page.locator('style[data-ai-styles]')).toHaveCount(1)
+  await expect(heading).toHaveCSS('color', 'rgb(200, 0, 0)')
+
+  // The admin list switches it off; the admin panel itself is never restyled.
+  await panel.getByRole('button', { name: /השינויים שפורסמו/ }).click()
+  await expect(page).toHaveURL(/tab=ai/)
+  await expect(page.locator('[data-ai-panel]')).toHaveCount(0)
+  const row = page.locator('[data-ai-change]').first()
+  await expect(row).toContainText('בכל זאת באדום')
+  await row.getByRole('checkbox').click()
+  await expect.poll(() => JSON.parse(savedTexts['ai.styles'])[0].enabled).toBe(false)
+})

@@ -1,3 +1,4 @@
+import { useAiDesignState } from '../data/aiStyles'
 import { Navigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { PageLoading } from './PageLoading'
@@ -8,9 +9,10 @@ import { useSiteTexts } from '../data/siteTexts'
 export function BlockAdmin({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
   const { editing } = useSiteTexts()
+  const { open: aiDesign } = useAiDesignState()
 
-  // Admins see customer pages only while editing the site texts.
-  if (!loading && user?.isAdmin && !editing) {
+  // Admins see customer pages only while editing the site texts or working with the AI design assistant.
+  if (!loading && user?.isAdmin && !editing && !aiDesign) {
     return <Navigate to="/admin" replace />
   }
 

@@ -1,4 +1,5 @@
 import { SiteTextsTab } from '../components/admin/SiteTextsTab'
+import { AiDesignTab } from '../components/admin/AiDesignTab'
 import { ConsultTab } from '../components/admin/ConsultTab'
 import { isEditingTexts, setEditingTexts } from '../data/siteTexts'
 import { useEffect, useRef, useState } from 'react'
@@ -903,7 +904,7 @@ function SharedItemsNote({ pkg }: { pkg: ThemePackage }) {
   )
 }
 
-type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'studio' | 'packages' | 'mapping' | 'colors' | 'walls' | 'texts' | 'consult' | 'settings'
+type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'studio' | 'packages' | 'mapping' | 'colors' | 'walls' | 'texts' | 'ai' | 'consult' | 'settings'
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: 'dashboard', label: 'דאשבורד' },
@@ -917,6 +918,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'colors', label: 'סקלות צבעים' },
   { id: 'walls', label: 'צבעים וחיפויים' },
   { id: 'texts', label: 'טקסטים באתר' },
+  { id: 'ai', label: 'עוזר עיצוב AI' },
   { id: 'consult', label: 'ייעוץ אישי' },
   { id: 'settings', label: 'הגדרות' },
 ]
@@ -1146,6 +1148,7 @@ export function AdminPage() {
         {tab === 'colors' && <ColorScalesTab />}
         {tab === 'walls' && <WallLibraryTab />}
         {tab === 'texts' && <SiteTextsTab />}
+        {tab === 'ai' && <AiDesignTab />}
         {tab === 'consult' && <ConsultTab />}
         {tab === 'studio' && <StudioApp embedded />}
       </div>
