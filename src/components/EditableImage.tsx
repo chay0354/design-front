@@ -18,7 +18,7 @@ export function EditableImage({ k, src, alt, className }: { k: string; src: stri
   // Until the saved images are known (first visit on this device), keep the space empty instead of
   // flashing the built-in image that the admin may have replaced.
   const img = ready ? (
-    <img src={current} alt={alt} loading="lazy" className={className} />
+    <img src={current} alt={alt} loading="lazy" className={className} data-site-image={editing ? undefined : k} />
   ) : (
     <img src={BLANK} alt={alt} className={`${className ?? ''} bg-[#EFEBE5]`} data-image-pending />
   )

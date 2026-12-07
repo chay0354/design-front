@@ -38,7 +38,7 @@ export function SiteTextsBar() {
     if (count && !confirm('יש שינויים שלא נשמרו. לצאת בלי לשמור?')) return
     // The admin page turns edit mode off when it opens (turning it off here would redirect to the dashboard first).
     discardPendingTexts()
-    navigate('/admin?tab=texts')
+    navigate('/admin?tab=site')
   }
   return (
     <div dir="rtl" className="fixed inset-x-0 bottom-0 z-[60] border-t border-[#E8DED2] bg-white/95 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur">

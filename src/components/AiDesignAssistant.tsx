@@ -1,7 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Check, ChevronDown, ChevronUp, Crosshair, ListChecks, Loader2, Send, Sparkles, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Crosshair, ImagePlus, ListChecks, Loader2, Send, Sparkles, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { useData } from '../contexts/DataContext'
+import { getAgentDraftTexts, publishAgentDraftTexts, setAgentDraftTexts, useSiteTexts } from '../data/siteTexts'
+import { compressPhoto } from './RoomVisualizer'
+import { readFooterConfig } from './Footer'
 import { apiFetch } from '../utils/backend'
 import { publishAiStyle, publishedCss, setAiAssistantOpen, setAiDraft, useAiDesignState, useAiStyles } from '../data/aiStyles'
 
@@ -73,6 +77,45 @@ function focusDescription(el: Element) {
 interface Turn {
   role: 'admin' | 'assistant'
   text: string
+  images?: string[]
+}
+
+interface Attachment {
+  id: string
+  name: string
+  url: string
+  dataUrl: string
+}
+const MAX_ATTACHMENTS = 4
+
+/** The texts and images on the page that the agent may change (one entry per key). */
+function editableContent() {
+  const texts = new Map<string, string>()
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-site-text]'))) {
+    const key = el.dataset.siteText
+    if (key && !texts.has(key) && !el.closest('[data-ai-panel]')) texts.set(key, el.innerText.trim().slice(0, 1200))
+  }
+  const images = new Map<string, { src: string; alt: string }>()
+  for (const el of Array.from(document.querySelectorAll<HTMLImageElement>('img[data-site-image]'))) {
+    const key = el.dataset.siteImage
+    if (key && !images.has(key)) images.set(key, { src: el.getAttribute('src') || '', alt: el.alt || '' })
+  }
+  return {
+    texts: [...texts].map(([key, text]) => ({ key, text })),
+    images: [...images].map(([key, v]) => ({ key, ...v })),
+  }
+}
+
+/** Short Hebrew list of what the suggestion changes besides the design. */
+function describeDraft(draft: Record<string, string>) {
+  const keys = Object.keys(draft)
+  if (!keys.length) return ''
+  const images = keys.filter((k) => /^https?:\/\//.test(draft[k]))
+  const texts = keys.length - images.length
+  const parts = []
+  if (texts) parts.push(texts === 1 ? 'טקסט אחד' : `${texts} טקסטים`)
+  if (images.length) parts.push(images.length === 1 ? 'תמונה אחת' : `${images.length} תמונות`)
+  return parts.join(' ו')
 }
 
 /** Chat panel on the live site: describe a change, see it at once, publish it for everyone. */
@@ -82,6 +125,13 @@ export function AiDesignAssistant() {
   const navigate = useNavigate()
   const { open, draft } = useAiDesignState()
   const changes = useAiStyles()
+  const { saved } = useSiteTexts()
+  const { uploadImage } = useData()
+  const draftTexts = getAgentDraftTexts()
+  const hasDraft = Boolean(draft) || Object.keys(draftTexts).length > 0
+  const [attachments, setAttachments] = useState<Attachment[]>([])
+  const [attaching, setAttaching] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
   const [turns, setTurns] = useState<Turn[]>([])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
@@ -142,18 +192,46 @@ export function AiDesignAssistant() {
 
   if (!open || !user?.isAdmin || /^\/(admin|studio)/.test(pathname)) return null
 
+  const attach = async (files: File[]) => {
+    const images = files.filter((f) => f.type.startsWith('image/')).slice(0, MAX_ATTACHMENTS - attachments.length)
+    if (!images.length) return
+    setAttaching(true)
+    setError('')
+    try {
+      const added: Attachment[] = []
+      for (const file of images) {
+        // Small copy for the AI to look at, and the full picture uploaded so it can go on the site.
+        const [dataUrl, url] = await Promise.all([compressPhoto(file), uploadImage(file)])
+        added.push({ id: Math.random().toString(36).slice(2, 9), name: file.name, url, dataUrl })
+      }
+      setAttachments((list) => [...list, ...added].slice(0, MAX_ATTACHMENTS))
+    } catch {
+      setError('העלאת התמונה נכשלה, נסו שוב')
+    } finally {
+      setAttaching(false)
+    }
+  }
+
   const send = async () => {
     const request = input.trim()
-    if (!request || busy) return
+    if ((!request && !attachments.length) || busy || attaching) return
+    const sentAttachments = attachments
     setInput('')
+    setAttachments([])
     setError('')
-    const history = turns
-    setTurns((t) => [...t, { role: 'admin', text: request }])
+    const history = turns.map(({ role, text }) => ({ role, text }))
+    setTurns((t) => [...t, { role: 'admin', text: request, images: sentAttachments.map((a) => a.dataUrl) }])
     setBusy(true)
     try {
-      const answer = await apiFetch<{ css: string; summary: string; scope: 'page' | 'site' }>('/api/admin/ai-design/style', {
+      const { texts, images } = editableContent()
+      const answer = await apiFetch<{ css: string; texts: Record<string, string>; images: Record<string, string>; summary: string; scope: 'page' | 'site' }>('/api/admin/ai-design/style', {
         body: {
           request,
+          texts,
+          images,
+          footer: JSON.stringify(readFooterConfig(saved)),
+          draftTexts,
+          attachments: sentAttachments.map(({ name, url, dataUrl }) => ({ name, url, dataUrl })),
           path: pathname,
           viewport: `${window.innerWidth}×${window.innerHeight}${window.innerWidth < 640 ? ' (phone)' : ''}`,
           outline: pageOutline(document.getElementById('root') || document.body),
@@ -164,9 +242,15 @@ export function AiDesignAssistant() {
         },
       })
       setTurns((t) => [...t, { role: 'assistant', text: answer.summary }])
-      if (answer.css) {
-        setAiDraft(answer.css)
-        setLast({ request: [...history.filter((h) => h.role === 'admin').map((h) => h.text), request].join(' · ').slice(0, 300), summary: answer.summary, scope: answer.scope })
+      const nextTexts = { ...(answer.texts ?? {}), ...(answer.images ?? {}) }
+      if (answer.css || Object.keys(nextTexts).length) {
+        setAiDraft(answer.css || '')
+        setAgentDraftTexts(nextTexts)
+        setLast({
+          request: [...history.filter((h) => h.role === 'admin').map((h) => h.text), request || 'תמונה מצורפת'].filter(Boolean).join(' · ').slice(0, 300),
+          summary: answer.summary,
+          scope: answer.scope,
+        })
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ה-AI לא ענה, נסו שוב')
@@ -176,15 +260,16 @@ export function AiDesignAssistant() {
   }
 
   const publish = async () => {
-    if (!draft || !last) return
+    if (!hasDraft || !last) return
     setBusy(true)
     setError('')
     try {
-      await publishAiStyle({ request: last.request, summary: last.summary, css: draft, path: pathname, scope: last.scope })
+      if (draft) await publishAiStyle({ request: last.request, summary: last.summary, css: draft, path: pathname, scope: last.scope })
+      await publishAgentDraftTexts()
       setAiDraft('')
       setLast(null)
       setPicked(null)
-      setTurns((t) => [...t, { role: 'assistant', text: 'פורסם ✓ השינוי מופיע עכשיו לכל הגולשים. אפשר לכבות או למחוק אותו באדמין › עוזר עיצוב AI.' }])
+      setTurns((t) => [...t, { role: 'assistant', text: 'פורסם ✓ השינוי מופיע עכשיו לכל הגולשים. אפשר לבטל אותו באדמין › סוכן האתר.' }])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'הפרסום נכשל')
     } finally {
@@ -194,14 +279,16 @@ export function AiDesignAssistant() {
 
   const discard = () => {
     setAiDraft('')
+    setAgentDraftTexts({})
     setLast(null)
     setTurns((t) => [...t, { role: 'assistant', text: 'ההצעה בוטלה, העמוד חזר למצבו.' }])
   }
 
   const close = () => {
-    if (draft && !confirm('יש הצעה שלא פורסמה. לסגור בלי לפרסם?')) return
+    if (hasDraft && !confirm('יש הצעה שלא פורסמה. לסגור בלי לפרסם?')) return
+    setAgentDraftTexts({})
     setAiAssistantOpen(false)
-    navigate('/admin?tab=ai')
+    navigate('/admin?tab=site')
   }
 
   return (
@@ -213,8 +300,8 @@ export function AiDesignAssistant() {
     >
       <div className="flex items-center gap-2 border-b border-[#EFE8DF] bg-[#F8F6F2] px-3 py-2.5">
         <Sparkles className="h-4 w-4 text-[#7F5E40]" />
-        <span className="font-medium">עוזר עיצוב AI</span>
-        {draft && <span className="rounded-full bg-[#FFF4E0] px-2 py-0.5 text-[11px] text-[#8B6A3E]">תצוגה מקדימה, רק אצלך</span>}
+        <span className="font-medium">סוכן האתר</span>
+        {hasDraft && <span className="rounded-full bg-[#FFF4E0] px-2 py-0.5 text-[11px] text-[#8B6A3E]">תצוגה מקדימה, רק אצלך</span>}
         <span className="mr-auto" />
         <button type="button" aria-label={collapsed ? 'הרחבה' : 'כיווץ'} onClick={() => setCollapsed((c) => !c)} className="p-1 text-[#6F6A64]">
           {collapsed ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -230,14 +317,21 @@ export function AiDesignAssistant() {
             {turns.length === 0 && (
               <div className="space-y-2 text-[13px] leading-6 text-[#6F6A64]">
                 <p>
-                  עוברים לעמוד שרוצים לשנות וכותבים מה לעשות, למשל: <span className="text-[#3C3834]">"הכותרת קטנה מדי בטלפון"</span>,{' '}
-                  <span className="text-[#3C3834]">"הכפתור צריך להיות בצבע ירוק מרווה"</span>.
+                  עוברים לעמוד שרוצים לשנות וכותבים מה לעשות: עיצוב, טקסטים או תמונות. למשל: <span className="text-[#3C3834]">"הכותרת קטנה מדי בטלפון"</span>,{' '}
+                  <span className="text-[#3C3834]">"תכתבי בפתיח משהו חם יותר"</span>, <span className="text-[#3C3834]">"תחליפי את התמונה הראשית לזו ששלחתי"</span>.
                 </p>
-                <p>אפשר ללחוץ על "בחירת אלמנט" ואז על החלק בעמוד שמתכוונים אליו. השינוי מופיע קודם רק אצלך, ועולה לכולם רק אחרי "פרסום".</p>
+                <p>אפשר לצרף תמונות (להחלפה באתר, או כדוגמה למראה שרוצים), וללחוץ על "בחירת אלמנט" ואז על החלק בעמוד. השינוי מופיע קודם רק אצלך, ועולה לכולם רק אחרי "פרסום".</p>
               </div>
             )}
             {turns.map((t, i) => (
               <div key={i} className={`max-w-[90%] rounded-lg px-3 py-2 leading-6 ${t.role === 'admin' ? 'mr-auto bg-[#F1EEEA]' : 'ml-auto border border-[#EFE8DF] bg-white'}`}>
+                {t.images && t.images.length > 0 && (
+                  <div className="mb-1 flex flex-wrap gap-1">
+                    {t.images.map((src, j) => (
+                      <img key={j} src={src} alt="" className="h-14 w-14 rounded object-cover" />
+                    ))}
+                  </div>
+                )}
                 {t.text}
               </div>
             ))}
@@ -249,8 +343,11 @@ export function AiDesignAssistant() {
             {error && <p className="text-[13px] text-[#A05A5A]">{error}</p>}
           </div>
 
-          {draft && last && (
-            <div className="flex flex-wrap items-center gap-2 border-t border-[#EFE8DF] bg-[#FDFBF8] px-3 py-2.5">
+          {hasDraft && last && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#EFE8DF] bg-[#FDFBF8] px-3 py-2.5" data-agent-draft>
+              <span className="w-full text-[12px] text-[#6F6A64]">
+                בהצעה: {[draft ? 'עיצוב' : '', describeDraft(draftTexts)].filter(Boolean).join(' + ')}
+              </span>
               <button type="button" disabled={busy} onClick={() => void publish()} className="inline-flex items-center gap-1.5 bg-[#7F5E40] px-4 py-2 text-white disabled:opacity-50">
                 <Check className="h-4 w-4" /> פרסום לכולם
               </button>
@@ -275,12 +372,58 @@ export function AiDesignAssistant() {
                   נבחר: {(ownText(picked) || picked.tagName.toLowerCase()).slice(0, 24)} <X className="h-3 w-3" />
                 </button>
               )}
-              <button type="button" onClick={() => navigate('/admin?tab=ai')} className="mr-auto inline-flex items-center gap-1 text-[#6F6A64]">
-                <ListChecks className="h-3.5 w-3.5" /> השינויים שפורסמו ({changes.length})
+              <button type="button" onClick={() => navigate('/admin?tab=site')} className="mr-auto inline-flex items-center gap-1 text-[#6F6A64]">
+                <ListChecks className="h-3.5 w-3.5" /> שינויים שפורסמו ({changes.length})
               </button>
             </div>
+            {attachments.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-2" data-agent-attachments>
+                {attachments.map((a) => (
+                  <span key={a.id} className="relative">
+                    <img src={a.dataUrl} alt={a.name} className="h-14 w-14 rounded object-cover" />
+                    <button
+                      type="button"
+                      aria-label={`הסרת ${a.name}`}
+                      onClick={() => setAttachments((list) => list.filter((x) => x.id !== a.id))}
+                      className="absolute -top-1.5 -left-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#3C3834] text-white"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
             <div className="flex items-end gap-2">
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                data-agent-file
+                onChange={(e) => {
+                  void attach(Array.from(e.target.files ?? []))
+                  e.target.value = ''
+                }}
+              />
+              <button
+                type="button"
+                aria-label="צירוף תמונה"
+                title="צירוף תמונה"
+                disabled={attaching || attachments.length >= MAX_ATTACHMENTS}
+                onClick={() => fileInput.current?.click()}
+                className="flex h-11 w-11 shrink-0 items-center justify-center border border-[#E4DDD4] text-[#5A544E] disabled:opacity-40"
+              >
+                {attaching ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+              </button>
               <textarea
+                onPaste={(e) => {
+                  const files = Array.from(e.clipboardData.files)
+                  if (files.some((f) => f.type.startsWith('image/'))) {
+                    e.preventDefault()
+                    void attach(files)
+                  }
+                }}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -290,10 +433,10 @@ export function AiDesignAssistant() {
                   }
                 }}
                 rows={2}
-                placeholder="מה לשנות בעמוד הזה?"
+                placeholder="מה לשנות בעמוד הזה? עיצוב, טקסט או תמונה"
                 className="min-h-[44px] flex-1 resize-none rounded-[2px] border border-[#E4DDD4] px-3 py-2 text-[14px] outline-none focus:border-[#7F5E40]"
               />
-              <button type="button" aria-label="שליחה" disabled={busy || !input.trim()} onClick={() => void send()} className="flex h-11 w-11 items-center justify-center bg-[#7F5E40] text-white disabled:opacity-40">
+              <button type="button" aria-label="שליחה" disabled={busy || attaching || (!input.trim() && !attachments.length)} onClick={() => void send()} className="flex h-11 w-11 items-center justify-center bg-[#7F5E40] text-white disabled:opacity-40">
                 <Send className="h-4 w-4 -scale-x-100" />
               </button>
             </div>

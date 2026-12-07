@@ -1777,7 +1777,8 @@ test('admin: site texts are edited on the page itself and customers see them', a
     return route.fulfill({ json: textsRow ? [textsRow] : [] })
   })
   await page.goto('/admin?tab=texts')
-  await page.getByRole('button', { name: /אודות/ }).click()
+  await expect(page).toHaveURL(/tab=texts/)
+  await page.locator('[data-manual-edit]').getByRole('button', { name: /אודות/ }).click()
   await expect(page).toHaveURL(/\/about$/)
   const intro = page.locator('[data-site-text="about.intro"]')
   await intro.click()
@@ -1796,7 +1797,7 @@ test('site texts: customers see the saved text', async ({ page }) => {
   )
   await page.goto('/about')
   await expect(page.getByText('טקסט חדש מהאדמין')).toBeVisible()
-  await expect(page.locator('[data-site-text]')).toHaveCount(0)
+  await expect(page.locator('[contenteditable="true"]')).toHaveCount(0)
   await page.goto('/faq')
   await expect(page.getByRole('button', { name: 'מה בחבילה?' })).toBeVisible()
 })
@@ -2130,7 +2131,7 @@ test('questionnaire wall step: the two choices side by side on a phone, images r
   expect((next?.y ?? 9999)).toBeLessThan(844 + 150)
 })
 
-test('AI design assistant: a change is previewed for the admin only, published for everyone, and can be switched off', async ({ page }) => {
+test('site agent: a design change is previewed for the admin only, published for everyone, and can be switched off', async ({ page }) => {
   await signIn(page, { is_admin: true })
   await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
   let savedTexts: Record<string, string> = {}
@@ -2154,15 +2155,15 @@ test('AI design assistant: a change is previewed for the admin only, published f
     })
   })
 
-  await page.goto('/admin?tab=ai')
-  await page.locator('[data-ai-design-tab]').getByRole('button', { name: 'השאלון' }).click()
+  await page.goto('/admin?tab=site')
+  await page.locator('[data-agent-pages]').getByRole('button', { name: 'השאלון' }).click()
   await expect(page).toHaveURL(/\/questionnaire$/)
   const panel = page.locator('[data-ai-panel]')
   await expect(panel).toBeVisible()
   const heading = page.getByRole('heading', { level: 2, name: 'למי מעצבים את החדר?' })
   const before = await heading.evaluate((el) => getComputedStyle(el).color)
 
-  await panel.getByPlaceholder('מה לשנות בעמוד הזה?').fill('הכותרת באדום')
+  await panel.getByPlaceholder(/מה לשנות בעמוד הזה/).fill('הכותרת באדום')
   await panel.getByRole('button', { name: 'שליחה' }).click()
   await expect(panel.getByText('צבעתי את הכותרת באדום.')).toBeVisible()
   await expect(heading).toHaveCSS('color', 'rgb(200, 0, 0)')
@@ -2174,7 +2175,7 @@ test('AI design assistant: a change is previewed for the admin only, published f
   await panel.getByRole('button', { name: 'ביטול ההצעה' }).click()
   await expect(heading).toHaveCSS('color', before)
 
-  await panel.getByPlaceholder('מה לשנות בעמוד הזה?').fill('בכל זאת באדום')
+  await panel.getByPlaceholder(/מה לשנות בעמוד הזה/).fill('בכל זאת באדום')
   await panel.getByRole('button', { name: 'שליחה' }).click()
   await expect(heading).toHaveCSS('color', 'rgb(200, 0, 0)')
   await panel.getByRole('button', { name: 'פרסום לכולם' }).click()
@@ -2186,11 +2187,79 @@ test('AI design assistant: a change is previewed for the admin only, published f
   await expect(heading).toHaveCSS('color', 'rgb(200, 0, 0)')
 
   // The admin list switches it off; the admin panel itself is never restyled.
-  await panel.getByRole('button', { name: /השינויים שפורסמו/ }).click()
-  await expect(page).toHaveURL(/tab=ai/)
+  await panel.getByRole('button', { name: /שינויים שפורסמו/ }).click()
+  await expect(page).toHaveURL(/tab=site/)
   await expect(page.locator('[data-ai-panel]')).toHaveCount(0)
   const row = page.locator('[data-ai-change]').first()
   await expect(row).toContainText('בכל זאת באדום')
   await row.getByRole('checkbox').click()
   await expect.poll(() => JSON.parse(savedTexts['ai.styles'])[0].enabled).toBe(false)
+})
+
+test('site agent: changes texts and images, with a picture attached in the chat, published together', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  let savedTexts: Record<string, string> = {}
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    const req = route.request()
+    if (req.method() === 'POST') {
+      const body = req.postDataJSON()
+      if (body?.id === 'catalog:site-texts') savedTexts = body.data.texts
+      return route.fulfill({ status: 201, json: [] })
+    }
+    const row = { id: 'catalog:site-texts', sort_order: 100006, data: { id: 'catalog:site-texts', name: 'טקסטים באתר', texts: savedTexts } }
+    return route.fulfill({ json: Object.keys(savedTexts).length ? [row] : [] })
+  })
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP8z8DAwMDAxMDAwMAAAB8AAgH0pRwnAAAAAElFTkSuQmCC', 'base64')
+  await page.route('https://mock.supabase.co/storage/v1/object/**', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ body: png, contentType: 'image/png' })
+      : route.fulfill({ json: { Key: 'package-images/package-gallery/new.png' } }),
+  )
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  const asked: Array<Record<string, any>> = []
+  await page.route('**/api/admin/ai-design/style', async (route) => {
+    const body = route.request().postDataJSON()
+    asked.push(body)
+    await route.fulfill({
+      json: {
+        css: '',
+        texts: { 'about.intro': 'סטודיו קטן עם לב ענק.' },
+        images: { [body.images[0].key]: body.attachments[0].url },
+        summary: 'עדכנתי את הפתיח והחלפתי את התמונה.',
+        scope: 'page',
+      },
+    })
+  })
+
+  await page.goto('/admin?tab=site')
+  await page.locator('[data-agent-pages]').getByRole('button', { name: 'אודות' }).click()
+  await expect(page).toHaveURL(/\/about$/)
+  const panel = page.locator('[data-ai-panel]')
+  // A small picture attached in the chat.
+  await panel.locator('[data-agent-file]').setInputFiles({ name: 'room.png', mimeType: 'image/png', buffer: png })
+  await expect(panel.locator('[data-agent-attachments] img')).toHaveCount(1)
+  await panel.getByPlaceholder(/מה לשנות בעמוד הזה/).fill('תחליפי את התמונה לזו ששלחתי ותכתבי פתיח חם יותר')
+  await panel.getByRole('button', { name: 'שליחה' }).click()
+  await expect(panel.getByText('עדכנתי את הפתיח והחלפתי את התמונה.')).toBeVisible()
+
+  const sent = asked[0]
+  expect(sent.texts.some((t: { key: string }) => t.key === 'about.intro')).toBe(true)
+  expect(sent.images.length).toBeGreaterThan(0)
+  const uploaded: string = sent.attachments[0].url
+  expect(uploaded).toMatch(/^https:\/\/mock\.supabase\.co\/storage\/v1\/object\/public\/package-images\/package-gallery\/.+\.png$/)
+  expect(sent.attachments[0].dataUrl).toMatch(/^data:image\/jpeg;base64,/)
+  const imageKey = sent.images[0].key
+
+  // Previewed only for her, not saved yet.
+  await expect(page.locator('[data-site-text="about.intro"]')).toHaveText('סטודיו קטן עם לב ענק.')
+  await expect(page.locator(`img[data-site-image="${imageKey}"]`)).toHaveAttribute('src', uploaded)
+  await expect(panel.locator('[data-agent-draft]')).toContainText('טקסט אחד ותמונה אחת')
+  expect(savedTexts['about.intro']).toBeUndefined()
+
+  await panel.getByRole('button', { name: 'פרסום לכולם' }).click()
+  await expect(panel.getByText(/פורסם/)).toBeVisible()
+  expect(savedTexts['about.intro']).toBe('סטודיו קטן עם לב ענק.')
+  expect(savedTexts[imageKey]).toBe(uploaded)
+  expect(savedTexts['ai.styles']).toBeUndefined()
 })

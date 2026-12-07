@@ -17,7 +17,7 @@ const PAGES: { prefix: string; label: string; path: string }[] = [
 ]
 
 /** Admin › טקסטים באתר: opens a page in edit mode, and lists the texts that were changed. */
-export function SiteTextsTab() {
+export function SiteTextsTab({ embedded = false }: { embedded?: boolean }) {
   const navigate = useNavigate()
   const { saved } = useSiteTexts()
   const [busy, setBusy] = useState('')
@@ -41,6 +41,20 @@ export function SiteTextsTab() {
 
   return (
     <div className="space-y-4">
+      {embedded ? (
+        <div className={cardClass} data-manual-edit>
+          <h4 className="text-base font-medium text-[#4A4A4A]">עריכה ידנית של טקסטים ותמונות</h4>
+          <p className="mt-1 text-xs leading-5 text-[#6F6A64]">אם מעדיפים להקליד בעצמך: העמוד נפתח במצב עריכה, כל טקסט ותמונה שאפשר לשנות מסומנים, ובסוף "שמירה" בפס התחתון.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {PAGES.map((page) => (
+              <button key={page.prefix} type="button" onClick={() => open(page.path)} className="inline-flex items-center gap-1.5 rounded-full border border-[#E8DED2] bg-white px-3 py-1.5 text-xs hover:bg-[#F9F7F4]">
+                <PencilLine className="h-3.5 w-3.5 text-[#8B7340]" /> {page.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <>
       <header>
         <h3 className="text-2xl font-light text-[#3C3834]">טקסטים באתר</h3>
         <p className="mt-1 text-sm text-[#6B6B6B]">
@@ -69,11 +83,13 @@ export function SiteTextsTab() {
           <PencilLine className="h-4 w-4" /> כניסה למצב עריכה באתר
         </button>
       </div>
+        </>
+      )}
 
       <FooterForm />
 
       <div className={cardClass}>
-        <h4 className="mb-2 text-base font-medium text-[#4A4A4A]">טקסטים ששונו ({changed.length})</h4>
+        <h4 className="mb-2 text-base font-medium text-[#4A4A4A]">טקסטים ותמונות ששונו ({changed.length})</h4>
         {changed.length === 0 ? (
           <p className="text-sm text-[#6F6A64]">עדיין לא שונו טקסטים — האתר מציג את הטקסטים המקוריים.</p>
         ) : (

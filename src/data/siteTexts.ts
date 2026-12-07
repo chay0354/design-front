@@ -17,6 +17,8 @@ let texts: SiteTexts = readCache() ?? {}
 /** True once the saved texts are known (from this device's last visit or from the server). */
 let ready = readCache() !== null
 let pending: SiteTexts = {}
+/** Changes the site agent suggested, shown only in the admin's browser until she publishes them. */
+let agentDraft: SiteTexts = {}
 let editing = readFlag()
 const listeners = new Set<() => void>()
 let version = 0
@@ -101,6 +103,7 @@ export const isEditingTexts = () => editing
 
 /** The text for a key: a pending edit, the admin's saved text, or the page's built-in text. */
 export function siteText(key: string, fallback: string): string {
+  if (key in agentDraft) return agentDraft[key] || fallback
   if (editing && key in pending) return pending[key] || fallback
   return texts[key] ?? fallback
 }
@@ -127,6 +130,20 @@ export function setEditingTexts(on: boolean) {
 export function setPendingText(key: string, text: string, fallback: string) {
   const clean = text.replace(/ /g, ' ').trim()
   pending = { ...pending, [key]: clean === fallback.trim() ? '' : clean }
+  notify()
+}
+
+export const getAgentDraftTexts = () => agentDraft
+/** The site agent's suggested texts and images (key → value), previewed only here. */
+export function setAgentDraftTexts(value: SiteTexts) {
+  agentDraft = { ...value }
+  notify()
+}
+/** Publishes the agent's suggestion for everyone. */
+export async function publishAgentDraftTexts() {
+  if (!Object.keys(agentDraft).length) return
+  await writeChanges(Object.fromEntries(Object.entries(agentDraft).map(([k, v]) => [k, v.trim() || null])))
+  agentDraft = {}
   notify()
 }
 

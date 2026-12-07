@@ -9,7 +9,7 @@ import { setPendingText, useSiteTexts } from '../data/siteTexts'
 export function EditableText({ k, children, as = 'span', className }: { k: string; children: string; as?: ElementType; className?: string }) {
   const { text, editing, pending } = useSiteTexts()
   const value = text(k, children)
-  if (!editing) return createElement(as, { className }, withBreaks(value))
+  if (!editing) return createElement(as, { className, 'data-site-text': k }, withBreaks(value))
   const changed = k in pending
   return createElement(
     as,

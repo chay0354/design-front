@@ -1,6 +1,5 @@
-import { SiteTextsTab } from '../components/admin/SiteTextsTab'
 import { PackagesManagerTab } from '../components/admin/PackagesManagerTab'
-import { AiDesignTab } from '../components/admin/AiDesignTab'
+import { SiteAgentTab } from '../components/admin/AiDesignTab'
 import { ConsultTab } from '../components/admin/ConsultTab'
 import { isEditingTexts, setEditingTexts } from '../data/siteTexts'
 import { useEffect, useRef, useState } from 'react'
@@ -905,7 +904,7 @@ function SharedItemsNote({ pkg }: { pkg: ThemePackage }) {
   )
 }
 
-type AdminTab = 'manage' | 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'studio' | 'packages' | 'mapping' | 'colors' | 'walls' | 'texts' | 'ai' | 'consult' | 'settings'
+type AdminTab = 'manage' | 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'studio' | 'packages' | 'mapping' | 'colors' | 'walls' | 'site' | 'consult' | 'settings'
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: 'dashboard', label: 'דאשבורד' },
@@ -919,8 +918,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'packages', label: 'חבילות, מוצרים וקישורים' },
   { id: 'colors', label: 'סקלות צבעים' },
   { id: 'walls', label: 'צבעים וחיפויים' },
-  { id: 'texts', label: 'טקסטים באתר' },
-  { id: 'ai', label: 'עוזר עיצוב AI' },
+  { id: 'site', label: 'סוכן האתר (טקסטים ועיצוב)' },
   { id: 'consult', label: 'ייעוץ אישי' },
   { id: 'settings', label: 'הגדרות' },
 ]
@@ -946,7 +944,9 @@ export function AdminPage() {
   useEffect(() => {
     if (isEditingTexts()) setEditingTexts(false)
   }, [])
-  const tab = (TABS.some((t) => t.id === searchParams.get('tab')) ? searchParams.get('tab') : 'dashboard') as AdminTab
+  // The text editor and the design assistant became one tab (old links still land on it).
+  const askedTab = searchParams.get('tab') === 'texts' || searchParams.get('tab') === 'ai' ? 'site' : searchParams.get('tab')
+  const tab = (TABS.some((t) => t.id === askedTab) ? askedTab : 'dashboard') as AdminTab
   const setTab = (next: AdminTab) => setSearchParams({ tab: next }, { replace: true })
   const [ordersFilter, setOrdersFilter] = useState<OrdersFilter>({})
   // ?theme=gender:age:themeId opens that theme (e.g. from the studio on the phone).
@@ -1149,9 +1149,8 @@ export function AdminPage() {
 
         {tab === 'colors' && <ColorScalesTab />}
         {tab === 'walls' && <WallLibraryTab />}
-        {tab === 'texts' && <SiteTextsTab />}
         {tab === 'manage' && <PackagesManagerTab />}
-        {tab === 'ai' && <AiDesignTab />}
+        {tab === 'site' && <SiteAgentTab />}
         {tab === 'consult' && <ConsultTab />}
         {tab === 'studio' && <StudioApp embedded />}
       </div>
