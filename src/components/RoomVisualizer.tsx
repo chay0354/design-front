@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
-import { Camera, Check, CloudUpload, Download, Info, Loader2, RefreshCw, WandSparkles } from 'lucide-react'
+import { Camera, CloudUpload, Download, Info, Loader2, RefreshCw, WandSparkles } from 'lucide-react'
 import { apiFetch } from '../utils/backend'
 
 const MAX_SIDE = 1600
 
 /** Downscales the photo to a JPEG data URL small enough for the API (Vercel caps request bodies at 4.5MB). */
-function compressPhoto(file: File): Promise<string> {
+export function compressPhoto(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file)
     const img = new Image()
@@ -32,63 +32,19 @@ function compressPhoto(file: File): Promise<string> {
   })
 }
 
-export type TryOnProduct = { name: string; image: string }
-
 type Props = {
   packageId: string
   packageImage: string
   roomKey?: string
   cardClassName: string
-  /** Products from the shopping list that can be tried on the visualized room. */
-  products?: TryOnProduct[]
 }
 
-type Visualization = { id: string; imageUrl: string }
-
-export function RoomVisualizer({ packageId, packageImage, roomKey = '', cardClassName, products = [] }: Props) {
+export function RoomVisualizer({ packageId, packageImage, roomKey = '', cardClassName }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [photo, setPhoto] = useState<string | null>(null)
-  const [visualization, setVisualization] = useState<Visualization | null>(null)
+  const [result, setResult] = useState<string | null>(null)
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState('')
-  // Product try-on: which product is shown on the room, the rendered images, and the one being rendered.
-  const [selected, setSelected] = useState<string | null>(null)
-  const [tryOns, setTryOns] = useState<Record<string, string>>({})
-  const [rendering, setRendering] = useState<string | null>(null)
-  const [tryError, setTryError] = useState('')
-  const setResult = (next: Visualization | null) => {
-    setVisualization(next)
-    setSelected(null)
-    setTryOns({})
-    setTryError('')
-  }
-  const result = visualization ? (selected && tryOns[selected]) || visualization.imageUrl : null
-
-  const tryProduct = async (product: TryOnProduct | null) => {
-    setTryError('')
-    if (!product || !visualization) {
-      setSelected(null)
-      return
-    }
-    if (tryOns[product.image]) {
-      setSelected(product.image)
-      return
-    }
-    if (rendering) return
-    setRendering(product.image)
-    try {
-      const data = await apiFetch<{ imageUrl: string }>('/api/rooms/visualize/product', {
-        body: { visualizationId: visualization.id, productImageUrl: product.image, productName: product.name },
-      })
-      setTryOns((prev) => ({ ...prev, [product.image]: data.imageUrl }))
-      setSelected(product.image)
-    } catch (err) {
-      const message = err instanceof Error ? err.message : ''
-      setTryError(message && !/load failed|failed to fetch|networkerror/i.test(message) ? message : 'לא הצלחנו להלביש את המוצר, נסו שוב')
-    } finally {
-      setRendering(null)
-    }
-  }
 
   const pickPhoto = () => inputRef.current?.click()
 
@@ -105,8 +61,10 @@ export function RoomVisualizer({ packageId, packageImage, roomKey = '', cardClas
 
   const loadLatest = async (since?: string) => {
     const params = new URLSearchParams({ packageId, ...(roomKey ? { roomKey } : {}), ...(since ? { since } : {}) })
-    const data = await apiFetch<{ visualization: Visualization | null }>(`/api/rooms/visualizations/latest?${params}`)
-    return data.visualization ?? null
+    const data = await apiFetch<{ visualization: { imageUrl: string } | null }>(
+      `/api/rooms/visualizations/latest?${params}`,
+    )
+    return data.visualization?.imageUrl ?? null
   }
 
   const generate = async () => {
@@ -115,10 +73,10 @@ export function RoomVisualizer({ packageId, packageImage, roomKey = '', cardClas
     setError('')
     const startedAt = new Date().toISOString()
     try {
-      const data = await apiFetch<Visualization>('/api/rooms/visualize', {
+      const data = await apiFetch<{ imageUrl: string }>('/api/rooms/visualize', {
         body: { packageId, packageImageUrl: packageImage, roomKey, image: photo },
       })
-      setResult({ id: data.id, imageUrl: data.imageUrl })
+      setResult(data.imageUrl)
     } catch (err) {
       const message = err instanceof Error ? err.message : ''
       const dropped = /load failed|failed to fetch|networkerror|החיבור/i.test(message)
@@ -167,78 +125,11 @@ export function RoomVisualizer({ packageId, packageImage, roomKey = '', cardClas
 
       {result ? (
         <div className="mt-4">
-          <div className="relative">
-            <img
-              src={result}
-              alt={selected ? 'הדמיית החדר עם המוצר שבחרתם' : 'הדמיית החדר עם חבילת העיצוב'}
-              className="max-h-[70vh] w-full rounded-2xl object-contain"
-              data-visualization-image
-            />
-            {rendering && (
-              <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-2xl bg-white/70 px-4 text-center text-[13px] text-[#3B302A]">
-                <Loader2 className="h-7 w-7 animate-spin text-[#9C7458]" />
-                מלבישים את המוצר על החדר…
-                <span className="text-[11px] text-[#7A7068]">זה יכול לקחת עד דקה</span>
-              </span>
-            )}
-          </div>
-
-          {products.length > 0 && (
-            <div className="mt-4" data-tryon-products>
-              <p className="mb-2 text-center text-[13px] font-medium text-[#3B302A]">
-                לחצו על מוצר כדי לראות איך הוא ייראה בחדר שלכם
-              </p>
-              <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]">
-                <button
-                  type="button"
-                  onClick={() => void tryProduct(null)}
-                  aria-pressed={!selected}
-                  disabled={Boolean(rendering)}
-                  className={`relative flex h-[76px] w-[76px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border-2 bg-white text-[11px] leading-4 text-[#5F4B3B] ${
-                    !selected ? 'border-[#9C7458]' : 'border-[#EFE3D7]'
-                  }`}
-                >
-                  <WandSparkles className="mb-1 h-4 w-4" strokeWidth={1.5} />
-                  ההדמיה
-                  <br />
-                  המקורית
-                </button>
-                {products.map((product) => {
-                  const active = selected === product.image
-                  const busy = rendering === product.image
-                  return (
-                    <button
-                      key={product.image}
-                      type="button"
-                      title={product.name}
-                      aria-label={`הלבשת ${product.name} על החדר`}
-                      aria-pressed={active}
-                      disabled={Boolean(rendering) && !busy}
-                      onClick={() => void tryProduct(product)}
-                      data-tryon-product
-                      className={`relative h-[76px] w-[76px] shrink-0 overflow-hidden rounded-xl border-2 bg-white disabled:opacity-60 ${
-                        active ? 'border-[#9C7458]' : 'border-[#EFE3D7] hover:border-[#C9B4A1]'
-                      }`}
-                    >
-                      <img src={product.image} alt="" loading="lazy" className="h-full w-full object-contain p-1" />
-                      {active && (
-                        <span className="absolute top-1 left-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#9C7458] text-white">
-                          <Check className="h-3 w-3" strokeWidth={3} />
-                        </span>
-                      )}
-                      {busy && (
-                        <span className="absolute inset-0 flex items-center justify-center bg-white/70">
-                          <Loader2 className="h-5 w-5 animate-spin text-[#9C7458]" />
-                        </span>
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-              {tryError && <p className="mt-1 text-center text-[12px] text-[#B4532A]">{tryError}</p>}
-            </div>
-          )}
-
+          <img
+            src={result}
+            alt="הדמיית החדר עם חבילת העיצוב"
+            className="max-h-[70vh] w-full rounded-2xl object-contain"
+          />
           <div className="mt-3 flex flex-wrap justify-center gap-2.5">
             <a
               href={`${result}${result.includes('?') ? '&' : '?'}download=petite-dreams-room.png`}

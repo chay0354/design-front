@@ -1065,7 +1065,7 @@ test('package page: products in three sections, for the wall the family chose', 
   await expect(page.getByText('מדבקות קיר')).toHaveCount(0)
 })
 
-test('visualization: products from the list are tried on the visualized room', async ({ page }) => {
+test('mix & match: upload the original room, pick products, the AI dresses them on the room', async ({ page }) => {
   const packageId = 'dinosaurs-boy-3-5-calming-blues'
   await signIn(page, {
     purchased_packages: [packageId],
@@ -1079,43 +1079,43 @@ test('visualization: products from the list are tried on the visualized room', a
       json: [
         {
           id: 'theme-products:boy:3-5:dinosaurs',
-          data: { products: { version: 1, master: { base: [item('rug', 'שטיח דינוזאורים'), item('lamp', 'מנורה')], magic: [], furniture: [] }, layers: {}, wallItems: {} } },
+          data: { products: { version: 1, master: { base: [item('rug', 'שטיח דינוזאורים'), item('lamp', 'מנורה'), item('shelf', 'מדף')], magic: [], furniture: [] }, layers: {}, wallItems: {} } },
         },
       ],
     }),
   )
-  const visId = '77777777-7777-4777-8777-777777777777'
-  await page.route('**/api/rooms/visualize', (route) =>
-    route.fulfill({ json: { id: visId, imageUrl: 'https://img.example/visualized-room.png' } }),
-  )
-  const tried: unknown[] = []
-  await page.route('**/api/rooms/visualize/product', async (route) => {
-    const body = route.request().postDataJSON()
-    tried.push(body)
+  const sent: { packageId: string; image: string; products: unknown[] }[] = []
+  await page.route('**/api/rooms/mix-match', async (route) => {
+    sent.push(route.request().postDataJSON())
     await new Promise((r) => setTimeout(r, 300))
-    await route.fulfill({ json: { imageUrl: `https://img.example/room-with-${body.productImageUrl.split('/').pop()}` } })
+    await route.fulfill({ json: { id: 'x', imageUrl: 'https://img.example/mixed-room.png' } })
   })
 
   await page.goto(`/package/${packageId}`)
-  await page.locator('input[type="file"]').first().setInputFiles({ name: 'room.png', mimeType: 'image/png', buffer: png })
-  await page.getByRole('button', { name: 'יצירת ההדמיה' }).click()
-  const image = page.locator('[data-visualization-image]')
-  await expect(image).toHaveAttribute('src', 'https://img.example/visualized-room.png')
+  const mix = page.locator('[data-mix-match]')
+  await expect(mix.getByRole('heading', { name: /Mix & Match/ })).toBeVisible()
+  // The regular visualization no longer carries a product strip.
+  await expect(page.locator('[data-tryon-products]')).toHaveCount(0)
+  await expect(mix.locator('[data-mix-products] button')).toHaveCount(3)
 
-  const strip = page.locator('[data-tryon-products]')
-  await expect(strip.locator('[data-tryon-product]')).toHaveCount(2)
-  await strip.getByRole('button', { name: 'הלבשת שטיח דינוזאורים על החדר' }).click()
-  await expect(page.getByText('מלבישים את המוצר על החדר…')).toBeVisible()
-  await expect(image).toHaveAttribute('src', 'https://img.example/room-with-rug.png')
-  await expect(strip.getByRole('button', { name: 'הלבשת שטיח דינוזאורים על החדר' })).toHaveAttribute('aria-pressed', 'true')
-  expect(tried).toEqual([{ visualizationId: visId, productImageUrl: 'https://img.example/rug.png', productName: 'שטיח דינוזאורים' }])
-
-  // Back to the original, then the same product again comes from memory (no second AI call).
-  await strip.getByRole('button', { name: /ההדמיה/ }).first().click()
-  await expect(image).toHaveAttribute('src', 'https://img.example/visualized-room.png')
-  await strip.getByRole('button', { name: 'הלבשת שטיח דינוזאורים על החדר' }).click()
-  await expect(image).toHaveAttribute('src', 'https://img.example/room-with-rug.png')
-  expect(tried).toHaveLength(1)
+  await mix.locator('[data-mix-photo]').setInputFiles({ name: 'room.png', mimeType: 'image/png', buffer: png })
+  await expect(mix.locator('[data-mix-image]')).toHaveAttribute('src', /^data:image\/jpeg/)
+  await expect(mix.getByRole('button', { name: 'בחרו מוצרים' })).toBeDisabled()
+  await mix.getByRole('button', { name: 'שטיח דינוזאורים' }).click()
+  await mix.getByRole('button', { name: 'מדף' }).click()
+  await expect(mix.getByRole('button', { name: 'שטיח דינוזאורים' })).toHaveAttribute('aria-pressed', 'true')
+  await mix.getByRole('button', { name: 'הלבישו 2 מוצרים על החדר' }).click()
+  await expect(mix.getByText('מלבישים את המוצרים על החדר שלכם…')).toBeVisible()
+  await expect(mix.locator('[data-mix-image]')).toHaveAttribute('src', 'https://img.example/mixed-room.png')
+  expect(sent).toHaveLength(1)
+  expect(sent[0].packageId).toBe(packageId)
+  expect(sent[0].image).toMatch(/^data:image\/jpeg;base64,/)
+  expect(sent[0].products).toEqual([
+    { imageUrl: 'https://img.example/rug.png', name: 'שטיח דינוזאורים' },
+    { imageUrl: 'https://img.example/shelf.png', name: 'מדף' },
+  ])
+  await mix.getByRole('button', { name: 'חזרה לתמונה המקורית' }).click()
+  await expect(mix.locator('[data-mix-image]')).toHaveAttribute('src', /^data:image\/jpeg/)
 })
 
 test('admin preview: the package page opens for the admin (no bounce to the admin panel) with the visualizer', async ({ page }) => {

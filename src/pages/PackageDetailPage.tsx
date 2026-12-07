@@ -23,6 +23,7 @@ import { themeConcept } from '../data/themeConcepts'
 import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
 import { ProductGallery } from '../components/ProductGallery'
+import { MixAndMatch } from '../components/MixAndMatch'
 import { RoomVisualizer } from '../components/RoomVisualizer'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
@@ -315,6 +316,11 @@ export function PackageDetailPage() {
           packageId={pkg.id}
           packageImage={packagePreviewImage(content)}
           roomKey={room?.key ?? orderItemId ?? ''}
+          cardClassName={CARD}
+        />
+
+        <MixAndMatch
+          packageId={pkg.id}
           cardClassName={CARD}
           products={Array.from(
             new Map(
