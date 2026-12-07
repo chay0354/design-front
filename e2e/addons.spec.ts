@@ -2303,7 +2303,7 @@ test('site agent from the admin: one box, the agent reads every page, the change
 
   // The agent was given every page, with its editable texts.
   const pages = asked[0].pages as Array<{ path: string; texts: { key: string }[] }>
-  expect(pages.map((p) => p.path)).toEqual(['/', '/about', '/faq', '/tips', '/gift', '/questionnaire', '/terms', '/privacy'])
+  expect(pages.map((p) => p.path)).toEqual(['/', '/about', '/faq', '/tips', '/gift', '/questionnaire', '/terms', '/privacy', '/admin'])
   expect(pages.find((p) => p.path === '/about')!.texts.some((t) => t.key === 'about.intro')).toBe(true)
 
   // Changed at once, no publish step.
@@ -2317,4 +2317,54 @@ test('site agent from the admin: one box, the agent reads every page, the change
   await expect(agent.getByText('בוטל, האתר חזר למצב הקודם')).toBeVisible()
   expect(savedTexts['about.intro']).toBeUndefined()
   expect(savedTexts['ai.styles']).toBeUndefined()
+})
+
+test('site agent: any text the site shows, also in the admin itself, is replaced at once and the undo brings it back', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  let savedTexts: Record<string, string> = {}
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    const req = route.request()
+    if (req.method() === 'POST') {
+      const body = req.postDataJSON()
+      if (body?.id === 'catalog:site-texts') savedTexts = body.data.texts
+      return route.fulfill({ status: 201, json: [] })
+    }
+    const row = { id: 'catalog:site-texts', sort_order: 100006, data: { id: 'catalog:site-texts', name: 'טקסטים באתר', texts: savedTexts } }
+    return route.fulfill({ json: Object.keys(savedTexts).length ? [row] : [] })
+  })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  const asked: Array<Record<string, any>> = []
+  await page.route('**/api/admin/ai-design/style', async (route) => {
+    asked.push(route.request().postDataJSON())
+    await route.fulfill({
+      json: {
+        css: '',
+        texts: {},
+        images: {},
+        replacements: [{ find: 'כותבים מה לשנות באתר, טקסט, תמונה, צבע, גודל, והסוכן משנה מיד. אפשר לצרף תמונות. כל שינוי אפשר לבטל בלחיצה.', replace: 'פשוט כותבים מה רוצים לשנות.', page: '/admin' }],
+        summary: 'שיניתי את ההסבר בראש מסך הסוכן.',
+        scope: 'page',
+      },
+    })
+  })
+
+  await page.goto('/admin?tab=site')
+  await expect(page.getByRole('heading', { name: 'סוכן העריכה של האתר' })).toBeVisible()
+  const agent = page.locator('[data-site-agent]')
+  await agent.getByRole('textbox', { name: 'מה לשנות באתר?' }).fill('תקצר את ההסבר למעלה')
+  await agent.getByRole('button', { name: 'שליחה' }).click()
+  await expect(agent.getByText('שיניתי את ההסבר בראש מסך הסוכן.')).toBeVisible({ timeout: 45000 })
+
+  // The admin screen she is on was sent too, with its visible texts.
+  const admin = (asked[0].pages as Array<{ path: string; visible: string[] }>).find((p) => p.path === '/admin')!
+  expect(admin.visible).toContain('כותבים מה לשנות באתר, טקסט, תמונה, צבע, גודל, והסוכן משנה מיד. אפשר לצרף תמונות. כל שינוי אפשר לבטל בלחיצה.')
+  expect(asked[0].pages.find((p: { path: string }) => p.path === '/about').visible.length).toBeGreaterThan(0)
+
+  await expect(page.getByText('פשוט כותבים מה רוצים לשנות.')).toBeVisible()
+  expect(JSON.parse(savedTexts['ai.replacements'])[0]).toMatchObject({ path: '/admin', replace: 'פשוט כותבים מה רוצים לשנות.' })
+
+  await agent.getByRole('button', { name: 'ביטול השינוי' }).click()
+  await expect(agent.getByText('בוטל, האתר חזר למצב הקודם')).toBeVisible()
+  expect(savedTexts['ai.replacements']).toBeUndefined()
 })

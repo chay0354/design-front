@@ -1,4 +1,5 @@
 import { pageOutline } from '../components/AiDesignAssistant'
+import { visibleTexts } from '../data/textReplacements'
 
 /**
  * What the site agent needs to know about every page when the admin writes from the admin panel:
@@ -22,6 +23,8 @@ export interface PageSnapshot {
   outline: string
   texts: { key: string; text: string }[]
   images: { key: string; src: string; alt: string }[]
+  /** Every other text the page shows (can be changed by replacing it). */
+  visible: string[]
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -64,8 +67,16 @@ async function snapshotPage(page: (typeof SITE_PAGES)[number]): Promise<PageSnap
       last = count
     }
     const doc = frame.contentDocument
-    if (!doc) return { path: page.path, label: page.label, outline: '', texts: [], images: [] }
-    return { path: page.path, label: page.label, outline: pageOutline(doc.getElementById('root') || doc.body, 220), ...readPage(doc) }
+    if (!doc) return { path: page.path, label: page.label, outline: '', texts: [], images: [], visible: [] }
+    const read = readPage(doc)
+    const editable = new Set(read.texts.map((t) => t.text.replace(/\s+/g, ' ').trim()))
+    return {
+      path: page.path,
+      label: page.label,
+      outline: pageOutline(doc.getElementById('root') || doc.body, 220),
+      ...read,
+      visible: visibleTexts(doc).filter((t) => !editable.has(t)),
+    }
   } finally {
     frame.remove()
   }
@@ -81,6 +92,11 @@ export async function snapshotSite(): Promise<PageSnapshot[]> {
   cache = { at: Date.now(), pages }
   return pages
 }
+/** The admin screen she is looking at now (texts only: the admin panel's design is never changed). */
+export function snapshotAdmin(): PageSnapshot {
+  return { path: '/admin', label: 'לוח הניהול, המסך שהיא נמצאת בו עכשיו', outline: '', texts: [], images: [], visible: visibleTexts(document, 300) }
+}
+
 export const forgetSiteSnapshot = () => {
   cache = null
 }

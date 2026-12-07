@@ -4,7 +4,8 @@ import { apiFetch } from '../../utils/backend'
 import { useData } from '../../contexts/DataContext'
 import { deleteAiStyle, publishAiStyle, publishedCss, useAiStyles } from '../../data/aiStyles'
 import { getSiteTexts, saveSiteTextsBatch, useSiteTexts } from '../../data/siteTexts'
-import { forgetSiteSnapshot, snapshotSite } from '../../utils/siteSnapshot'
+import { forgetSiteSnapshot, snapshotAdmin, snapshotSite } from '../../utils/siteSnapshot'
+import { addReplacements, removeReplacements } from '../../data/textReplacements'
 import { compressPhoto } from '../RoomVisualizer'
 import { readFooterConfig } from '../Footer'
 
@@ -22,6 +23,7 @@ interface Attachment {
 }
 interface Undo {
   styleId?: string
+  replacementIds?: string[]
   previous: Record<string, string | null>
 }
 interface Turn {
@@ -35,6 +37,7 @@ interface Answer {
   css: string
   texts: Record<string, string>
   images: Record<string, string>
+  replacements?: { find: string; replace: string; page: string }[]
   summary: string
   scope: 'page' | 'site'
 }
@@ -90,7 +93,7 @@ export function SiteAgentChat() {
     setTurns((t) => [...t, { role: 'admin', text: request, images: sent.map((a) => a.dataUrl) }])
     try {
       setBusy('קורא את האתר…')
-      const pages = await snapshotSite()
+      const pages = [...(await snapshotSite()), snapshotAdmin()]
       setBusy('עובד על זה…')
       const answer = await apiFetch<Answer>('/api/admin/ai-design/style', {
         body: {
@@ -104,7 +107,8 @@ export function SiteAgentChat() {
       })
       const values = { ...(answer.texts ?? {}), ...(answer.images ?? {}) }
       let undo: Undo | undefined
-      if (answer.css || Object.keys(values).length) {
+      const replacements = answer.replacements ?? []
+      if (answer.css || Object.keys(values).length || replacements.length) {
         setBusy('משנה באתר…')
         const before = getSiteTexts()
         const previous = Object.fromEntries(Object.keys(values).map((k) => [k, before[k] ?? null]))
@@ -114,7 +118,10 @@ export function SiteAgentChat() {
           const route = /html\[data-route="([^"]+)"\]/.exec(answer.css)?.[1]
           styleId = (await publishAiStyle({ request: request || 'תמונה מצורפת', summary: answer.summary, css: answer.css, path: route ?? '/', scope: route ? 'page' : 'site' })).id
         }
-        undo = { styleId, previous }
+        const replacementIds = replacements.length
+          ? await addReplacements(replacements.map((r) => ({ find: r.find, replace: r.replace, path: r.page || '*' })))
+          : undefined
+        undo = { styleId, previous, replacementIds }
         forgetSiteSnapshot()
       }
       setTurns((t) => [...t, { role: 'assistant', text: undo ? `${answer.summary} ✓` : answer.summary, undo }])
@@ -132,6 +139,7 @@ export function SiteAgentChat() {
     setError('')
     try {
       if (turn.undo.styleId) await deleteAiStyle(turn.undo.styleId)
+      if (turn.undo.replacementIds?.length) await removeReplacements(turn.undo.replacementIds)
       if (Object.keys(turn.undo.previous).length) await saveSiteTextsBatch(turn.undo.previous)
       forgetSiteSnapshot()
       setTurns((t) => t.map((x, i) => (i === index ? { ...x, undone: true } : x)))

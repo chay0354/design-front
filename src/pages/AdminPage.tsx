@@ -918,7 +918,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'packages', label: 'חבילות, מוצרים וקישורים' },
   { id: 'colors', label: 'סקלות צבעים' },
   { id: 'walls', label: 'צבעים וחיפויים' },
-  { id: 'site', label: 'סוכן האתר (טקסטים ועיצוב)' },
+  { id: 'site', label: 'סוכן העריכה של האתר' },
   { id: 'consult', label: 'ייעוץ אישי' },
   { id: 'settings', label: 'הגדרות' },
 ]

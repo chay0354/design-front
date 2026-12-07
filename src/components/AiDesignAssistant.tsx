@@ -269,7 +269,7 @@ export function AiDesignAssistant() {
       setAiDraft('')
       setLast(null)
       setPicked(null)
-      setTurns((t) => [...t, { role: 'assistant', text: 'פורסם ✓ השינוי מופיע עכשיו לכל הגולשים. אפשר לבטל אותו באדמין › סוכן האתר.' }])
+      setTurns((t) => [...t, { role: 'assistant', text: 'פורסם ✓ השינוי מופיע עכשיו לכל הגולשים. אפשר לבטל אותו באדמין › סוכן העריכה של האתר.' }])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'הפרסום נכשל')
     } finally {
@@ -300,7 +300,7 @@ export function AiDesignAssistant() {
     >
       <div className="flex items-center gap-2 border-b border-[#EFE8DF] bg-[#F8F6F2] px-3 py-2.5">
         <Sparkles className="h-4 w-4 text-[#7F5E40]" />
-        <span className="font-medium">סוכן האתר</span>
+        <span className="font-medium">סוכן העריכה של האתר</span>
         {hasDraft && <span className="rounded-full bg-[#FFF4E0] px-2 py-0.5 text-[11px] text-[#8B6A3E]">תצוגה מקדימה, רק אצלך</span>}
         <span className="mr-auto" />
         <button type="button" aria-label={collapsed ? 'הרחבה' : 'כיווץ'} onClick={() => setCollapsed((c) => !c)} className="p-1 text-[#6F6A64]">
