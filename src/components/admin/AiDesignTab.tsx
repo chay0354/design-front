@@ -43,7 +43,7 @@ export function SiteAgentTab() {
     <div className="space-y-4" data-ai-design-tab>
       <header>
         <h3 className="flex items-center gap-2 text-2xl font-light text-[#3C3834]">
-          <Sparkles className="h-5 w-5 text-[#7F5E40]" /> סוכן העריכה של האתר
+          סוכן העריכה של האתר
         </h3>
         <p className="mt-1 text-sm leading-6 text-[#6B6B6B]">
           כותבים מה לשנות באתר, טקסט, תמונה, צבע, גודל, והסוכן משנה מיד. אפשר לצרף תמונות. כל שינוי אפשר לבטל בלחיצה.

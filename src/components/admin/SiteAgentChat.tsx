@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ImagePlus, Loader2, RotateCcw, Send, X } from 'lucide-react'
+import { ImagePlus, Loader2, RefreshCw, RotateCcw, Send, X } from 'lucide-react'
 import { apiFetch } from '../../utils/backend'
 import { useData } from '../../contexts/DataContext'
 import { deleteAiStyle, publishAiStyle, publishedCss, useAiStyles } from '../../data/aiStyles'
@@ -22,6 +22,8 @@ interface Attachment {
   dataUrl: string
 }
 interface Undo {
+  /** A change to the site's code (undone with a new commit). */
+  codeSha?: string
   styleId?: string
   replacementIds?: string[]
   previous: Record<string, string | null>
@@ -32,6 +34,8 @@ interface Turn {
   images?: string[]
   undo?: Undo
   undone?: boolean
+  /** Code changes: being published, published, or failed (and undone). */
+  deploy?: 'pending' | 'success' | 'failure'
 }
 interface Answer {
   css: string
@@ -40,7 +44,15 @@ interface Answer {
   replacements?: { find: string; replace: string; page: string }[]
   summary: string
   scope: 'page' | 'site'
+  needsCode?: boolean
 }
+interface CodeResult {
+  committed: boolean
+  sha?: string
+  summary: string
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 const MAX_ATTACHMENTS = 4
 const EXAMPLES = ['תשני את הכותרת בעמוד הבית ל"חדר שגדל איתם"', 'הכפתורים באתר בצבע ירוק מרווה', 'תחליפי את התמונה בעמוד אודות לתמונה ששלחתי', 'תוסיפי לתחתית את מספר הטלפון 050-0000000']
@@ -105,6 +117,10 @@ export function SiteAgentChat() {
           attachments: sent.map(({ name, url, dataUrl }) => ({ name, url, dataUrl })),
         },
       })
+      if (answer.needsCode) {
+        await changeCode(request, history, pages.find((p) => p.path === '/admin')?.visible ?? [], sent)
+        return
+      }
       const values = { ...(answer.texts ?? {}), ...(answer.images ?? {}) }
       let undo: Undo | undefined
       const replacements = answer.replacements ?? []
@@ -132,12 +148,48 @@ export function SiteAgentChat() {
     }
   }
 
+  /** Changes the site's real code; the new version goes live once it builds (about a minute or two). */
+  const changeCode = async (request: string, history: { role: string; text: string }[], screen: string[], sent: Attachment[]) => {
+    setBusy('מחפש בקוד של האתר…')
+    const context = { request, history, screen, route: window.location.pathname + window.location.search }
+    const plan = await apiFetch<{ files: string[] }>('/api/admin/code-agent/plan', { body: context })
+    setBusy('משנה את הקוד…')
+    const result = await apiFetch<CodeResult>('/api/admin/code-agent/edit', {
+      body: { ...context, files: plan.files, attachments: sent.map(({ name, url }) => ({ name, url })) },
+    })
+    if (!result.committed || !result.sha) {
+      setTurns((t) => [...t, { role: 'assistant', text: result.summary }])
+      return
+    }
+    const sha = result.sha
+    setTurns((t) => [...t, { role: 'assistant', text: result.summary, undo: { codeSha: sha, previous: {} }, deploy: 'pending' }])
+    void followDeploy(sha)
+  }
+
+  const setDeploy = (sha: string, deploy: Turn['deploy'], extra: Partial<Turn> = {}) =>
+    setTurns((t) => t.map((x) => (x.undo?.codeSha === sha ? { ...x, deploy, ...extra } : x)))
+
+  /** Waits for the new version to be built; a build that fails never reaches visitors and is undone. */
+  const followDeploy = async (sha: string) => {
+    const until = Date.now() + 10 * 60_000
+    while (Date.now() < until) {
+      await wait(10_000)
+      const { state } = await apiFetch<{ state: 'pending' | 'success' | 'failure' }>(`/api/admin/code-agent/status?sha=${sha}`).catch(() => ({ state: 'pending' as const }))
+      if (state === 'success') return setDeploy(sha, 'success')
+      if (state === 'failure') {
+        await apiFetch('/api/admin/code-agent/undo', { body: { sha } }).catch(() => undefined)
+        return setDeploy(sha, 'failure', { undone: true })
+      }
+    }
+  }
+
   const undoTurn = async (index: number) => {
     const turn = turns[index]
     if (!turn.undo || turn.undone) return
     setBusy('מבטל…')
     setError('')
     try {
+      if (turn.undo.codeSha) await apiFetch('/api/admin/code-agent/undo', { body: { sha: turn.undo.codeSha } })
       if (turn.undo.styleId) await deleteAiStyle(turn.undo.styleId)
       if (turn.undo.replacementIds?.length) await removeReplacements(turn.undo.replacementIds)
       if (Object.keys(turn.undo.previous).length) await saveSiteTextsBatch(turn.undo.previous)
@@ -175,9 +227,27 @@ export function SiteAgentChat() {
               </div>
             )}
             <span className={t.undone ? 'text-[#9A938A] line-through' : ''}>{t.text}</span>
+            {t.deploy === 'pending' && !t.undone && (
+              <div className="mt-1 flex items-center gap-1 text-xs text-[#6F6A64]" data-agent-deploy="pending">
+                <Loader2 className="h-3 w-3 animate-spin" /> מעלה את הגרסה החדשה לאתר (בערך דקה-שתיים)…
+              </div>
+            )}
+            {t.deploy === 'success' && !t.undone && (
+              <div className="mt-1 flex items-center gap-2 text-xs text-[#4F7A55]" data-agent-deploy="success">
+                עלה לאתר ✓
+                <button type="button" onClick={() => window.location.reload()} className="inline-flex items-center gap-1 text-[#7F5E40] hover:underline">
+                  <RefreshCw className="h-3 w-3" /> רענון כדי לראות
+                </button>
+              </div>
+            )}
+            {t.deploy === 'failure' && (
+              <div className="mt-1 text-xs text-[#A05A5A]" data-agent-deploy="failure">
+                השינוי בקוד לא נבנה כמו שצריך, אז הוא בוטל והאתר נשאר כמו שהיה. נסו לנסח אחרת.
+              </div>
+            )}
             {t.undo && (
               <div className="mt-1">
-                {t.undone ? (
+                {t.deploy === 'failure' ? null : t.undone ? (
                   <span className="text-xs text-[#9A938A]">בוטל, האתר חזר למצב הקודם</span>
                 ) : (
                   <button type="button" disabled={Boolean(busy)} onClick={() => void undoTurn(i)} className="inline-flex items-center gap-1 text-xs text-[#A05A5A] hover:underline disabled:opacity-50">

@@ -2368,3 +2368,37 @@ test('site agent: any text the site shows, also in the admin itself, is replaced
   await expect(agent.getByText('בוטל, האתר חזר למצב הקודם')).toBeVisible()
   expect(savedTexts['ai.replacements']).toBeUndefined()
 })
+
+test('site agent: a change that needs code (removing an icon) is made in the code, goes live, and can be undone', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/ai-design/style', (route) =>
+    route.fulfill({ json: { needsCode: true, css: '', texts: {}, images: {}, replacements: [], summary: '', scope: 'site' } }),
+  )
+  const calls: Array<{ path: string; body: Record<string, any> | null }> = []
+  await page.route('**/api/admin/code-agent/**', async (route) => {
+    const url = new URL(route.request().url())
+    calls.push({ path: url.pathname, body: route.request().method() === 'POST' ? route.request().postDataJSON() : null })
+    if (url.pathname.endsWith('/plan')) return route.fulfill({ json: { files: ['src/components/admin/AiDesignTab.tsx'] } })
+    if (url.pathname.endsWith('/edit')) return route.fulfill({ json: { committed: true, sha: 'a'.repeat(40), files: ['src/components/admin/AiDesignTab.tsx'], summary: 'הורדתי את הכוכב מהכותרת.' } })
+    if (url.pathname.endsWith('/status')) return route.fulfill({ json: { state: 'success' } })
+    return route.fulfill({ json: { sha: 'b'.repeat(40) } })
+  })
+
+  await page.goto('/admin?tab=site')
+  const agent = page.locator('[data-site-agent]')
+  await agent.getByRole('textbox', { name: 'מה לשנות באתר?' }).fill('תורידי את הכוכב מהכותרת')
+  await agent.getByRole('button', { name: 'שליחה' }).click()
+  await expect(agent.getByText('הורדתי את הכוכב מהכותרת.')).toBeVisible({ timeout: 45000 })
+  await expect(agent.locator('[data-agent-deploy="pending"]')).toBeVisible()
+  await expect(agent.locator('[data-agent-deploy="success"]')).toBeVisible({ timeout: 20000 })
+
+  const edit = calls.find((c) => c.path.endsWith('/edit'))!
+  expect(edit.body).toMatchObject({ request: 'תורידי את הכוכב מהכותרת', files: ['src/components/admin/AiDesignTab.tsx'] })
+  expect(edit.body!.screen).toContain('סוכן העריכה של האתר')
+
+  await agent.getByRole('button', { name: 'ביטול השינוי' }).click()
+  await expect(agent.getByText('בוטל, האתר חזר למצב הקודם')).toBeVisible()
+  expect(calls.find((c) => c.path.endsWith('/undo'))!.body).toEqual({ sha: 'a'.repeat(40) })
+})
