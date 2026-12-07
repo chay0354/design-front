@@ -166,7 +166,7 @@ export default function App() {
             <Route
               path="/package/:packageId"
               element={
-                <RequireUser>
+                <RequireUser allowAdminPreview>
                   <PackageDetailPage />
                 </RequireUser>
               }

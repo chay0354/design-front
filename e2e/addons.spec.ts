@@ -1118,6 +1118,17 @@ test('visualization: products from the list are tried on the visualized room', a
   expect(tried).toHaveLength(1)
 })
 
+test('admin preview: the package page opens for the admin (no bounce to the admin panel) with the visualizer', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.goto('/package/dinosaurs-boy-3-5-warm-natural?preview=1&wall=paint')
+  await expect(page.getByText(/תצוגה מקדימה למנהלת/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: /ראו את החדר שלכם מתעורר לחיים/ })).toBeVisible()
+  expect(new URL(page.url()).pathname).toBe('/package/dinosaurs-boy-3-5-warm-natural')
+  // Without ?preview=1 the admin still goes to the admin panel.
+  await page.goto('/package/dinosaurs-boy-3-5-warm-natural')
+  await expect(page).toHaveURL(/\/admin/)
+})
+
 test('admin: a built-in theme is renamed everywhere; the old name still matches', async ({ page }) => {
   await signIn(page, { is_admin: true })
   await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))

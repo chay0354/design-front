@@ -38,9 +38,10 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   return children
 }
 
-/** Customer account routes — regular users only. */
-export function RequireUser({ children }: { children: ReactNode }) {
+/** Customer account routes — regular users only (admins may open them with ?preview=1 when allowAdminPreview). */
+export function RequireUser({ children, allowAdminPreview = false }: { children: ReactNode; allowAdminPreview?: boolean }) {
   const { user, loading } = useAuth()
+  const adminPreview = allowAdminPreview && new URLSearchParams(window.location.search).get('preview') === '1'
 
   if (loading) {
     return <PageLoading />
@@ -50,7 +51,7 @@ export function RequireUser({ children }: { children: ReactNode }) {
     return <Navigate to="/login" replace />
   }
 
-  if (user.isAdmin) {
+  if (user.isAdmin && !adminPreview) {
     return <Navigate to="/admin" replace />
   }
 
