@@ -433,7 +433,7 @@ export function GiftVoucherPage() {
         <img
           src="/assets/gift/gift-card.jpg"
           alt="כרטיס מתנה של Petite Dreams"
-          className="mx-auto mt-6 block w-full max-w-[420px] [mask-image:radial-gradient(ellipse_at_center,black_62%,transparent_76%)]"
+          className="mx-auto mt-6 block w-full max-w-[420px]"
         />
 
         <div data-gift-discount className="mt-8 flex items-center gap-4 bg-[#F1EEEA] px-5 py-3.5">

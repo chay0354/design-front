@@ -2380,8 +2380,11 @@ test('site agent: a change that needs code (removing an icon) is made in the cod
   await page.route('**/api/admin/code-agent/**', async (route) => {
     const url = new URL(route.request().url())
     calls.push({ path: url.pathname, body: route.request().method() === 'POST' ? route.request().postDataJSON() : null })
-    if (url.pathname.endsWith('/plan')) return route.fulfill({ json: { files: ['src/components/admin/AiDesignTab.tsx'] } })
-    if (url.pathname.endsWith('/edit')) return route.fulfill({ json: { committed: true, sha: 'a'.repeat(40), files: ['src/components/admin/AiDesignTab.tsx'], summary: 'הורדתי את הכוכב מהכותרת.' } })
+    if (url.pathname.endsWith('/step')) {
+      // The first round reads the code, the second edits and finishes.
+      if (!route.request().postDataJSON().state) return route.fulfill({ json: { done: false, state: { messages: [1] }, activity: ['מחפש בקוד: gift-card', 'קורא את AiDesignTab.tsx'] } })
+      return route.fulfill({ json: { done: true, committed: true, sha: 'a'.repeat(40), files: ['src/components/admin/AiDesignTab.tsx'], summary: 'הורדתי את הכוכב מהכותרת.', activity: ['עורך את AiDesignTab.tsx'] } })
+    }
     if (url.pathname.endsWith('/status')) return route.fulfill({ json: { state: 'success' } })
     return route.fulfill({ json: { sha: 'b'.repeat(40) } })
   })
@@ -2394,9 +2397,13 @@ test('site agent: a change that needs code (removing an icon) is made in the cod
   await expect(agent.locator('[data-agent-deploy="pending"]')).toBeVisible()
   await expect(agent.locator('[data-agent-deploy="success"]')).toBeVisible({ timeout: 20000 })
 
-  const edit = calls.find((c) => c.path.endsWith('/edit'))!
-  expect(edit.body).toMatchObject({ request: 'תורידי את הכוכב מהכותרת', files: ['src/components/admin/AiDesignTab.tsx'] })
-  expect(edit.body!.screen).toContain('סוכן העריכה של האתר')
+  const steps = calls.filter((c) => c.path.endsWith('/step'))
+  expect(steps).toHaveLength(2)
+  expect(steps[0].body).toMatchObject({ request: 'תורידי את הכוכב מהכותרת' })
+  expect(steps[0].body!.screen).toContain('סוכן העריכה של האתר')
+  expect(steps[1].body!.state).toEqual({ messages: [1] })
+  await agent.getByText('מה עשיתי בקוד (3 צעדים)').click()
+  await expect(agent.getByText('• עורך את AiDesignTab.tsx')).toBeVisible()
 
   await agent.getByRole('button', { name: 'ביטול השינוי' }).click()
   await expect(agent.getByText('בוטל, האתר חזר למצב הקודם')).toBeVisible()

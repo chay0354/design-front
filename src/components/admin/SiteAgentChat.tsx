@@ -34,6 +34,8 @@ interface Turn {
   images?: string[]
   undo?: Undo
   undone?: boolean
+  /** What the code agent did (searched, read, edited). */
+  steps?: string[]
   /** Code changes: being published, published, or failed (and undone). */
   deploy?: 'pending' | 'success' | 'failure'
 }
@@ -46,10 +48,13 @@ interface Answer {
   scope: 'page' | 'site'
   needsCode?: boolean
 }
-interface CodeResult {
-  committed: boolean
+interface CodeStep {
+  done: boolean
+  committed?: boolean
   sha?: string
-  summary: string
+  summary?: string
+  activity?: string[]
+  state?: unknown
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -67,6 +72,7 @@ export function SiteAgentChat() {
   const [attaching, setAttaching] = useState(false)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  const [work, setWork] = useState<string[]>([])
   const fileInput = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
 
@@ -148,22 +154,36 @@ export function SiteAgentChat() {
     }
   }
 
-  /** Changes the site's real code; the new version goes live once it builds (about a minute or two). */
+  /** Changes the site's real code step by step (search, read, edit), like a developer in a code editor. */
   const changeCode = async (request: string, history: { role: string; text: string }[], screen: string[], sent: Attachment[]) => {
     setBusy('מחפש בקוד של האתר…')
-    const context = { request, history, screen, route: window.location.pathname + window.location.search }
-    const plan = await apiFetch<{ files: string[] }>('/api/admin/code-agent/plan', { body: context })
-    setBusy('משנה את הקוד…')
-    const result = await apiFetch<CodeResult>('/api/admin/code-agent/edit', {
-      body: { ...context, files: plan.files, attachments: sent.map(({ name, url }) => ({ name, url })) },
-    })
-    if (!result.committed || !result.sha) {
-      setTurns((t) => [...t, { role: 'assistant', text: result.summary }])
+    setWork([])
+    const context = { request, history, screen, route: window.location.pathname + window.location.search, attachments: sent.map(({ name, url }) => ({ name, url })) }
+    let state: unknown = undefined
+    const steps: string[] = []
+    for (let round = 0; round < 8; round++) {
+      const result = await apiFetch<CodeStep>('/api/admin/code-agent/step', { body: { ...context, state } })
+      for (const line of result.activity ?? []) {
+        if (steps[steps.length - 1] !== line) steps.push(line)
+      }
+      setWork([...steps])
+      if (result.activity?.length) setBusy(`${result.activity[result.activity.length - 1]}…`)
+      if (!result.done) {
+        state = result.state
+        continue
+      }
+      setWork([])
+      if (!result.committed || !result.sha) {
+        setTurns((t) => [...t, { role: 'assistant', text: result.summary ?? 'לא שיניתי כלום', steps }])
+        return
+      }
+      const sha = result.sha
+      setTurns((t) => [...t, { role: 'assistant', text: result.summary ?? 'שיניתי את הקוד', steps, undo: { codeSha: sha, previous: {} }, deploy: 'pending' }])
+      void followDeploy(sha)
       return
     }
-    const sha = result.sha
-    setTurns((t) => [...t, { role: 'assistant', text: result.summary, undo: { codeSha: sha, previous: {} }, deploy: 'pending' }])
-    void followDeploy(sha)
+    setWork([])
+    throw new Error('השינוי לקח יותר מדי זמן, נסו לחלק אותו לבקשות קטנות')
   }
 
   const setDeploy = (sha: string, deploy: Turn['deploy'], extra: Partial<Turn> = {}) =>
@@ -226,6 +246,16 @@ export function SiteAgentChat() {
                 ))}
               </div>
             )}
+            {t.steps && t.steps.length > 0 && (
+              <details className="mb-1 text-xs text-[#8A837A]">
+                <summary className="cursor-pointer">מה עשיתי בקוד ({t.steps.length} צעדים)</summary>
+                <ul className="mt-1 space-y-0.5 font-mono" dir="rtl">
+                  {t.steps.map((line, j) => (
+                    <li key={j}>• {line}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
             <span className={t.undone ? 'text-[#9A938A] line-through' : ''}>{t.text}</span>
             {t.deploy === 'pending' && !t.undone && (
               <div className="mt-1 flex items-center gap-1 text-xs text-[#6F6A64]" data-agent-deploy="pending">
@@ -259,8 +289,17 @@ export function SiteAgentChat() {
           </div>
         ))}
         {busy && (
-          <div className="flex items-center gap-2 text-sm text-[#6F6A64]">
-            <Loader2 className="h-4 w-4 animate-spin" /> {busy}
+          <div className="text-sm text-[#6F6A64]">
+            {work.length > 0 && (
+              <ul className="mb-1 space-y-0.5 font-mono text-xs text-[#8A837A]" data-agent-work>
+                {work.slice(-8).map((line, j) => (
+                  <li key={j}>✓ {line}</li>
+                ))}
+              </ul>
+            )}
+            <div className="flex items-center gap-2">
+              <Loader2 className="h-4 w-4 animate-spin" /> {busy}
+            </div>
           </div>
         )}
         {error && <p className="text-sm text-[#A05A5A]">{error}</p>}
