@@ -1118,6 +1118,84 @@ test('mix & match: upload the original room, pick products, the AI dresses them 
   await expect(mix.locator('[data-mix-image]')).toHaveAttribute('src', /^data:image\/jpeg/)
 })
 
+test('packages manager: agent answers, proposes a change that runs only after approval; flowchart and route check', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/settings', (route) => route.fulfill({ json: { packageMapping: null, themeColorScales: {} } }))
+  await page.route('**/api/admin/packages/overview', (route) =>
+    route.fulfill({
+      json: {
+        purchases: [{ date: '2026-12-01', customer: 'משפחת כהן', packageId: 'animals-boy-warm-natural', theme: 'ספארי', age: '0-2', gender: 'boy', color: 'חמים', wall: 'paint', children: 'נועם 1', archived: false }],
+        linkProblems: [{ packageId: 'animals-boy-warm-natural', item: 'פוסטרים', url: 'https://he.aliexpress.com/item/1005009279459752.html?spm=a2g0o.productlist.main.3.5e70n3xcn3xcP0&algo_pvid=83b86da8-247e-4b5d-a1ee-d25b6068dedb&algo_exp_id=83b86da8-247e-4b5d-a1ee-d25b6068dedb-2&pdp_ext_f=%7B%22order%22%3A%22352%22%2C%22spu_best_type%22%3A%22price%22%2C%22eval%22%3A%221%22%2C%22fromPage%22%3A%22search%22%7D&pdp_npi=6%40dis%21ILS%2112.91%2112.91%21%21%214.37%214.37%21%402140f53817797089885475537eb278%2112000048591918557%21sea%21IL%210%21ABX%211%210%21n_tag%3A-29910%3Bd%3Acbfd9ef7%3Bm03_new_user%3A-29895&curPageLogUid=nzur8pa5CNDO&utparam-url=scene%3Asearch%7Cquery_from%3A%7Cx_object_id%3A1005009279459752%7C_p_origin_prod%3A', status: 'broken', problem: 'המוצר לא זמין', handled: false }],
+      },
+    }),
+  )
+  const saved: { id: string; data: { products: { master: Record<string, { id: string; name: string; link: string }[]> } } }[] = []
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON()
+      for (const row of Array.isArray(body) ? body : [body]) if (String(row?.id).startsWith('theme-products:')) saved.push(row)
+      return route.fulfill({ status: 201, json: [] })
+    }
+    return route.fulfill({ json: [] })
+  })
+  let sentCatalog = ''
+  let productId = ''
+  await page.route('**/api/admin/packages/agent', async (route) => {
+    const body = route.request().postDataJSON()
+    sentCatalog = body.catalog
+    const safari = sentCatalog.slice(sentCatalog.indexOf('## boy:0-2:safari'))
+    productId = /#(\S+) מסגרות/.exec(safari)?.[1] ?? ''
+    await route.fulfill({
+      json: {
+        answer: 'בנושא **ספארי** יש קישור שבור אחד.\n- פוסטרים: המוצר לא זמין',
+        actions: [
+          { type: 'update_product', theme: 'boy:0-2:safari', productId, changes: { link: 'https://shop.example/new-frames' }, label: 'החלפת הקישור של המסגרות בספארי' },
+          { type: 'open_preview', packageId: 'animals-boy-warm-natural', wall: 'paint', label: 'פתיחת החבילה' },
+        ],
+      },
+    })
+  })
+
+  await page.goto('/admin?tab=manage')
+  const manager = page.locator('[data-packages-manager]')
+  await expect(manager.getByRole('heading', { name: 'ניהול חבילות' })).toBeVisible()
+  await expect(manager.locator('[data-packages-stats]')).toContainText('רכישות פעילות')
+
+  // The agent gets the whole structure, answers, and proposes a change.
+  await manager.getByRole('button', { name: 'אילו קישורים שבורים יש בחבילות שכבר נקנו?' }).click()
+  await expect(manager.locator('[data-agent-answer]')).toContainText('יש קישור שבור אחד')
+  expect(sentCatalog).toContain('## boy:0-2:safari')
+  expect(sentCatalog).toContain('bought by: משפחת כהן')
+  expect(sentCatalog).toContain('broken links: https://he.aliexpress.com/item/1005009279459752.html?spm=a2g')
+  expect(productId).not.toBe('')
+  // Nothing is saved before approval.
+  expect(saved).toHaveLength(0)
+  await manager.locator('[data-agent-action="update_product"]').getByRole('button', { name: 'אישור' }).click()
+  await expect(manager.locator('[data-agent-action="update_product"]')).toContainText('עודכן')
+  expect(saved).toHaveLength(1)
+  expect(saved[0].id).toBe('theme-products:boy:0-2:safari')
+  const items = Object.values(saved[0].data.products.master).flat()
+  expect(items.find((i) => i.id === productId)?.link).toBe('https://shop.example/new-frames')
+
+  // Flowchart: genders → ages → themes → color scale × wall cells.
+  const flow = manager.locator('[data-packages-flow]')
+  await expect(flow.locator('[data-flow-gender="boy"]')).toBeVisible()
+  await flow.locator('[data-flow-theme="boy:0-2:safari"] > button').click()
+  await expect(flow.locator('[data-flow-theme="boy:0-2:safari"] [data-cell]')).toHaveCount(8)
+  await flow.locator('[data-cell="boy:0-2:safari|warm-natural|paint"]').click()
+  const panel = manager.locator('[data-version-panel]')
+  await expect(panel).toContainText('ספארי')
+  await expect(panel).toContainText('משפחת כהן')
+
+  // Route check: which package does a family get.
+  const routeCheck = manager.locator('[data-route-check]')
+  await routeCheck.getByLabel('מגדר העיצוב').selectOption('boy')
+  await routeCheck.getByLabel('גיל').selectOption('1')
+  await routeCheck.getByLabel('נושא').selectOption('ספארי')
+  await expect(routeCheck.locator('[data-route-result]')).toContainText('animals-boy-warm-natural')
+})
+
 test('admin preview: the package page opens for the admin (no bounce to the admin panel) with the visualizer', async ({ page }) => {
   await signIn(page, { is_admin: true })
   await page.goto('/package/dinosaurs-boy-3-5-warm-natural?preview=1&wall=paint')

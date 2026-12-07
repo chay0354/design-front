@@ -1,4 +1,5 @@
 import { SiteTextsTab } from '../components/admin/SiteTextsTab'
+import { PackagesManagerTab } from '../components/admin/PackagesManagerTab'
 import { AiDesignTab } from '../components/admin/AiDesignTab'
 import { ConsultTab } from '../components/admin/ConsultTab'
 import { isEditingTexts, setEditingTexts } from '../data/siteTexts'
@@ -904,7 +905,7 @@ function SharedItemsNote({ pkg }: { pkg: ThemePackage }) {
   )
 }
 
-type AdminTab = 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'studio' | 'packages' | 'mapping' | 'colors' | 'walls' | 'texts' | 'ai' | 'consult' | 'settings'
+type AdminTab = 'manage' | 'dashboard' | 'orders' | 'influencers' | 'vouchers' | 'links' | 'affiliate' | 'studio' | 'packages' | 'mapping' | 'colors' | 'walls' | 'texts' | 'ai' | 'consult' | 'settings'
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: 'dashboard', label: 'דאשבורד' },
@@ -914,6 +915,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'links', label: 'קישורים שבורים' },
   { id: 'affiliate', label: 'אפיליאייט' },
   { id: 'studio', label: 'סטודיו' },
+  { id: 'manage', label: 'ניהול חבילות' },
   { id: 'packages', label: 'חבילות, מוצרים וקישורים' },
   { id: 'colors', label: 'סקלות צבעים' },
   { id: 'walls', label: 'צבעים וחיפויים' },
@@ -1148,6 +1150,7 @@ export function AdminPage() {
         {tab === 'colors' && <ColorScalesTab />}
         {tab === 'walls' && <WallLibraryTab />}
         {tab === 'texts' && <SiteTextsTab />}
+        {tab === 'manage' && <PackagesManagerTab />}
         {tab === 'ai' && <AiDesignTab />}
         {tab === 'consult' && <ConsultTab />}
         {tab === 'studio' && <StudioApp embedded />}
