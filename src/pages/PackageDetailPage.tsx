@@ -320,8 +320,9 @@ export function PackageDetailPage() {
             new Map(
               content.shoppingCategories
                 .flatMap((category) => category.items)
-                .filter((item) => /^https?:\/\//.test(item.image || ''))
-                .map((item) => [item.image, { name: item.name, image: item.image }] as const),
+                .map((item) => ({ name: item.name, image: (item.image || '').trim() }))
+                .filter((item) => /^https?:\/\//.test(item.image))
+                .map((item) => [item.image, item] as const),
             ).values(),
           )}
         />
