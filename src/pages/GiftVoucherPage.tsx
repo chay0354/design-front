@@ -414,7 +414,7 @@ export function GiftVoucherPage() {
   ]
 
   return (
-    <div className="min-h-screen bg-[#E6DFD7]" style={{ color: BRAND.body }}>
+    <div className="min-h-screen bg-[#F8F6F2]" style={{ color: BRAND.body }}>
       <Header />
       <main className="mx-auto max-w-md px-5 pt-8 pb-14 sm:max-w-lg sm:pt-12">
         <div className="text-center">
