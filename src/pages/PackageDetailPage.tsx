@@ -316,6 +316,14 @@ export function PackageDetailPage() {
           packageImage={packagePreviewImage(content)}
           roomKey={room?.key ?? orderItemId ?? ''}
           cardClassName={CARD}
+          products={Array.from(
+            new Map(
+              content.shoppingCategories
+                .flatMap((category) => category.items)
+                .filter((item) => /^https?:\/\//.test(item.image || ''))
+                .map((item) => [item.image, { name: item.name, image: item.image }] as const),
+            ).values(),
+          )}
         />
 
         <section className={`${CARD} px-4 py-5 sm:px-5`}>

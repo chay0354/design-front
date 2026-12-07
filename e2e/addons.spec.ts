@@ -1065,6 +1065,59 @@ test('package page: products in three sections, for the wall the family chose', 
   await expect(page.getByText('מדבקות קיר')).toHaveCount(0)
 })
 
+test('visualization: products from the list are tried on the visualized room', async ({ page }) => {
+  const packageId = 'dinosaurs-boy-3-5-calming-blues'
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [{ name: 'יהלי', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', wallDesignOption: 'paint', roomId: '66666666-6666-4666-8666-666666666666', roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy' }] }],
+  })
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+  await page.route('https://img.example/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: png }))
+  const item = (id: string, name: string) => ({ id, name, link: `https://shop.example/${id}`, image: `https://img.example/${id}.png` })
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'theme-products:boy:3-5:dinosaurs',
+          data: { products: { version: 1, master: { base: [item('rug', 'שטיח דינוזאורים'), item('lamp', 'מנורה')], magic: [], furniture: [] }, layers: {}, wallItems: {} } },
+        },
+      ],
+    }),
+  )
+  const visId = '77777777-7777-4777-8777-777777777777'
+  await page.route('**/api/rooms/visualize', (route) =>
+    route.fulfill({ json: { id: visId, imageUrl: 'https://img.example/visualized-room.png' } }),
+  )
+  const tried: unknown[] = []
+  await page.route('**/api/rooms/visualize/product', async (route) => {
+    const body = route.request().postDataJSON()
+    tried.push(body)
+    await new Promise((r) => setTimeout(r, 300))
+    await route.fulfill({ json: { imageUrl: `https://img.example/room-with-${body.productImageUrl.split('/').pop()}` } })
+  })
+
+  await page.goto(`/package/${packageId}`)
+  await page.locator('input[type="file"]').first().setInputFiles({ name: 'room.png', mimeType: 'image/png', buffer: png })
+  await page.getByRole('button', { name: 'יצירת ההדמיה' }).click()
+  const image = page.locator('[data-visualization-image]')
+  await expect(image).toHaveAttribute('src', 'https://img.example/visualized-room.png')
+
+  const strip = page.locator('[data-tryon-products]')
+  await expect(strip.locator('[data-tryon-product]')).toHaveCount(2)
+  await strip.getByRole('button', { name: 'הלבשת שטיח דינוזאורים על החדר' }).click()
+  await expect(page.getByText('מלבישים את המוצר על החדר…')).toBeVisible()
+  await expect(image).toHaveAttribute('src', 'https://img.example/room-with-rug.png')
+  await expect(strip.getByRole('button', { name: 'הלבשת שטיח דינוזאורים על החדר' })).toHaveAttribute('aria-pressed', 'true')
+  expect(tried).toEqual([{ visualizationId: visId, productImageUrl: 'https://img.example/rug.png', productName: 'שטיח דינוזאורים' }])
+
+  // Back to the original, then the same product again comes from memory (no second AI call).
+  await strip.getByRole('button', { name: /ההדמיה/ }).first().click()
+  await expect(image).toHaveAttribute('src', 'https://img.example/visualized-room.png')
+  await strip.getByRole('button', { name: 'הלבשת שטיח דינוזאורים על החדר' }).click()
+  await expect(image).toHaveAttribute('src', 'https://img.example/room-with-rug.png')
+  expect(tried).toHaveLength(1)
+})
+
 test('admin: a built-in theme is renamed everywhere; the old name still matches', async ({ page }) => {
   await signIn(page, { is_admin: true })
   await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
