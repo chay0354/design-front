@@ -11,8 +11,10 @@ export function BlockAdmin({ children }: { children: ReactNode }) {
   const { editing } = useSiteTexts()
   const { open: aiDesign } = useAiDesignState()
 
-  // Admins see customer pages only while editing the site texts or working with the AI design assistant.
-  if (!loading && user?.isAdmin && !editing && !aiDesign) {
+  // The site agent reads each page in a hidden frame of the admin panel (?agentSnapshot=1).
+  const snapshot = new URLSearchParams(window.location.search).has('agentSnapshot')
+  // Admins see customer pages only while editing the site texts, working with the site agent, or being read by it.
+  if (!loading && user?.isAdmin && !editing && !aiDesign && !snapshot) {
     return <Navigate to="/admin" replace />
   }
 

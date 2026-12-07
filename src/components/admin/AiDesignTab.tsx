@@ -4,6 +4,7 @@ import { ExternalLink, Loader2, Sparkles, Trash2 } from 'lucide-react'
 import { deleteAiStyle, setAiAssistantOpen, setAiStyleEnabled, useAiStyles } from '../../data/aiStyles'
 import { cardClass, primaryButton } from './shared'
 import { SiteTextsTab } from './SiteTextsTab'
+import { SiteAgentChat } from './SiteAgentChat'
 
 const PAGES: { label: string; path: string }[] = [
   { label: 'עמוד הבית', path: '/' },
@@ -45,12 +46,15 @@ export function SiteAgentTab() {
           <Sparkles className="h-5 w-5 text-[#7F5E40]" /> סוכן האתר
         </h3>
         <p className="mt-1 text-sm leading-6 text-[#6B6B6B]">
-          פותחים עמוד באתר, ובחלון הסוכן כותבים מה לשנות: עיצוב (גדלים, צבעים, מרווחים, מה שונה בטלפון), טקסטים, תמונות ופרטי התחתית. אפשר לצרף
-          תמונות, להחלפה באתר או כדוגמה למראה שרוצים. השינוי מופיע קודם רק אצלך, ואחרי "פרסום לכולם" הוא עולה מיד לכל הגולשים.
+          כותבים מה לשנות באתר, טקסט, תמונה, צבע, גודל, והסוכן משנה מיד. אפשר לצרף תמונות. כל שינוי אפשר לבטל בלחיצה.
         </p>
       </header>
 
-      <div className={cardClass}>
+      <SiteAgentChat />
+
+      <details className={cardClass}>
+        <summary className="cursor-pointer text-sm text-[#5A544E]">רוצים לראות את השינוי על העמוד לפני שהוא עולה? פתיחת הסוכן מתוך עמוד באתר</summary>
+        <p className="mt-2 mb-3 text-xs leading-5 text-[#6F6A64]">בדרך הזו השינוי מופיע קודם רק אצלך, ועולה לכולם אחרי "פרסום לכולם". אפשר גם לבחור חלק בעמוד בלחיצה.</p>
         <div className="grid gap-2 sm:grid-cols-3" data-agent-pages>
           {PAGES.map((page) => (
             <button key={page.path} type="button" onClick={() => open(page.path)} className="flex items-center justify-between rounded-sm border border-[#E8DED2] bg-white px-3 py-2.5 text-right text-sm hover:bg-[#F9F7F4]">
@@ -62,7 +66,7 @@ export function SiteAgentTab() {
         <button type="button" className={`${primaryButton} mt-3`} onClick={() => open('/')}>
           <Sparkles className="h-4 w-4" /> פתיחת הסוכן באתר
         </button>
-      </div>
+      </details>
 
       <div className={cardClass}>
         <h4 className="mb-2 text-base font-medium text-[#4A4A4A]">שינויי עיצוב שפורסמו ({changes.length})</h4>

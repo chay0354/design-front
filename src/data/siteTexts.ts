@@ -172,6 +172,11 @@ async function writeChanges(changes: Record<string, string | null>) {
   applySiteTexts(next)
 }
 
+/** Saves several values at once (null or empty puts the built-in text back). */
+export async function saveSiteTextsBatch(changes: Record<string, string | null>) {
+  await writeChanges(Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, v && v.trim() ? v : null])))
+}
+
 /** Saves the pending edits on top of the saved texts. */
 export async function savePendingTexts() {
   const changes: Record<string, string | null> = {}

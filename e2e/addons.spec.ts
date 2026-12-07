@@ -2156,6 +2156,7 @@ test('site agent: a design change is previewed for the admin only, published for
   })
 
   await page.goto('/admin?tab=site')
+  await page.getByText(/פתיחת הסוכן מתוך עמוד באתר/).click()
   await page.locator('[data-agent-pages]').getByRole('button', { name: 'השאלון' }).click()
   await expect(page).toHaveURL(/\/questionnaire$/)
   const panel = page.locator('[data-ai-panel]')
@@ -2233,6 +2234,7 @@ test('site agent: changes texts and images, with a picture attached in the chat,
   })
 
   await page.goto('/admin?tab=site')
+  await page.getByText(/פתיחת הסוכן מתוך עמוד באתר/).click()
   await page.locator('[data-agent-pages]').getByRole('button', { name: 'אודות' }).click()
   await expect(page).toHaveURL(/\/about$/)
   const panel = page.locator('[data-ai-panel]')
@@ -2261,5 +2263,58 @@ test('site agent: changes texts and images, with a picture attached in the chat,
   await expect(panel.getByText(/פורסם/)).toBeVisible()
   expect(savedTexts['about.intro']).toBe('סטודיו קטן עם לב ענק.')
   expect(savedTexts[imageKey]).toBe(uploaded)
+  expect(savedTexts['ai.styles']).toBeUndefined()
+})
+
+test('site agent from the admin: one box, the agent reads every page, the change is made at once and can be undone', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  let savedTexts: Record<string, string> = {}
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    const req = route.request()
+    if (req.method() === 'POST') {
+      const body = req.postDataJSON()
+      if (body?.id === 'catalog:site-texts') savedTexts = body.data.texts
+      return route.fulfill({ status: 201, json: [] })
+    }
+    const row = { id: 'catalog:site-texts', sort_order: 100006, data: { id: 'catalog:site-texts', name: 'טקסטים באתר', texts: savedTexts } }
+    return route.fulfill({ json: Object.keys(savedTexts).length ? [row] : [] })
+  })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  const asked: Array<Record<string, any>> = []
+  await page.route('**/api/admin/ai-design/style', async (route) => {
+    asked.push(route.request().postDataJSON())
+    await route.fulfill({
+      json: {
+        css: 'html[data-route="/about"] h1 { color: rgb(0, 120, 0) !important; }',
+        texts: { 'about.intro': 'סטודיו קטן עם לב ענק.' },
+        images: {},
+        summary: 'שיניתי את הפתיח בעמוד אודות וצבעתי את הכותרת בירוק.',
+        scope: 'page',
+      },
+    })
+  })
+
+  await page.goto('/admin?tab=site')
+  const agent = page.locator('[data-site-agent]')
+  await agent.getByRole('textbox', { name: 'מה לשנות באתר?' }).fill('בעמוד אודות תכתבי פתיח חם יותר והכותרת בירוק')
+  await agent.getByRole('button', { name: 'שליחה' }).click()
+  await expect(agent.getByText(/שיניתי את הפתיח בעמוד אודות/)).toBeVisible({ timeout: 45000 })
+
+  // The agent was given every page, with its editable texts.
+  const pages = asked[0].pages as Array<{ path: string; texts: { key: string }[] }>
+  expect(pages.map((p) => p.path)).toEqual(['/', '/about', '/faq', '/tips', '/gift', '/questionnaire', '/terms', '/privacy'])
+  expect(pages.find((p) => p.path === '/about')!.texts.some((t) => t.key === 'about.intro')).toBe(true)
+
+  // Changed at once, no publish step.
+  expect(savedTexts['about.intro']).toBe('סטודיו קטן עם לב ענק.')
+  const styles = JSON.parse(savedTexts['ai.styles'])
+  expect(styles).toHaveLength(1)
+  expect(styles[0]).toMatchObject({ path: '/about', enabled: true })
+
+  // Undo puts everything back.
+  await agent.getByRole('button', { name: 'ביטול השינוי' }).click()
+  await expect(agent.getByText('בוטל, האתר חזר למצב הקודם')).toBeVisible()
+  expect(savedTexts['about.intro']).toBeUndefined()
   expect(savedTexts['ai.styles']).toBeUndefined()
 })
