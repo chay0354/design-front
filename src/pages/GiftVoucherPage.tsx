@@ -299,7 +299,7 @@ export function GiftVoucherPage() {
 
   if (result) {
     return (
-      <div className="min-h-screen bg-[#F8F6F2]">
+      <div className="min-h-screen bg-[#E3DED6]">
         <Header />
         <VoucherConfirmation
           voucher={result.voucher}
@@ -319,7 +319,7 @@ export function GiftVoucherPage() {
 
   if (step === 'summary') {
     return (
-      <div className="min-h-screen bg-[#F8F6F2]">
+      <div className="min-h-screen bg-[#E3DED6]">
         <Header />
         <main className="mx-auto max-w-md px-4 py-8">
           <EditableText k="gift.1" as="h1" className="text-center text-[22px] font-medium text-[#2F2A26]">{"סיכום הזמנה"}</EditableText>
@@ -414,7 +414,7 @@ export function GiftVoucherPage() {
   ]
 
   return (
-    <div className="min-h-screen bg-[#E6DFD7]" style={{ color: BRAND.body }}>
+    <div className="min-h-screen bg-[#E3DED6]" style={{ color: BRAND.body }}>
       <Header />
       <main className="mx-auto max-w-md px-5 pt-8 pb-14 sm:max-w-lg sm:pt-12">
         <div className="text-center">

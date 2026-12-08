@@ -40,7 +40,7 @@ const IMG = {
 
 const ink = '#3C3834'
 const body = '#544D47'
-const olive = '#6E7257'
+const olive = '#777C63'
 
 /**
  * One smooth scroll to the start of a section, below the fixed header, so its heading shows whole.
@@ -80,7 +80,7 @@ function Section({ id, tone = 'light', label, title, children, tightBottom = fal
 /** A sub-heading inside a section: a soft rectangle behind it sets it apart from the text around it. */
 function SubHeading({ k, children }: { k: string; children: string }) {
   return (
-    <div className="mx-auto mt-7 max-w-md rounded-[2px] bg-[#E3DBCF] px-5 py-2.5 sm:mt-9 sm:py-3">
+    <div className="mx-auto mt-7 max-w-md bg-[#E3DBCF] px-5 py-2.5 sm:mt-9 sm:py-3">
       <EditableText k={k} as="p" className="text-[14px] tracking-[0.04em] text-[#4F4842] sm:text-[15px]">
         {children}
       </EditableText>
@@ -159,8 +159,8 @@ function Para({ k, children, strong = false }: { k: string; children: string; st
 function Pair({ a, b, k }: { a: string; b: string; k: string }) {
   return (
     <div className="mt-5 grid grid-cols-2 gap-3 sm:mt-7">
-      <EditableImage k={`home.${k}.img1`} src={a} alt="" className="aspect-[4/5] w-full rounded-sm object-cover" />
-      <EditableImage k={`home.${k}.img2`} src={b} alt="" className="aspect-[4/5] w-full rounded-sm object-cover" />
+      <EditableImage k={`home.${k}.img1`} src={a} alt="" className="aspect-[4/5] w-full object-cover" />
+      <EditableImage k={`home.${k}.img2`} src={b} alt="" className="aspect-[4/5] w-full object-cover" />
     </div>
   )
 }
@@ -169,7 +169,7 @@ function CtaButton({ to, k, children }: { to: string; k: string; children: strin
   return (
     <Link
       to={to}
-      className="mx-auto mt-6 flex w-full max-w-sm items-center justify-between rounded-full px-7 py-4 text-[15px] text-white shadow-sm transition-opacity hover:opacity-90 sm:mt-8"
+      className="mx-auto mt-6 flex w-full max-w-sm items-center justify-between px-7 py-4 text-[15px] text-white transition-opacity hover:opacity-90 sm:mt-8"
       style={{ backgroundColor: olive }}
     >
       <EditableText k={k}>{children}</EditableText>
@@ -233,7 +233,7 @@ function BeforeAfter() {
       ref={box}
       onPointerDown={() => stopIntro.current()}
       onTouchStart={() => stopIntro.current()}
-      className="relative mt-5 aspect-[2/1] w-full touch-pan-y overflow-hidden rounded-sm select-none sm:mt-7"
+      className="relative mt-5 aspect-[2/1] w-full touch-pan-y overflow-hidden select-none sm:mt-7"
       dir="ltr"
       data-before-after
     >
@@ -294,7 +294,7 @@ function ShoppingListArt() {
     <div className="flex aspect-[4/3] w-full flex-col justify-center gap-1.5 bg-[#F7F4EF] px-2" aria-hidden="true">
       {rows.map((r) => (
         <div key={r.name} className="flex items-center gap-2 border-b border-[#E8E1D6] pb-1.5 last:border-0 last:pb-0">
-          <img src={r.img} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-sm bg-white object-contain" />
+          <img src={r.img} alt="" loading="lazy" className="h-7 w-7 shrink-0 bg-white object-contain" />
           <div className="min-w-0 text-right leading-tight">
             <p className="truncate text-[10.5px] font-bold text-[#3C3834]">{r.name}</p>
             <p className="truncate text-[9.5px] text-[#7E7469]">{r.meta}</p>
@@ -345,37 +345,58 @@ const CARDS = [
 ]
 
 
+function ExperienceVideo() {
+  const [playing, setPlaying] = useState(false)
+  const poster = 'https://yblrhjwqxpbrtxjigbdy.supabase.co/storage/v1/object/public/package-images/package-gallery/6b1ef99d-d1d9-43a6-a36f-09394f0a840d.jpg'
+  const src = 'https://drive.google.com/uc?export=download&id=1L7yOjwTjoJAf26cfvIAAFeRCaMeBCamk'
+  return (
+    <div className="relative mx-auto w-full max-w-2xl">
+      {playing ? (
+        <video
+          className="block h-auto w-full"
+          src={src}
+          poster={poster}
+          controls
+          playsInline
+        />
+      ) : (
+        <button
+          type="button"
+          className="group relative block w-full"
+          onClick={() => setPlaying(true)}
+          aria-label="ניגון הסרטון THE PETITE DREAMS EXPERIENCE"
+        >
+          <img src={poster} alt="תמונת קאבר לסרטון — יד מחזיקה טלפון" className="block w-full object-cover" />
+          <span className="absolute inset-0 flex items-center justify-center">
+            <span className="grid h-16 w-16 place-items-center bg-black/0">
+              <svg width="42" height="42" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M9 7l8 5-8 5V7z" fill="white" />
+              </svg>
+            </span>
+          </span>
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function LandingPage() {
   return (
     <div className="min-h-screen bg-[#F8F6F2]" style={{ color: body }}>
       <Header />
 
       <main>
-        {/* 01 — hero */}
-        <section className="bg-[#F8F6F2]" aria-labelledby="hero-title">
-          <EditableImage k="home.hero.img" src={IMG.hero} alt="חדר ילדים מעוצב בגוונים טבעיים" className="aspect-[1/1.05] w-full object-cover sm:aspect-[21/9]" />
-          <div className="mx-auto max-w-2xl px-5 pt-7 pb-10 text-center sm:pt-10 sm:pb-20">
-            <EditableText k="home.hero.label" as="p" className="text-[10.5px] tracking-[0.28em] text-[#7E7469] uppercase [direction:ltr]">
-              {'01 | BIG DESIGN FOR LITTLE WORLDS'}
-            </EditableText>
-            <h1 id="hero-title" className="mt-3 text-[2.2rem] leading-[1.2] font-normal sm:text-[3rem]" style={{ color: ink }}>
-              <EditableText k="home.hero.title">{'עיצוב גדול\nלעולמות קטנים.'}</EditableText>
-            </h1>
-            <Divider />
-            <Para k="home.hero.p1">{'חבילות עיצוב מקצועיות לחדרי ילדים, המשלבות פריטי הלבשה שנבחרו בקפידה מאתרי אונליין בחו״ל.'}</Para>
-            <Para k="home.hero.p2">{'בלי להחליף את הריהוט הקיים, בלי חיפושים אינסופיים ובלי הוצאות גדולות.'}</Para>
-            <a
-              href="#section-curation"
-              onClick={(e) => {
-                e.preventDefault()
-                scrollToSection('section-curation')
-              }}
-              className="mx-auto mt-8 flex w-full max-w-sm items-center justify-between rounded-full px-7 py-4 text-[15px] text-white shadow-sm transition-opacity hover:opacity-90"
-              style={{ backgroundColor: olive }}
-            >
-              <EditableText k="home.hero.cta">{'גלו איך זה עובד'}</EditableText>
-              <ArrowLeft className="h-4 w-4" />
-            </a>
+        {/* 01 — hero (video) */}
+        <section className="relative bg-[#F8F6F2]" aria-labelledby="hero-title">
+          <div className="relative">
+            <video
+              className="block w-full h-auto object-cover aspect-[1/1.05] sm:aspect-[21/9]"
+              src="https://d2ol7oe51mr4n9.cloudfront.net/user_3N0uFX54mTBHuJkv1UfPe2MT3sa/612bd398-b6de-4c38-9b28-f08a373ab9ae.mp4"
+              playsInline
+              muted
+              autoPlay
+              loop
+            />
           </div>
         </section>
 
@@ -405,6 +426,15 @@ export function LandingPage() {
 
         {/* 04 */}
         <Section id="smart" tone="muted" label="04 | SMART DESIGN. SMART CHOICES." title={'עיצוב חכם.\nבחירות חכמות.'}>
+          {/* THE PETITE DREAMS EXPERIENCE — embedded video */}
+          <div className="mx-auto mt-8 max-w-2xl text-center">
+            <EditableText k="home.experience.title" as="h3" className="text-[1.5rem] leading-snug font-normal text-[#3C3834] sm:text-[1.8rem]">
+              THE PETITE DREAMS EXPERIENCE
+            </EditableText>
+            <div className="mt-4">
+              <ExperienceVideo />
+            </div>
+          </div>
           <Para k="home.smart.p1">{'עיצוב איכותי אינו נמדד במחיר הפריטים, אלא בבחירה שלהם ובחיבור ביניהם.'}</Para>
           <SubHeading k="home.smart.label1">{'01 | מומחיות בעלות נגישה'}</SubHeading>
           <Statement>
@@ -446,7 +476,7 @@ export function LandingPage() {
           <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-4 sm:mt-7 sm:gap-y-5">
             {WORLDS.map((w) => (
               <figure key={w.k}>
-                <EditableImage k={`home.unique.${w.k}.img`} src={w.img} alt={w.name} className="aspect-square w-full rounded-sm object-cover" />
+                <EditableImage k={`home.unique.${w.k}.img`} src={w.img} alt={w.name} className="aspect-square w-full object-cover" />
                 <figcaption className="mt-2 text-right text-sm font-bold" style={{ color: ink }}>
                   <EditableText k={`home.unique.${w.k}.name`}>{w.name}</EditableText>
                 </figcaption>
@@ -466,7 +496,7 @@ export function LandingPage() {
           <Para k="home.package.p3">{'קונספט עיצובי מגובש, פלטת גוונים ושילוב מדויק של פריטי הלבשה בהתאם לבחירות שלכם בשאלון.'}</Para>
           <div className="mt-5 grid grid-cols-2 gap-3 text-right sm:mt-6">
             {CARDS.map((c) => (
-              <div key={c.k} className="overflow-hidden rounded-sm bg-[#EFECE7] shadow-[0_1px_4px_rgba(60,56,52,0.06)]">
+              <div key={c.k} className="overflow-hidden bg-[#EFECE7]">
                 <div>
                   {c.k === 'list' || c.k === 'tools' ? (
                     <ArtOrImage k={`home.package.${c.k}.img`} alt={c.title}>
