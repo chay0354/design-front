@@ -48,6 +48,14 @@ export function SiteAgentTab() {
         <p className="mt-1 text-sm leading-6 text-[#6B6B6B]">
           כותבים מה לשנות באתר, טקסט, תמונה, צבע, גודל, והסוכן משנה מיד. אפשר להעלות תמונות, סרטונים וקבצי PDF ולבקש לשים אותם באתר. כל שינוי אפשר לבטל בלחיצה.
         </p>
+        <video
+          src="https://yblrhjwqxpbrtxjigbdy.supabase.co/storage/v1/object/public/package-images/site-media/ae06ae86-662b-4a13-bb3e-d36d5f2e005f.mp4"
+          controls
+          playsInline
+          preload="metadata"
+          aria-label="תצוגה מקדימה של הסרטון שהועלה"
+          className="mt-3 w-full rounded-sm border border-[#E8DED2]"
+        />
       </header>
 
       <SiteAgentChat />
