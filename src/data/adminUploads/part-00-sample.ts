@@ -1,1 +1,0 @@
-export default `Sample admin upload — part-00\nThis is a short test to verify persistent text storage in src/data/adminUploads.\nEnd of sample.`;
