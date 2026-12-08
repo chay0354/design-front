@@ -2721,3 +2721,23 @@ test('home: the opening video has a sound button that turns its sound on and off
   expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true)
   await expect(button).toHaveAttribute('aria-label', 'הפעלת הסאונד')
 })
+
+test('home: the "how it works" video is a wide cover that opens full screen from the start and returns to the same place', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/**', (route) => route.fulfill({ json: {} }))
+  await page.goto('/')
+  const cover = page.locator('[data-how-it-works-cover]')
+  await cover.scrollIntoViewIfNeeded()
+  const box = (await cover.boundingBox())!
+  expect(Math.round(box.x)).toBe(0)
+  expect(Math.round(box.width)).toBe(390)
+  expect(Math.round((box.width / box.height) * 9)).toBe(16)
+  const y = await page.evaluate(() => window.scrollY)
+  await cover.click()
+  const video = page.locator('[data-how-it-works-player] video')
+  await expect(video).toBeVisible()
+  expect(await video.evaluate((v: HTMLVideoElement) => ({ autoplay: v.autoplay, muted: v.muted, fit: getComputedStyle(v).objectFit }))).toEqual({ autoplay: true, muted: false, fit: 'contain' })
+  await page.getByRole('button', { name: 'סגירת הסרטון' }).click()
+  await expect(page.locator('[data-how-it-works-player]')).toHaveCount(0)
+  expect(await page.evaluate(() => window.scrollY)).toBe(y)
+})

@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useConsultConfig } from '../utils/consultConfig'
-import { ArrowLeft, ArrowDown, ChevronsLeftRight, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, ArrowDown, ChevronsLeftRight, Volume2, VolumeX, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Header } from '../components/Header'
 import { Footer } from '../components/Footer'
@@ -323,6 +323,72 @@ const CARDS = [
 
 
 /**
+ * Section 03's explainer video. On the page it is a wide, low 16:9 cover (the frame at 00:29, phone in
+ * the middle) from edge to edge with a white play triangle. A tap opens the video full screen in its
+ * own upright proportions, from the start and with sound; when it ends or is closed, the page is back
+ * exactly where it was.
+ */
+function HowItWorksVideo() {
+  const [open, setOpen] = useState(false)
+  const scrollY = useRef(0)
+  const close = () => setOpen(false)
+  useEffect(() => {
+    if (!open) return
+    const y = scrollY.current
+    const html = document.documentElement
+    const prev = html.style.overflow
+    html.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      html.style.overflow = prev
+      window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior })
+    }
+  }, [open])
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          scrollY.current = window.scrollY
+          setOpen(true)
+        }}
+        aria-label="ניגון הסרטון: כך חלומות הופכים למציאות"
+        data-how-it-works-cover
+        className="relative right-1/2 block w-screen max-w-none translate-x-1/2 overflow-hidden rounded-none"
+        style={{ marginTop: 24 }}
+      >
+        <img src="/assets/home/how-it-works-cover.jpg" alt="יד מחזיקה טלפון עם האתר של Petite Dreams" className="block aspect-[16/9] w-full rounded-none object-cover object-center" />
+        <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+          <svg width="34" height="40" viewBox="0 0 34 40" className="drop-shadow-[0_1px_6px_rgba(0,0,0,0.25)]">
+            <path d="M2 2 L32 20 L2 38 Z" fill="white" fillOpacity="0.92" />
+          </svg>
+        </span>
+      </button>
+      {open && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black" role="dialog" aria-modal="true" aria-label="סרטון: כך חלומות הופכים למציאות" data-how-it-works-player>
+          <video
+            src="/assets/home/how-it-works.mp4"
+            className="h-full w-full object-contain"
+            autoPlay
+            controls
+            playsInline
+            onLoadedMetadata={(e) => {
+              e.currentTarget.currentTime = 0
+            }}
+            onEnded={close}
+          />
+          <button type="button" onClick={close} aria-label="סגירת הסרטון" className="absolute top-4 right-4 flex h-11 w-11 items-center justify-center rounded-full bg-black/50 text-white">
+            <X className="h-6 w-6" strokeWidth={1.5} />
+          </button>
+        </div>
+      )}
+    </>
+  )
+}
+
+/**
  * The opening video with its sound. Browsers only let a video start by itself without sound, so it
  * tries with sound first and, if the browser refuses, plays silently with a sound button on top.
  */
@@ -426,16 +492,15 @@ export function LandingPage() {
 
         {/* 03 */}
         <Section id="curation" label="03 | THE ART OF CURATION" title={'אינסוף אפשרויות.\nעיצוב אחד שמרגיש נכון.'}>
-          <Para k="home.curation.p1">{'בעולם של אינסוף השראות, מוצרים והדמיות, קל ללכת לאיבוד. ככל שיש יותר אפשרויות, לפעמים קשה יותר לבחור.'}</Para>
-          <Pair k="curation" a={IMG.curateA} b={IMG.curateB} />
-          <Para k="home.curation.p2" strong>
-            {'כאן נכנסת העין המקצועית.'}
-          </Para>
-          <Para k="home.curation.p3">{'לדעת במה להתמקד, מה לבחור, איך לשלב ועל מה לוותר.'}</Para>
-          <Para k="home.curation.p4">{'את כל הידע, הניסיון והחשיבה העיצובית כבר גיבשנו עבורכם לכדי עיצוב הרמוני, עם אפשרויות ממוקדות להתאמה אישית.'}</Para>
-          <Para k="home.curation.p5" strong>
-            {'פחות חיפושים. פחות התלבטויות.\nיותר ביטחון בתוצאה.'}
-          </Para>
+          <HowItWorksVideo />
+          <div className="px-1 sm:px-0" data-how-it-works-text>
+            <EditableText k="home.curation.video.lead" as="p" className="mt-6 text-[18px] leading-[1.6] font-medium text-[#3C3834]">
+              {'מהבחירה הראשונה ועד לחדר המעוצב.'}
+            </EditableText>
+            <EditableText k="home.curation.video.text" as="p" className="mt-3 mb-2 text-[16px] leading-[1.6] font-normal text-[#3C3834]">
+              {'הכירו את תהליך ההתאמה שלנו וגלו איך הופכים קונספט עיצובי מקצועי לחדר חלומות, בקלות ובקצב שלכם.'}
+            </EditableText>
+          </div>
         </Section>
 
         {/* 04 */}
