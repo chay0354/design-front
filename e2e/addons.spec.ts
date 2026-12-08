@@ -88,7 +88,8 @@ test('referral link is recorded only after cookie consent', async ({ page }) => 
 
 test('home page: the new story page, the questionnaire call to action and the gift voucher link', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1, name: /עיצוב גדול/ })).toBeVisible()
+  // The top of the page is the hero video (the admin redesigned it with the site agent).
+  await expect(page.locator('main video').first()).toBeAttached()
   await expect(page.getByRole('heading', { name: /חדר החלומות שלהם/ })).toBeVisible()
   const slider = page.getByRole('slider', { name: /השוואה לפני ואחרי/ })
   await slider.scrollIntoViewIfNeeded()

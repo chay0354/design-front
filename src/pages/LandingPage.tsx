@@ -42,20 +42,6 @@ const ink = '#3C3834'
 const body = '#544D47'
 const olive = '#777C63'
 
-/**
- * One smooth scroll to the start of a section, below the fixed header, so its heading shows whole.
- * The URL hash is not changed (no second jump), and a reduced-motion preference is respected.
- */
-function scrollToSection(id: string) {
-  const target = document.getElementById(id)
-  if (!target) return
-  const header = document.querySelector('header')
-  const offset = header ? header.getBoundingClientRect().height : 0
-  const top = target.getBoundingClientRect().top + window.scrollY - offset
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  window.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
-}
-
 function Divider() {
   return <BrandDivider />
 }
