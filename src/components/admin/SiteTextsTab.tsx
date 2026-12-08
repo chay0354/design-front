@@ -37,7 +37,7 @@ export function SiteTextsTab({ embedded = false }: { embedded?: boolean }) {
     }
   }
   // Footer and social settings have their own form below.
-  const changed = Object.entries(saved).filter(([key]) => key !== 'footer.config' && key !== 'ai.styles' && key !== 'ai.replacements' && !key.startsWith('social.'))
+  const changed = Object.entries(saved).filter(([key]) => key !== 'footer.config' && key !== 'ai.styles' && key !== 'ai.replacements' && key !== 'ai.media' && !key.startsWith('social.'))
 
   return (
     <div className="space-y-4">

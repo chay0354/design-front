@@ -221,7 +221,7 @@ interface DataContextValue {
   saveColorScale: (scale: ColorScale, sortOrder?: number) => Promise<void>
   deleteColorScale: (id: string) => Promise<void>
   seedFromStatic: () => Promise<void>
-  uploadImage: (file: File, folder?: 'package-gallery' | 'product') => Promise<string>
+  uploadImage: (file: File, folder?: 'package-gallery' | 'product' | 'site-media') => Promise<string>
   uploadCollage: (file: File) => Promise<CollageUploadResult>
 }
 
@@ -697,7 +697,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await reload()
   }, [reload])
 
-  const uploadImage = useCallback(async (file: File, folder: 'package-gallery' | 'product' = 'package-gallery') => {
+  const uploadImage = useCallback(async (file: File, folder: 'package-gallery' | 'product' | 'site-media' = 'package-gallery') => {
     const ext = file.name.split('.').pop() || 'png'
     const path = `${folder}/${crypto.randomUUID()}.${ext}`
     const { error } = await supabase.storage

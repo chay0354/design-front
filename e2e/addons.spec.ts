@@ -1,4 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
 /**
  * Add-on flows against a mocked design-back API and Supabase.
@@ -2342,7 +2345,7 @@ test('site agent: any text the site shows, also in the admin itself, is replaced
         css: '',
         texts: {},
         images: {},
-        replacements: [{ find: 'כותבים מה לשנות באתר, טקסט, תמונה, צבע, גודל, והסוכן משנה מיד. אפשר לצרף תמונות. כל שינוי אפשר לבטל בלחיצה.', replace: 'פשוט כותבים מה רוצים לשנות.', page: '/admin' }],
+        replacements: [{ find: 'כותבים מה לשנות באתר, טקסט, תמונה, צבע, גודל, והסוכן משנה מיד. אפשר להעלות תמונות, סרטונים וקבצי PDF ולבקש לשים אותם באתר. כל שינוי אפשר לבטל בלחיצה.', replace: 'פשוט כותבים מה רוצים לשנות.', page: '/admin' }],
         summary: 'שיניתי את ההסבר בראש מסך הסוכן.',
         scope: 'page',
       },
@@ -2358,7 +2361,7 @@ test('site agent: any text the site shows, also in the admin itself, is replaced
 
   // The admin screen she is on was sent too, with its visible texts.
   const admin = (asked[0].pages as Array<{ path: string; visible: string[] }>).find((p) => p.path === '/admin')!
-  expect(admin.visible).toContain('כותבים מה לשנות באתר, טקסט, תמונה, צבע, גודל, והסוכן משנה מיד. אפשר לצרף תמונות. כל שינוי אפשר לבטל בלחיצה.')
+  expect(admin.visible).toContain('כותבים מה לשנות באתר, טקסט, תמונה, צבע, גודל, והסוכן משנה מיד. אפשר להעלות תמונות, סרטונים וקבצי PDF ולבקש לשים אותם באתר. כל שינוי אפשר לבטל בלחיצה.')
   expect(asked[0].pages.find((p: { path: string }) => p.path === '/about').visible.length).toBeGreaterThan(0)
 
   await expect(page.getByText('פשוט כותבים מה רוצים לשנות.')).toBeVisible()
@@ -2408,4 +2411,79 @@ test('site agent: a change that needs code (removing an icon) is made in the cod
   await agent.getByRole('button', { name: 'ביטול השינוי' }).click()
   await expect(agent.getByText('בוטל, האתר חזר למצב הקודם')).toBeVisible()
   expect(calls.find((c) => c.path.endsWith('/undo'))!.body).toEqual({ sha: 'a'.repeat(40) })
+})
+
+test('site agent: she uploads a video, it is kept in her uploads and goes to the code agent to be put on the site', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  let savedTexts: Record<string, string> = {}
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    const req = route.request()
+    if (req.method() === 'POST') {
+      const body = req.postDataJSON()
+      if (body?.id === 'catalog:site-texts') savedTexts = body.data.texts
+      return route.fulfill({ status: 201, json: [] })
+    }
+    const row = { id: 'catalog:site-texts', sort_order: 100006, data: { id: 'catalog:site-texts', name: 'טקסטים באתר', texts: savedTexts } }
+    return route.fulfill({ json: Object.keys(savedTexts).length ? [row] : [] })
+  })
+  const uploaded: string[] = []
+  await page.route('https://mock.supabase.co/storage/v1/object/**', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'video/mp4', body: Buffer.alloc(0) })
+    uploaded.push(new URL(route.request().url()).pathname)
+    return route.fulfill({ json: { Key: 'x' } })
+  })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  const asked: Array<Record<string, any>> = []
+  await page.route('**/api/admin/ai-design/style', async (route) => {
+    asked.push(route.request().postDataJSON())
+    await route.fulfill({ json: { needsCode: true, css: '', texts: {}, images: {}, replacements: [], summary: '', scope: 'site' } })
+  })
+  const steps: Array<Record<string, any>> = []
+  await page.route('**/api/admin/code-agent/step', async (route) => {
+    steps.push(route.request().postDataJSON())
+    await route.fulfill({ json: { done: true, committed: true, sha: 'a'.repeat(40), files: ['src/pages/HomePage.tsx'], summary: 'הוספתי את הסרטון לעמוד הבית.', activity: ['עורך את HomePage.tsx'] } })
+  })
+  await page.route('**/api/admin/code-agent/status**', (route) => route.fulfill({ json: { state: 'pending' } }))
+
+  await page.goto('/admin?tab=site')
+  const agent = page.locator('[data-site-agent]')
+  await agent.locator('[data-agent-file]').setInputFiles({ name: 'room-tour.mp4', mimeType: 'video/mp4', buffer: Buffer.from('fake video') })
+  await expect(agent.locator('[data-agent-attachment="video"]')).toBeVisible()
+  expect(uploaded[0]).toMatch(/package-images\/site-media\/.+\.mp4$/)
+
+  // Kept in her uploads library.
+  await agent.locator('[data-agent-library] summary').click()
+  await expect(agent.getByText('סרטון: room-tour.mp4')).toBeVisible()
+  expect(JSON.parse(savedTexts['ai.media'])[0]).toMatchObject({ name: 'room-tour.mp4', kind: 'video' })
+
+  await agent.getByRole('textbox', { name: 'מה לשנות באתר?' }).fill('תוסיפי את הסרטון לעמוד הבית מתחת לכותרת')
+  await agent.getByRole('button', { name: 'שליחה' }).click()
+  await expect(agent.getByText('הוספתי את הסרטון לעמוד הבית.')).toBeVisible({ timeout: 45000 })
+
+  expect(asked[0].attachments[0]).toMatchObject({ name: 'room-tour.mp4', kind: 'video' })
+  expect(asked[0].attachments[0].dataUrl).toBeUndefined()
+  expect(steps[0].attachments[0]).toMatchObject({ name: 'room-tour.mp4', kind: 'video' })
+  expect(steps[0].attachments[0].url).toMatch(/site-media\/.+\.mp4$/)
+  expect(steps[0].media[0]).toMatchObject({ name: 'room-tour.mp4', kind: 'video' })
+})
+
+test('site agent: a file that is too big is stopped before uploading, with a clear message', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  let uploads = 0
+  await page.route('https://mock.supabase.co/storage/v1/object/**', (route) => {
+    uploads++
+    return route.fulfill({ json: { Key: 'x' } })
+  })
+  await page.goto('/admin?tab=site')
+  const agent = page.locator('[data-site-agent]')
+  const big = path.join(os.tmpdir(), `big-${Date.now()}.mp4`)
+  fs.writeFileSync(big, '')
+  fs.truncateSync(big, 51 * 1024 * 1024)
+  await agent.locator('[data-agent-file]').setInputFiles(big)
+  fs.unlinkSync(big)
+  await expect(agent.getByText(/"big-\d+\.mp4" גדול מדי \(51MB\)/)).toBeVisible()
+  expect(uploads).toBe(0)
 })

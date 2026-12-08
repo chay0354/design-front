@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ImagePlus, Loader2, RefreshCw, RotateCcw, Send, X } from 'lucide-react'
+import { Copy, FileText, Film, Loader2, Paperclip, RefreshCw, RotateCcw, Send, Trash2, X } from 'lucide-react'
 import { apiFetch } from '../../utils/backend'
 import { useData } from '../../contexts/DataContext'
 import { deleteAiStyle, publishAiStyle, publishedCss, useAiStyles } from '../../data/aiStyles'
@@ -8,6 +8,7 @@ import { forgetSiteSnapshot, snapshotAdmin, snapshotSite } from '../../utils/sit
 import { addReplacements, removeReplacements } from '../../data/textReplacements'
 import { compressPhoto } from '../RoomVisualizer'
 import { readFooterConfig } from '../Footer'
+import { MAX_UPLOAD_MB, addMedia, mediaKind, removeMedia, useSiteMedia, type MediaKind } from '../../data/siteMedia'
 
 /**
  * The site agent, as simple as it gets: one box. She writes what to change anywhere on the site
@@ -19,7 +20,9 @@ interface Attachment {
   id: string
   name: string
   url: string
-  dataUrl: string
+  kind: MediaKind
+  /** A small copy for the AI to look at (pictures only). */
+  dataUrl?: string
 }
 interface Undo {
   /** A change to the site's code (undone with a new commit). */
@@ -32,6 +35,7 @@ interface Turn {
   role: 'admin' | 'assistant'
   text: string
   images?: string[]
+  files?: { name: string; kind: MediaKind; url: string }[]
   undo?: Undo
   undone?: boolean
   /** What the code agent did (searched, read, edited). */
@@ -60,12 +64,15 @@ interface CodeStep {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 const MAX_ATTACHMENTS = 4
-const EXAMPLES = ['תשני את הכותרת בעמוד הבית ל"חדר שגדל איתם"', 'הכפתורים באתר בצבע ירוק מרווה', 'תחליפי את התמונה בעמוד אודות לתמונה ששלחתי', 'תוסיפי לתחתית את מספר הטלפון 050-0000000']
+const EXAMPLES = ['תשני את הכותרת בעמוד הבית ל"חדר שגדל איתם"', 'הכפתורים באתר בצבע ירוק מרווה', 'תחליפי את התמונה בעמוד אודות לתמונה ששלחתי', 'תוסיפי את הסרטון שהעליתי לעמוד הבית מתחת לכותרת']
+const ACCEPT = 'image/*,video/mp4,video/webm,video/quicktime,application/pdf'
+const KIND_LABEL: Record<MediaKind, string> = { image: 'תמונה', video: 'סרטון', file: 'קובץ' }
 
 export function SiteAgentChat() {
   const { uploadImage } = useData()
   const { saved } = useSiteTexts()
   const changes = useAiStyles()
+  const library = useSiteMedia()
   const [turns, setTurns] = useState<Turn[]>([])
   const [input, setInput] = useState('')
   const [attachments, setAttachments] = useState<Attachment[]>([])
@@ -81,20 +88,32 @@ export function SiteAgentChat() {
   }, [turns, busy])
 
   const attach = async (files: File[]) => {
-    const images = files.filter((f) => f.type.startsWith('image/')).slice(0, MAX_ATTACHMENTS - attachments.length)
-    if (!images.length) return
+    const chosen = files.filter((f) => /^(image|video)\//.test(f.type) || f.type === 'application/pdf').slice(0, MAX_ATTACHMENTS - attachments.length)
+    if (!chosen.length) {
+      if (files.length) setError('אפשר להעלות תמונות, סרטונים (MP4, MOV, WebM) או PDF')
+      return
+    }
+    const tooBig = chosen.find((f) => f.size > MAX_UPLOAD_MB * 1024 * 1024)
+    if (tooBig) {
+      setError(`"${tooBig.name}" גדול מדי (${Math.round(tooBig.size / 1024 / 1024)}MB). אפשר עד ${MAX_UPLOAD_MB}MB לקובץ, כדאי לכווץ את הסרטון ולנסות שוב`)
+      return
+    }
     setAttaching(true)
     setError('')
     try {
       const added: Attachment[] = []
-      for (const file of images) {
-        // A small copy for the AI to look at; the full picture is uploaded so it can go on the site.
-        const [dataUrl, url] = await Promise.all([compressPhoto(file), uploadImage(file)])
-        added.push({ id: Math.random().toString(36).slice(2, 9), name: file.name, url, dataUrl })
+      for (const file of chosen) {
+        const kind = mediaKind(file.type)
+        // Pictures: a small copy for the AI to look at, and the full picture so it can go on the site.
+        const [dataUrl, url] = await Promise.all([kind === 'image' ? compressPhoto(file) : Promise.resolve(undefined), uploadImage(file, 'site-media')])
+        added.push({ id: Math.random().toString(36).slice(2, 9), name: file.name, url, kind, dataUrl })
       }
       setAttachments((l) => [...l, ...added].slice(0, MAX_ATTACHMENTS))
-    } catch {
-      setError('העלאת התמונה נכשלה, נסו שוב')
+      // Kept in the uploaded files library, for later requests too.
+      await addMedia(added.map((a, i) => ({ name: a.name, url: a.url, kind: a.kind, size: chosen[i].size }))).catch(() => undefined)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : ''
+      setError(/size|large|exceed/i.test(message) ? `הקובץ גדול מדי לשרת (עד ${MAX_UPLOAD_MB}MB)` : 'ההעלאה נכשלה, נסו שוב')
     } finally {
       setAttaching(false)
     }
@@ -108,7 +127,10 @@ export function SiteAgentChat() {
     setInput('')
     setAttachments([])
     setError('')
-    setTurns((t) => [...t, { role: 'admin', text: request, images: sent.map((a) => a.dataUrl) }])
+    setTurns((t) => [
+      ...t,
+      { role: 'admin', text: request, images: sent.flatMap((a) => (a.dataUrl ? [a.dataUrl] : [])), files: sent.filter((a) => a.kind !== 'image').map(({ name, kind, url }) => ({ name, kind, url })) },
+    ])
     try {
       setBusy('קורא את האתר…')
       const pages = [...(await snapshotSite()), snapshotAdmin()]
@@ -120,7 +142,8 @@ export function SiteAgentChat() {
           history,
           footer: JSON.stringify(readFooterConfig(saved)),
           publishedCss: publishedCss(changes),
-          attachments: sent.map(({ name, url, dataUrl }) => ({ name, url, dataUrl })),
+          attachments: sent.map(({ name, url, dataUrl, kind }) => ({ name, url, dataUrl, kind })),
+          media: library.map(({ name, url, kind, createdAt }) => ({ name, url, kind, createdAt })),
         },
       })
       if (answer.needsCode) {
@@ -138,7 +161,7 @@ export function SiteAgentChat() {
         let styleId: string | undefined
         if (answer.css) {
           const route = /html\[data-route="([^"]+)"\]/.exec(answer.css)?.[1]
-          styleId = (await publishAiStyle({ request: request || 'תמונה מצורפת', summary: answer.summary, css: answer.css, path: route ?? '/', scope: route ? 'page' : 'site' })).id
+          styleId = (await publishAiStyle({ request: request || 'קובץ מצורף', summary: answer.summary, css: answer.css, path: route ?? '/', scope: route ? 'page' : 'site' })).id
         }
         const replacementIds = replacements.length
           ? await addReplacements(replacements.map((r) => ({ find: r.find, replace: r.replace, path: r.page || '*' })))
@@ -158,7 +181,7 @@ export function SiteAgentChat() {
   const changeCode = async (request: string, history: { role: string; text: string }[], screen: string[], sent: Attachment[]) => {
     setBusy('מחפש בקוד של האתר…')
     setWork([])
-    const context = { request, history, screen, route: window.location.pathname + window.location.search, attachments: sent.map(({ name, url }) => ({ name, url })) }
+    const context = { request, history, screen, route: window.location.pathname + window.location.search, attachments: sent.map(({ name, url, kind }) => ({ name, url, kind })), media: library.map(({ name, url, kind, createdAt }) => ({ name, url, kind, createdAt })) }
     let state: unknown = undefined
     const steps: string[] = []
     for (let round = 0; round < 8; round++) {
@@ -246,6 +269,19 @@ export function SiteAgentChat() {
                 ))}
               </div>
             )}
+            {t.files && t.files.length > 0 && (
+              <div className="mb-1 flex flex-wrap gap-1">
+                {t.files.map((f, j) =>
+                  f.kind === 'video' ? (
+                    <video key={j} src={f.url} muted playsInline preload="metadata" className="h-16 w-24 rounded bg-black object-cover" />
+                  ) : (
+                    <span key={j} className="inline-flex items-center gap-1 rounded bg-white px-2 py-1 text-xs">
+                      <FileText className="h-3 w-3" /> {f.name}
+                    </span>
+                  ),
+                )}
+              </div>
+            )}
             {t.steps && t.steps.length > 0 && (
               <details className="mb-1 text-xs text-[#8A837A]">
                 <summary className="cursor-pointer">מה עשיתי בקוד ({t.steps.length} צעדים)</summary>
@@ -309,8 +345,19 @@ export function SiteAgentChat() {
         {attachments.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-2" data-agent-attachments>
             {attachments.map((a) => (
-              <span key={a.id} className="relative">
-                <img src={a.dataUrl} alt={a.name} className="h-16 w-16 rounded object-cover" />
+              <span key={a.id} className="relative" data-agent-attachment={a.kind}>
+                {a.kind === 'image' ? (
+                  <img src={a.dataUrl} alt={a.name} className="h-16 w-16 rounded object-cover" />
+                ) : a.kind === 'video' ? (
+                  <span className="relative block h-16 w-24 overflow-hidden rounded bg-black">
+                    <video src={a.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                    <Film className="absolute right-1 bottom-1 h-4 w-4 text-white" />
+                  </span>
+                ) : (
+                  <span className="flex h-16 max-w-[140px] items-center gap-1 rounded border border-[#E4DDD4] bg-white px-2 text-xs">
+                    <FileText className="h-4 w-4 shrink-0" /> <span className="truncate">{a.name}</span>
+                  </span>
+                )}
                 <button
                   type="button"
                   aria-label={`הסרת ${a.name}`}
@@ -327,7 +374,7 @@ export function SiteAgentChat() {
           <input
             ref={fileInput}
             type="file"
-            accept="image/*"
+            accept={ACCEPT}
             multiple
             className="hidden"
             data-agent-file
@@ -338,20 +385,20 @@ export function SiteAgentChat() {
           />
           <button
             type="button"
-            aria-label="צירוף תמונה"
-            title="צירוף תמונה"
+            aria-label="העלאת קובץ"
+            title="העלאת תמונה, סרטון או PDF"
             disabled={attaching || attachments.length >= MAX_ATTACHMENTS}
             onClick={() => fileInput.current?.click()}
             className="flex h-12 w-12 shrink-0 items-center justify-center border border-[#E4DDD4] bg-white text-[#5A544E] disabled:opacity-40"
           >
-            {attaching ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
+            {attaching ? <Loader2 className="h-5 w-5 animate-spin" /> : <Paperclip className="h-5 w-5" />}
           </button>
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onPaste={(e) => {
               const files = Array.from(e.clipboardData.files)
-              if (files.some((f) => f.type.startsWith('image/'))) {
+              if (files.length) {
                 e.preventDefault()
                 void attach(files)
               }
@@ -378,6 +425,45 @@ export function SiteAgentChat() {
           </button>
         </div>
       </div>
+
+      {library.length > 0 && (
+        <details className="border-t border-[#EFE8DF] px-4 py-3 text-sm" data-agent-library>
+          <summary className="cursor-pointer text-[#5A544E]">הקבצים שהועלו ({library.length})</summary>
+          <ul className="mt-2 space-y-2">
+            {[...library].reverse().map((m) => (
+              <li key={m.id} className="flex items-center gap-3">
+                {m.kind === 'image' ? (
+                  <img src={m.url} alt="" className="h-10 w-10 rounded object-cover" />
+                ) : m.kind === 'video' ? (
+                  <video src={m.url} muted playsInline preload="metadata" className="h-10 w-16 rounded bg-black object-cover" />
+                ) : (
+                  <FileText className="h-6 w-6 text-[#8A837A]" />
+                )}
+                <span className="min-w-0 flex-1 truncate">
+                  {KIND_LABEL[m.kind]}: {m.name}
+                </span>
+                <button type="button" onClick={() => setInput(`תוסיפי את ה${KIND_LABEL[m.kind]} "${m.name}" ל`)} className="text-xs text-[#7F5E40] hover:underline">
+                  לשים באתר
+                </button>
+                <button type="button" aria-label={`העתקת קישור ל-${m.name}`} title="העתקת קישור" onClick={() => void navigator.clipboard?.writeText(m.url)} className="text-[#8A837A]">
+                  <Copy className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`הסרת ${m.name} מהרשימה`}
+                  title="הסרה מהרשימה"
+                  onClick={() => {
+                    if (confirm('להסיר את הקובץ מהרשימה? אם הוא כבר מופיע באתר, הוא יישאר שם.')) void removeMedia(m.id)
+                  }}
+                  className="text-[#A05A5A]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   )
 }
