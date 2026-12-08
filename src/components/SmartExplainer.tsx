@@ -10,7 +10,7 @@ import { X } from 'lucide-react'
 // - On click open fullscreen modal player with original vertical proportions, with sound, starts from 0.
 // - After closing, restore scroll position.
 
-const VIDEO_SRC = 'https://yblrhjwqxpbrtxjigbdy.supabase.co/storage/v1/object/public/package-images/site-media/bc9634e0-d144-4413-aabf-85ad68bf6f2c.mp4'
+const VIDEO_SRC = 'https://yblrhjwqxpbrtxjigbdy.supabase.co/storage/v1/object/public/package-images/site-media/d45f02ee-0648-4d4a-87eb-49ad29ab19a1.mp4'
 
 export function SmartExplainer() {
   const [open, setOpen] = useState(false)
@@ -38,7 +38,7 @@ export function SmartExplainer() {
   return (
     <div>
       {/* 16:9 full-bleed cover */}
-      <div className="relative left-1/2 w-screen -translate-x-1/2" style={{marginTop: '10px'}}>
+      <div className="relative left-1/2 w-screen -translate-x-1/2" style={{marginTop: '24px'}}>
         <button
           type="button"
           aria-label="ניגון סרטון ההסבר — כך חלומות הופכים למציאות"
@@ -122,6 +122,7 @@ export function SmartExplainer() {
                   v.play().catch(() => {/* user will press play */})
                 }
               }}
+              onEnded={() => setOpen(false)}
             />
           </div>
         </div>
