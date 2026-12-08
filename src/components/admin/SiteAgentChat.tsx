@@ -8,7 +8,7 @@ import { forgetSiteSnapshot, snapshotAdmin, snapshotSite } from '../../utils/sit
 import { addReplacements, removeReplacements } from '../../data/textReplacements'
 import { compressPhoto } from '../RoomVisualizer'
 import { readFooterConfig } from '../Footer'
-import { MAX_UPLOAD_MB, addMedia, mediaKind, removeMedia, useSiteMedia, type MediaKind } from '../../data/siteMedia'
+import { MAX_UPLOAD_MB, addMedia, mediaKindOf, removeMedia, uploadErrorMessage, uploadSiteFile, useSiteMedia, type MediaKind } from '../../data/siteMedia'
 import { addNote, removeNote, useSiteNotes } from '../../data/siteNotes'
 
 /**
@@ -96,7 +96,7 @@ async function siteReadyImage(file: File): Promise<File> {
 
 const MAX_ATTACHMENTS = 4
 const EXAMPLES = ['תשני את הכותרת בעמוד הבית ל"חדר שגדל איתם"', 'הכפתורים באתר בצבע ירוק מרווה', 'תחליפי את התמונה בעמוד אודות לתמונה ששלחתי', 'תוסיפי את הסרטון שהעליתי לעמוד הבית מתחת לכותרת']
-const ACCEPT = 'image/*,video/mp4,video/webm,video/quicktime,application/pdf'
+const ACCEPT = 'image/*,video/*,application/pdf'
 const KIND_LABEL: Record<MediaKind, string> = { image: 'תמונה', video: 'סרטון', file: 'קובץ' }
 
 /**
@@ -161,6 +161,7 @@ export function SiteAgentChat() {
   const setInput = (v: string) => store.set('input', v)
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [attaching, setAttaching] = useState(false)
+  const [progress, setProgress] = useState<number | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
 
@@ -169,7 +170,7 @@ export function SiteAgentChat() {
   }, [turns, busy])
 
   const attach = async (files: File[]) => {
-    const chosen = files.filter((f) => /^(image|video)\//.test(f.type) || f.type === 'application/pdf').slice(0, MAX_ATTACHMENTS - attachments.length)
+    const chosen = files.filter((f) => mediaKindOf(f) !== null).slice(0, MAX_ATTACHMENTS - attachments.length)
     if (!chosen.length) {
       if (files.length) setError('אפשר להעלות תמונות, סרטונים (MP4, MOV, WebM) או PDF')
       return
@@ -184,20 +185,20 @@ export function SiteAgentChat() {
     try {
       const added: Attachment[] = []
       for (const original of chosen) {
-        const kind = mediaKind(original.type)
+        const kind = mediaKindOf(original) ?? 'file'
         const file = kind === 'image' ? await siteReadyImage(original) : original
         // Pictures: a small copy for the AI to look at, and the full picture so it can go on the site.
-        const [dataUrl, url] = await Promise.all([kind === 'image' ? compressPhoto(file) : Promise.resolve(undefined), uploadImage(file, 'site-media')])
+        const [dataUrl, url] = await Promise.all([kind === 'image' ? compressPhoto(file) : Promise.resolve(undefined), kind === 'image' ? uploadImage(file, 'site-media') : uploadSiteFile(file, kind, setProgress)])
         added.push({ id: Math.random().toString(36).slice(2, 9), name: file.name, url, kind, dataUrl })
       }
       setAttachments((l) => [...l, ...added].slice(0, MAX_ATTACHMENTS))
       // Kept in the uploaded files library, for later requests too.
       await addMedia(added.map((a, i) => ({ name: a.name, url: a.url, kind: a.kind, size: chosen[i].size }))).catch(() => undefined)
     } catch (err) {
-      const message = err instanceof Error ? err.message : ''
-      setError(/size|large|exceed/i.test(message) ? `הקובץ גדול מדי לשרת (עד ${MAX_UPLOAD_MB}MB)` : 'ההעלאה נכשלה, נסו שוב')
+      setError(uploadErrorMessage(err))
     } finally {
       setAttaching(false)
+      setProgress(null)
     }
   }
 
@@ -551,6 +552,11 @@ export function SiteAgentChat() {
               </span>
             ))}
           </div>
+        )}
+        {attaching && (
+          <p className="mb-2 text-sm text-[#5A544E]" data-agent-upload-progress role="status">
+            {progress === null ? 'מעלה את הקובץ…' : `מעלה סרטון… ${progress}% (אפשר להשאיר את המסך פתוח עד הסוף)`}
+          </p>
         )}
         <div className="flex items-end gap-2">
           <input

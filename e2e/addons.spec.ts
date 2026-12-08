@@ -2489,11 +2489,51 @@ test('site agent: a file that is too big is stopped before uploading, with a cle
   const agent = page.locator('[data-site-agent]')
   const big = path.join(os.tmpdir(), `big-${Date.now()}.mp4`)
   fs.writeFileSync(big, '')
-  fs.truncateSync(big, 51 * 1024 * 1024)
+  fs.truncateSync(big, 501 * 1024 * 1024)
   await agent.locator('[data-agent-file]').setInputFiles(big)
   fs.unlinkSync(big)
-  await expect(agent.getByText(/"big-\d+\.mp4" גדול מדי \(51MB\)/)).toBeVisible()
+  await expect(agent.getByText(/"big-\d+\.mp4" גדול מדי \(501MB\)/)).toBeVisible()
   expect(uploads).toBe(0)
+})
+
+test('site agent: a big video from the phone gallery (no file type) goes up in resumable pieces with progress', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => route.fulfill(route.request().method() === 'POST' ? { status: 201, json: [] } : { json: [] }))
+  const created: Record<string, string> = {}
+  let received = 0
+  let simple = 0
+  await page.route('https://mock.supabase.co/storage/v1/object/**', (route) => {
+    if (route.request().method() !== 'GET') simple++
+    return route.fulfill({ status: 200, contentType: 'video/mp4', body: Buffer.alloc(0) })
+  })
+  await page.route('https://mock.supabase.co/storage/v1/upload/resumable**', async (route) => {
+    const req = route.request()
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Location, Upload-Offset, Upload-Length', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    if (req.method() === 'POST') {
+      for (const pair of (req.headers()['upload-metadata'] ?? '').split(',')) {
+        const [k, v] = pair.split(' ')
+        created[k] = Buffer.from(v ?? '', 'base64').toString()
+      }
+      received = Number(req.headers()['content-length'] ?? 0)
+      return route.fulfill({ status: 201, headers: { ...cors, Location: 'https://mock.supabase.co/storage/v1/upload/resumable/abc', 'Upload-Offset': String(received) } })
+    }
+    if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, 'Upload-Offset': String(received), 'Upload-Length': String(20 * 1024 * 1024) } })
+    received = Number(req.headers()['upload-offset']) + (req.postDataBuffer()?.length ?? 0)
+    await new Promise((r) => setTimeout(r, 150))
+    return route.fulfill({ status: 204, headers: { ...cors, 'Upload-Offset': String(received) } })
+  })
+  await page.goto('/admin?tab=site')
+  const agent = page.locator('[data-site-agent]')
+  await agent.locator('[data-agent-file]').setInputFiles({ name: 'IMG_4821.MOV', mimeType: '', buffer: Buffer.alloc(20 * 1024 * 1024) })
+  await expect(agent.locator('[data-agent-upload-progress]')).toContainText(/מעלה סרטון… \d+%/)
+  await expect(agent.locator('[data-agent-attachment="video"]')).toBeVisible({ timeout: 30000 })
+  expect(received).toBe(20 * 1024 * 1024)
+  expect(simple).toBe(0)
+  expect(created).toMatchObject({ bucketName: 'package-images', contentType: 'video/quicktime' })
+  expect(created.objectName).toMatch(/^site-media\/.+\.mov$/)
 })
 
 test('site agent: the conversation stays after a refresh, and the hidden page copies never use the admin login', async ({ page }) => {
