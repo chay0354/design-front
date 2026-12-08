@@ -425,7 +425,12 @@ export function LandingPage() {
                 type="button"
                 onClick={() => {
                   const next = document.getElementById('section-grow')
-                  next?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  if (next) {
+                    const header = document.querySelector('header') as HTMLElement | null
+                    const headerH = header ? header.getBoundingClientRect().height : 0
+                    const y = window.scrollY + next.getBoundingClientRect().top - headerH
+                    window.scrollTo({ top: y, behavior: 'smooth' })
+                  }
                 }}
                 className="pointer-events-auto inline-flex items-center justify-center border border-white/100 bg-white/25 px-5 py-3 text-sm font-light text-white"
               >
@@ -436,7 +441,12 @@ export function LandingPage() {
                 aria-label="גלילה למקטע הבא"
                 onClick={() => {
                   const next = document.getElementById('section-grow')
-                  next?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  if (next) {
+                    const header = document.querySelector('header') as HTMLElement | null
+                    const headerH = header ? header.getBoundingClientRect().height : 0
+                    const y = window.scrollY + next.getBoundingClientRect().top - headerH
+                    window.scrollTo({ top: y, behavior: 'smooth' })
+                  }
                 }}
                 className="pointer-events-auto mt-3 text-white"
               >
