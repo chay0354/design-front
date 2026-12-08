@@ -63,16 +63,6 @@ function Section({ id, tone = 'light', label, title, children, tightBottom = fal
   )
 }
 
-/** A sub-heading inside a section: a soft rectangle behind it sets it apart from the text around it. */
-function SubHeading({ k, children }: { k: string; children: string }) {
-  return (
-    <div className="mx-auto mt-7 max-w-md bg-[#E3DBCF] px-5 py-2.5 sm:mt-9 sm:py-3">
-      <EditableText k={k} as="p" className="text-[14px] tracking-[0.04em] text-[#4F4842] sm:text-[15px]">
-        {children}
-      </EditableText>
-    </div>
-  )
-}
 
 /** The key line under a sub-heading, marked with a slim olive bar. */
 function Statement({ children, big = false }: { children: ReactNode; big?: boolean }) {
@@ -331,40 +321,6 @@ const CARDS = [
 ]
 
 
-function ExperienceVideo() {
-  const [playing, setPlaying] = useState(false)
-  const poster = 'https://yblrhjwqxpbrtxjigbdy.supabase.co/storage/v1/object/public/package-images/package-gallery/6b1ef99d-d1d9-43a6-a36f-09394f0a840d.jpg'
-  const src = 'https://drive.google.com/uc?export=download&id=1L7yOjwTjoJAf26cfvIAAFeRCaMeBCamk'
-  return (
-    <div className="relative mx-auto w-full max-w-2xl">
-      {playing ? (
-        <video
-          className="block h-auto w-full"
-          src={src}
-          poster={poster}
-          controls
-          playsInline
-        />
-      ) : (
-        <button
-          type="button"
-          className="group relative block w-full"
-          onClick={() => setPlaying(true)}
-          aria-label="ניגון הסרטון THE PETITE DREAMS EXPERIENCE"
-        >
-          <img src={poster} alt="תמונת קאבר לסרטון — יד מחזיקה טלפון" className="block w-full object-cover" />
-          <span className="absolute inset-0 flex items-center justify-center">
-            <span className="grid h-16 w-16 place-items-center bg-black/0">
-              <svg width="42" height="42" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path d="M9 7l8 5-8 5V7z" fill="white" />
-              </svg>
-            </span>
-          </span>
-        </button>
-      )}
-    </div>
-  )
-}
 
 /**
  * The opening video with its sound. Browsers only let a video start by itself without sound, so it
@@ -407,6 +363,8 @@ function HeroVideo({ src }: { src: string }) {
     </>
   )
 }
+
+import { SmartExplainer } from '../components/SmartExplainer'
 
 export function LandingPage() {
   return (
@@ -482,32 +440,8 @@ export function LandingPage() {
 
         {/* 04 */}
         <Section id="smart" tone="muted" label="04 | SMART DESIGN. SMART CHOICES." title={'עיצוב חכם.\nבחירות חכמות.'}>
-          {/* THE PETITE DREAMS EXPERIENCE — embedded video */}
-          <div className="mx-auto mt-8 max-w-2xl text-center">
-            <EditableText k="home.experience.title" as="h3" className="text-[1.5rem] leading-snug font-normal text-[#3C3834] sm:text-[1.8rem]">
-              THE PETITE DREAMS EXPERIENCE
-            </EditableText>
-            <div className="mt-4">
-              <ExperienceVideo />
-            </div>
-          </div>
-          <Para k="home.smart.p1">{'עיצוב איכותי אינו נמדד במחיר הפריטים, אלא בבחירה שלהם ובחיבור ביניהם.'}</Para>
-          <SubHeading k="home.smart.label1">{'01 | מומחיות בעלות נגישה'}</SubHeading>
-          <Statement>
-            <EditableText k="home.smart.p2">{'מומחיות של סטודיו לעיצוב.\nבמחיר נגיש הרבה יותר.'}</EditableText>
-          </Statement>
-          <Para k="home.smart.p3">{'הסטודיו הוקם ומובל על ידי מעצבת פנים בעלת תואר שני בעיצוב מאיטליה ולמעלה מ־15 שנות ניסיון בתכנון ועיצוב בתים ודירות בארץ ובעולם.'}</Para>
-          <Para k="home.smart.p4">{'עיצוב מקצועי ומוקפד בשבריר מעלות שירות הלבשת חדר פרטני, שעשויה להגיע ל־2,500–3,000 ₪ ואף יותר.'}</Para>
-          <Divider />
-          <SubHeading k="home.smart.label2">{'02 | חיסכון בעלות הפריטים'}</SubHeading>
-          <Statement big>
-            <EditableText k="home.smart.big">{'עד 70% חיסכון'}</EditableText>
-          </Statement>
-          <Pair k="smart" a={IMG.saveA} b={IMG.saveB} />
-          <Para k="home.smart.p5">{'פריטי הלבשה שנבחרו בקפידה מאתרים כמו AliExpress, ברכישה ישירה ובחיסכון של מאות שקלים לעומת פריטים מקבילים בארץ.'}</Para>
-          <Para k="home.smart.p6" strong>
-            {'בלי להתפשר על העיצוב.\nבלי להוציא יותר ממה שצריך.'}
-          </Para>
+          {/* כך חלומות הופכים למציאות — וידאו הסבר עם קאבר */}
+          <SmartExplainer />
         </Section>
 
         {/* 05 */}
