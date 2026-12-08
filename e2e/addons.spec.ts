@@ -2373,7 +2373,7 @@ test('site agent: any text the site shows, also in the admin itself, is replaced
   expect(savedTexts['ai.replacements']).toBeUndefined()
 })
 
-test('site agent: a change that needs code (removing an icon) is made in the code, goes live, and can be undone', async ({ page }) => {
+test('site agent: a change that needs code is built as a test first, only then goes live, and can be undone', async ({ page }) => {
   await signIn(page, { is_admin: true })
   await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
   await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
@@ -2390,6 +2390,7 @@ test('site agent: a change that needs code (removing an icon) is made in the cod
       return route.fulfill({ json: { done: true, committed: true, sha: 'a'.repeat(40), files: ['src/components/admin/AiDesignTab.tsx'], summary: 'הורדתי את הכוכב מהכותרת.', activity: ['עורך את AiDesignTab.tsx'] } })
     }
     if (url.pathname.endsWith('/status')) return route.fulfill({ json: { state: 'success' } })
+    if (url.pathname.endsWith('/publish')) return route.fulfill({ json: { sha: 'c'.repeat(40) } })
     return route.fulfill({ json: { sha: 'b'.repeat(40) } })
   })
 
@@ -2398,8 +2399,13 @@ test('site agent: a change that needs code (removing an icon) is made in the cod
   await agent.getByRole('textbox', { name: 'מה לשנות באתר?' }).fill('תורידי את הכוכב מהכותרת')
   await agent.getByRole('button', { name: 'שליחה' }).click()
   await expect(agent.getByText('הורדתי את הכוכב מהכותרת.')).toBeVisible({ timeout: 45000 })
-  await expect(agent.locator('[data-agent-deploy="pending"]')).toBeVisible()
+  // First a test build (the live site untouched), then it goes live.
+  await expect(agent.locator('[data-agent-deploy="checking"]')).toBeVisible()
+  await expect(agent.locator('[data-agent-deploy="pending"]')).toBeVisible({ timeout: 20000 })
   await expect(agent.locator('[data-agent-deploy="success"]')).toBeVisible({ timeout: 20000 })
+  const order = calls.map((c) => c.path.split('/').pop())
+  expect(order.indexOf('publish')).toBeGreaterThan(order.indexOf('status'))
+  expect(calls.find((c) => c.path.endsWith('/publish'))!.body).toEqual({ sha: 'a'.repeat(40) })
 
   const steps = calls.filter((c) => c.path.endsWith('/step'))
   expect(steps).toHaveLength(2)
@@ -2411,7 +2417,8 @@ test('site agent: a change that needs code (removing an icon) is made in the cod
 
   await agent.getByRole('button', { name: 'ביטול השינוי' }).click()
   await expect(agent.getByText('בוטל, האתר חזר למצב הקודם')).toBeVisible()
-  expect(calls.find((c) => c.path.endsWith('/undo'))!.body).toEqual({ sha: 'a'.repeat(40) })
+  // Undo puts back the live change.
+  expect(calls.find((c) => c.path.endsWith('/undo'))!.body).toEqual({ sha: 'c'.repeat(40) })
 })
 
 test('site agent: she uploads a video, it is kept in her uploads and goes to the code agent to be put on the site', async ({ page }) => {
@@ -2525,4 +2532,90 @@ test('site agent: the conversation stays after a refresh, and the hidden page co
   await expect(agent.getByText('בדיקה', { exact: true })).toBeVisible()
   await agent.getByRole('button', { name: 'שיחה חדשה' }).click()
   await expect(agent.getByText('לא היה צריך לשנות כלום.')).toHaveCount(0)
+})
+
+test('site agent: a change that does not build never reaches the site, and the agent fixes it once with the build errors', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  await page.route('**/api/admin/ai-design/style', (route) =>
+    route.fulfill({ json: { needsCode: true, css: '', texts: {}, images: {}, replacements: [], summary: '', scope: 'site' } }),
+  )
+  const calls: Array<{ path: string; body: Record<string, any> | null; query: string }> = []
+  let attempt = 0
+  await page.route('**/api/admin/code-agent/**', async (route) => {
+    const url = new URL(route.request().url())
+    calls.push({ path: url.pathname, query: url.search, body: route.request().method() === 'POST' ? route.request().postDataJSON() : null })
+    if (url.pathname.endsWith('/step')) {
+      attempt++
+      return route.fulfill({ json: { done: true, committed: true, sha: (attempt === 1 ? '1' : '2').repeat(40), files: ['src/pages/LandingPage.tsx'], summary: `ניסיון ${attempt}: שיניתי את דף הבית.`, activity: ['עורך את LandingPage.tsx'] } })
+    }
+    if (url.pathname.endsWith('/status')) {
+      const sha = url.searchParams.get('sha')!
+      if (sha.startsWith('1')) return route.fulfill({ json: { state: 'failure', errors: ["src/pages/LandingPage.tsx(49,10): error TS6133: 'scrollToSection' is declared but its value is never read."] } })
+      return route.fulfill({ json: { state: 'success' } })
+    }
+    if (url.pathname.endsWith('/publish')) return route.fulfill({ json: { sha: 'c'.repeat(40) } })
+    return route.fulfill({ json: { ok: true } })
+  })
+
+  await page.goto('/admin?tab=site')
+  const agent = page.locator('[data-site-agent]')
+  await agent.getByRole('textbox', { name: 'מה לשנות באתר?' }).fill('תורידי את הכפתור מעל הסרטון')
+  await agent.getByRole('button', { name: 'שליחה' }).click()
+  await expect(agent.getByText('ניסיון 1: שיניתי את דף הבית.')).toBeVisible({ timeout: 45000 })
+  await expect(agent.locator('[data-agent-deploy="failure"]').first()).toBeVisible({ timeout: 20000 })
+  // The failed attempt was dropped (never published), and the agent tried again with the errors.
+  expect(calls.find((c) => c.path.endsWith('/discard'))!.body).toEqual({ sha: '1'.repeat(40) })
+  await expect(agent.getByText('ניסיון 2: שיניתי את דף הבית.')).toBeVisible({ timeout: 20000 })
+  const second = calls.filter((c) => c.path.endsWith('/step'))[1]
+  expect(second.body!.buildErrors[0]).toContain('scrollToSection')
+  expect(second.body!.request).toBe('תורידי את הכפתור מעל הסרטון')
+  await expect(agent.locator('[data-agent-deploy="success"]')).toBeVisible({ timeout: 30000 })
+  expect(calls.filter((c) => c.path.endsWith('/publish')).map((c) => c.body)).toEqual([{ sha: '2'.repeat(40) }])
+})
+
+test('site agent: a brief sent in parts is saved as notes (not code) and given to the agent when she says to start', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  let savedTexts: Record<string, string> = {}
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) => {
+    const req = route.request()
+    if (req.method() === 'POST') {
+      const body = req.postDataJSON()
+      if (body?.id === 'catalog:site-texts') savedTexts = body.data.texts
+      return route.fulfill({ status: 201, json: [] })
+    }
+    const row = { id: 'catalog:site-texts', sort_order: 100006, data: { id: 'catalog:site-texts', name: 'טקסטים באתר', texts: savedTexts } }
+    return route.fulfill({ json: Object.keys(savedTexts).length ? [row] : [] })
+  })
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  let call = 0
+  await page.route('**/api/admin/ai-design/style', (route) => {
+    call++
+    if (call === 1) return route.fulfill({ json: { note: { title: 'בריף דף הבית — חלק 1 מתוך 2' }, css: '', texts: {}, images: {}, replacements: [], summary: 'שמרתי את חלק 1 מתוך 2.', scope: 'site' } })
+    return route.fulfill({ json: { needsCode: true, css: '', texts: {}, images: {}, replacements: [], summary: '', scope: 'site' } })
+  })
+  const steps: Array<Record<string, any>> = []
+  await page.route('**/api/admin/code-agent/step', (route) => {
+    steps.push(route.request().postDataJSON())
+    return route.fulfill({ json: { done: true, committed: false, summary: 'בדקתי.', activity: [] } })
+  })
+
+  await page.goto('/admin?tab=site')
+  const agent = page.locator('[data-site-agent]')
+  const long = `חלק 1 מתוך 2 — שמור, אל תתחיל.\n${'מקטע: כותרת וטקסט. '.repeat(400)}סוף.`
+  await agent.getByRole('textbox', { name: 'מה לשנות באתר?' }).fill(long)
+  await agent.getByRole('button', { name: 'שליחה' }).click()
+  await expect(agent.getByText('שמרתי את חלק 1 מתוך 2. ✓')).toBeVisible({ timeout: 45000 })
+  // Saved in full (no cutting at 2,000 characters), outside the code.
+  const notes = JSON.parse(savedTexts['ai.notes'])
+  expect(notes[0]).toMatchObject({ title: 'בריף דף הבית — חלק 1 מתוך 2', text: long })
+  await agent.locator('[data-agent-notes] summary').first().click()
+  await expect(agent.getByText('בריף דף הבית — חלק 1 מתוך 2')).toBeVisible()
+
+  await agent.getByRole('textbox', { name: 'מה לשנות באתר?' }).fill('תתחיל לפי הבריף')
+  await agent.getByRole('button', { name: 'שליחה' }).click()
+  await expect(agent.getByText('בדקתי.')).toBeVisible({ timeout: 45000 })
+  expect(steps[0].notes[0]).toEqual({ title: 'בריף דף הבית — חלק 1 מתוך 2', text: long })
 })

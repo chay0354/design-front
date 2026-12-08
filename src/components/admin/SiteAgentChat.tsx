@@ -9,6 +9,7 @@ import { addReplacements, removeReplacements } from '../../data/textReplacements
 import { compressPhoto } from '../RoomVisualizer'
 import { readFooterConfig } from '../Footer'
 import { MAX_UPLOAD_MB, addMedia, mediaKind, removeMedia, useSiteMedia, type MediaKind } from '../../data/siteMedia'
+import { addNote, removeNote, useSiteNotes } from '../../data/siteNotes'
 
 /**
  * The site agent, as simple as it gets: one box. She writes what to change anywhere on the site
@@ -41,9 +42,18 @@ interface Turn {
   /** What the code agent did (searched, read, edited). */
   steps?: string[]
   /** Code changes: being published, published, or failed (and undone). */
-  deploy?: 'pending' | 'success' | 'failure'
+  /**
+   * Code changes: 'checking' (a test build on a separate branch, the live site untouched), 'pending'
+   * (passed, now going live), 'success' (live), 'failure' (did not build — the live site never changed).
+   */
+  deploy?: 'checking' | 'pending' | 'success' | 'failure'
+  /** The tested change (before it went live). */
+  testSha?: string
+  /** What is needed to let the agent try once more, with the build's errors, if the test build fails. */
+  codeRequest?: { request: string; screen: string[]; attachments: { name: string; url: string; kind: MediaKind }[]; attempt: number }
 }
 interface Answer {
+  note?: { title: string }
   css: string
   texts: Record<string, string>
   images: Record<string, string>
@@ -121,6 +131,7 @@ export function SiteAgentChat() {
   const { saved } = useSiteTexts()
   const changes = useAiStyles()
   const library = useSiteMedia()
+  const notes = useSiteNotes()
   const { turns, busy, error, work, input } = useAgentState()
   const setTurns = (v: Setter<Turn[]>) => store.set('turns', v)
   const setBusy = (v: string) => store.set('busy', v)
@@ -193,10 +204,17 @@ export function SiteAgentChat() {
           publishedCss: publishedCss(changes),
           attachments: sent.map(({ name, url, dataUrl, kind }) => ({ name, url, dataUrl, kind })),
           media: library.map(({ name, url, kind, createdAt }) => ({ name, url, kind, createdAt })),
+          notes: notes.map(({ title }) => ({ title })),
         },
       })
+      if (answer.note) {
+        // Material to keep for later (a brief, part N of M): saved as it is, outside the code.
+        await addNote(answer.note.title, request)
+        setTurns((t) => [...t, { role: 'assistant', text: `${answer.summary} ✓` }])
+        return
+      }
       if (answer.needsCode) {
-        await changeCode(request, history, pages.find((p) => p.path === '/admin')?.visible ?? [], sent)
+        await changeCode(request, history, pages.find((p) => p.path === '/admin')?.visible ?? [], sent.map(({ name, url, kind }) => ({ name, url, kind })))
         return
       }
       const values = { ...(answer.texts ?? {}), ...(answer.images ?? {}) }
@@ -227,59 +245,128 @@ export function SiteAgentChat() {
   }
 
   /** Changes the site's real code step by step (search, read, edit), like a developer in a code editor. */
-  const changeCode = async (request: string, history: { role: string; text: string }[], screen: string[], sent: Attachment[]) => {
-    setBusy('מחפש בקוד של האתר…')
+  const changeCode = async (
+    request: string,
+    history: { role: string; text: string }[],
+    screen: string[],
+    sent: { name: string; url: string; kind: MediaKind }[],
+    buildErrors: string[] = [],
+    attempt = 1,
+  ) => {
+    setBusy(attempt > 1 ? 'מתקן את השינוי לפי שגיאות הבנייה…' : 'מחפש בקוד של האתר…')
     setWork([])
-    const context = { request, history, screen, route: window.location.pathname + window.location.search, attachments: sent.map(({ name, url, kind }) => ({ name, url, kind })), media: library.map(({ name, url, kind, createdAt }) => ({ name, url, kind, createdAt })) }
+    const context = {
+      request,
+      history,
+      screen,
+      route: window.location.pathname + window.location.search,
+      attachments: sent,
+      media: library.map(({ name, url, kind, createdAt }) => ({ name, url, kind, createdAt })),
+      notes: notes.map(({ title, text }) => ({ title, text })),
+      buildErrors,
+    }
     let state: unknown = undefined
     const steps: string[] = []
-    for (let round = 0; round < 8; round++) {
-      const result = await apiFetch<CodeStep>('/api/admin/code-agent/step', { body: { ...context, state } })
-      for (const line of result.activity ?? []) {
-        if (steps[steps.length - 1] !== line) steps.push(line)
-      }
-      setWork([...steps])
-      if (result.activity?.length) setBusy(`${result.activity[result.activity.length - 1]}…`)
-      if (!result.done) {
-        state = result.state
-        continue
-      }
-      setWork([])
-      if (!result.committed || !result.sha) {
-        setTurns((t) => [...t, { role: 'assistant', text: result.summary ?? 'לא שיניתי כלום', steps }])
+    try {
+      for (let round = 0; round < 8; round++) {
+        const result = await apiFetch<CodeStep>('/api/admin/code-agent/step', { body: { ...context, state } })
+        for (const line of result.activity ?? []) {
+          if (steps[steps.length - 1] !== line) steps.push(line)
+        }
+        setWork([...steps])
+        if (result.activity?.length) setBusy(`${result.activity[result.activity.length - 1]}…`)
+        if (!result.done) {
+          state = result.state
+          continue
+        }
+        if (!result.committed || !result.sha) {
+          setTurns((t) => [...t, { role: 'assistant', text: result.summary ?? 'לא שיניתי כלום', steps }])
+          return
+        }
+        const sha = result.sha
+        setTurns((t) => [
+          ...t,
+          {
+            role: 'assistant',
+            text: result.summary ?? 'שיניתי את הקוד',
+            steps,
+            undo: { previous: {} },
+            deploy: 'checking',
+            testSha: sha,
+            codeRequest: { request, screen, attachments: sent, attempt },
+          },
+        ])
+        void followDeploy(sha)
         return
       }
-      const sha = result.sha
-      setTurns((t) => [...t, { role: 'assistant', text: result.summary ?? 'שיניתי את הקוד', steps, undo: { codeSha: sha, previous: {} }, deploy: 'pending' }])
-      void followDeploy(sha)
-      return
+      throw new Error('השינוי לקח יותר מדי זמן, נסו לחלק אותו לבקשות קטנות')
+    } finally {
+      setWork([])
     }
-    setWork([])
-    throw new Error('השינוי לקח יותר מדי זמן, נסו לחלק אותו לבקשות קטנות')
   }
 
-  const setDeploy = (sha: string, deploy: Turn['deploy'], extra: Partial<Turn> = {}) =>
-    setTurns((t) => t.map((x) => (x.undo?.codeSha === sha ? { ...x, deploy, ...extra } : x)))
+  const updateTurn = (match: (t: Turn) => boolean, extra: Partial<Turn>) => setTurns((t) => t.map((x) => (match(x) ? { ...x, ...extra } : x)))
+  const status = (sha: string) =>
+    apiFetch<{ state: 'pending' | 'success' | 'failure'; errors?: string[] }>(`/api/admin/code-agent/status?sha=${sha}`).catch(() => ({ state: 'pending' as const, errors: undefined }))
 
-  /** Waits for the new version to be built; a build that fails never reaches visitors and is undone. */
-  const followDeploy = async (sha: string) => {
-    if (following.has(sha)) return
-    following.add(sha)
-    const until = Date.now() + 10 * 60_000
+  /**
+   * Follows a code change: first its test build (the live site untouched); only if it built does it go
+   * live. If the test build fails the agent tries once more with the build's errors.
+   */
+  const followDeploy = async (testSha: string) => {
+    if (following.has(testSha)) return
+    following.add(testSha)
+    const isThis = (t: Turn) => t.testSha === testSha
+    const until = Date.now() + 15 * 60_000
     while (Date.now() < until) {
-      await wait(10_000)
-      const { state } = await apiFetch<{ state: 'pending' | 'success' | 'failure' }>(`/api/admin/code-agent/status?sha=${sha}`).catch(() => ({ state: 'pending' as const }))
-      if (state === 'success') return setDeploy(sha, 'success')
-      if (state === 'failure') {
-        await apiFetch('/api/admin/code-agent/undo', { body: { sha } }).catch(() => undefined)
-        return setDeploy(sha, 'failure', { undone: true })
+      const turn = store.get().turns.find(isThis)
+      if (!turn || turn.undone) return
+      if (turn.deploy === 'checking') {
+        await wait(10_000)
+        if (store.get().turns.find(isThis)?.undone) return
+        const result = await status(testSha)
+        if (result.state === 'pending') continue
+        if (result.state === 'failure') {
+          await apiFetch('/api/admin/code-agent/discard', { body: { sha: testSha } }).catch(() => undefined)
+          updateTurn(isThis, { deploy: 'failure' })
+          const again = turn.codeRequest
+          if (again && again.attempt < 2) {
+            const history = store.get().turns.map(({ role, text }) => ({ role, text }))
+            const errors = result.errors?.length ? result.errors : ['The build failed (no details). Re-check every changed file: syntax, imports, types, names declared but never used.']
+            await changeCode(again.request, history, again.screen, again.attachments, errors, again.attempt + 1).catch((err) => setError(err instanceof Error ? err.message : 'הניסיון השני נכשל'))
+            setBusy('')
+          }
+          return
+        }
+        try {
+          const live = await apiFetch<{ sha: string }>('/api/admin/code-agent/publish', { body: { sha: testSha } })
+          updateTurn(isThis, { deploy: 'pending', undo: { codeSha: live.sha, previous: {} } })
+        } catch (err) {
+          updateTurn(isThis, { deploy: 'failure' })
+          setError(err instanceof Error ? err.message : 'העלאת השינוי לאתר נכשלה')
+          return
+        }
+        continue
       }
+      if (turn.deploy === 'pending' && turn.undo?.codeSha) {
+        await wait(10_000)
+        const live = turn.undo.codeSha
+        const result = await status(live)
+        if (result.state === 'success') return updateTurn(isThis, { deploy: 'success' })
+        if (result.state === 'failure') {
+          // Built as a test but not live (rare): put the live site back as it was.
+          await apiFetch('/api/admin/code-agent/undo', { body: { sha: live } }).catch(() => undefined)
+          return updateTurn(isThis, { deploy: 'failure', undone: true })
+        }
+        continue
+      }
+      return
     }
   }
 
   // After a refresh: keep following changes that were still being published.
   useEffect(() => {
-    for (const t of store.get().turns) if (t.deploy === 'pending' && !t.undone && t.undo?.codeSha) void followDeploy(t.undo.codeSha)
+    for (const t of store.get().turns) if ((t.deploy === 'checking' || t.deploy === 'pending') && !t.undone && t.testSha) void followDeploy(t.testSha)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -289,7 +376,9 @@ export function SiteAgentChat() {
     setBusy('מבטל…')
     setError('')
     try {
-      if (turn.undo.codeSha) await apiFetch('/api/admin/code-agent/undo', { body: { sha: turn.undo.codeSha } })
+      // Not live yet: the tested change is simply dropped. Live: the files are put back.
+      if (turn.deploy === 'checking' && turn.testSha) await apiFetch('/api/admin/code-agent/discard', { body: { sha: turn.testSha } })
+      else if (turn.undo.codeSha) await apiFetch('/api/admin/code-agent/undo', { body: { sha: turn.undo.codeSha } })
       if (turn.undo.styleId) await deleteAiStyle(turn.undo.styleId)
       if (turn.undo.replacementIds?.length) await removeReplacements(turn.undo.replacementIds)
       if (Object.keys(turn.undo.previous).length) await saveSiteTextsBatch(turn.undo.previous)
@@ -357,9 +446,14 @@ export function SiteAgentChat() {
               </details>
             )}
             <span className={t.undone ? 'text-[#9A938A] line-through' : ''}>{t.text}</span>
+            {t.deploy === 'checking' && !t.undone && (
+              <div className="mt-1 flex items-center gap-1 text-xs text-[#6F6A64]" data-agent-deploy="checking">
+                <Loader2 className="h-3 w-3 animate-spin" /> בודק שהשינוי נבנה תקין לפני שהוא עולה לאתר (1-2 דקות)…
+              </div>
+            )}
             {t.deploy === 'pending' && !t.undone && (
               <div className="mt-1 flex items-center gap-1 text-xs text-[#6F6A64]" data-agent-deploy="pending">
-                <Loader2 className="h-3 w-3 animate-spin" /> מעלה את הגרסה החדשה לאתר (בערך דקה-שתיים)…
+                <Loader2 className="h-3 w-3 animate-spin" /> עבר את הבדיקה, מעלה לאתר (עוד 1-2 דקות)…
               </div>
             )}
             {t.deploy === 'success' && !t.undone && (
@@ -372,7 +466,9 @@ export function SiteAgentChat() {
             )}
             {t.deploy === 'failure' && (
               <div className="mt-1 text-xs text-[#A05A5A]" data-agent-deploy="failure">
-                השינוי בקוד לא נבנה כמו שצריך, אז הוא בוטל והאתר נשאר כמו שהיה. נסו לנסח אחרת.
+                {t.codeRequest && t.codeRequest.attempt < 2
+                  ? 'השינוי לא עבר את הבדיקה, אז הוא לא עלה לאתר. הסוכן מנסה לתקן…'
+                  : 'השינוי לא עבר את הבדיקה, אז הוא לא עלה לאתר והאתר נשאר כמו שהיה. נסו לנסח אחרת או לחלק לבקשות קטנות.'}
               </div>
             )}
             {t.undo && (
@@ -489,6 +585,34 @@ export function SiteAgentChat() {
           </button>
         </div>
       </div>
+
+      {notes.length > 0 && (
+        <details className="border-t border-[#EFE8DF] px-4 py-3 text-sm" data-agent-notes>
+          <summary className="cursor-pointer text-[#5A544E]">בריפים והערות ששמרת לסוכן ({notes.length})</summary>
+          <p className="mt-1 text-xs text-[#8A837A]">כשתכתבי לסוכן "תתחיל" או "בצע לפי הבריף", הוא יעבוד לפיהם.</p>
+          <ul className="mt-2 space-y-2">
+            {notes.map((n) => (
+              <li key={n.id} className="flex items-start gap-3">
+                <details className="min-w-0 flex-1">
+                  <summary className="cursor-pointer truncate">{n.title}</summary>
+                  <p className="mt-1 max-h-48 overflow-y-auto text-xs leading-5 whitespace-pre-wrap text-[#6F6A64]">{n.text}</p>
+                </details>
+                <button
+                  type="button"
+                  aria-label={`מחיקת ${n.title}`}
+                  title="מחיקה"
+                  onClick={() => {
+                    if (confirm(`למחוק את "${n.title}"?`)) void removeNote(n.id)
+                  }}
+                  className="text-[#A05A5A]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {library.length > 0 && (
         <details className="border-t border-[#EFE8DF] px-4 py-3 text-sm" data-agent-library>

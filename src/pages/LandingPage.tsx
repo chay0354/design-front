@@ -372,6 +372,8 @@ export function LandingPage() {
       <Header />
 
       <main>
+        {/* The page's main heading for search engines and screen readers (the design starts with the video). */}
+        <h1 className="sr-only">Petite Dreams — חבילות עיצוב לחדרי ילדים</h1>
         {/* 01 — hero (video) */}
         <section className="relative bg-[#F8F6F2]" aria-labelledby="hero-title">
           <div className="relative">
