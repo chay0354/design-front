@@ -2487,3 +2487,41 @@ test('site agent: a file that is too big is stopped before uploading, with a cle
   await expect(agent.getByText(/"big-\d+\.mp4" גדול מדי \(51MB\)/)).toBeVisible()
   expect(uploads).toBe(0)
 })
+
+test('site agent: the conversation stays after a refresh, and the hidden page copies never use the admin login', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  // Requests from the hidden copies (they carry agentSnapshot in the page address) must go out as a visitor.
+  const frameAuth: string[] = []
+  await page.route('https://mock.supabase.co/rest/v1/**', (route) => {
+    const frame = route.request().frame()
+    if (frame !== page.mainFrame() && frame.url().includes('agentSnapshot')) frameAuth.push(route.request().headers()['authorization'] ?? '')
+    return route.fallback()
+  })
+  await page.route('**/api/admin/ai-design/style', (route) =>
+    route.fulfill({ json: { css: '', texts: {}, images: {}, replacements: [], summary: 'לא היה צריך לשנות כלום.', scope: 'site' } }),
+  )
+  await page.goto('/admin?tab=site')
+  const agent = page.locator('[data-site-agent]')
+  await agent.getByRole('textbox', { name: 'מה לשנות באתר?' }).fill('בדיקה')
+  await agent.getByRole('button', { name: 'שליחה' }).click()
+  await expect(agent.getByText('לא היה צריך לשנות כלום.')).toBeVisible({ timeout: 45000 })
+  expect(frameAuth.length).toBeGreaterThan(0)
+  const subject = (h: string) => {
+    try {
+      return JSON.parse(Buffer.from(h.replace(/^Bearer /, '').split('.')[1] ?? '', 'base64url').toString()).sub
+    } catch {
+      return undefined
+    }
+  }
+  expect(frameAuth.filter((h) => subject(h) === USER_ID)).toEqual([])
+  // The admin's own login is untouched.
+  expect(await page.evaluate(() => Boolean(localStorage.getItem('sb-mock-auth-token')))).toBe(true)
+
+  await page.reload()
+  await expect(agent.getByText('לא היה צריך לשנות כלום.')).toBeVisible()
+  await expect(agent.getByText('בדיקה', { exact: true })).toBeVisible()
+  await agent.getByRole('button', { name: 'שיחה חדשה' }).click()
+  await expect(agent.getByText('לא היה צריך לשנות כלום.')).toHaveCount(0)
+})

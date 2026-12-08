@@ -257,7 +257,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               session.user.id,
               session.user.email,
             )
-            setUser(profile)
+            // A routine token refresh returns the same person: keep the same object so the app does not re-render.
+            setUser((prev) => (prev && JSON.stringify(prev) === JSON.stringify(profile) ? prev : profile))
           } catch {
             // Keep the current user on transient profile refresh failures.
           } finally {

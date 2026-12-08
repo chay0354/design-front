@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Copy, FileText, Film, Loader2, Paperclip, RefreshCw, RotateCcw, Send, Trash2, X } from 'lucide-react'
 import { apiFetch } from '../../utils/backend'
 import { useData } from '../../contexts/DataContext'
@@ -68,18 +68,67 @@ const EXAMPLES = ['תשני את הכותרת בעמוד הבית ל"חדר שג
 const ACCEPT = 'image/*,video/mp4,video/webm,video/quicktime,application/pdf'
 const KIND_LABEL: Record<MediaKind, string> = { image: 'תמונה', video: 'סרטון', file: 'קובץ' }
 
+/**
+ * The conversation lives outside the component (and in sessionStorage), so it survives the admin
+ * panel re-rendering, switching tabs or a page refresh, and a change that is still being published
+ * keeps reporting its progress.
+ */
+type Setter<T> = T | ((prev: T) => T)
+const STORE_KEY = 'pd-site-agent-chat'
+const store = (() => {
+  let state: { turns: Turn[]; busy: string; error: string; work: string[]; input: string } = { turns: [], busy: '', error: '', work: [], input: '' }
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || 'null')
+    if (saved && Array.isArray(saved.turns)) state = { ...state, turns: saved.turns, input: typeof saved.input === 'string' ? saved.input : '' }
+  } catch {
+    // no saved conversation
+  }
+  const listeners = new Set<() => void>()
+  return {
+    get: () => state,
+    subscribe: (fn: () => void) => {
+      listeners.add(fn)
+      return () => listeners.delete(fn)
+    },
+    set<K extends keyof typeof state>(key: K, value: Setter<(typeof state)[K]>) {
+      const next = typeof value === 'function' ? (value as (p: (typeof state)[K]) => (typeof state)[K])(state[key]) : value
+      if (next === state[key]) return
+      state = { ...state, [key]: next }
+      if (key === 'turns' || key === 'input') {
+        try {
+          // Pictures are kept small in the chat; drop them if storage is full.
+          sessionStorage.setItem(STORE_KEY, JSON.stringify({ turns: state.turns.slice(-40), input: state.input }))
+        } catch {
+          try {
+            sessionStorage.setItem(STORE_KEY, JSON.stringify({ turns: state.turns.slice(-40).map((t) => ({ ...t, images: undefined })), input: state.input }))
+          } catch {
+            // storage unavailable
+          }
+        }
+      }
+      listeners.forEach((fn) => fn())
+    },
+  }
+})()
+/** Code changes whose publishing is being followed (once each, also after a remount). */
+const following = new Set<string>()
+function useAgentState() {
+  return useSyncExternalStore(store.subscribe, store.get)
+}
+
 export function SiteAgentChat() {
   const { uploadImage } = useData()
   const { saved } = useSiteTexts()
   const changes = useAiStyles()
   const library = useSiteMedia()
-  const [turns, setTurns] = useState<Turn[]>([])
-  const [input, setInput] = useState('')
+  const { turns, busy, error, work, input } = useAgentState()
+  const setTurns = (v: Setter<Turn[]>) => store.set('turns', v)
+  const setBusy = (v: string) => store.set('busy', v)
+  const setError = (v: string) => store.set('error', v)
+  const setWork = (v: string[]) => store.set('work', v)
+  const setInput = (v: string) => store.set('input', v)
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [attaching, setAttaching] = useState(false)
-  const [busy, setBusy] = useState('')
-  const [error, setError] = useState('')
-  const [work, setWork] = useState<string[]>([])
   const fileInput = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
 
@@ -214,6 +263,8 @@ export function SiteAgentChat() {
 
   /** Waits for the new version to be built; a build that fails never reaches visitors and is undone. */
   const followDeploy = async (sha: string) => {
+    if (following.has(sha)) return
+    following.add(sha)
     const until = Date.now() + 10 * 60_000
     while (Date.now() < until) {
       await wait(10_000)
@@ -225,6 +276,12 @@ export function SiteAgentChat() {
       }
     }
   }
+
+  // After a refresh: keep following changes that were still being published.
+  useEffect(() => {
+    for (const t of store.get().turns) if (t.deploy === 'pending' && !t.undone && t.undo?.codeSha) void followDeploy(t.undo.codeSha)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const undoTurn = async (index: number) => {
     const turn = turns[index]
@@ -248,6 +305,13 @@ export function SiteAgentChat() {
   return (
     <div className="overflow-hidden rounded-sm border border-[#E4DDD4] bg-white" data-site-agent>
       <div ref={list} className="max-h-[420px] min-h-[140px] space-y-2 overflow-y-auto px-4 py-4" data-agent-messages>
+        {turns.length > 0 && !busy && (
+          <div className="flex justify-end">
+            <button type="button" onClick={() => setTurns([])} className="text-xs text-[#8A837A] hover:underline">
+              שיחה חדשה
+            </button>
+          </div>
+        )}
         {turns.length === 0 && (
           <div className="text-sm leading-6 text-[#6F6A64]">
             <p>כותבים מה לשנות באתר, והסוכן משנה. למשל:</p>

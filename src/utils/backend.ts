@@ -22,13 +22,21 @@ export async function apiFetch<T>(
   path: string,
   init: { method?: string; body?: unknown; auth?: boolean } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = { ...(init.auth === false ? {} : await authHeader()) }
-  if (init.body !== undefined) headers['Content-Type'] = 'application/json'
-  const res = await fetch(apiUrl(path), {
-    method: init.method || (init.body !== undefined ? 'POST' : 'GET'),
-    headers,
-    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-  })
+  const send = async () => {
+    const headers: Record<string, string> = { ...(init.auth === false ? {} : await authHeader()) }
+    if (init.body !== undefined) headers['Content-Type'] = 'application/json'
+    return fetch(apiUrl(path), {
+      method: init.method || (init.body !== undefined ? 'POST' : 'GET'),
+      headers,
+      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    })
+  }
+  let res = await send()
+  // An access token that expired a moment ago: refresh the session once and try again.
+  if (res.status === 401 && init.auth !== false) {
+    const { data } = await supabase.auth.refreshSession().catch(() => ({ data: { session: null } }))
+    if (data.session) res = await send()
+  }
   const text = await res.text()
   let data: unknown = null
   try {
