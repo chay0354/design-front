@@ -73,6 +73,27 @@ interface CodeStep {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+/** Pictures straight from a camera (thousands of pixels, several MB) would make the site slow: shrink them first. */
+const MAX_SIDE = 2560
+async function siteReadyImage(file: File): Promise<File> {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
+    if (scale === 1 && file.size <= 2.5 * 1024 * 1024) return file
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg'
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, type, 0.86))
+    if (!blob || blob.size >= file.size) return file
+    return new File([blob], file.name.replace(/\.\w+$/, type === 'image/png' ? '.png' : '.jpg'), { type })
+  } catch {
+    return file
+  }
+}
+
 const MAX_ATTACHMENTS = 4
 const EXAMPLES = ['תשני את הכותרת בעמוד הבית ל"חדר שגדל איתם"', 'הכפתורים באתר בצבע ירוק מרווה', 'תחליפי את התמונה בעמוד אודות לתמונה ששלחתי', 'תוסיפי את הסרטון שהעליתי לעמוד הבית מתחת לכותרת']
 const ACCEPT = 'image/*,video/mp4,video/webm,video/quicktime,application/pdf'
@@ -162,8 +183,9 @@ export function SiteAgentChat() {
     setError('')
     try {
       const added: Attachment[] = []
-      for (const file of chosen) {
-        const kind = mediaKind(file.type)
+      for (const original of chosen) {
+        const kind = mediaKind(original.type)
+        const file = kind === 'image' ? await siteReadyImage(original) : original
         // Pictures: a small copy for the AI to look at, and the full picture so it can go on the site.
         const [dataUrl, url] = await Promise.all([kind === 'image' ? compressPhoto(file) : Promise.resolve(undefined), uploadImage(file, 'site-media')])
         added.push({ id: Math.random().toString(36).slice(2, 9), name: file.name, url, kind, dataUrl })
@@ -459,8 +481,8 @@ export function SiteAgentChat() {
             {t.deploy === 'success' && !t.undone && (
               <div className="mt-1 flex items-center gap-2 text-xs text-[#4F7A55]" data-agent-deploy="success">
                 עלה לאתר ✓
-                <button type="button" onClick={() => window.location.reload()} className="inline-flex items-center gap-1 text-[#7F5E40] hover:underline">
-                  <RefreshCw className="h-3 w-3" /> רענון כדי לראות
+                <button type="button" onClick={() => window.location.reload()} className="inline-flex items-center gap-1 rounded-full bg-[#7F5E40] px-3 py-1 text-white">
+                  <RefreshCw className="h-3 w-3" /> לרענן את העמוד ולראות את השינוי
                 </button>
               </div>
             )}

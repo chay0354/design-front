@@ -2619,3 +2619,33 @@ test('site agent: a brief sent in parts is saved as notes (not code) and given t
   await expect(agent.getByText('בדקתי.')).toBeVisible({ timeout: 45000 })
   expect(steps[0].notes[0]).toEqual({ title: 'בריף דף הבית — חלק 1 מתוך 2', text: long })
 })
+
+test('site agent: a huge picture is shrunk before uploading so the site stays fast', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  const widths: number[] = []
+  await page.route('https://mock.supabase.co/storage/v1/object/**', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.alloc(0) })
+    const body = route.request().postDataBuffer()
+    // PNG width: bytes 16–19 of the file (inside the IHDR chunk); the upload may be wrapped in a form.
+    const at = body ? body.indexOf(Buffer.from('IHDR')) : -1
+    if (body && at > 0) widths.push(body.readUInt32BE(at + 4))
+    return route.fulfill({ json: { Key: 'x' } })
+  })
+  await page.goto('/admin?tab=site')
+  const big = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 5712
+    c.height = 40
+    const ctx = c.getContext('2d')!
+    for (let x = 0; x < c.width; x += 4) {
+      ctx.fillStyle = `hsl(${x % 360} 70% 50%)`
+      ctx.fillRect(x, 0, 4, 40)
+    }
+    return c.toDataURL('image/png').split(',')[1]
+  })
+  await page.locator('[data-agent-file]').setInputFiles({ name: 'camera.png', mimeType: 'image/png', buffer: Buffer.from(big, 'base64') })
+  await expect(page.locator('[data-agent-attachment="image"]')).toBeVisible()
+  expect(widths).toEqual([2560])
+})
