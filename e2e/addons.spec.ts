@@ -2689,3 +2689,18 @@ test('site agent: a huge picture is shrunk before uploading so the site stays fa
   await expect(page.locator('[data-agent-attachment="image"]')).toBeVisible()
   expect(widths).toEqual([2560])
 })
+
+test('on a phone, something too wide on a page never makes the page scroll sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.route('**/api/**', (route) => route.fulfill({ json: {} }))
+  await page.goto('/')
+  await page.evaluate(() => {
+    const wide = document.createElement('div')
+    wide.style.cssText = 'display:flex;flex-wrap:nowrap'
+    wide.innerHTML = '<div style="width:360px;flex:none;height:20px"></div><div style="width:360px;flex:none;height:20px"></div>'
+    document.querySelector('main')!.appendChild(wide)
+  })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  await page.mouse.wheel(500, 0)
+  expect(await page.evaluate(() => Math.abs(window.scrollX))).toBe(0)
+})

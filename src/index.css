@@ -6,9 +6,13 @@ html {
   direction: rtl;
   color-scheme: only light;
   background-color: #fdfcfb;
+  /* Nothing may make a page wider than the screen: on a phone that shifts the whole page, and
+     anything pinned to the screen's edge (like the site agent panel) ends up off-screen. */
+  overflow-x: clip;
 }
 
 body {
+  overflow-x: clip;
   direction: rtl;
   text-align: right;
   margin: 0;
