@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useConsultConfig } from '../utils/consultConfig'
-import { ArrowLeft, ChevronsLeftRight } from 'lucide-react'
+import { ArrowLeft, ArrowDown, ChevronsLeftRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Header } from '../components/Header'
 import { Footer } from '../components/Footer'
@@ -376,15 +376,39 @@ export function LandingPage() {
         <h1 className="sr-only">Petite Dreams — חבילות עיצוב לחדרי ילדים</h1>
         {/* 01 — hero (video) */}
         <section className="relative bg-[#F8F6F2]" aria-labelledby="hero-title">
-          <div className="relative">
+          <div className="relative left-1/2 w-screen -translate-x-1/2 h-[calc(100svh-64px)] sm:h-[calc(100svh-68px)]">
             <video
-              className="block w-full h-auto object-cover aspect-[1/1.05] sm:aspect-[21/9]"
-              src="https://d2ol7oe51mr4n9.cloudfront.net/user_3N0uFX54mTBHuJkv1UfPe2MT3sa/612bd398-b6de-4c38-9b28-f08a373ab9ae.mp4"
+              className="block h-full w-full object-cover"
+              src="https://yblrhjwqxpbrtxjigbdy.supabase.co/storage/v1/object/public/package-images/site-media/b0a18498-6a24-4217-b991-bbbb106e5612.mp4"
+              aria-label="סרטון פתיחה של Petite Dreams"
               playsInline
               muted
               autoPlay
               loop
             />
+            <div className="pointer-events-none absolute inset-x-0 bottom-8 flex flex-col items-center justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = document.getElementById('section-grow')
+                  next?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }}
+                className="pointer-events-auto inline-flex items-center justify-center border border-white/100 bg-white/25 px-5 py-3 text-sm font-light text-white"
+              >
+                <EditableText k="home.hero.cta">גלו את העולם של Petite Dreams</EditableText>
+              </button>
+              <button
+                type="button"
+                aria-label="גלילה למקטע הבא"
+                onClick={() => {
+                  const next = document.getElementById('section-grow')
+                  next?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }}
+                className="pointer-events-auto mt-3 text-white"
+              >
+                <ArrowDown className="h-6 w-6" strokeWidth={1.3} />
+              </button>
+            </div>
           </div>
         </section>
 
