@@ -400,26 +400,15 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 02 — intro section (replaces previous "הם גדלים. העולם שלהם משתנה.") */}
-        <section id="section-intro" className="bg-[#F8F6F2] px-5 pt-10 pb-10 sm:pt-20 sm:pb-20" aria-labelledby="intro-title" style={{ color: ink }}>
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 id="intro-title" className="text-[1.6rem] leading-[1.35] font-normal text-[#3C3834] sm:text-[2rem]">
-              <EditableText k="home.intro.title">{'עיצוב מקצועי לחדר הילדים. בדרך אחרת.'}</EditableText>
-            </h2>
-            <EditableText k="home.intro.p1" as="p" className="mt-4 text-[15px] leading-7 sm:text-base sm:leading-8">
-              {'קולקציה של חבילות עיצוב לחדרי ילדים, שגובשו על ידי מעצבת פנים מתוך חשיבה מקצועית ומוקפדת עד לפרט האחרון.'}
-            </EditableText>
-            <EditableText k="home.intro.p2" as="p" className="mt-3 text-[15px] leading-7 sm:mt-4 sm:text-base sm:leading-8">
-              {'מצאו את העיצוב המתאים לכם באמצעות תהליך התאמה וסינון ממוקד שפיתחנו במיוחד עבורכם, וקבלו גישה מיידית לכל מה שנדרש כדי להפוך אותו למציאות: קישורים ישירים לרכישת הפריטים, מדריכים מקצועיים והנחיות ליישום עצמאי.'}
-            </EditableText>
-            <EditableText k="home.intro.p3" as="p" className="mt-3 text-[15px] leading-7 sm:mt-4 sm:text-base sm:leading-8">
-              {'ללא פגישות ייעוץ, ללא תהליך עיצוב ממושך וללא הוצאה של אלפי שקלים על ליווי אישי של מעצב פנים.'}
-            </EditableText>
-            <EditableText k="home.intro.p4" as="p" className="mt-3 text-[15px] leading-7 sm:mt-4 sm:text-base sm:leading-8">
-              {'עיצוב בלתי מתפשר, במחיר נגיש ובקצב שלכם.'}
-            </EditableText>
-          </div>
-        </section>
+        {/* 02 */}
+        <Section id="grow" tone="muted" label="02 | THEY GROW. THEIR WORLD CHANGES" title={'הם גדלים.\nהעולם שלהם משתנה.'}>
+          <Para k="home.grow.p1">{'חדר הילדים הוא אולי החלל שמשתנה יותר מכל חלל אחר בבית.'}</Para>
+          <Pair k="grow" a={IMG.growA} b={IMG.growB} />
+          <Para k="home.grow.p2">{'אנחנו מאמינים שעיצוב מקצועי ואיכותי צריך להיות נגיש מספיק כדי להשתנות יחד איתם.'}</Para>
+          <Para k="home.grow.p3" strong>
+            {'כי עיצוב טוב לא חייב להיות יקר.'}
+          </Para>
+        </Section>
 
         {/* 03 */}
         <Section id="curation" label="03 | THE ART OF CURATION" title={'אינסוף אפשרויות.\nעיצוב אחד שמרגיש נכון.'}>
