@@ -40,7 +40,7 @@ const IMG = {
 
 const ink = '#3C3834'
 const body = '#544D47'
-const olive = '#6E7257'
+const olive = '#777C63'
 
 /**
  * One smooth scroll to the start of a section, below the fixed header, so its heading shows whole.
@@ -80,7 +80,7 @@ function Section({ id, tone = 'light', label, title, children, tightBottom = fal
 /** A sub-heading inside a section: a soft rectangle behind it sets it apart from the text around it. */
 function SubHeading({ k, children }: { k: string; children: string }) {
   return (
-    <div className="mx-auto mt-7 max-w-md rounded-[2px] bg-[#E3DBCF] px-5 py-2.5 sm:mt-9 sm:py-3">
+    <div className="mx-auto mt-7 max-w-md bg-[#E3DBCF] px-5 py-2.5 sm:mt-9 sm:py-3">
       <EditableText k={k} as="p" className="text-[14px] tracking-[0.04em] text-[#4F4842] sm:text-[15px]">
         {children}
       </EditableText>
@@ -159,8 +159,8 @@ function Para({ k, children, strong = false }: { k: string; children: string; st
 function Pair({ a, b, k }: { a: string; b: string; k: string }) {
   return (
     <div className="mt-5 grid grid-cols-2 gap-3 sm:mt-7">
-      <EditableImage k={`home.${k}.img1`} src={a} alt="" className="aspect-[4/5] w-full rounded-sm object-cover" />
-      <EditableImage k={`home.${k}.img2`} src={b} alt="" className="aspect-[4/5] w-full rounded-sm object-cover" />
+      <EditableImage k={`home.${k}.img1`} src={a} alt="" className="aspect-[4/5] w-full object-cover" />
+      <EditableImage k={`home.${k}.img2`} src={b} alt="" className="aspect-[4/5] w-full object-cover" />
     </div>
   )
 }
@@ -169,7 +169,7 @@ function CtaButton({ to, k, children }: { to: string; k: string; children: strin
   return (
     <Link
       to={to}
-      className="mx-auto mt-6 flex w-full max-w-sm items-center justify-between rounded-full px-7 py-4 text-[15px] text-white shadow-sm transition-opacity hover:opacity-90 sm:mt-8"
+      className="mx-auto mt-6 flex w-full max-w-sm items-center justify-between px-7 py-4 text-[15px] text-white transition-opacity hover:opacity-90 sm:mt-8"
       style={{ backgroundColor: olive }}
     >
       <EditableText k={k}>{children}</EditableText>
@@ -233,7 +233,7 @@ function BeforeAfter() {
       ref={box}
       onPointerDown={() => stopIntro.current()}
       onTouchStart={() => stopIntro.current()}
-      className="relative mt-5 aspect-[2/1] w-full touch-pan-y overflow-hidden rounded-sm select-none sm:mt-7"
+      className="relative mt-5 aspect-[2/1] w-full touch-pan-y overflow-hidden select-none sm:mt-7"
       dir="ltr"
       data-before-after
     >
@@ -294,7 +294,7 @@ function ShoppingListArt() {
     <div className="flex aspect-[4/3] w-full flex-col justify-center gap-1.5 bg-[#F7F4EF] px-2" aria-hidden="true">
       {rows.map((r) => (
         <div key={r.name} className="flex items-center gap-2 border-b border-[#E8E1D6] pb-1.5 last:border-0 last:pb-0">
-          <img src={r.img} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-sm bg-white object-contain" />
+          <img src={r.img} alt="" loading="lazy" className="h-7 w-7 shrink-0 bg-white object-contain" />
           <div className="min-w-0 text-right leading-tight">
             <p className="truncate text-[10.5px] font-bold text-[#3C3834]">{r.name}</p>
             <p className="truncate text-[9.5px] text-[#7E7469]">{r.meta}</p>
@@ -370,7 +370,7 @@ export function LandingPage() {
                 e.preventDefault()
                 scrollToSection('section-curation')
               }}
-              className="mx-auto mt-8 flex w-full max-w-sm items-center justify-between rounded-full px-7 py-4 text-[15px] text-white shadow-sm transition-opacity hover:opacity-90"
+              className="mx-auto mt-8 flex w-full max-w-sm items-center justify-between px-7 py-4 text-[15px] text-white transition-opacity hover:opacity-90"
               style={{ backgroundColor: olive }}
             >
               <EditableText k="home.hero.cta">{'גלו איך זה עובד'}</EditableText>
@@ -446,7 +446,7 @@ export function LandingPage() {
           <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-4 sm:mt-7 sm:gap-y-5">
             {WORLDS.map((w) => (
               <figure key={w.k}>
-                <EditableImage k={`home.unique.${w.k}.img`} src={w.img} alt={w.name} className="aspect-square w-full rounded-sm object-cover" />
+                <EditableImage k={`home.unique.${w.k}.img`} src={w.img} alt={w.name} className="aspect-square w-full object-cover" />
                 <figcaption className="mt-2 text-right text-sm font-bold" style={{ color: ink }}>
                   <EditableText k={`home.unique.${w.k}.name`}>{w.name}</EditableText>
                 </figcaption>
@@ -466,7 +466,7 @@ export function LandingPage() {
           <Para k="home.package.p3">{'קונספט עיצובי מגובש, פלטת גוונים ושילוב מדויק של פריטי הלבשה בהתאם לבחירות שלכם בשאלון.'}</Para>
           <div className="mt-5 grid grid-cols-2 gap-3 text-right sm:mt-6">
             {CARDS.map((c) => (
-              <div key={c.k} className="overflow-hidden rounded-sm bg-[#EFECE7] shadow-[0_1px_4px_rgba(60,56,52,0.06)]">
+              <div key={c.k} className="overflow-hidden bg-[#EFECE7]">
                 <div>
                   {c.k === 'list' || c.k === 'tools' ? (
                     <ArtOrImage k={`home.package.${c.k}.img`} alt={c.title}>
