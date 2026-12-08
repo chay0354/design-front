@@ -431,9 +431,11 @@ export function GiftVoucherPage() {
 
         {/* The horizontal gift card: off-white card, linen ribbon, a soft real shadow on the stone background. */}
         <img
-          src="/assets/gift/gift-card.jpg"
+          src="/assets/gift/gift-card.webp"
           alt="כרטיס מתנה של Petite Dreams"
-          className="mx-auto mt-6 block w-full max-w-[420px]"
+          width={1200}
+          height={630}
+          className="mx-auto mt-6 block h-auto w-full max-w-[420px] drop-shadow-[0_10px_16px_rgba(60,45,30,0.16)]"
         />
 
         <div data-gift-discount className="mt-8 flex items-center gap-4 bg-[#F1EEEA] px-5 py-3.5">

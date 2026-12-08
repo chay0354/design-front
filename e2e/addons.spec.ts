@@ -2741,3 +2741,15 @@ test('home: the "how it works" video is a wide cover that opens full screen from
   await expect(page.locator('[data-how-it-works-player]')).toHaveCount(0)
   expect(await page.evaluate(() => window.scrollY)).toBe(y)
 })
+
+test('gift page: the new gift card picture, with no dark background', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 860 })
+  await page.route('**/api/**', (r) => r.fulfill({ json: {} }))
+  await page.route('**/api/vouchers/prices', (r) => r.fulfill({ json: { maxPackages: 5, prices: { 1: 540, 2: 972, 3: 1404, 4: 1836, 5: 2268 } } }))
+  await page.goto('/gift')
+  const img = page.locator('img[alt="כרטיס מתנה של Petite Dreams"]')
+  await img.scrollIntoViewIfNeeded()
+  await expect(img).toHaveAttribute('src', '/assets/gift/gift-card.webp')
+  await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1200)
+  await page.screenshot({ path: '/tmp/claude-0/-home-user/192f08c0-1a59-51a7-9b6f-8aab1e2d3e9b/scratchpad/gift.png' })
+})
