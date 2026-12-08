@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useConsultConfig } from '../utils/consultConfig'
-import { ArrowLeft, ArrowDown, ChevronsLeftRight } from 'lucide-react'
+import { ArrowLeft, ArrowDown, ChevronsLeftRight, Volume2, VolumeX } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Header } from '../components/Header'
 import { Footer } from '../components/Footer'
@@ -366,6 +366,48 @@ function ExperienceVideo() {
   )
 }
 
+/**
+ * The opening video with its sound. Browsers only let a video start by itself without sound, so it
+ * tries with sound first and, if the browser refuses, plays silently with a sound button on top.
+ */
+function HeroVideo({ src }: { src: string }) {
+  const video = useRef<HTMLVideoElement>(null)
+  const [muted, setMuted] = useState(true)
+  useEffect(() => {
+    const v = video.current
+    if (!v) return
+    v.muted = false
+    v.play()
+      .then(() => setMuted(false))
+      .catch(() => {
+        v.muted = true
+        setMuted(true)
+        void v.play().catch(() => undefined)
+      })
+  }, [src])
+  const toggle = () => {
+    const v = video.current
+    if (!v) return
+    v.muted = !muted
+    setMuted(!muted)
+    if (v.paused) void v.play().catch(() => undefined)
+  }
+  return (
+    <>
+      <video ref={video} className="block h-full w-full object-cover" src={src} aria-label="סרטון פתיחה של Petite Dreams" playsInline muted autoPlay loop data-hero-video />
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={muted ? 'הפעלת הסאונד' : 'השתקת הסאונד'}
+        data-hero-sound
+        className="absolute top-4 left-4 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm"
+      >
+        {muted ? <VolumeX className="h-5 w-5" strokeWidth={1.5} /> : <Volume2 className="h-5 w-5" strokeWidth={1.5} />}
+      </button>
+    </>
+  )
+}
+
 export function LandingPage() {
   return (
     <div className="min-h-screen bg-[#F8F6F2]" style={{ color: body }}>
@@ -377,15 +419,7 @@ export function LandingPage() {
         {/* 01 — hero (video) */}
         <section className="relative bg-[#F8F6F2]" aria-labelledby="hero-title">
           <div className="relative left-1/2 w-screen -translate-x-1/2 h-[calc(100svh-64px)] sm:h-[calc(100svh-68px)]">
-            <video
-              className="block h-full w-full object-cover"
-              src="https://yblrhjwqxpbrtxjigbdy.supabase.co/storage/v1/object/public/package-images/site-media/b0a18498-6a24-4217-b991-bbbb106e5612.mp4"
-              aria-label="סרטון פתיחה של Petite Dreams"
-              playsInline
-              muted
-              autoPlay
-              loop
-            />
+            <HeroVideo src="https://yblrhjwqxpbrtxjigbdy.supabase.co/storage/v1/object/public/package-images/site-media/b0a18498-6a24-4217-b991-bbbb106e5612.mp4" />
             <div className="pointer-events-none absolute inset-x-0 bottom-8 flex flex-col items-center justify-end">
               <button
                 type="button"

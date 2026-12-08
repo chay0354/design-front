@@ -2704,3 +2704,20 @@ test('on a phone, something too wide on a page never makes the page scroll sidew
   await page.mouse.wheel(500, 0)
   expect(await page.evaluate(() => Math.abs(window.scrollX))).toBe(0)
 })
+
+test('home: the opening video has a sound button that turns its sound on and off', async ({ page }) => {
+  await page.route('**/api/**', (route) => route.fulfill({ json: {} }))
+  await page.goto('/')
+  const video = page.locator('[data-hero-video]')
+  const button = page.locator('[data-hero-sound]')
+  await expect(button).toBeVisible()
+  if (await video.evaluate((v: HTMLVideoElement) => v.muted)) {
+    await expect(button).toHaveAttribute('aria-label', 'הפעלת הסאונד')
+    await button.click()
+    expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(false)
+  }
+  await expect(button).toHaveAttribute('aria-label', 'השתקת הסאונד')
+  await button.click()
+  expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true)
+  await expect(button).toHaveAttribute('aria-label', 'הפעלת הסאונד')
+})
