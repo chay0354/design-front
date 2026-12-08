@@ -391,35 +391,12 @@ export function LandingPage() {
           <div className="relative">
             <video
               className="block w-full h-auto object-cover aspect-[1/1.05] sm:aspect-[21/9]"
-              src="https://drive.google.com/uc?export=download&id=1Oi6lWCODe_OIN8Khr6TZuqeXfqyHlQ6U"
+              src="https://d2ol7oe51mr4n9.cloudfront.net/user_3N0uFX54mTBHuJkv1UfPe2MT3sa/612bd398-b6de-4c38-9b28-f08a373ab9ae.mp4"
               playsInline
               muted
               autoPlay
               loop
-              controls={false}
             />
-            {/* CTA button over the video */}
-            <div className="pointer-events-none absolute inset-0 flex items-end justify-center">
-              <div className="pointer-events-auto mb-8 flex flex-col items-center">
-                <Link
-                  to="/questionnaire"
-                  className="border border-white bg-white/25 text-white px-6 py-3 text-[15px] tracking-wide [backdrop-filter:saturate(120%)]"
-                >
-                  בואו נעצב את החדר שלכם
-                </Link>
-                <button
-                  type="button"
-                  aria-label="גלילה למטה"
-                  onClick={() => scrollToSection('section-grow')}
-                  className="mt-4 text-white"
-                >
-                  {/* thin white down arrow */}
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M6 9l6 6 6-6" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </button>
-              </div>
-            </div>
           </div>
         </section>
 
