@@ -345,37 +345,81 @@ const CARDS = [
 ]
 
 
+function ExperienceVideo() {
+  const [playing, setPlaying] = useState(false)
+  const poster = 'https://yblrhjwqxpbrtxjigbdy.supabase.co/storage/v1/object/public/package-images/package-gallery/6b1ef99d-d1d9-43a6-a36f-09394f0a840d.jpg'
+  const src = 'https://drive.google.com/uc?export=download&id=1L7yOjwTjoJAf26cfvIAAFeRCaMeBCamk'
+  return (
+    <div className="relative mx-auto w-full max-w-2xl">
+      {playing ? (
+        <video
+          className="block h-auto w-full"
+          src={src}
+          poster={poster}
+          controls
+          playsInline
+        />
+      ) : (
+        <button
+          type="button"
+          className="group relative block w-full"
+          onClick={() => setPlaying(true)}
+          aria-label="ניגון הסרטון THE PETITE DREAMS EXPERIENCE"
+        >
+          <img src={poster} alt="תמונת קאבר לסרטון — יד מחזיקה טלפון" className="block w-full object-cover" />
+          <span className="absolute inset-0 flex items-center justify-center">
+            <span className="grid h-16 w-16 place-items-center bg-black/0">
+              <svg width="42" height="42" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M9 7l8 5-8 5V7z" fill="white" />
+              </svg>
+            </span>
+          </span>
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function LandingPage() {
   return (
     <div className="min-h-screen bg-[#F8F6F2]" style={{ color: body }}>
       <Header />
 
       <main>
-        {/* 01 — hero */}
-        <section className="bg-[#F8F6F2]" aria-labelledby="hero-title">
-          <EditableImage k="home.hero.img" src={IMG.hero} alt="חדר ילדים מעוצב בגוונים טבעיים" className="aspect-[1/1.05] w-full object-cover sm:aspect-[21/9]" />
-          <div className="mx-auto max-w-2xl px-5 pt-7 pb-10 text-center sm:pt-10 sm:pb-20">
-            <EditableText k="home.hero.label" as="p" className="text-[10.5px] tracking-[0.28em] text-[#7E7469] uppercase [direction:ltr]">
-              {'01 | BIG DESIGN FOR LITTLE WORLDS'}
-            </EditableText>
-            <h1 id="hero-title" className="mt-3 text-[2.2rem] leading-[1.2] font-normal sm:text-[3rem]" style={{ color: ink }}>
-              <EditableText k="home.hero.title">{'עיצוב גדול\nלעולמות קטנים.'}</EditableText>
-            </h1>
-            <Divider />
-            <Para k="home.hero.p1">{'חבילות עיצוב מקצועיות לחדרי ילדים, המשלבות פריטי הלבשה שנבחרו בקפידה מאתרי אונליין בחו״ל.'}</Para>
-            <Para k="home.hero.p2">{'בלי להחליף את הריהוט הקיים, בלי חיפושים אינסופיים ובלי הוצאות גדולות.'}</Para>
-            <a
-              href="#section-curation"
-              onClick={(e) => {
-                e.preventDefault()
-                scrollToSection('section-curation')
-              }}
-              className="mx-auto mt-8 flex w-full max-w-sm items-center justify-between px-7 py-4 text-[15px] text-white transition-opacity hover:opacity-90"
-              style={{ backgroundColor: olive }}
-            >
-              <EditableText k="home.hero.cta">{'גלו איך זה עובד'}</EditableText>
-              <ArrowLeft className="h-4 w-4" />
-            </a>
+        {/* 01 — hero (video) */}
+        <section className="relative bg-[#F8F6F2]" aria-labelledby="hero-title">
+          <div className="relative">
+            <video
+              className="block w-full h-auto object-cover aspect-[1/1.05] sm:aspect-[21/9]"
+              src="https://drive.google.com/uc?export=download&id=1Oi6lWCODe_OIN8Khr6TZuqeXfqyHlQ6U"
+              playsInline
+              muted
+              autoPlay
+              loop
+              controls={false}
+            />
+            {/* CTA button over the video */}
+            <div className="pointer-events-none absolute inset-0 flex items-end justify-center">
+              <div className="pointer-events-auto mb-8 flex flex-col items-center">
+                <Link
+                  to="/questionnaire"
+                  className="border border-white bg-white/25 text-white px-6 py-3 text-[15px] tracking-wide [backdrop-filter:saturate(120%)]"
+                >
+                  בואו נעצב את החדר שלכם
+                </Link>
+                <button
+                  type="button"
+                  aria-label="גלילה למטה"
+                  onClick={() => scrollToSection('section-grow')}
+                  className="mt-4 text-white"
+                >
+                  {/* thin white down arrow */}
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M6 9l6 6 6-6" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -405,6 +449,15 @@ export function LandingPage() {
 
         {/* 04 */}
         <Section id="smart" tone="muted" label="04 | SMART DESIGN. SMART CHOICES." title={'עיצוב חכם.\nבחירות חכמות.'}>
+          {/* THE PETITE DREAMS EXPERIENCE — embedded video */}
+          <div className="mx-auto mt-8 max-w-2xl text-center">
+            <EditableText k="home.experience.title" as="h3" className="text-[1.5rem] leading-snug font-normal text-[#3C3834] sm:text-[1.8rem]">
+              THE PETITE DREAMS EXPERIENCE
+            </EditableText>
+            <div className="mt-4">
+              <ExperienceVideo />
+            </div>
+          </div>
           <Para k="home.smart.p1">{'עיצוב איכותי אינו נמדד במחיר הפריטים, אלא בבחירה שלהם ובחיבור ביניהם.'}</Para>
           <SubHeading k="home.smart.label1">{'01 | מומחיות בעלות נגישה'}</SubHeading>
           <Statement>
