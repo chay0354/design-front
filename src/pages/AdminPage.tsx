@@ -4,6 +4,8 @@ import { ConsultTab } from '../components/admin/ConsultTab'
 import { isEditingTexts, setEditingTexts } from '../data/siteTexts'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { isVideoUrl } from '../utils/media'
+import { MAX_UPLOAD_MB, mediaKindOf, uploadErrorMessage, uploadSiteFile } from '../data/siteMedia'
 import {
   ArrowDown,
   ArrowUp,
@@ -75,6 +77,7 @@ function ImageField({
   size = 'sm',
   urlPlaceholder = 'כתובת תמונה או העלי קובץ',
   productLink,
+  allowVideo = false,
 }: {
   value: string
   onChange: (url: string) => void
@@ -84,13 +87,40 @@ function ImageField({
   size?: 'sm' | 'lg'
   urlPlaceholder?: string
   productLink?: string
+  /** Also accept a video (uploaded in resumable pieces, with progress). */
+  allowVideo?: boolean
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState<number | null>(null)
+  const isVideo = isVideoUrl(value)
+  const what = allowVideo ? 'קובץ' : 'תמונה'
   const previewSize = size === 'lg' ? 'h-32 w-full' : 'h-14 w-14 flex-shrink-0'
   const previewSrc = value ? productImagePreviewSrc(value) : value
 
   const handleFile = async (file: File) => {
+    const kind = mediaKindOf(file)
+    if (allowVideo && kind === 'video') {
+      if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+        alert(`הסרטון גדול מדי (${Math.round(file.size / 1024 / 1024)}MB). אפשר עד ${MAX_UPLOAD_MB}MB`)
+        return
+      }
+      setBusy(true)
+      setProgress(0)
+      try {
+        onChange(await uploadSiteFile(file, 'video', setProgress, 'package-gallery'))
+      } catch (err) {
+        alert(uploadErrorMessage(err))
+      } finally {
+        setBusy(false)
+        setProgress(null)
+      }
+      return
+    }
+    if (kind !== 'image') {
+      alert(allowVideo ? 'אפשר להעלות תמונה או סרטון' : 'אפשר להעלות רק תמונה')
+      return
+    }
     setBusy(true)
     try {
       const url = await onUpload(file)
@@ -101,6 +131,7 @@ function ImageField({
       setBusy(false)
     }
   }
+  const busyLabel = progress !== null ? `מעלה סרטון… ${progress}%` : null
 
   const handleFetchFromLink = async () => {
     const link = productLink?.trim()
@@ -128,14 +159,19 @@ function ImageField({
       {hint && <p className="text-xs leading-relaxed text-[#6F6A64]">{hint}</p>}
       {size === 'lg' && value ? (
         <div className={`relative overflow-hidden rounded-sm border border-[#E8DED2] ${previewSize}`}>
-          <img referrerPolicy="no-referrer" src={previewSrc} alt="" className="h-full w-full object-cover" />
+          {isVideo ? (
+            <video src={value} muted autoPlay loop playsInline preload="metadata" className="h-full w-full object-cover" data-media-preview="video" />
+          ) : (
+            <img referrerPolicy="no-referrer" src={previewSrc} alt="" className="h-full w-full object-cover" />
+          )}
+          {isVideo && <span className="pointer-events-none absolute top-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] text-white">סרטון</span>}
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={busy}
-            className="absolute inset-0 flex items-center justify-center bg-black/40 text-sm text-white opacity-0 transition-opacity hover:opacity-100 disabled:opacity-60"
+            className="absolute inset-0 flex items-center justify-center bg-black/40 text-sm text-white opacity-0 transition-opacity hover:opacity-100 disabled:opacity-100"
           >
-            {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : 'החלפת תמונה'}
+            {busy ? busyLabel ?? <Loader2 className="h-5 w-5 animate-spin" /> : `החלפת ${what}`}
           </button>
         </div>
       ) : size === 'lg' ? (
@@ -146,7 +182,7 @@ function ImageField({
           className={`flex ${previewSize} flex-col items-center justify-center gap-2 rounded-sm border-2 border-dashed border-[#E8DED2] bg-[#F9F7F4] text-sm text-[#8C8177] transition-colors hover:border-[#C8B6A6] hover:text-[#8B7340] disabled:opacity-50`}
         >
           {busy ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
-          העלאת תמונה
+          {busyLabel ?? (allowVideo ? 'העלאת תמונה או סרטון' : 'העלאת תמונה')}
         </button>
       ) : (
         <div className="flex items-center gap-3">
@@ -195,7 +231,7 @@ function ImageField({
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="או הדביקי כתובת תמונה קיימת"
+          placeholder={allowVideo ? 'או הדביקי כתובת של תמונה או סרטון' : 'או הדביקי כתובת תמונה קיימת'}
           dir="ltr"
           className={`${inputClass} text-left text-xs`}
         />
@@ -203,8 +239,9 @@ function ImageField({
       <input
         ref={fileRef}
         type="file"
-        accept="image/*"
+        accept={allowVideo ? 'image/*,video/*' : 'image/*'}
         className="hidden"
+        data-media-file
         onChange={(e) => {
           const file = e.target.files?.[0]
           if (file) handleFile(file)
@@ -226,15 +263,16 @@ function PackageImagesEditor({
 }) {
   return (
     <div className={cardClass}>
-      <h3 className="mb-1 text-lg font-normal text-[#4A4A4A]">תמונות עיצוב החבילה</h3>
+      <h3 className="mb-1 text-lg font-normal text-[#4A4A4A]">תמונות וסרטונים של עיצוב החבילה</h3>
       <p className="mb-5 text-sm leading-relaxed text-[#6B6B6B]">
-        תמונות כלליות של החבילה — הדמיות, קירות, ותצוגות עיצוב שמוצגות ללקוחה בדף החבילה.
+        תמונות או סרטונים כלליים של החבילה — הדמיות, קירות, ותצוגות עיצוב שמוצגות ללקוחה בדף החבילה.
         זה נפרד מתמונות המוצרים ברשימת הקניות.
       </p>
 
       <ImageField
-        label="תמונה ראשית"
-        hint="מוצגת בגודל גדול בראש דף החבילה"
+        label="תמונה או סרטון ראשי"
+        hint="מוצג בגודל גדול בראש דף החבילה. אם בוחרים סרטון, הוא מתנגן בלי קול עם אפשרות להפעיל קול; כרטיסי החבילה והדמיית החדר ישתמשו בתמונה הראשונה מהגלריה"
+        allowVideo
         size="lg"
         value={draft.heroImage}
         onChange={(url) => update({ heroImage: url })}
@@ -245,20 +283,20 @@ function PackageImagesEditor({
         <div className="mb-3 flex items-center justify-between">
           <div>
             <label className={labelClass}>גלריית עיצוב</label>
-            <p className="text-xs text-[#6F6A64]">תמונות נוספות — פינות חדר, פרטים, השראה</p>
+            <p className="text-xs text-[#6F6A64]">תמונות או סרטונים נוספים — פינות חדר, פרטים, השראה</p>
           </div>
           <button
             type="button"
             onClick={() => update({ galleryImages: [...draft.galleryImages, ''] })}
             className="flex items-center gap-1 text-sm text-[#C8B6A6] hover:underline"
           >
-            <Plus className="h-4 w-4" /> תמונה
+            <Plus className="h-4 w-4" /> תמונה / סרטון
           </button>
         </div>
 
         {draft.galleryImages.length === 0 ? (
           <p className="rounded-sm border border-dashed border-[#E8DED2] bg-[#F9F7F4] px-4 py-6 text-center text-sm text-[#8C8177]">
-            אין תמונות בגלריה — לחצי &quot;תמונה&quot; להוספה
+            אין עדיין בגלריה — לחצי &quot;תמונה / סרטון&quot; להוספה
           </p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -276,6 +314,7 @@ function PackageImagesEditor({
                 </button>
                 <ImageField
                   size="lg"
+                  allowVideo
                   value={image}
                   onChange={(url) => {
                     const next = [...draft.galleryImages]

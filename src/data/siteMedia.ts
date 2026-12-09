@@ -42,9 +42,9 @@ const CHUNK = 6 * 1024 * 1024
  * Uploads a file to the site's storage. Big files (videos from a phone gallery are often hundreds of MB)
  * go up in 6MB pieces that resume after a dropped connection, with progress; small ones in one request.
  */
-export async function uploadSiteFile(file: File, kind: MediaKind, onProgress?: (percent: number) => void): Promise<string> {
+export async function uploadSiteFile(file: File, kind: MediaKind, onProgress?: (percent: number) => void, folder = 'site-media'): Promise<string> {
   const ext = (file.name.split('.').pop() || (kind === 'video' ? 'mp4' : 'jpg')).toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin'
-  const path = `site-media/${crypto.randomUUID()}.${ext}`
+  const path = `${folder}/${crypto.randomUUID()}.${ext}`
   const contentType = contentTypeOf(file, kind)
   if (file.size <= CHUNK) {
     const { error } = await supabase.storage.from(BUCKET).upload(path, file, { cacheControl: '3600', upsert: false, contentType })

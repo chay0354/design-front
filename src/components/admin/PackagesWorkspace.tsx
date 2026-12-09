@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { MediaView } from '../../utils/media'
 import { AlertCircle, ArrowLeft, Check, ImageOff, Layers, Loader2, Pencil, Plus, Search, Star, Trash2, X } from 'lucide-react'
 import { apiFetch } from '../../utils/backend'
 import { useData } from '../../contexts/DataContext'
@@ -723,7 +724,7 @@ function ThemePanel({
               className="group flex items-center gap-3 rounded-sm border border-[#E8DED2] bg-[#FDFCFB] p-2.5 text-right transition-colors hover:border-[#C8B6A6] hover:bg-white disabled:opacity-50"
             >
               <span className="h-16 w-16 shrink-0 overflow-hidden rounded-sm bg-[#F3EEE8]">
-                {pkg && imageFor(pkg) && <img referrerPolicy="no-referrer" src={imageFor(pkg)} alt="" className="h-full w-full object-cover" />}
+                {pkg && imageFor(pkg) && <MediaView src={imageFor(pkg)} className="h-full w-full object-cover" />}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 text-sm text-[#3C3834]">

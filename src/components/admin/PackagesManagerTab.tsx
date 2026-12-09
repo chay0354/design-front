@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { MediaView } from '../../utils/media'
 import {
   AlertTriangle,
   Bot,
@@ -697,7 +698,7 @@ function VersionPanel({ selected, onClose, onAsk }: { selected: { theme: ThemeIn
         </div>
         <div className="min-w-0 space-y-3">
           {content?.heroImage ? (
-            <img src={content.heroImage} alt="" className="w-full rounded-sm object-cover" />
+            <MediaView src={content.heroImage} className="w-full rounded-sm object-cover" />
           ) : (
             <div className="flex aspect-[4/3] items-center justify-center rounded-sm bg-[#F7F4EF] text-xs text-[#A39A90]">אין הדמיה</div>
           )}

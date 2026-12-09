@@ -1,4 +1,5 @@
 import { trackedLink } from '../utils/affiliate'
+import { MediaView } from '../utils/media'
 import { currentThemeName } from '../data/packageCatalog'
 import { regroupCategories } from '../data/themeProducts'
 import { supabase } from '../lib/supabase'
@@ -265,10 +266,11 @@ export function PackageDetailPage() {
 
         <section className={`${CARD} p-2.5`}>
           {content.heroImage ? (
-            <img
+            <MediaView
               src={content.heroImage}
               alt={`תצוגת חבילה ${pkg.name}`}
               className="aspect-[16/10] w-full rounded-[16px] object-cover"
+              controls
             />
           ) : (
             <div className="flex aspect-[16/10] items-center justify-center rounded-[16px] bg-[#F7F4F0] px-6 text-center text-sm text-[#B5A99A]">

@@ -2753,3 +2753,39 @@ test('gift page: the new gift card picture, with no dark background', async ({ p
   await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1200)
   await page.screenshot({ path: '/tmp/claude-0/-home-user/192f08c0-1a59-51a7-9b6f-8aab1e2d3e9b/scratchpad/gift.png' })
 })
+
+test('admin package: the main design media can be a video, uploaded in resumable pieces and shown as a video', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/api/admin/**', (route) => route.fulfill({ json: {} }))
+  const created: Record<string, string> = {}
+  let received = 0
+  await page.route('https://mock.supabase.co/storage/v1/object/public/**', (route) => route.fulfill({ status: 200, contentType: 'video/mp4', body: Buffer.alloc(0) }))
+  await page.route('https://mock.supabase.co/storage/v1/upload/resumable**', async (route) => {
+    const req = route.request()
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Location, Upload-Offset, Upload-Length', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    if (req.method() === 'POST') {
+      for (const pair of (req.headers()['upload-metadata'] ?? '').split(',')) {
+        const [k, v] = pair.split(' ')
+        created[k] = Buffer.from(v ?? '', 'base64').toString()
+      }
+      received = Number(req.headers()['content-length'] ?? 0)
+      return route.fulfill({ status: 201, headers: { ...cors, Location: 'https://mock.supabase.co/storage/v1/upload/resumable/pkg', 'Upload-Offset': String(received) } })
+    }
+    if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, 'Upload-Offset': String(received), 'Upload-Length': String(8 * 1024 * 1024) } })
+    received = Number(req.headers()['upload-offset']) + (req.postDataBuffer()?.length ?? 0)
+    return route.fulfill({ status: 204, headers: { ...cors, 'Upload-Offset': String(received) } })
+  })
+  await page.goto('/admin?tab=packages')
+  await page.getByRole('button', { name: /^דינוזאורים/ }).first().click()
+  await page.locator('button:has(span.h-16.w-16)').first().click()
+  const card = page.locator('div', { has: page.getByRole('heading', { name: 'תמונות וסרטונים של עיצוב החבילה' }) }).last()
+  await expect(card.getByText('תמונה או סרטון ראשי')).toBeVisible()
+  await card.locator('[data-media-file]').first().setInputFiles({ name: 'room-tour.MOV', mimeType: '', buffer: Buffer.alloc(8 * 1024 * 1024) })
+  await expect(card.locator('[data-media-preview="video"]').first()).toBeAttached({ timeout: 30000 })
+  expect(received).toBe(8 * 1024 * 1024)
+  expect(created).toMatchObject({ bucketName: 'package-images', contentType: 'video/quicktime' })
+  expect(created.objectName).toMatch(/^package-gallery\/.+\.mov$/)
+  await expect(card.locator('input[dir="ltr"]').first()).toHaveValue(/package-gallery\/.+\.mov$/)
+})

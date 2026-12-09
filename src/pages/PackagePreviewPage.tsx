@@ -1,4 +1,5 @@
 import { currentThemeName } from '../data/packageCatalog'
+import { MediaView } from '../utils/media'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, CirclePlay, Gift, Infinity as InfinityIcon, ShoppingBag, Sofa, Tag, Wallet } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -93,7 +94,7 @@ function RoomPreview({ card }: { card: RoomCard }) {
       {design.teaser ? (
         <TeaserTiles src={design.teaser} />
       ) : roomImage ? (
-        <img src={roomImage} alt={`הדמיית ${themeName}`} className="aspect-square w-full rounded-xl object-cover" />
+        <MediaView src={roomImage} alt={`הדמיית ${themeName}`} className="aspect-square w-full rounded-xl object-cover" />
       ) : (
         <ThemeCard theme={themeName} />
       )}

@@ -1,3 +1,4 @@
+import { firstPicture } from './media'
 import type { PackageContent } from '../contexts/DataContext'
 import type { ThemePackage } from '../data/themePackages'
 import { getChildPackageEntries, getYearsSincePurchase, type ChildInfo, type ChildPackageEntry, type User } from './auth'
@@ -74,7 +75,8 @@ export const FALLBACK_ROOM_IMAGE = '/assets/hero-background.jpg'
 
 export function packagePreviewImage(content: PackageContent | null): string {
   if (!content) return FALLBACK_ROOM_IMAGE
-  return content.heroImage || content.galleryImages.find(Boolean) || FALLBACK_ROOM_IMAGE
+  // Videos can be uploaded as the package's design media, but these places need a still picture.
+  return firstPicture(content.heroImage, ...content.galleryImages) || FALLBACK_ROOM_IMAGE
 }
 
 /** Hebrew pronoun for the room's children: "לו" / "לה" / "להם". */
