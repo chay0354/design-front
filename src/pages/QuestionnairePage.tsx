@@ -569,7 +569,7 @@ export function QuestionnairePage() {
               {steps.map((item, index) => (
                 <span
                   key={`${item.kind}-${index}`}
-                  className={`h-[3px] flex-1 ${colorStep ? 'rounded-full' : ''} ${(colorStep ? index === safeIndex : index <= safeIndex) ? 'bg-[#7F5E40]' : 'bg-[#D8CFC3]'}`}
+                  className={`h-[3px] flex-1 ${colorStep ? 'rounded-full' : ''} ${(colorStep ? index === safeIndex : index <= safeIndex) ? 'bg-[#7F5E40]' : colorStep ? 'bg-[#D8CFC3]' : 'bg-[#E3D9CE]'}`}
                 />
               ))}
             </div>
