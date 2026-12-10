@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowLeft, Check, Plus } from 'lucide-react'
+import { ArrowLeft, Check, Plus, X } from 'lucide-react'
 type NoteTask = { id: string; text: string; done: boolean }
 type RoomNotesState = {
   self: string[]
@@ -26,24 +26,27 @@ const CARD = 'bg-[#eae4df]'
 
 function NoteCard({
   title,
+  description,
   expanded,
   onToggle,
   onAdd,
   children,
 }: {
   title: string
+  description: string
   expanded: boolean
   onToggle: () => void
   onAdd: () => void
   children: ReactNode
 }) {
   return (
-    <article className="flex flex-col bg-[#fffdf9] p-3">
-      <h3 className="mb-3 flex items-center justify-center gap-2 text-[15px] font-medium text-[#3B302A]">
+    <article className="flex min-w-0 flex-col bg-[#fffdf9] p-2 sm:p-4">
+      <h3 className="mb-1 text-center text-sm font-normal text-[#3B302A] sm:text-base">
         {title}
       </h3>
+      <p className="mb-2 text-center text-[11px] leading-4">{description}</p>
       <div className="flex-1 space-y-1">{children}</div>
-      {expanded && (
+      {(
         <button
           type="button"
           onClick={onAdd}
@@ -93,12 +96,14 @@ export function RoomNotes({ userId, roomKey }: { userId: string; roomKey: string
     })
   }
   const addLine = (key: 'self' | 'measures') =>
-    setNotes((current) => ({ ...current, [key]: [...current[key], ''] }))
+    { setExpanded(key); setNotes((current) => ({ ...current, [key]: [...current[key], ''] })) }
+  const removeLine = (key: 'self' | 'measures', index: number) =>
+    setNotes(current => ({...current, [key]:current[key].filter((_,i)=>i!==index)}))
   const toggleList = (key: 'self' | 'tasks' | 'measures') => setExpanded((open) => (open === key ? null : key))
   const visible = <T,>(key: 'self' | 'tasks' | 'measures', lines: T[]) =>
     expanded === key ? lines : lines.slice(0, COLLAPSED_LINES)
 
-  const lineInput = 'w-full border-b border-[#F0E8DF] bg-transparent py-2 text-[13px] text-[#4A4540] outline-none placeholder:text-[#B9AEA3]'
+  const lineInput = 'min-w-0 w-full bg-transparent py-2 text-[13px] text-[#4A4540] outline-none placeholder:text-[#B9AEA3]'
 
   return (
     <section className={`${CARD} px-4 py-7 sm:px-7`}>
@@ -110,34 +115,36 @@ export function RoomNotes({ userId, roomKey }: { userId: string; roomKey: string
         <p className="text-sm text-[#6F655C]">כל הפרטים הקטנים, במקום אחד.</p>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
         <NoteCard
           title="מדדתי ושמרתי"
+          description="כל המידות של החדר במקום אחד."
           expanded={expanded === 'measures'}
           onToggle={() => toggleList('measures')}
           onAdd={() => addLine('measures')}
         >
           {visible('measures', notes.measures).map((line, index) => (
-            <input
-              key={`measure-${index}`}
+            <div key={`measure-${index}`} className="flex items-center gap-1 border-b border-[#d8cec4]"><input
               value={line}
               onChange={(event) => updateLine('measures', index, event.target.value)}
               placeholder={MEASURE_PLACEHOLDERS[index] ?? 'מידה נוספת...'}
               className={lineInput}
-            />
+            /><button type="button" aria-label="מחיקת שורה" onClick={()=>removeLine('measures',index)} className="shrink-0 p-1 text-[#8a7360]"><X className="h-3 w-3"/></button></div>
           ))}
         </NoteCard>
 
         <NoteCard
           title="עוד רגע קורה"
+          description="משימות ודברים שנותרו לביצוע."
           expanded={expanded === 'tasks'}
           onToggle={() => toggleList('tasks')}
-          onAdd={() =>
+          onAdd={() => {
+            setExpanded('tasks')
             setNotes((current) => ({
               ...current,
               tasks: [...current.tasks, { id: crypto.randomUUID(), text: '', done: false }],
             }))
-          }
+          }}
         >
           {visible('tasks', notes.tasks).map((task, index) => (
             <label key={task.id} className="flex items-center gap-2 border-b border-[#F0E8DF] py-1.5">
@@ -150,7 +157,7 @@ export function RoomNotes({ userId, roomKey }: { userId: string; roomKey: string
                     tasks: current.tasks.map((item) => (item.id === task.id ? { ...item, done: !item.done } : item)),
                   }))
                 }
-                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border ${
+                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-none border ${
                   task.done ? 'border-[#A08670] bg-[#A08670] text-white' : 'border-[#CDBFB1] bg-white'
                 }`}
               >
@@ -167,28 +174,29 @@ export function RoomNotes({ userId, roomKey }: { userId: string; roomKey: string
                   }))
                 }
                 placeholder={TASK_PLACEHOLDERS[index] ?? 'משימה חדשה...'}
-                className={`w-full bg-transparent text-[13px] outline-none placeholder:text-[#B9AEA3] ${
+                className={`min-w-0 w-full bg-transparent text-[13px] outline-none placeholder:text-[#B9AEA3] ${
                   task.done ? 'text-[#B5A99A] line-through' : 'text-[#4A4540]'
                 }`}
               />
+              <button type="button" aria-label="מחיקת משימה" onClick={()=>setNotes(current=>({...current,tasks:current.tasks.filter(item=>item.id!==task.id)}))} className="shrink-0 p-1 text-[#8a7360]"><X className="h-3 w-3"/></button>
             </label>
           ))}
         </NoteCard>
 
         <NoteCard
           title="פתק לעצמי"
+          description="רעיונות, מחשבות ודברים שחשוב לזכור."
           expanded={expanded === 'self'}
           onToggle={() => toggleList('self')}
           onAdd={() => addLine('self')}
         >
           {visible('self', notes.self).map((line, index) => (
-            <input
-              key={`self-${index}`}
+            <div key={`self-${index}`} className="flex items-center gap-1 border-b border-[#d8cec4]"><input
               value={line}
               onChange={(event) => updateLine('self', index, event.target.value)}
               placeholder={SELF_PLACEHOLDERS[index] ?? 'עוד משהו לזכור...'}
               className={lineInput}
-            />
+            /><button type="button" aria-label="מחיקת שורה" onClick={()=>removeLine('self',index)} className="shrink-0 p-1 text-[#8a7360]"><X className="h-3 w-3"/></button></div>
           ))}
         </NoteCard>
       </div>
