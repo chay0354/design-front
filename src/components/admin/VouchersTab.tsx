@@ -1,3 +1,4 @@
+import { MAGAZINE_CATEGORIES, type MagazineArticle } from '../../data/magazine'
 import { useEffect, useState } from 'react'
 import { Download, ExternalLink, Mail, X } from 'lucide-react'
 import { apiFetch, downloadFile } from '../../utils/backend'
@@ -54,6 +55,7 @@ interface Settings {
   giftVoucherEmail: Record<string, string>
   guideVideos: GuideVideo[]
   applicationGuides: ApplicationGuide[]
+  magazineArticles: MagazineArticle[]
   emailConfigured: boolean
   paymentProvider: string
 }
@@ -152,6 +154,7 @@ export function SettingsPanel() {
     if (data) {
       setDraft({
         ...data,
+        magazineArticles: data.magazineArticles ?? [],
         guideVideos: data.guideVideos?.length ? data.guideVideos : DEFAULT_GUIDE_VIDEOS,
         applicationGuides: data.applicationGuides?.length ? data.applicationGuides : DEFAULT_APPLICATION_GUIDES,
       })
@@ -170,6 +173,7 @@ export function SettingsPanel() {
           giftVoucherEmail: draft.giftVoucherEmail,
           guideVideos: draft.guideVideos,
           applicationGuides: draft.applicationGuides,
+          magazineArticles: draft.magazineArticles,
         },
       })
       setSaved(true)
@@ -259,6 +263,14 @@ export function SettingsPanel() {
                       <input className={inputClass} placeholder="כותרת משנה" value={guide.subtitle} onChange={(e) => set({ subtitle: e.target.value })} />
                     </div>
                     <input className={inputClass} placeholder="תקציר לכרטיס" value={guide.summary} onChange={(e) => set({ summary: e.target.value })} />
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <input className={inputClass} placeholder="תמונת מדריך (כתובת)" value={guide.image||''} onChange={e=>set({image:e.target.value})}/>
+                      <input className={inputClass} placeholder="מזהי חבילות, מופרדים בפסיק" value={(guide.packageIds||[]).join(',')} onChange={e=>set({packageIds:e.target.value.split(',').map(x=>x.trim()).filter(Boolean)})}/>
+                      <label>סוג קיר <select className={inputClass} value={guide.walls?.length===1?guide.walls[0]:''} onChange={e=>set({walls:e.target.value?[e.target.value]:[]})}><option value="">הכל</option><option value="paint">צביעה</option><option value="covering">חיפוי</option></select></label>
+                      <label>גיל מינימלי <input className={inputClass} type="number" min="0" max="18" value={guide.minAge??''} onChange={e=>set({minAge:e.target.value===''?null:Number(e.target.value)})}/></label>
+                      <label>גיל מקסימלי <input className={inputClass} type="number" min="0" max="18" value={guide.maxAge??''} onChange={e=>set({maxAge:e.target.value===''?null:Number(e.target.value)})}/></label>
+                    </div>
+                    <div className="flex gap-2 text-xs"><button type="button" disabled={index===0} onClick={()=>{const next=[...draft.applicationGuides];[next[index-1],next[index]]=[next[index],next[index-1]];setDraft({...draft,applicationGuides:next})}}>העבר מעלה</button><button type="button" disabled={index===draft.applicationGuides.length-1} onClick={()=>{const next=[...draft.applicationGuides];[next[index+1],next[index]]=[next[index],next[index+1]];setDraft({...draft,applicationGuides:next})}}>העבר מטה</button></div>
                     <textarea
                       className={`${inputClass} min-h-32`}
                       placeholder="טקסט המדריך המלא"
@@ -271,6 +283,26 @@ export function SettingsPanel() {
             </div>
           </div>
 
+          <button type="button" className={secondaryButton} disabled={draft.applicationGuides.length>=12} onClick={()=>setDraft({...draft,applicationGuides:[...draft.applicationGuides,{id:crypto.randomUUID(),title:'מדריך חדש',subtitle:'',summary:'',body:''}]})}>הוספת מדריך</button>
+          <div className={cardClass}>
+            <h3 className="text-lg">THE PETITE EDIT – מגזין המועדון</h3>
+            <p className="text-xs">תכנים מתוזמנים מופיעים לחברי המועדון במועד שנבחר. תכנים קודמים נשמרים בארכיון.</p>
+            <button type="button" className={secondaryButton} onClick={()=>setDraft({...draft,magazineArticles:[...draft.magazineArticles,{id:crypto.randomUUID(),title:'כתבה חדשה',subtitle:'',body:'',image:'',category:MAGAZINE_CATEGORIES[0],status:'draft',publishAt:null,minAge:null,maxAge:null,newsletter:false}]})}>כתבה חדשה</button>
+            {draft.magazineArticles.map((article,index)=>{
+              const set=(patch:Partial<MagazineArticle>)=>setDraft({...draft,magazineArticles:draft.magazineArticles.map((a,i)=>i===index?{...a,...patch}:a)})
+              return <div key={article.id} className="mt-4 space-y-2 border-t pt-4">
+                <input className={inputClass} value={article.title} onChange={e=>set({title:e.target.value})} placeholder="כותרת"/>
+                <input className={inputClass} value={article.subtitle} onChange={e=>set({subtitle:e.target.value})} placeholder="כותרת משנה"/>
+                <input className={inputClass} value={article.image} onChange={e=>set({image:e.target.value})} placeholder="כתובת תמונת שער"/>
+                <select className={inputClass} value={article.category} onChange={e=>set({category:e.target.value})}>{MAGAZINE_CATEGORIES.map(c=><option key={c}>{c}</option>)}</select>
+                <select className={inputClass} value={article.status} onChange={e=>set({status:e.target.value as MagazineArticle['status'],publishAt:article.publishAt||new Date().toISOString()})}><option value="draft">טיוטה</option><option value="scheduled">מתוזמן</option><option value="published">פורסם</option></select>
+                <label className="block text-xs">מועד פרסום (זמן מקומי)<input className={inputClass} type="datetime-local" value={article.publishAt?new Date(Date.parse(article.publishAt)-new Date(article.publishAt).getTimezoneOffset()*60000).toISOString().slice(0,16):''} onChange={e=>set({publishAt:e.target.value?new Date(e.target.value).toISOString():null})}/></label>
+                <div className="grid grid-cols-2 gap-2"><input className={inputClass} type="number" min="0" max="18" placeholder="גיל מינימלי" value={article.minAge??''} onChange={e=>set({minAge:e.target.value===''?null:Number(e.target.value)})}/><input className={inputClass} type="number" min="0" max="18" placeholder="גיל מקסימלי" value={article.maxAge??''} onChange={e=>set({maxAge:e.target.value===''?null:Number(e.target.value)})}/></div>
+                <textarea className={inputClass} rows={8} value={article.body} onChange={e=>set({body:e.target.value})} placeholder="תוכן מלא"/>
+                <label className="text-xs"><input type="checkbox" checked={article.newsletter} onChange={e=>set({newsletter:e.target.checked})}/> עדכון במייל (בכפוף להסכמה ולהגדרת השליחה)</label>
+              </div>
+            })}
+          </div>
           <button type="button" onClick={save} disabled={saving} className={primaryButton}>
             {saved ? 'נשמר ✓' : 'שמירת ההגדרות'}
           </button>
