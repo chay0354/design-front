@@ -29,7 +29,7 @@ function CollectionTeaser({ src, theme }: { src: string; theme: string }) {
       <div className="absolute inset-0 flex items-center justify-center p-4">
         <div className="max-w-[75%] border border-[#e3d7cb] bg-[#fffdf9] px-5 py-5 text-center shadow-sm sm:px-9 sm:py-7">
           <p className="text-[10px] tracking-[.24em]" dir="ltr">THE COLLECTION</p>
-          <p className="mt-2 font-serif text-2xl leading-tight sm:text-4xl">{theme}</p>
+          <p className="mt-2 font-[Heebo] text-[24px] font-light leading-[1.35] tracking-[-0.5px] text-center text-[#49362b] [text-wrap:balance]">{theme}</p>
           <div className="mx-auto my-3 h-px w-14 bg-[#a98b73]" />
           <p className="text-sm">קולקציית העיצוב שלכם</p>
         </div>
@@ -61,7 +61,7 @@ function RoomPreview({ card }: { card: RoomCard }) {
 
   return (
     <section className="text-center">
-      <h1 className="font-serif text-3xl leading-tight sm:text-4xl">העיצוב שבחרנו ל{card.name || 'כם'}</h1>
+      <h1 className="font-[Heebo] text-[30px] font-light leading-[1.35] tracking-[-0.5px] text-center text-[#49362b] [text-wrap:balance]">העיצוב שבחרנו ל{card.name || 'כם'}</h1>
       <p className="mt-2 text-lg">הצצה קטנה לעולם שלם של עיצוב</p>
       <div className="mx-auto my-5 flex max-w-sm items-center gap-3 text-[#a98b73]"><span className="h-px flex-1 bg-current" /><Sparkle className="h-6 w-6" /><span className="h-px flex-1 bg-current" /></div>
       <CollectionTeaser src={design.teaser} theme={themeName} />
@@ -201,33 +201,33 @@ export function PackagePreviewPage() {
             <p className="text-[10px] tracking-[.28em]">GREAT DESIGN FOR LITTLE ONES</p>
           </div>
           <div className="space-y-12">{roomCards.map((card) => <RoomPreview key={`${card.name}-${card.index}`} card={card} />)}</div>
-          <h2 className="mt-6 font-serif text-3xl sm:text-4xl">זו רק ההתחלה.</h2>
+          <h2 className="mt-6 font-[Heebo] text-[30px] font-light leading-[1.35] tracking-[-0.5px] text-center text-[#49362b] [text-wrap:balance]">זו רק ההתחלה.</h2>
           <p className="mx-auto mt-3 max-w-xl leading-relaxed">גלו את העיצוב המלא שבחרנו עבורכם – את הפינות המעוצבות, כל הפריטים, הקישורים לרכישה וכל הכלים להפוך את ההשראה למציאות, בחדר שלכם.</p>
           <button type="button" onClick={handlePurchase} className="relative mt-6 w-full overflow-hidden rounded-lg bg-[#a38a74] px-5 py-8 text-white hover:bg-[#91765e]">
             <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#d3c4b3] via-[#a38a74] to-[#806b59] opacity-70" />
-            <span className="relative block"><Lock className="mx-auto mb-3 h-10 w-10" strokeWidth={1.2} /><span className="block text-xs tracking-[.25em]" dir="ltr">THE FULL ROOM REVEAL</span><span className="mt-2 block text-2xl">הקסם השלם מחכה לכם</span></span>
+            <span className="relative block"><Lock className="mx-auto mb-3 h-10 w-10" strokeWidth={1.2} /><span className="block text-xs tracking-[.25em]" dir="ltr">THE FULL ROOM REVEAL</span><span className="mt-2 block font-[Heebo] text-[24px] font-light leading-[1.35] tracking-[-0.5px] text-center text-white [text-wrap:balance]">הקסם השלם מחכה לכם</span></span>
           </button>
           <p className="mt-6 text-xs tracking-[.24em]" dir="ltr">MIX &amp; MATCH</p>
-          <h2 className="mt-2 font-serif text-3xl">העיצוב שלנו. הבחירה שלכם.</h2>
+          <h2 className="mt-2 font-[Heebo] text-[30px] font-light leading-[1.35] tracking-[-0.5px] text-center text-[#49362b] [text-wrap:balance]">העיצוב שלנו. הבחירה שלכם.</h2>
           <p className="mt-3 leading-relaxed">בחרו את הפריטים שנותנים את הטון בחדר מתוך מבחר שאצרנו עבורכם, והעניקו לעיצוב את הטאץ׳ האישי שלכם.</p>
         </div>
         <section className="bg-[#f8f4ef] px-5 py-9 sm:px-12">
           <Sparkle className="mx-auto h-6 w-6 text-[#a98b73]" />
           <p className="mt-3 text-xs tracking-[.24em]" dir="ltr">LIFETIME MEMBERSHIP</p>
           <h2 className="mt-2 font-serif text-4xl sm:text-5xl" dir="ltr">Petite Dreams Club</h2>
-          <h3 className="mt-3 text-xl">עיצוב שגדל יחד עם הילדים שלכם.</h3>
+          <h3 className="mt-3 font-[Heebo] text-[24px] font-light leading-[1.35] tracking-[-0.5px] text-center text-[#49362b] [text-wrap:balance]">עיצוב שגדל יחד עם הילדים שלכם.</h3>
           <p className="mx-auto mt-3 max-w-xl leading-relaxed">הרבה מעבר לחבילת עיצוב – עולם של השראה, ידע מקצועי וכלים חכמים, שילוו אתכם בעיצוב המרחב האישי של ילדיכם.</p>
           <div className="mt-8 space-y-6">
             {[
               {Icon: BookOpen, title:'הידע של הסטודיו, אצלכם בבית', copy:'ספריית מדריכים מקצועיים וכלים חכמים לתכנון וליישום העיצוב באופן עצמאי.'},
               {Icon: Sofa, title:'עיצוב שמתחדש איתכם', copy:'כשהילדים גדלים, גם החדר שלהם משתנה. תיהנו מחבילות עיצוב מותאמות לגילם ולאהבותיהם.'},
               {Icon: Gift, title:'עוד חדר, עוד הטבה', copy:'תוכלו ליהנות מהטבה ברכישת חבילות עיצוב נוספות.'}
-            ].map(({Icon,title,copy}, index) => <div key={title} className={`flex items-center gap-5 text-right ${index % 2 ? 'flex-row-reverse' : ''}`}><div className="flex aspect-[2/1] w-[44%] shrink-0 items-center justify-center bg-[#e8ddd0] text-[#a38a74]"><Icon className="h-12 w-12" strokeWidth={1} /></div><div className="flex-1 border-s-4 border-[#a98b73] ps-4"><h3 className="text-xl leading-tight">{title}</h3><p className="mt-2 text-sm leading-relaxed">{copy}</p></div></div>)}
+            ].map(({Icon,title,copy}, index) => <div key={title} className={`flex items-center gap-5 text-right ${index % 2 ? 'flex-row-reverse' : ''}`}><div className="flex aspect-[2/1] w-[44%] shrink-0 items-center justify-center bg-[#e8ddd0] text-[#a38a74]"><Icon className="h-12 w-12" strokeWidth={1} /></div><div className="flex-1 border-s-4 border-[#a98b73] ps-4"><h3 className="font-[Heebo] text-[24px] font-light leading-[1.35] tracking-[-0.5px] text-center text-[#49362b] [text-wrap:balance]">{title}</h3><p className="mt-2 text-sm leading-relaxed">{copy}</p></div></div>)}
           </div>
         </section>
         <section className="bg-[#f2eee8] px-5 py-8 sm:px-12">
           <p className="text-xs tracking-[.24em]" dir="ltr">YOUR LIFETIME MEMBERSHIP</p>
-          <h2 className="mt-2 font-serif text-3xl">עולם שלם של עיצוב. שלכם לתמיד.</h2>
+          <h2 className="mt-2 font-[Heebo] text-[30px] font-light leading-[1.35] tracking-[-0.5px] text-center text-[#49362b] [text-wrap:balance]">עולם שלם של עיצוב. שלכם לתמיד.</h2>
           <p className="mt-4 text-xl"><strong className="text-4xl font-medium">{monthly}</strong> ₪ לחודש</p>
           <p className="mt-1">משלמים {INSTALLMENT_COUNT} חודשים. גישה ללא הגבלת זמן.</p>
           <button type="button" onClick={handlePurchase} className="mx-auto mt-5 block w-full max-w-md bg-[#9c7b63] px-5 py-3 text-xl text-white transition-colors hover:bg-[#80624e]">לפתיחת מועדון העיצוב</button>
