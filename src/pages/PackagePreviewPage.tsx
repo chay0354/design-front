@@ -203,9 +203,9 @@ export function PackagePreviewPage() {
           <div className="space-y-12">{roomCards.map((card) => <RoomPreview key={`${card.name}-${card.index}`} card={card} />)}</div>
           <h2 className="mt-6 font-[Heebo] text-[30px] font-light leading-[1.35] tracking-[-0.5px] text-center text-[#49362b] [text-wrap:balance]">זו רק ההתחלה.</h2>
           <p className="mx-auto mt-3 max-w-xl leading-relaxed">גלו את העיצוב המלא שבחרנו עבורכם – את הפינות המעוצבות, כל הפריטים, הקישורים לרכישה וכל הכלים להפוך את ההשראה למציאות, בחדר שלכם.</p>
-          <button type="button" onClick={handlePurchase} className="relative mt-6 w-full overflow-hidden rounded-lg bg-[#a38a74] px-5 py-8 text-white hover:bg-[#91765e]">
+          <button type="button" onClick={handlePurchase} className="relative mt-6 w-full overflow-hidden rounded-none bg-[#a38a74] px-5 py-8 text-white hover:bg-[#91765e]">
             <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#d3c4b3] via-[#a38a74] to-[#806b59] opacity-70" />
-            <span className="relative block"><Lock className="mx-auto mb-3 h-10 w-10" strokeWidth={1.2} /><span className="block text-xs tracking-[.25em]" dir="ltr">THE FULL ROOM REVEAL</span><span className="mt-2 block font-[Heebo] text-[24px] font-light leading-[1.35] tracking-[-0.5px] text-center text-white [text-wrap:balance]">הקסם השלם מחכה לכם</span></span>
+            <span className="relative block"><Lock className="mx-auto mb-3 h-10 w-10" strokeWidth={1.2} /><span className="block text-xs tracking-[.25em]" dir="ltr">THE FULL ROOM REVEAL</span><span className="mt-2 block font-[Heebo] text-[20px] font-light leading-[1.35] tracking-[-0.5px] text-center text-white [text-wrap:balance]">הקסם השלם מחכה לכם</span></span>
           </button>
           <p className="mt-6 text-xs tracking-[.24em]" dir="ltr">MIX &amp; MATCH</p>
           <h2 className="mt-2 font-[Heebo] text-[30px] font-light leading-[1.35] tracking-[-0.5px] text-center text-[#49362b] [text-wrap:balance]">העיצוב שלנו. הבחירה שלכם.</h2>
