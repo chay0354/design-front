@@ -61,9 +61,13 @@ function RoomPreview({ card }: { card: RoomCard }) {
 
   return (
     <section className="text-center">
-      <h1 className="font-[Heebo] text-[30px] font-light leading-[1.35] tracking-[-0.5px] text-center text-[#49362b] [text-wrap:balance]">העיצוב שבחרנו ל{card.name || 'כם'}</h1>
-      <p className="mt-2 text-lg">הצצה קטנה לעולם שלם של עיצוב</p>
-      <div className="mx-auto my-5 flex max-w-sm items-center gap-3 text-[#a98b73]"><span className="h-px flex-1 bg-current" /><Sparkle className="h-6 w-6" /><span className="h-px flex-1 bg-current" /></div>
+      <h1 className="mx-auto flex max-w-full items-center justify-center gap-2.5 font-[Heebo] text-[30px] font-light leading-[1.35] tracking-[-0.5px] text-center text-[#49362b] sm:gap-4">
+        <Sparkle className="h-3 w-3 text-[#8B6A3E]" />
+        <span className="min-w-0 [text-wrap:balance]">העיצוב שבחרנו ל{card.name || 'כם'}</span>
+        <Sparkle className="h-3 w-3 text-[#8B6A3E]" />
+      </h1>
+      <p className="mt-2 text-lg [text-wrap:balance]">הצצה קטנה לעולם שלם של עיצוב</p>
+      <div className="mx-auto mb-5 mt-4 h-px w-24 bg-[#c7b5a6]" aria-hidden="true" />
       <CollectionTeaser src={design.teaser} theme={themeName} />
       <div className="mt-4 flex justify-center gap-2" dir="ltr">
         {colorScale.colors.slice(0, 6).map((color) => <span key={`${color.roleLabel}-${color.hex}`} title={color.name} className="h-7 w-7 rounded-full border border-black/5 sm:h-9 sm:w-9" style={{ backgroundColor: color.hex }} />)}
@@ -195,11 +199,7 @@ export function PackagePreviewPage() {
       <Header />
       <main className="mx-auto max-w-3xl text-center">
         <div className="px-5 pb-8 pt-8 sm:px-12">
-          <div className="space-y-1 pb-8" dir="ltr">
-            <div className="flex items-center justify-center gap-1 text-[#8e715b]"><Sparkle className="h-3 w-3" /><Sparkle className="h-5 w-5" /><Sparkle className="h-3 w-3" /></div>
-            <p className="font-serif text-4xl sm:text-5xl">Petite Dreams</p>
-            <p className="text-[10px] tracking-[.28em]">GREAT DESIGN FOR LITTLE ONES</p>
-          </div>
+          <p className="mb-3 text-center text-[10px] tracking-[.28em] text-[#78665a]" dir="ltr">YOUR PERSONAL DESIGN</p>
           <div className="space-y-12">{roomCards.map((card) => <RoomPreview key={`${card.name}-${card.index}`} card={card} />)}</div>
           <h2 className="mt-6 font-[Heebo] text-[30px] font-light leading-[1.35] tracking-[-0.5px] text-center text-[#49362b] [text-wrap:balance]">זו רק ההתחלה.</h2>
           <p className="mx-auto mt-3 max-w-xl leading-relaxed">גלו את העיצוב המלא שבחרנו עבורכם – את הפינות המעוצבות, כל הפריטים, הקישורים לרכישה וכל הכלים להפוך את ההשראה למציאות, בחדר שלכם.</p>
