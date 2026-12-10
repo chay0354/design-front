@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { useRoomWorkspace } from '../utils/useRoomWorkspace'
 import { ArrowLeft, Check, Plus, X } from 'lucide-react'
 type NoteTask = { id: string; text: string; done: boolean }
 type RoomNotesState = {
@@ -72,7 +73,7 @@ export function RoomNotes({ userId, roomKey }: { userId: string; roomKey: string
   const legacyKey = `petite-room-notes:${userId}`
   const storageKey = `${legacyKey}:${roomKey}`
   const [expanded, setExpanded] = useState<'self' | 'tasks' | 'measures' | null>(null)
-  const [notes, setNotes] = useState<RoomNotesState>(() => {
+  const [notes, setNotes, syncStatus] = useRoomWorkspace<RoomNotesState>(userId, roomKey, 'notes', storageKey, () => {
     try {
       const raw = localStorage.getItem(storageKey) || localStorage.getItem(legacyKey)
       if (!raw) return EMPTY_NOTES
@@ -84,9 +85,6 @@ export function RoomNotes({ userId, roomKey }: { userId: string; roomKey: string
     }
   })
 
-  useEffect(() => {
-    localStorage.setItem(storageKey, JSON.stringify(notes))
-  }, [notes, storageKey])
 
   const updateLine = (key: 'self' | 'measures', index: number, value: string) => {
     setNotes((current) => {
@@ -202,7 +200,7 @@ export function RoomNotes({ userId, roomKey }: { userId: string; roomKey: string
       </div>
 
       <p className="mt-5 flex items-center justify-center gap-2 text-xs text-[#A39587]">
-        נשמר אוטומטית באזור האישי שלכם
+        {syncStatus === 'saved' ? 'נשמר בחשבון שלכם' : syncStatus === 'loading' ? 'טוען את הפתקים...' : 'נשמר במכשיר בלבד כרגע'}
       </p>
     </section>
   )
