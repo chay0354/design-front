@@ -14,7 +14,7 @@ import { useData } from '../contexts/DataContext'
 import { hasPurchased } from '../utils/auth'
 import { formatRoomNames } from '../utils/questionnaire'
 import { getAccountRooms, roomKids, type RoomKid } from '../utils/rooms'
-import { DEFAULT_APPLICATION_GUIDES, useApplicationGuides, videoEmbed } from '../utils/guideVideos'
+import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, videoEmbed } from '../utils/guideVideos'
 import { RoomShopping } from '../components/RoomShopping'
 
 function Heading({english,title,subtitle}:{english:string;title?:string;subtitle?:string}) {
@@ -149,7 +149,7 @@ export function PackageDetailPage() {
   const images = content.galleryImages.filter(url=>url && url!==content.heroImage && !/\/teaser-/.test(url))
   const closeups = (pkg.closeUpImages||[]).filter(url=>url && !/\/teaser-/.test(url))
   const wallColor = wall === 'paint' ? palette.find(color=>color.code) : undefined
-  const toolkit = (guides??DEFAULT_APPLICATION_GUIDES).filter(g=>g.title).slice(0,4)
+  const toolkit = (guides??DEFAULT_APPLICATION_GUIDES).filter(g=>g.title && guideMatches(g,{packageId:pkg.id,wall,ages:kids.map(k=>k.age)})).slice(0,4)
   const roomScope = entry?.orderItemId || orderItemId || room?.key || pkg.id
   return <div className="min-h-screen bg-[#faf8f5] text-[#49362b]" dir="rtl">
     <Header/>
@@ -162,7 +162,7 @@ export function PackageDetailPage() {
       {(closeups.length>0||wallColor)&&<section className="my-5"><Heading english="A CLOSER LOOK"/><div className="grid grid-cols-4 gap-2">{closeups.slice(0,3).map((url,index)=><a key={url+index} href={url} target="_blank" rel="noreferrer"><img src={url} loading="lazy" alt="פרט מהחדר" className="aspect-square w-full object-cover"/></a>)}{wallColor&&<div className="flex flex-col items-center justify-center bg-[#eee8e1] p-2 text-center text-xs"><p>{wall==='covering'?'חיפוי הקיר המרכזי':'גוון הקיר המרכזי'}</p><p>{wallColor.name}</p><p dir="ltr">{wallColor.code}</p></div>}</div></section>}
       <RoomShopping key={roomScope} userId={user.id} roomKey={roomScope} legacyKey={`petite-purchased-items:${user.id}:${pkg.id}:${entry?.name??childName}`} packageId={pkg.id} categories={content.shoppingCategories} shoppingImage={pkg.shoppingImage}/>
       {pkg.conciergeUrl&&<section className="my-6 flex items-center gap-4 border-y border-[#ded5cb] py-5">{pkg.conciergeImage&&<img src={pkg.conciergeImage} className="w-[35%] object-cover" alt="" loading="lazy"/>}<div className="flex-1 text-center"><Heading english="THE DESIGN CONCIERGE" title="כל החבילה, בלי להתרוצץ" subtitle="מעדיפים לקבל את פריטי העיצוב במרוכז, במקום להזמין כל פריט בנפרד?"/><a href={pkg.conciergeUrl} target="_blank" rel="noreferrer" className="inline-block bg-[#795f4c] px-4 py-3 text-sm text-white">לבירור אפשרות לרכישה מרוכזת ←</a></div></section>}
-      <section className="my-6 border-t border-[#ded5cb] py-5"><Heading english="THE DESIGN TOOLKIT" title="ארגז כלים לביצוע מושלם" subtitle="כל מה שצריך כדי ליישם את העיצוב בקלות, בצורה מקצועית ומדויקת."/><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{toolkit.map(guide=><button key={guide.id} type="button" onClick={()=>navigate(guide.body?'/guides/'+guide.id:'/tips')} className="border-b border-[#ded5cb] py-3 text-sm">{guide.title} ←</button>)}</div><button type="button" onClick={()=>navigate('/tips')} className="mx-auto mt-4 block border border-[#9c8068] px-8 py-2 text-sm">לכל המדריכים והטיפים ←</button></section>
+      <section className="my-6 border-t border-[#ded5cb] py-5"><Heading english="THE DESIGN TOOLKIT" title="ארגז כלים לביצוע מושלם" subtitle="כל מה שצריך כדי ליישם את העיצוב בקלות, בצורה מקצועית ומדויקת."/><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{toolkit.map(guide=><button key={guide.id} type="button" onClick={()=>navigate(guide.body?'/guides/'+guide.id:'/tips')} className="border-b border-[#ded5cb] py-3 text-sm">{guide.image&&<img src={guide.image} alt="" className="mb-2 aspect-[4/3] w-full object-cover"/>}{guide.title} ←</button>)}</div><button type="button" onClick={()=>navigate('/tips')} className="mx-auto mt-4 block border border-[#9c8068] px-8 py-2 text-sm">לכל המדריכים והטיפים ←</button></section>
       {pkg.midragUrl&&<section className="my-4 text-center text-sm"><h3 className="font-medium">צריכים עזרה בביצוע?</h3><p>מצאו בעלי מקצוע לצביעה, התקנות ותלייה באמצעות מידרג.</p><a href={pkg.midragUrl} target="_blank" rel="noreferrer" className="underline">למציאת בעלי מקצוע ←</a></section>}
       <RoomNotes key={roomScope} userId={user.id} roomKey={roomScope}/>
     </main>
