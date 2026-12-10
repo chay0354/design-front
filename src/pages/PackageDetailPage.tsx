@@ -1,5 +1,4 @@
 import { RoomNotes } from '../components/RoomNotes'
-import { trackedLink } from '../utils/affiliate'
 import { currentThemeName } from '../data/packageCatalog'
 import { regroupCategories } from '../data/themeProducts'
 import { supabase } from '../lib/supabase'
@@ -106,7 +105,7 @@ export function PackageDetailPage() {
   const entry = archivedEntry ?? room?.entry
   const childName = searchParams.get('childName') || ''
   const kids: RoomKid[] = entry ? roomKids(entry) : childName ? [{ name: childName, age: 0, gender: '' }] : []
-  const colorPreference = entry?.colorPreference || ''
+  const colorPreference = entry?.colorPreference || (user?.isAdmin ? searchParams.get('colorPreference') || '' : '')
   const colorScale = getColorScaleForPreference(colorPreference)
 
   if (loading || dataLoading || snapshotLoading) {
@@ -149,7 +148,7 @@ export function PackageDetailPage() {
   const wall = (adminPreview && searchParams.get('wall')) || entry?.wallDesignOption || orderWall
   const images = content.galleryImages.filter(url=>url && url!==content.heroImage && !/\/teaser-/.test(url))
   const closeups = (pkg.closeUpImages||[]).filter(url=>url && !/\/teaser-/.test(url))
-  const wallColor = palette.find(color=>color.code)
+  const wallColor = wall === 'paint' ? palette.find(color=>color.code) : undefined
   const toolkit = (guides??DEFAULT_APPLICATION_GUIDES).filter(g=>g.title).slice(0,4)
   const roomScope = entry?.orderItemId || orderItemId || room?.key || pkg.id
   return <div className="min-h-screen bg-[#faf8f5] text-[#49362b]" dir="rtl">
