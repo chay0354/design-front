@@ -128,8 +128,10 @@ function isCollageTeaser(url: string): boolean {
 
 /** Never use a teaser as a room image, including legacy duplicate assignments. */
 function separateImages(images: DesignPackageImages): DesignPackageImages {
-  const isRoom = (url: string) => Boolean(url) && url !== images.teaser && !isCollageTeaser(url)
-  return { teaser: images.teaser, hero: isRoom(images.hero) ? images.hero : '', gallery: images.gallery.filter(isRoom) }
+  const isRoom = (url: string) => Boolean(url) && url !== images.teaser && !isCollageTeaser(url) && !/\/other-/.test(url)
+  const roomUrls = [images.hero, ...images.gallery].filter(isRoom)
+  const teaser = roomUrls.includes(images.teaser) || /\/(?:room|hero)-/.test(images.teaser) ? '' : images.teaser
+  return { teaser, hero: isRoom(images.hero) ? images.hero : '', gallery: images.gallery.filter(isRoom) }
 }
 
 /** One room photo; never a teaser. */
