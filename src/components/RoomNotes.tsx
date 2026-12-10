@@ -69,13 +69,13 @@ function NoteCard({
   )
 }
 
-export function RoomNotes({ userId, roomKey }: { userId: string; roomKey: string }) {
+export function RoomNotes({ userId, roomKey, previousRoomKey }: { userId: string; roomKey: string; previousRoomKey?:string }) {
   const legacyKey = `petite-room-notes:${userId}`
   const storageKey = `${legacyKey}:${roomKey}`
   const [expanded, setExpanded] = useState<'self' | 'tasks' | 'measures' | null>(null)
   const [notes, setNotes, syncStatus] = useRoomWorkspace<RoomNotesState>(userId, roomKey, 'notes', storageKey, () => {
     try {
-      const raw = localStorage.getItem(storageKey) || localStorage.getItem(legacyKey)
+      const raw = localStorage.getItem(storageKey) || (previousRoomKey ? localStorage.getItem(legacyKey+':'+previousRoomKey) : null)
       if (!raw) return EMPTY_NOTES
       const parsed = JSON.parse(raw) as RoomNotesState
       if (!parsed.self || !parsed.tasks || !parsed.measures) return EMPTY_NOTES
@@ -113,7 +113,7 @@ export function RoomNotes({ userId, roomKey }: { userId: string; roomKey: string
         <p className="text-sm text-[#6F655C]">כל הפרטים הקטנים, במקום אחד.</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+      <fieldset disabled={syncStatus==='loading'} className="grid min-w-0 grid-cols-1 gap-2 min-[420px]:grid-cols-3">
         <NoteCard
           title="מדדתי ושמרתי"
           description="כל המידות של החדר במקום אחד."
@@ -197,7 +197,8 @@ export function RoomNotes({ userId, roomKey }: { userId: string; roomKey: string
             /><button type="button" aria-label="מחיקת שורה" onClick={()=>removeLine('self',index)} className="shrink-0 p-1 text-[#8a7360]"><X className="h-3 w-3"/></button></div>
           ))}
         </NoteCard>
-      </div>
+      </fieldset>
+      <button type="button" disabled={syncStatus==='loading'} className="mx-auto mt-3 block text-xs underline" onClick={()=>{try{const raw=localStorage.getItem(legacyKey);if(!raw){alert('אין פתקים ישנים במכשיר');return}if(!confirm('להעתיק את הפתקים הכלליים הישנים לחדר זה, בלי למחוק פתקים קיימים?'))return;const old=JSON.parse(raw) as RoomNotesState;setNotes(current=>({self:[...current.self,...old.self.filter(Boolean)],measures:[...current.measures,...old.measures.filter(Boolean)],tasks:[...current.tasks,...old.tasks.filter(t=>t.text).map(t=>({...t,id:crypto.randomUUID()}))]}))}catch{alert('לא ניתן לטעון את הפתקים הישנים')}}}>ייבוא פתקים ישנים מהמכשיר</button>
 
       <p className="mt-5 flex items-center justify-center gap-2 text-xs text-[#A39587]">
         {syncStatus === 'saved' ? 'נשמר בחשבון שלכם' : syncStatus === 'loading' ? 'טוען את הפתקים...' : 'נשמר במכשיר בלבד כרגע'}
