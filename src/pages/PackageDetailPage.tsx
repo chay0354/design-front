@@ -201,12 +201,6 @@ export function PackageDetailPage() {
     liveContent && snapshot
       ? {
           ...liveContent,
-          heroImage: liveContent.heroImage || snapshot.heroImage || '',
-          galleryImages: liveContent.galleryImages.length
-            ? liveContent.galleryImages
-            : snapshot.galleryImages?.length
-              ? snapshot.galleryImages
-              : [],
           shoppingCategories: visibleShoppingCategories(regroupCategories(snapshot.shoppingCategories || [])),
         }
       : liveContent
