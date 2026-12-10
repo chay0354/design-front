@@ -6,6 +6,7 @@ import { getYearsSincePurchase } from '../utils/auth'
 import { clearQuestionnaireProgress, loadQuestionnaireProgress, saveQuestionnaireProgress, trackQuestionnaire } from '../utils/tracking'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { useSiteTexts, setPendingText } from '../data/siteTexts'
+import { EditableText } from '../components/EditableText'
 import { EditableImage } from '../components/EditableImage'
 import { ArrowLeft, Atom, Bird, Bone, Car, Cloud, Compass, Crown, FerrisWheel, Fish, Flower2, Gamepad2, Gift, Heart, Info, Leaf, Minus, MoonStar, Mountain, Music, PaintRoller, Palette, PawPrint, Plus, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Star, Tent, TreePine, Trophy, User, Waves, X, type LucideIcon } from 'lucide-react'
 import { Sparkle } from '../components/BrushTitle'
@@ -161,7 +162,7 @@ function ThemePicker({
   crossAge,
   isBought,
 }: {
-  title: ReactNode
+  title: string
   names: string
   gender: CatalogGender
   age: number
@@ -176,11 +177,14 @@ function ThemePicker({
   const { text, editing } = useSiteTexts()
   const subtitleTemplate = 'נושאים המותאמים לגיל של {name}'
   const subtitle = text('questionnaire.theme.subtitle', subtitleTemplate)
-  const displaySubtitle = subtitle.replaceAll('{name}', names)
+  const displaySubtitle = subtitle.split('{name}').join(names)
+  const titleTemplate = title.replace(names, '{name}')
+  const titleKey = crossAge ? 'questionnaire.theme.title.shared' : `questionnaire.theme.title.${gender}.${title.includes('אחד') ? 'multiple' : 'single'}`
+  const titleValue = text(titleKey, titleTemplate)
 
   return (
     <div>
-      <h2 className="mb-2 text-center text-[1.9rem] leading-tight font-normal text-[#3C3834] sm:text-[2.2rem]">{title}</h2>
+      <h2 className="mb-2 text-center text-[1.9rem] leading-tight font-normal text-[#3C3834] sm:text-[2.2rem]">{editing ? <EditableText k={titleKey}>{titleTemplate}</EditableText> : titleValue.split('{name}').join(names)}</h2>
       {crossAge ? (
         <div className="mb-6 flex items-start gap-2 bg-[#F1EEEA] px-4 py-3 text-sm leading-6 text-[#6F6A64]">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#C4B39A]" strokeWidth={1.6} />
@@ -488,10 +492,9 @@ export function QuestionnairePage() {
   const { user } = useAuth()
   const [searchParams] = useSearchParams()
   // Admin › טקסטים באתר opens the wall step directly, with a sample room, to replace its images.
-  const themePreview = searchParams.get('editTheme') === '1' && Boolean(user?.isAdmin)
+  const themePreview = searchParams.get('editTheme') === '1'
   const wallPreview = searchParams.get('editWall') === '1'
   const editorPreview = wallPreview || themePreview
-  const { text: siteText } = useSiteTexts()
   const [stepIndex, setStepIndex] = useState(() =>
     themePreview ? 3 : wallPreview ? 5 : searchParams.get('roomId') ? 0 : restoreRooms()?.stepIndex ?? 0,
   )
@@ -680,7 +683,7 @@ export function QuestionnairePage() {
         )}
 
         <div className={childStep ? 'px-2 py-5' : 'px-1 py-5 sm:px-4'}>
-          <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${current.kind === 'theme' ? siteText('questionnaire.theme.label', 'CHOOSE A THEME') : STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>
+          {current.kind === 'theme' ? <p dir="ltr" className="mb-3 text-center text-[10.5px] uppercase tracking-[0.28em] text-[#7E7469]">{pad(stepNumber)} | <EditableText k="questionnaire.theme.label">CHOOSE A THEME</EditableText></p> : <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>}
           <ErrorBoundary resetKey={`${safeIndex}`} where={() => ({ stepKind: current.kind, stepIndex: safeIndex })}>
           {current.kind === 'rooms' && (
             <RoomsStep
