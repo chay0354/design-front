@@ -8,7 +8,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary'
 import { useSiteTexts, setPendingText } from '../data/siteTexts'
 import { EditableText } from '../components/EditableText'
 import { EditableImage } from '../components/EditableImage'
-import { ArrowLeft, Atom, Bird, Bone, Car, Cloud, Compass, Crown, FerrisWheel, Fish, Flower2, Gamepad2, Gift, Heart, Info, Leaf, Minus, MoonStar, Mountain, Music, PaintRoller, Palette, PawPrint, Plus, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Star, Tent, TreePine, Trophy, User, Waves, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Atom, Bird, Bone, Car, Cloud, Compass, Crown, FerrisWheel, Fish, Flower2, Gamepad2, Heart, Info, Leaf, Minus, MoonStar, Mountain, Music, PaintRoller, Palette, PawPrint, Plus, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Star, Tent, TreePine, Trophy, User, Waves, X, type LucideIcon } from 'lucide-react'
 import { Sparkle } from '../components/BrushTitle'
 import { Header } from '../components/Header'
 import { Slider } from '../components/ui/slider'
@@ -477,7 +477,7 @@ function PanelIcon() {
 }
 
 const STEP_LABELS: Record<string, string> = {
-  rooms: 'WHO IS IT FOR',
+  rooms: 'LET’S GET STARTED',
   child: 'A LITTLE ABOUT THEM',
   'design-gender': 'DESIGN DIRECTION',
   'design-age': 'DESIGN BY AGE',
@@ -654,13 +654,14 @@ export function QuestionnairePage() {
   const pad = (value: number) => String(value).padStart(2, '0')
   const wide = current.kind === 'wall' || current.kind === 'color'
   const childStep = current.kind === 'child'
+  const roomsStep = current.kind === 'rooms'
 
   return (
-    <div className={`min-h-screen ${current.kind === 'theme' ? 'bg-[#F6F5F3]' : 'bg-[#F8F6F2]'}`}>
+    <div className={`min-h-screen ${roomsStep ? 'bg-white' : current.kind === 'theme' ? 'bg-[#F6F5F3]' : 'bg-[#F8F6F2]'}`}>
       <Header />
 
-      <div className={`mx-auto px-4 pb-8 sm:px-6 ${childStep ? 'max-w-[340px] pt-4' : `pt-3 sm:py-12 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}`}>
-        {!childStep && (
+      <div className={`mx-auto px-4 pb-8 sm:px-6 ${roomsStep ? 'max-w-xl pt-5 font-[Heebo]' : childStep ? 'max-w-[340px] pt-4' : `pt-3 sm:py-12 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}`}>
+        {!childStep && !roomsStep && (
           <>
             <div className="mb-4 flex gap-2 px-1" data-progress={`${stepNumber}/${steps.length}`} aria-label={`שלב ${stepNumber} מתוך ${steps.length}`}>
               {steps.map((item, index) => (
@@ -682,8 +683,8 @@ export function QuestionnairePage() {
           </p>
         )}
 
-        <div className={childStep ? 'px-2 py-5' : 'px-1 py-5 sm:px-4'}>
-          {current.kind === 'theme' ? <p dir="ltr" className="mb-3 text-center text-[10.5px] uppercase tracking-[0.28em] text-[#7E7469]">{pad(stepNumber)} | <EditableText k="questionnaire.theme.label">CHOOSE A THEME</EditableText></p> : <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>}
+        <div className={roomsStep ? 'py-2' : childStep ? 'px-2 py-5' : 'px-1 py-5 sm:px-4'}>
+          {roomsStep ? <p dir="ltr" className="mb-6 text-center text-[13px] font-normal tracking-[.22em] text-[#302722]">01 | LET’S GET STARTED</p> : current.kind === 'theme' ? <p dir="ltr" className="mb-3 text-center text-[10.5px] uppercase tracking-[0.28em] text-[#7E7469]">{pad(stepNumber)} | <EditableText k="questionnaire.theme.label">CHOOSE A THEME</EditableText></p> : <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>}
           <ErrorBoundary resetKey={`${safeIndex}`} where={() => ({ stepKind: current.kind, stepIndex: safeIndex })}>
           {current.kind === 'rooms' && (
             <RoomsStep
@@ -759,7 +760,14 @@ export function QuestionnairePage() {
           )}
 
           </ErrorBoundary>
-          <div dir="rtl" className={`${childStep ? 'mt-6' : 'mt-8'} flex items-center justify-between`}>
+          {roomsStep ? <section dir="rtl" className="-mx-4 mt-9 bg-[#F2EAE5] px-4 pb-8 pt-6 text-center sm:mx-0 sm:px-5">
+            <h2 className="text-[21px] font-medium leading-[1.35] text-[#302722] [text-wrap:balance]">כבר עיצבתם איתנו והילדים גדלו?</h2>
+            <Link to="/account" className="mt-1 inline-block text-[17px] font-light leading-relaxed text-[#302722] underline underline-offset-4">הטבה לעיצוב מחדש דרך האזור האישי</Link>
+            <div className="mt-10 grid grid-cols-2 gap-4">
+              <Link to="/" className="flex min-h-[48px] items-center justify-center border border-[#57483f] px-2 py-2 text-[21px] font-light text-[#302722]">לדף הבית</Link>
+              <button type="button" onClick={handleNext} disabled={!canProceed()} className="flex min-h-[48px] items-center justify-center gap-3 border border-[#79533e] bg-[#79533e] px-2 py-2 text-[21px] font-light text-white disabled:opacity-70">המשך <ArrowLeft className="h-5 w-5" /></button>
+            </div>
+          </section> : <div dir="rtl" className={`${childStep ? 'mt-6' : 'mt-8'} flex items-center justify-between`}>
             <button
               type="button"
               onClick={handleBack}
@@ -781,7 +789,7 @@ export function QuestionnairePage() {
               {safeIndex === steps.length - 1 ? 'סיום' : 'המשך'}
               <ArrowLeft className="h-4 w-4" />
             </button>
-          </div>
+          </div>}
                   </div>
               </div>
             </div>
@@ -982,33 +990,31 @@ function RoomsStep({
 
   return (
             <div>
-      <h2 className="mb-2 text-center text-[2rem] leading-tight font-normal text-[#3C3834] sm:text-[2.3rem]">
-        למי מעצבים את החדר?
-              </h2>
-      <p className="mb-1 text-center text-[15px] leading-6 text-[#7E7469]">
-        ספרו לנו את שמות הילדים
-        <br />
-        וחלקו אותם לחדרים
-      </p>
-      <BrandDivider className="mt-1 mb-6" />
+      <h2 dir="rtl" className="mx-auto flex items-center justify-center gap-3 text-center font-[Heebo] text-[27px] font-light leading-[1.35] tracking-[-0.5px] text-[#302722] sm:text-[32px]">
+        <Sparkle className="h-4 w-4 shrink-0 text-[#8B6A3E]" />
+        <span className="[text-wrap:balance]">למי מעצבים את החדר?</span>
+        <Sparkle className="h-4 w-4 shrink-0 text-[#8B6A3E]" />
+      </h2>
+      <p className="mt-3 text-center text-[15px] leading-relaxed text-[#3C3834] sm:text-[17px]">בואו נכיר קצת את הילדים ואת החדרים שלהם.</p>
+      <div className="mx-auto my-5 h-px w-4/5 bg-[#9b887b]" aria-hidden="true" />
 
-      <div className="mb-4 px-3 py-1 text-center">
-        <p className="text-[17px] leading-6 font-bold text-[#3C3834]">כמה חדרים תרצו לעצב?</p>
-        <div className="mt-2.5 flex items-center justify-center gap-3" dir="ltr">
+      <div className="mb-5 text-center">
+        <p className="text-[23px] leading-[1.35] font-light text-[#302722]">כמה חדרים תרצו לעצב?</p>
+        <div className="mt-4 flex items-center justify-center gap-6 sm:gap-8" dir="ltr">
           <button
             type="button"
             aria-label="הורדת חדר"
             disabled={rooms.length <= 1}
             onClick={() => setRoomCount(rooms.length - 1)}
-            className={`flex h-11 w-11 items-center justify-center rounded-[3px] border ${
+            className={`flex h-[62px] w-[66px] items-center justify-center border bg-white ${
               rooms.length <= 1
-                ? 'cursor-not-allowed border-[#E8DED2] text-[#C5C5C5]'
-                : 'border-[#D5CBBF] text-[#6F6A64] hover:bg-white'
+                ? 'cursor-not-allowed border-[#DED6CF] text-[#302722]'
+                : 'border-[#DED6CF] text-[#302722] hover:bg-[#F6F2EE]'
             }`}
           >
-            <Minus className="h-4 w-4" strokeWidth={2} />
+            <Minus className="h-6 w-6" strokeWidth={2} />
           </button>
-          <span className="min-w-14 text-center text-[2.4rem] leading-none font-light text-[#3C3834]">
+          <span className="min-w-14 text-center text-[56px] leading-none font-light text-[#302722]">
             {rooms.length}
           </span>
           <button
@@ -1016,33 +1022,26 @@ function RoomsStep({
             aria-label="הוספת חדר"
             disabled={rooms.length >= MAX_ROOMS}
             onClick={() => setRoomCount(rooms.length + 1)}
-            className={`flex h-11 w-11 items-center justify-center rounded-[3px] border ${
+            className={`flex h-[62px] w-[66px] items-center justify-center border bg-white ${
               rooms.length >= MAX_ROOMS
-                ? 'cursor-not-allowed border-[#E8DED2] text-[#C5C5C5]'
-                : 'border-[#D5CBBF] text-[#6F6A64] hover:bg-white'
+                ? 'cursor-not-allowed border-[#DED6CF] text-[#302722]'
+                : 'border-[#DED6CF] text-[#302722] hover:bg-[#F6F2EE]'
             }`}
           >
-            <Plus className="h-4 w-4" strokeWidth={2} />
+            <Plus className="h-6 w-6" strokeWidth={2} />
           </button>
         </div>
       </div>
 
-      <div data-sibling-banner className="mb-5 flex items-center gap-3 rounded-[2px] bg-[#EFE6DD] px-3.5 py-2 text-sm leading-6 text-[#4F4842]">
-        <Gift className="h-8 w-8 shrink-0 text-[#7A6352]" strokeWidth={1.2} aria-hidden="true" />
-        <span className="h-8 w-px shrink-0 bg-[#CDBFAF]" aria-hidden="true" />
-        <p>
-          מעצבים יותר מחדר אחד?
-          <br />
-          <span className="whitespace-nowrap">
-            נהנים מ־<strong className="font-bold text-[#3C3834]">20% הנחה</strong> על כל חדר נוסף.
-          </span>
-        </p>
+      <div data-sibling-banner className="bg-[#F2EAE5] px-2 py-2.5 text-center text-[17px] leading-6 text-[#302722]">
+        <strong className="font-bold">20% הנחה</strong> על כל חדר נוסף
       </div>
+      <div className="mx-auto my-5 h-px w-[72%] bg-[#9b887b]" aria-hidden="true" />
 
       <div className="space-y-4">
         {rooms.map((room, roomIndex) => (
           <div key={roomIndex} className={roomIndex > 0 ? 'border-t border-[#E3D9CE] pt-5' : ''}>
-            <h3 className="mb-3 text-center text-[17px] font-bold text-[#3C3834]">{roomDesignLabel(roomIndex)}</h3>
+            <h3 className="mb-4 text-center text-[23px] font-light leading-[1.35] text-[#302722]">{roomDesignLabel(roomIndex)}</h3>
             <div className="space-y-2">
               {room.children.map((child, childIndex) => (
                 <div key={childIndex} className="relative flex items-center gap-1">
@@ -1097,9 +1096,9 @@ function RoomsStep({
                       )
                     }
                     placeholder="שם הילד/ה"
-                    className="w-full rounded-[3px] border border-[#DDD3C7] bg-[#FBFAF8] py-3 pr-4 pl-11 text-right text-[15px] focus:ring-2 focus:ring-[#C8B6A6] focus:outline-none"
+                    className="min-w-0 w-full border border-[#A99B90] bg-white py-3 pr-4 pl-12 text-right text-[16px] placeholder:text-[#302722] focus:ring-2 focus:ring-[#C8B6A6] focus:outline-none"
                   />
-                  <User className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-[#6F5B4B]" strokeWidth={1.4} />
+                  <User className="pointer-events-none absolute top-1/2 left-3.5 h-6 w-6 -translate-y-1/2 text-[#6F5B4B]" strokeWidth={1.4} />
                 </div>
               ))}
             </div>
@@ -1114,7 +1113,7 @@ function RoomsStep({
                   ),
                 )
               }
-              className="mx-auto mt-4 flex items-center justify-center gap-2 border-b border-[#6F5B4B] pb-1 text-[15px] text-[#3C3834]"
+              className="mx-auto mt-5 flex max-w-full items-center justify-center gap-2 border-b border-[#302722] pb-1 text-[17px] text-[#302722]"
             >
               <Plus className="h-4 w-4" strokeWidth={1.8} />
               הוספת ילד נוסף המתגורר בחדר
@@ -1123,14 +1122,6 @@ function RoomsStep({
                     ))}
                   </div>
 
-      <Link
-        to="/account"
-        className="mt-7 flex w-full items-center justify-between rounded-[2px] bg-[#7A6352] px-5 py-2.5 text-[15px] text-white transition-colors hover:bg-[#6A5546]"
-      >
-        <span>כבר עיצבתם איתנו ורוצים לחדש את החדר?</span>
-        <ArrowLeft className="h-4 w-4 shrink-0" />
-      </Link>
-      <p className="mt-1.5 mb-8 text-center text-[12px] text-[#7E7469]">שדרוג במחיר מיוחד דרך האזור האישי</p>
                 </div>
               )
 }
