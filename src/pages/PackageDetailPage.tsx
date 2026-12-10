@@ -1,4 +1,9 @@
 import { RoomNotes } from '../components/RoomNotes'
+import { isVideoUrl } from '../utils/media'
+import { catalogPathForPackageId, parseCatalogVariantId, parseVariantId } from '../utils/packageVariants'
+import { bundledDesignImages } from '../data/designPackageImages'
+import { renderKey } from '../data/themeMedia'
+import { normalizeWall } from '../data/themeProducts'
 import { currentThemeName } from '../data/packageCatalog'
 import { regroupCategories } from '../data/themeProducts'
 import { supabase } from '../lib/supabase'
@@ -43,6 +48,7 @@ export function PackageDetailPage() {
     getPackageById,
     getPackageContent,
     getColorScaleForPreference,
+    getThemeMediaFor,
     loading: dataLoading,
   } = useData()
   const guides = useApplicationGuides()
@@ -143,12 +149,27 @@ export function PackageDetailPage() {
   }
 
   const title = kids.length ? `החדר של ${formatRoomNames(kids)}` : pkg.name
-  const themeName = pkg.englishName || (entry?.theme ? currentThemeName(entry.theme) : pkg.theme || pkg.name)
-  const palette = colorScale.colors.length ? colorScale.colors : pkg.colorPalette.map(hex=>({hex,name:'',code:''}))
   const wall = (adminPreview && searchParams.get('wall')) || entry?.wallDesignOption || orderWall
-  const images = content.galleryImages.filter(url=>url && url!==content.heroImage && !/\/teaser-/.test(url))
-  const closeups = (pkg.closeUpImages||[]).filter(url=>url && !/\/teaser-/.test(url))
-  const wallColor = wall === 'paint' ? palette.find(color=>color.code) : undefined
+  const path = catalogPathForPackageId(pkg.id)
+  const scaleId = parseCatalogVariantId(pkg.id)?.colorScaleId ?? parseVariantId(pkg.id)?.colorScaleId ?? colorScale.id
+  const media = path ? getThemeMediaFor(path.gender,path.ageId,path.themeId) : undefined
+  const version = renderKey(scaleId,normalizeWall(wall))
+  const details = media?.roomDetails?.[version]
+  const exact = media?.renders[version]
+  const bundled = path && normalizeWall(wall)==='paint' ? bundledDesignImages(path.gender,path.ageId,path.themeId,scaleId) : undefined
+  const teaserUrls = new Set([...(Object.values(media?.teasers||{})),bundled?.teaser])
+  const isRoomImage = (url:string) => Boolean(url) && !teaserUrls.has(url) && !/\/teaser-|\/other-/.test(url) && !isVideoUrl(url)
+  const roomHero = path ? [exact?.hero,bundled?.hero].find((url):url is string=>!!url&&isRoomImage(url))||'' : isRoomImage(content.heroImage)?content.heroImage:''
+  const video = details?.video || (path?undefined:pkg.roomVideo) || (exact?.hero&&isVideoUrl(exact.hero)?exact.hero:undefined)
+  const rawStills = details?.stills ?? (path?(exact?.gallery||bundled?.gallery||[]):content.galleryImages)
+  const images = rawStills.filter(url=>isRoomImage(url)&&url!==roomHero)
+  const themeName = details?.englishName || pkg.englishName || (entry?.theme ? currentThemeName(entry.theme) : pkg.theme || pkg.name)
+  const palette = details?.palette?.length ? details.palette.map(hex=>({hex,name:'',code:''})) : colorScale.colors.length ? colorScale.colors : pkg.colorPalette.map(hex=>({hex,name:'',code:''}))
+  const closeups = (details?.closeups??(path?[]:pkg.closeUpImages||[])).filter(isRoomImage)
+  const wallColor = details?.wallName||details?.wallCode ? {name:details.wallName||'',code:details.wallCode||''} : undefined
+  const conciergeUrl=details?.conciergeUrl??pkg.conciergeUrl
+  const conciergeImage=details?.conciergeImage??pkg.conciergeImage
+  const midragUrl=details?.midragUrl??pkg.midragUrl
   const toolkit = (guides??DEFAULT_APPLICATION_GUIDES).filter(g=>g.title && guideMatches(g,{packageId:pkg.id,wall,ages:kids.map(k=>k.age)})).slice(0,4)
   const roomScope = entry?.orderItemId || orderItemId || room?.key || pkg.id
   return <div className="min-h-screen bg-[#faf8f5] text-[#49362b]" dir="rtl">
@@ -157,13 +178,13 @@ export function PackageDetailPage() {
       <button type="button" onClick={()=>navigate('/account')} className="mb-3 flex items-center gap-2 py-2 text-sm underline underline-offset-4"><ArrowLeft className="h-4 w-4"/>החדרים שלי</button>
       {adminPreview&&<p className="text-center text-xs">תצוגה מקדימה למנהלת</p>}
       <header className="mb-4 text-center"><h1 className="text-[30px] font-light leading-[1.35] [text-wrap:balance]">{title}</h1><p className="mt-1 text-xs tracking-[.25em] uppercase" dir="auto">{themeName}</p></header>
-      <RoomMedia key={roomScope} hero={content.heroImage} images={images} video={pkg.roomVideo}/>
-      <section className="my-5 bg-[#f3efea] px-4 py-5"><Heading english="THE DESIGN CONCEPT" title="קונספט העיצוב"/><p className="text-center text-sm leading-relaxed">{themeConcept({themeName:entry?.theme||'',packageId:pkg.id},pkg.description)}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{palette.map((color,index)=><span key={index} title={[color.name,color.code].filter(Boolean).join(' · ')} className="h-8 w-11" style={{backgroundColor:color.hex}}/>)}</div></section>
-      {(closeups.length>0||wallColor)&&<section className="my-5"><Heading english="A CLOSER LOOK"/><div className="grid grid-cols-4 gap-2">{closeups.slice(0,3).map((url,index)=><a key={url+index} href={url} target="_blank" rel="noreferrer"><img src={url} loading="lazy" alt="פרט מהחדר" className="aspect-square w-full object-cover"/></a>)}{wallColor&&<div className="flex flex-col items-center justify-center bg-[#eee8e1] p-2 text-center text-xs"><p>{wall==='covering'?'חיפוי הקיר המרכזי':'גוון הקיר המרכזי'}</p><p>{wallColor.name}</p><p dir="ltr">{wallColor.code}</p></div>}</div></section>}
-      <RoomShopping key={roomScope} userId={user.id} roomKey={roomScope} legacyKey={`petite-purchased-items:${user.id}:${pkg.id}:${entry?.name??childName}`} packageId={pkg.id} categories={content.shoppingCategories} shoppingImage={pkg.shoppingImage}/>
-      {pkg.conciergeUrl&&<section className="my-6 flex items-center gap-4 border-y border-[#ded5cb] py-5">{pkg.conciergeImage&&<img src={pkg.conciergeImage} className="w-[35%] object-cover" alt="" loading="lazy"/>}<div className="flex-1 text-center"><Heading english="THE DESIGN CONCIERGE" title="כל החבילה, בלי להתרוצץ" subtitle="מעדיפים לקבל את פריטי העיצוב במרוכז, במקום להזמין כל פריט בנפרד?"/><a href={pkg.conciergeUrl} target="_blank" rel="noreferrer" className="inline-block bg-[#795f4c] px-4 py-3 text-sm text-white">לבירור אפשרות לרכישה מרוכזת ←</a></div></section>}
+      <RoomMedia key={roomScope} hero={roomHero} images={images} video={video}/>
+      <section className="my-5 bg-[#f3efea] px-4 py-5"><Heading english="THE DESIGN CONCEPT" title="קונספט העיצוב"/><p className="text-center text-sm leading-relaxed">{details?.concept || themeConcept({themeName:entry?.theme||'',packageId:pkg.id},pkg.description)}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{palette.map((color,index)=><span key={index} title={[color.name,color.code].filter(Boolean).join(' · ')} className="h-8 w-11" style={{backgroundColor:color.hex}}/>)}</div></section>
+      {(closeups.length>0||wallColor)&&<section className="my-5"><Heading english="A CLOSER LOOK"/><div className="grid grid-cols-4 gap-2">{closeups.slice(0,3).map((url,index)=><a key={url+index} href={url} target="_blank" rel="noreferrer"><img src={url} loading="lazy" alt="פרט מהחדר" className="aspect-square w-full object-cover"/></a>)}{wallColor&&<div className="flex flex-col items-center justify-center bg-[#eee8e1] p-2 text-center text-xs"><p>{wall==='covering'?'חיפוי הקיר המרכזי':'גוון הקיר המרכזי'}</p><p>{wallColor.name}</p><p dir="ltr">{wallColor.code}</p>{details?.wallSupplier&&<p>{details.wallSupplier}</p>}{details?.wallLink&&<a href={details.wallLink} target="_blank" rel="noreferrer" className="underline">פרטים</a>}</div>}</div></section>}
+      <RoomShopping key={roomScope} userId={user.id} roomKey={roomScope} legacyKey={`petite-purchased-items:${user.id}:${pkg.id}:${entry?.name??childName}`} packageId={pkg.id} categories={content.shoppingCategories} shoppingImage={details?.shoppingImage??pkg.shoppingImage}/>
+      {conciergeUrl&&<section className="my-6 flex items-center gap-4 border-y border-[#ded5cb] py-5">{conciergeImage&&<img src={conciergeImage} className="w-[35%] object-cover" alt="" loading="lazy"/>}<div className="flex-1 text-center"><Heading english="THE DESIGN CONCIERGE" title="כל החבילה, בלי להתרוצץ" subtitle="מעדיפים לקבל את פריטי העיצוב במרוכז, במקום להזמין כל פריט בנפרד?"/><a href={conciergeUrl} target="_blank" rel="noreferrer" className="inline-block bg-[#795f4c] px-4 py-3 text-sm text-white">לבירור אפשרות לרכישה מרוכזת ←</a></div></section>}
       <section className="my-6 border-t border-[#ded5cb] py-5"><Heading english="THE DESIGN TOOLKIT" title="ארגז כלים לביצוע מושלם" subtitle="כל מה שצריך כדי ליישם את העיצוב בקלות, בצורה מקצועית ומדויקת."/><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{toolkit.map(guide=><button key={guide.id} type="button" onClick={()=>navigate(guide.body?'/guides/'+guide.id:'/tips')} className="border-b border-[#ded5cb] py-3 text-sm">{guide.image&&<img src={guide.image} alt="" className="mb-2 aspect-[4/3] w-full object-cover"/>}{guide.title} ←</button>)}</div><button type="button" onClick={()=>navigate('/tips')} className="mx-auto mt-4 block border border-[#9c8068] px-8 py-2 text-sm">לכל המדריכים והטיפים ←</button></section>
-      {pkg.midragUrl&&<section className="my-4 text-center text-sm"><h3 className="font-medium">צריכים עזרה בביצוע?</h3><p>מצאו בעלי מקצוע לצביעה, התקנות ותלייה באמצעות מידרג.</p><a href={pkg.midragUrl} target="_blank" rel="noreferrer" className="underline">למציאת בעלי מקצוע ←</a></section>}
+      {midragUrl&&<section className="my-4 text-center text-sm"><h3 className="font-medium">צריכים עזרה בביצוע?</h3><p>מצאו בעלי מקצוע לצביעה, התקנות ותלייה באמצעות מידרג.</p><a href={midragUrl} target="_blank" rel="noreferrer" className="underline">למציאת בעלי מקצוע ←</a></section>}
       <RoomNotes key={roomScope} userId={user.id} roomKey={roomScope}/>
     </main>
   </div>
