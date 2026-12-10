@@ -1,6 +1,6 @@
 import { currentThemeName } from '../data/packageCatalog'
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, CirclePlay, Gift, Infinity as InfinityIcon, ShoppingBag, Sofa, Tag, Wallet } from 'lucide-react'
+import { ArrowRight, Lock, BookOpen, Sofa, Gift } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Sparkle } from '../components/BrushTitle'
 import { Header } from '../components/Header'
@@ -14,7 +14,6 @@ import { apiFetch } from '../utils/backend'
 import {
   INSTALLMENT_COUNT,
   ROOM_PACKAGE_PRICE,
-  buildQuestionnaireSteps,
   formatRoomNames,
   isCrossAgeRoom,
   parseRoomsParam,
@@ -23,33 +22,18 @@ import {
   type QuestionnaireChild,
 } from '../utils/questionnaire'
 
-/** The teaser is one 3×3 collage image; each tile shows its own cell so the grid gets rounded tiles and gaps. */
-function TeaserTiles({ src }: { src: string }) {
+function CollectionTeaser({ src, theme }: { src: string; theme: string }) {
   return (
-    <div className="grid grid-cols-3 gap-1.5" dir="ltr">
-      {Array.from({ length: 9 }, (_, index) => (
-        <div
-          key={index}
-          role="presentation"
-          className="aspect-square rounded-lg bg-[#F3EEE8] shadow-[0_1px_3px_rgba(90,60,30,0.08)]"
-          style={{
-            backgroundImage: `url("${src}")`,
-            backgroundSize: '300% 300%',
-            backgroundPosition: `${(index % 3) * 50}% ${Math.floor(index / 3) * 50}%`,
-          }}
-        />
-      ))}
-    </div>
-  )
-}
-
-/** No designed teaser for this color scale yet: a calm theme card, never the shopping-list product photos. */
-function ThemeCard({ theme }: { theme: string }) {
-  return (
-    <div className="flex w-full flex-col items-center justify-center rounded-xl border border-[#EFE5DA] bg-[#FBF7F2] px-6 py-9 text-center">
-      <Sparkle className="h-4 w-4 text-[#8B6A3E]" />
-      <p className="mt-2 text-[24px] leading-tight font-semibold text-[#2F3A4A]">{theme}</p>
-      <p className="mt-2 text-[13px] text-[#8A7A6B]">טעימה מהסגנון שלכם</p>
+    <div className="relative isolate mx-auto aspect-[3/2] w-full overflow-hidden bg-[#f2ebe4]">
+      {src && <img src={src} alt={theme} className="absolute inset-0 h-full w-full object-cover" />}
+      <div className="absolute inset-0 flex items-center justify-center p-4">
+        <div className="max-w-[75%] border border-[#e3d7cb] bg-[#fffdf9] px-5 py-5 text-center shadow-sm sm:px-9 sm:py-7">
+          <p className="text-[10px] tracking-[.24em]" dir="ltr">THE COLLECTION</p>
+          <p className="mt-2 font-serif text-2xl leading-tight sm:text-4xl">{theme}</p>
+          <div className="mx-auto my-3 h-px w-14 bg-[#a98b73]" />
+          <p className="text-sm">קולקציית העיצוב שלכם</p>
+        </div>
+      </div>
     </div>
   )
 }
@@ -77,48 +61,19 @@ function RoomPreview({ card }: { card: RoomCard }) {
 
   return (
     <section className="text-center">
-      <h1 className="flex items-center justify-center gap-3 text-[26px] leading-tight font-bold text-[#2A2522] sm:text-[30px]">
-        <Sparkle className="h-5 w-5 text-[#8B6A3E]" />
-        חבילת העיצוב של {card.name || 'הילד/ה'}
-        <Sparkle className="h-5 w-5 text-[#8B6A3E]" />
-      </h1>
-      <p className="mx-auto mt-3 inline-block rounded-full bg-[#F4E7DB] px-6 py-1.5 text-[16px] font-medium text-[#6B4A35]">
-        חבילת {themeName} {card.ageLabel}
-      </p>
-      {card.index > 0 && <p className="mt-1.5 text-sm text-[#7BA05B]">20% הנחה על חדר נוסף</p>}
-      <p className="mt-3 mb-3 text-[17px] text-[#6B4A35]">הצצה לסגנון החבילה שלכם</p>
-
-      {design.teaser ? (
-        <TeaserTiles src={design.teaser} />
-      ) : (
-        <ThemeCard theme={themeName} />
-      )}
-
-      <div className="mt-3 rounded-2xl bg-[#F4EFEA] px-4 py-3">
-        <p className="text-[20px] font-bold text-[#2A2522]">{scaleName}</p>
-        {description && <p className="mt-0.5 text-[13px] text-[#4A4540]">{description}</p>}
-        <div className="mt-2.5 flex justify-center gap-2" dir="ltr">
-          {colorScale.colors.slice(0, 6).map((color) => (
-            <span
-              key={`${color.roleLabel}-${color.hex}`}
-              title={color.name}
-              className="h-10 w-14 rounded-lg shadow-[inset_0_0_0_1px_rgba(0,0,0,0.05)]"
-              style={{ backgroundColor: color.hex }}
-            />
-          ))}
-        </div>
+      <h1 className="font-serif text-3xl leading-tight sm:text-4xl">העיצוב שבחרנו ל{card.name || 'כם'}</h1>
+      <p className="mt-2 text-lg">הצצה קטנה לעולם שלם של עיצוב</p>
+      <div className="mx-auto my-5 flex max-w-sm items-center gap-3 text-[#a98b73]"><span className="h-px flex-1 bg-current" /><Sparkle className="h-6 w-6" /><span className="h-px flex-1 bg-current" /></div>
+      <CollectionTeaser src={design.teaser} theme={themeName} />
+      <div className="mt-4 flex justify-center gap-2" dir="ltr">
+        {colorScale.colors.slice(0, 6).map((color) => <span key={`${color.roleLabel}-${color.hex}`} title={color.name} className="h-7 w-7 rounded-full border border-black/5 sm:h-9 sm:w-9" style={{ backgroundColor: color.hex }} />)}
       </div>
+      <p className="mt-2 text-sm text-[#78665a]">{scaleName} · {card.ageLabel}</p>
+      {description && <p className="mt-1 text-xs text-[#78665a]">{description}</p>}
+      {card.index > 0 && <p className="mt-2 text-sm">20% הנחה על חדר נוסף</p>}
     </section>
   )
 }
-
-const FEATURES = [
-  { icon: ShoppingBag, label: <>מותאם<br />לגיל<br />ולהעדפות</> },
-  { icon: InfinityIcon, label: <>גישה ללא<br />הגבלת<br />זמן</> },
-  { icon: CirclePlay, label: <>סרטוני<br />הדרכה<br />מקצועיים</> },
-  { icon: Sofa, label: <>משתלב<br />בריהוט<br />קיים</> },
-  { icon: Wallet, label: <>עיצוב<br />בתקציב<br />נגיש</> },
-]
 
 export function PackagePreviewPage() {
   const [searchParams] = useSearchParams()
@@ -213,12 +168,6 @@ export function PackagePreviewPage() {
     serverTotal ?? roomCards.reduce((sum, _card, index) => sum + roomPackagePrice(ROOM_PACKAGE_PRICE, index), 0)
   const monthly = Math.round(total / INSTALLMENT_COUNT)
 
-  // Progress: every questionnaire step is done; this screen and payment remain.
-  const questionnaireSteps = rooms ? buildQuestionnaireSteps(rooms).length : 6
-  const currentStep = questionnaireSteps + 1
-  const totalSteps = questionnaireSteps + 2
-  const percent = Math.round((currentStep / totalSteps) * 100)
-
   const handlePurchase = () => {
     const queryParams = rooms
       ? new URLSearchParams({ rooms: JSON.stringify(rooms) })
@@ -242,114 +191,49 @@ export function PackagePreviewPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F1EC]">
+    <div className="min-h-screen bg-white text-[#49362b]" dir="rtl">
       <Header />
-
-      <main className="mx-auto max-w-xl px-3 py-4 sm:py-8">
-        <div className="rounded-[28px] border border-[#EFE6DD] bg-[#FDFBF9] px-3 pt-4 pb-5 shadow-[0_10px_40px_rgba(110,80,50,0.08)] sm:px-6">
-          <div className="mb-1.5 flex items-center justify-between px-2 text-sm font-medium text-[#3C3530]">
-            <span>
-              {currentStep} מתוך {totalSteps}
-            </span>
-            <span dir="ltr">{percent}%</span>
+      <main className="mx-auto max-w-3xl text-center">
+        <div className="px-5 pb-8 pt-8 sm:px-12">
+          <div className="space-y-1 pb-8" dir="ltr">
+            <div className="flex items-center justify-center gap-1 text-[#8e715b]"><Sparkle className="h-3 w-3" /><Sparkle className="h-5 w-5" /><Sparkle className="h-3 w-3" /></div>
+            <p className="font-serif text-4xl sm:text-5xl">Petite Dreams</p>
+            <p className="text-[10px] tracking-[.28em]">GREAT DESIGN FOR LITTLE ONES</p>
           </div>
-          <div
-            className="mx-2 mb-4 h-2 overflow-hidden rounded-full bg-[#F1E4D8]"
-            role="progressbar"
-            aria-valuenow={percent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
-            <div className="h-full rounded-full bg-gradient-to-l from-[#E7C3A0] to-[#C99A6E]" style={{ width: `${percent}%` }} />
-          </div>
-
-          <div className="rounded-3xl border border-[#F1E9E1] bg-white/60 px-3 py-4 sm:px-5">
-            <div className="space-y-10">
-              {roomCards.map((card) => (
-                <RoomPreview key={`${card.name}-${card.index}`} card={card} />
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-3 flex items-stretch gap-4 rounded-2xl bg-[#F8EEE5] px-4 py-4">
-            <div className="flex-1 text-center">
-              <h2 className="text-[#2A2522]">
-                <span className="block text-[16px] leading-snug font-medium sm:text-[18px]">העיצוב כבר מוכן.</span>
-                <span className="mt-1 block text-[20px] leading-snug font-bold sm:text-[22px]">
-                  כל שנותר הוא להכניס אותו לחדר.
-                </span>
-              </h2>
-              <p className="mt-3 text-[13.5px] leading-6 text-[#3C3530]">
-                חבילת עיצוב מקצועית הכוללת הדמיות של חדר מעוצב, שילובי צבעים, מבחר פריטי עיצוב ודקורציה שנבחרו בקפידה עם
-                קישורים ישירים לרכישה מאתרי אונליין בחו״ל במחירים נגישים, והנחיות ליישום העיצוב אצלכם בבית.
-              </p>
-              <p className="mt-2 text-[13.5px] leading-6 text-[#B07A50]">
-                בלי שעות של חיפושים, בלי התלבטויות ובלי פערי תיווך.
-              </p>
-            </div>
-            <span className="w-px shrink-0 bg-[#D9BFA8]" aria-hidden="true" />
-            <span className="flex shrink-0 items-center">
-              <Gift className="h-14 w-14 text-[#B07A50]" strokeWidth={1.2} />
-            </span>
-          </div>
-
-          <div className="mt-3 grid grid-cols-5 rounded-2xl border border-[#F1E9E1] bg-white px-1 py-4">
-            {FEATURES.map(({ icon: Icon, label }, index) => (
-              <div key={index} className={`px-1 text-center ${index > 0 ? 'border-s border-[#EADFD4]' : ''}`}>
-                <Icon className="mx-auto mb-1.5 h-7 w-7 text-[#B07A50]" strokeWidth={1.4} />
-                <p className="text-[11px] leading-[1.25] text-[#3C3530] sm:text-[12px]">{label}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[#FAF1EA] px-4 py-3">
-            <p className="flex-1 text-center text-[13px] leading-6 text-[#3C3530]">
-              פריטי העיצוב והריהוט המוצגים אינם כלולים במחיר החבילה ונרכשים ישירות מאתרי אונליין בחו״ל, בהתאם לבחירתכם
-              ולתקציב שלכם.
-            </p>
-            <Tag className="h-7 w-7 shrink-0 text-[#B07A50]" strokeWidth={1.4} />
-          </div>
-
-          <button
-            type="button"
-            onClick={handlePurchase}
-            className="mt-3 block w-full rounded-2xl bg-gradient-to-l from-[#D2A57C] via-[#BE8C61] to-[#A9774F] px-4 py-3 text-center text-white shadow-[0_8px_20px_rgba(150,100,60,0.3)] transition-transform hover:scale-[1.01]"
-          >
-            <span className="block text-[15px] text-white/90">
-              {roomCards.length > 1 ? `לפתיחת ${roomCards.length} החבילות שלכם` : 'לפתיחת החבילה שלכם'}
-            </span>
-            <span className="mt-1 flex items-center justify-center gap-2 sm:gap-3">
-              <span className="text-[24px] leading-none font-bold whitespace-nowrap sm:text-[30px]">{monthly} ש״ח בלבד</span>
-              <span className="h-7 w-px bg-white/50" aria-hidden="true" />
-              <span className="flex gap-1.5 text-[15px] whitespace-nowrap sm:text-[17px]" dir="ltr">
-                <span>{INSTALLMENT_COUNT} X</span>
-                <span>חודשים</span>
-              </span>
-            </span>
-            <span className="mx-auto mt-2 block w-fit rounded-full bg-[#FDF8F3] px-6 py-1 text-[15px] font-semibold text-[#3C3530]">
-              או {total} ש״ח בתשלום אחד
-            </span>
+          <div className="space-y-12">{roomCards.map((card) => <RoomPreview key={`${card.name}-${card.index}`} card={card} />)}</div>
+          <h2 className="mt-6 font-serif text-3xl sm:text-4xl">זו רק ההתחלה.</h2>
+          <p className="mx-auto mt-3 max-w-xl leading-relaxed">גלו את העיצוב המלא שבחרנו עבורכם – את הפינות המעוצבות, כל הפריטים, הקישורים לרכישה וכל הכלים להפוך את ההשראה למציאות, בחדר שלכם.</p>
+          <button type="button" onClick={handlePurchase} className="relative mt-6 w-full overflow-hidden rounded-lg bg-[#a38a74] px-5 py-8 text-white hover:bg-[#91765e]">
+            <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#d3c4b3] via-[#a38a74] to-[#806b59] opacity-70" />
+            <span className="relative block"><Lock className="mx-auto mb-3 h-10 w-10" strokeWidth={1.2} /><span className="block text-xs tracking-[.25em]" dir="ltr">THE FULL ROOM REVEAL</span><span className="mt-2 block text-2xl">הקסם השלם מחכה לכם</span></span>
           </button>
-
-          <div className="mt-4 flex items-center justify-between px-1">
-            <button
-              type="button"
-              onClick={() => navigate('/questionnaire')}
-              className="inline-flex items-center gap-2 text-[17px] text-[#2A2522] hover:text-[#6B4A35]"
-            >
-              <ArrowRight className="h-5 w-5" />
-              חזור
-            </button>
-            <button
-              type="button"
-              onClick={handlePurchase}
-              className="inline-flex items-center gap-3 rounded-2xl bg-[#D6A47A] px-8 py-2.5 text-[17px] text-white shadow-[0_4px_12px_rgba(150,100,60,0.25)] hover:bg-[#C7956B]"
-            >
-              הבא
-              <ArrowLeft className="h-5 w-5" />
-            </button>
-          </div>
+          <p className="mt-6 text-xs tracking-[.24em]" dir="ltr">MIX &amp; MATCH</p>
+          <h2 className="mt-2 font-serif text-3xl">העיצוב שלנו. הבחירה שלכם.</h2>
+          <p className="mt-3 leading-relaxed">בחרו את הפריטים שנותנים את הטון בחדר מתוך מבחר שאצרנו עבורכם, והעניקו לעיצוב את הטאץ׳ האישי שלכם.</p>
         </div>
+        <section className="bg-[#f8f4ef] px-5 py-9 sm:px-12">
+          <Sparkle className="mx-auto h-6 w-6 text-[#a98b73]" />
+          <p className="mt-3 text-xs tracking-[.24em]" dir="ltr">LIFETIME MEMBERSHIP</p>
+          <h2 className="mt-2 font-serif text-4xl sm:text-5xl" dir="ltr">Petite Dreams Club</h2>
+          <h3 className="mt-3 text-xl">עיצוב שגדל יחד עם הילדים שלכם.</h3>
+          <p className="mx-auto mt-3 max-w-xl leading-relaxed">הרבה מעבר לחבילת עיצוב – עולם של השראה, ידע מקצועי וכלים חכמים, שילוו אתכם בעיצוב המרחב האישי של ילדיכם.</p>
+          <div className="mt-8 space-y-6">
+            {[
+              {Icon: BookOpen, title:'הידע של הסטודיו, אצלכם בבית', copy:'ספריית מדריכים מקצועיים וכלים חכמים לתכנון וליישום העיצוב באופן עצמאי.'},
+              {Icon: Sofa, title:'עיצוב שמתחדש איתכם', copy:'כשהילדים גדלים, גם החדר שלהם משתנה. תיהנו מחבילות עיצוב מותאמות לגילם ולאהבותיהם.'},
+              {Icon: Gift, title:'עוד חדר, עוד הטבה', copy:'תוכלו ליהנות מהטבה ברכישת חבילות עיצוב נוספות.'}
+            ].map(({Icon,title,copy}, index) => <div key={title} className={`flex items-center gap-5 text-right ${index % 2 ? 'flex-row-reverse' : ''}`}><div className="flex aspect-[2/1] w-[44%] shrink-0 items-center justify-center bg-[#e8ddd0] text-[#a38a74]"><Icon className="h-12 w-12" strokeWidth={1} /></div><div className="flex-1 border-s-4 border-[#a98b73] ps-4"><h3 className="text-xl leading-tight">{title}</h3><p className="mt-2 text-sm leading-relaxed">{copy}</p></div></div>)}
+          </div>
+        </section>
+        <section className="bg-[#f2eee8] px-5 py-8 sm:px-12">
+          <p className="text-xs tracking-[.24em]" dir="ltr">YOUR LIFETIME MEMBERSHIP</p>
+          <h2 className="mt-2 font-serif text-3xl">עולם שלם של עיצוב. שלכם לתמיד.</h2>
+          <p className="mt-4 text-xl"><strong className="text-4xl font-medium">{monthly}</strong> ₪ לחודש</p>
+          <p className="mt-1">משלמים {INSTALLMENT_COUNT} חודשים. גישה ללא הגבלת זמן.</p>
+          <button type="button" onClick={handlePurchase} className="mx-auto mt-5 block w-full max-w-md bg-[#9c7b63] px-5 py-3 text-xl text-white transition-colors hover:bg-[#80624e]">לפתיחת מועדון העיצוב</button>
+          <p className="mt-3 text-sm">{total} ₪ בתשלום אחד, כולל {roomCards.length > 1 ? 'חבילות העיצוב' : 'חבילת עיצוב מלאה'}. פריטי ההלבשה והריהוט נרכשים בנפרד.</p>
+          <button type="button" onClick={() => navigate('/questionnaire')} className="mx-auto mt-6 flex items-center gap-2 text-sm"><ArrowRight className="h-4 w-4" />חזור לשאלון</button>
+        </section>
       </main>
     </div>
   )
