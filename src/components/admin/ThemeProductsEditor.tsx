@@ -126,6 +126,27 @@ function ItemFields({
         />
       </div>
     </div>
+    <div className="grid gap-2 sm:grid-cols-2">
+      <input className={inputClass} type="number" min="0" step="0.01" placeholder="מחיר משוער בש״ח" value={item.price??''} onChange={e=>onChange({...item,price:e.target.value===''?undefined:Number(e.target.value)})}/>
+      <input className={inputClass} type="number" min="1" placeholder="כמות מומלצת" value={item.quantity??''} onChange={e=>onChange({...item,quantity:e.target.value===''?undefined:Math.max(1,Math.floor(Number(e.target.value)))})}/>
+      <input className={inputClass} placeholder="ספק או חנות" value={item.supplier||''} onChange={e=>onChange({...item,supplier:e.target.value})}/>
+      <input className={inputClass} placeholder="מידות" value={item.dimensions||''} onChange={e=>onChange({...item,dimensions:e.target.value})}/>
+      <label className="text-sm"><input type="checkbox" checked={!!item.complementary} onChange={e=>onChange({...item,complementary:e.target.checked})}/> פריט משלים (לא בסל המקורי)</label>
+    </div>
+    <details className="border-t pt-2"><summary className="cursor-pointer text-sm">חלופות ({item.alternatives?.length||0})</summary>
+      {(item.alternatives||[]).map((alt,i)=>{
+        const set=(patch:Partial<typeof alt>)=>onChange({...item,alternatives:(item.alternatives||[]).map((a,j)=>j===i?{...a,...patch}:a)})
+        return <div key={i} className="my-2 grid gap-2 border p-2 sm:grid-cols-2">
+          <input className={inputClass} placeholder="שם החלופה" value={alt.name} onChange={e=>set({name:e.target.value})}/>
+          <input className={inputClass} placeholder="קישור רכישה" value={alt.link} onChange={e=>set({link:e.target.value})}/>
+          <input className={inputClass} placeholder="כתובת תמונה" value={alt.image} onChange={e=>set({image:e.target.value})}/>
+          <input className={inputClass} type="number" min="0" placeholder="מחיר בש״ח" value={alt.price??''} onChange={e=>set({price:e.target.value===''?undefined:Number(e.target.value)})}/>
+          <input className={inputClass} placeholder="מידות / הערה" value={alt.notes||''} onChange={e=>set({notes:e.target.value})}/>
+          <button type="button" className="text-xs underline" onClick={()=>onChange({...item,alternatives:item.alternatives?.filter((_,j)=>j!==i)})}>מחיקת חלופה</button>
+        </div>
+      })}
+      <button type="button" className="mt-2 text-xs underline" onClick={()=>onChange({...item,alternatives:[...(item.alternatives||[]),{name:'',image:'',link:''}]})}>+ הוספת חלופה</button>
+    </details>
     <ProductImages item={item} onChange={onChange} onUpload={onUpload} />
     </div>
   )
