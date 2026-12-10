@@ -4,10 +4,12 @@ import { useData } from '../../contexts/DataContext'
 import type { ColorScale } from '../../data/colorScales'
 import { bundledDesignImages } from '../../data/designPackageImages'
 import type { CatalogGender, CatalogTheme, PackageAgeGroupId } from '../../data/packageCatalog'
-import { renderKey, type ThemeMedia } from '../../data/themeMedia'
+import { renderKey, type ThemeMedia, type RoomEditorialDetails } from '../../data/themeMedia'
 import { WALL_LABEL, WALL_TYPES, type WallType } from '../../data/themeProducts'
 import { apiFetch } from '../../utils/backend'
 import { cardClass, primaryButton, secondaryButton } from './shared'
+import { uploadSiteFile } from '../../data/siteMedia'
+import { RoomEditorialEditor } from './RoomEditorialEditor'
 import { AiStudio } from './AiStudio'
 
 /**
@@ -430,6 +432,20 @@ export function ThemeMediaEditor({
             )
           })}
         </div>
+      </section>
+
+      <section className={cardClass}>
+        <h3 className="mb-3 text-lg">תוכן ומדיה בעמוד החדר האישי — לפי גרסה</h3>
+        {scales.flatMap(scale=>WALL_TYPES.map(wall=>{
+          const key=renderKey(scale.id,wall)
+          return <RoomEditorialEditor key={key} label={scale.name+' · '+WALL_LABEL[wall]} value={draft.roomDetails?.[key]||{}} gallery={draft.renders[key]?.gallery||[]} onUpload={(file,kind)=>kind==='video'?uploadSiteFile(file,'video',undefined,'package-gallery'):uploadImage(file,'package-gallery')} onSave={async (details:RoomEditorialDetails,gallery:string[])=>{
+            const latest=structuredClone(getThemeMediaFor(gender,ageId,theme.id))
+            latest.roomDetails={...latest.roomDetails,[key]:details}
+            const slot=latest.renders[key]
+            if(slot)latest.renders[key]={...slot,gallery}
+            await persist(latest,'תוכן החדר נשמר')
+          }}/>
+        }))}
       </section>
 
       <AiStudio
