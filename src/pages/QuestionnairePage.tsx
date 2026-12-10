@@ -8,7 +8,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary'
 import { useSiteTexts, setPendingText } from '../data/siteTexts'
 import { EditableText } from '../components/EditableText'
 import { EditableImage } from '../components/EditableImage'
-import { ArrowLeft, Atom, Bird, Bone, Car, Cloud, Compass, Crown, FerrisWheel, Fish, Flower2, Gamepad2, Heart, Info, Leaf, Minus, MoonStar, Mountain, Music, PaintRoller, Palette, PawPrint, Plus, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Star, Tent, TreePine, Trophy, User, Waves, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Atom, Bird, Bone, Car, Cloud, Compass, Crown, FerrisWheel, Fish, Flower2, Gamepad2, Info, Leaf, Minus, MoonStar, Mountain, Music, PaintRoller, Palette, PawPrint, Plus, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Star, Tent, TreePine, Trophy, User, Waves, X, type LucideIcon } from 'lucide-react'
 import { Sparkle } from '../components/BrushTitle'
 import { Header } from '../components/Header'
 import { Slider } from '../components/ui/slider'
@@ -229,94 +229,18 @@ function scaleTitle(label: string) {
   return label.replace(/[\s\uFE0F]*\p{Extended_Pictographic}\uFE0F?/gu, '').trim()
 }
 
-function PaletteIcon({ scaleId }: { scaleId: string }) {
-  const stroke = '#A89888'
-  if (scaleId === 'soft-pinks') {
-    return (
-      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
-        <circle cx="16" cy="17" r="4" fill="#E7B7C0" />
-        <circle cx="10.5" cy="13" r="3.2" fill="#F0C9CF" />
-        <circle cx="21.5" cy="13" r="3.2" fill="#F0C9CF" />
-        <circle cx="11" cy="21" r="3.2" fill="#E3A8B4" />
-        <circle cx="21" cy="21" r="3.2" fill="#E3A8B4" />
-        <circle cx="16" cy="17" r="1.6" fill="#C98492" />
-      </svg>
-    )
-  }
-  if (scaleId === 'elegant-grays') {
-    return (
-      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
-        <path d="M16 6l1.2 4.2L21.5 11.4l-4.3 1.2L16 17l-1.2-4.4-4.3-1.2 4.3-1.2L16 6z" fill="#C8C2BA" />
-        <path d="M23 16l.7 2.4 2.3.7-2.3.7-.7 2.4-.7-2.4-2.3-.7 2.3-.7L23 16z" fill="#B7B1A8" />
-        <path d="M9.5 18l.6 2 2 .6-2 .6-.6 2-.6-2-2-.6 2-.6.6-2z" fill="#D5D0C8" />
-      </svg>
-    )
-  }
-  if (scaleId === 'happy-colorful') {
-    return (
-      <svg viewBox="0 0 36 28" className="h-7 w-9" aria-hidden="true">
-        <path d="M4 20c4-8 8-12 14-12s10 4 14 12" fill="none" stroke="#C9A27A" strokeWidth="2.2" strokeLinecap="round" />
-        <path d="M7.5 20c3.2-6 6.4-9 10.5-9s7.3 3 10.5 9" fill="none" stroke="#B7C4A4" strokeWidth="2.2" strokeLinecap="round" />
-        <path d="M11 20c2.2-4 4.4-6 7-6s4.8 2 7 6" fill="none" stroke="#E4C2A8" strokeWidth="2.2" strokeLinecap="round" />
-      </svg>
-    )
-  }
-  if (scaleId === 'calming-blues') {
-    return (
-      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
-        <path d="M4 18c3 0 3-3 6-3s3 3 6 3 3-3 6-3 3 3 6 3" fill="none" stroke="#7FA4B8" strokeWidth="1.8" strokeLinecap="round" />
-        <path d="M4 23c3 0 3-3 6-3s3 3 6 3 3-3 6-3 3 3 6 3" fill="none" stroke="#A9C6D4" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-    )
-  }
-  if (scaleId === 'sunny-yellows') {
-    return (
-      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
-        <circle cx="16" cy="16" r="5" fill="#E8C878" />
-        <g stroke="#D4B56A" strokeWidth="1.4" strokeLinecap="round">
-          <path d="M16 5v3M16 24v3M5 16h3M24 16h3M8.2 8.2l2.1 2.1M21.7 21.7l2.1 2.1M23.8 8.2l-2.1 2.1M10.3 21.7l-2.1 2.1" />
-        </g>
-      </svg>
-    )
-  }
-  if (scaleId === 'fresh-greens' || scaleId === 'warm-natural') {
-    return (
-      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
-        <path d="M16 26V14" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" />
-        <path d="M16 18c-5-1-8-5-8-9 5 0 8 4 8 9z" fill="#C5D4B4" stroke="#8A9A78" strokeWidth="1.1" />
-        <path d="M16 16c5-1 8-5 8-9-5 0-8 4-8 9z" fill="#D5E0C8" stroke="#8A9A78" strokeWidth="1.1" />
-      </svg>
-    )
-  }
-  return null
-}
-
-function ColorPalettePreview({
-  swatches,
-}: {
-  swatches: { hex: string; name: string }[]
-}) {
+function ColorPalettePreview({ swatches }: { swatches: { hex: string; name: string }[] }) {
   return (
-    <div className="flex h-10 overflow-hidden rounded-md" dir="ltr">
+    <div className="flex h-[clamp(48px,14.5vw,76px)] w-full overflow-hidden" dir="ltr">
       {swatches.map((swatch, index) => (
-        <div
-          key={`${swatch.hex}-${index}`}
-          className="min-w-0 flex-1"
-          style={{ backgroundColor: swatch.hex }}
-          title={swatch.name}
-        />
+        <div key={`${swatch.hex}-${index}`} className="min-w-0 flex-1 border-r border-white/75 last:border-r-0" style={{ backgroundColor: swatch.hex }} title={swatch.name} />
       ))}
-          </div>
+    </div>
   )
 }
 
 function ColorPicker({
-  gender,
-  age,
-  theme,
-  value,
-  room,
-  onChange,
+  gender, age, theme, value, room, onChange,
 }: {
   gender: CatalogGender
   age: number
@@ -331,57 +255,34 @@ function ColorPicker({
   )
 
   return (
-    <div className="px-1 py-1 sm:px-4">
-      <h2 className="mb-2 text-center text-[1.75rem] leading-snug font-normal text-[#3C3834] sm:text-[2.1rem]">
-        <span className="mx-auto flex w-full max-w-full items-center justify-center gap-2">
-          <Sparkle className="h-3 w-3 shrink-0 text-[#8B6A3E] sm:h-3.5 sm:w-3.5" />
-          <span className="min-w-0 text-balance">בחרי את סקלת הגוונים</span>
-          <Sparkle className="h-3 w-3 shrink-0 text-[#8B6A3E] sm:h-3.5 sm:w-3.5" />
-        </span>
-        <span className="mt-1 block text-[1.2rem] sm:text-[1.35rem]">{roomPhrase(room, 'le')}</span>
+    <section dir="rtl" className="font-[Heebo] text-[#493126]">
+      <h2 className="mx-auto flex items-center justify-center gap-3 text-center text-[27px] font-medium leading-[1.35] tracking-[-0.5px] text-[#795633] sm:gap-5 sm:text-[32px]">
+        <Sparkle className="h-4 w-4 shrink-0 text-[#795633]" />
+        <span className="min-w-0 [text-wrap:balance]">בחרי את סקלת הגוונים<span className="block">{roomPhrase(room, 'le')}</span></span>
+        <Sparkle className="h-4 w-4 shrink-0 text-[#795633]" />
       </h2>
-      <p className="mb-1 text-center text-base text-[#7E7469]">סגנונות מותאמים לחלומות גדולים</p>
-      <BrandDivider className="mt-1 mb-6" />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
+      <p className="mt-4 text-center text-[18px] font-light leading-relaxed sm:text-xl">איזו אווירה תרצי ליצור בחדר?</p>
+      <div role="group" aria-label="בחירת סקאלת גוונים" className="mx-auto mt-7 flex max-w-[430px] flex-col gap-5 px-2 sm:gap-6">
         {options.map((pref) => {
           const isSelected = value === pref.name
           return (
             <button
               key={pref.scaleId}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => onChange(pref.name)}
-              className={`rounded-[2px] border bg-[#FDFBF9] px-3.5 pt-4 pb-5 text-center transition-all ${
-                isSelected
-                  ? 'border-[#C9B5A3] shadow-[0_6px_20px_rgba(168,138,114,0.2)] ring-1 ring-[#C9B5A3]'
-                  : 'border-[#E3DBD2] shadow-[0_2px_8px_rgba(120,100,80,0.06)] hover:border-[#D4C4B0]'
-              }`}
+              className="grid w-full grid-cols-[24px_minmax(0,1fr)] items-center gap-x-4 gap-y-1 text-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#795633] sm:gap-x-6"
             >
+              <span aria-hidden="true" className={`flex h-5 w-5 items-center justify-center justify-self-center rounded-full border-[1.5px] ${isSelected ? 'border-[#5F3B20]' : 'border-[#A89C8E]'}`}>
+                {isSelected && <span className="h-3 w-3 rounded-full bg-[#5F3B20]" />}
+              </span>
               <ColorPalettePreview swatches={pref.swatches} />
-              <div className="mt-4 flex flex-col items-center gap-1.5">
-                <PaletteIcon scaleId={pref.scaleId} />
-                <h3 className="flex items-center gap-2 text-center text-[1.6rem] font-light leading-tight text-[#3C3834]">
-                  {isSelected && <Sparkle className="h-3 w-3 text-[#8B6A3E]" />}
-                  {scaleTitle(pref.name)}
-                  {isSelected && <Sparkle className="h-3 w-3 text-[#8B6A3E]" />}
-                </h3>
-            </div>
-              {pref.benefit && (
-                <p className="mx-auto mt-1.5 max-w-[17rem] text-[13px] leading-6 text-[#6F6760]">{pref.benefit}</p>
-              )}
+              <span className="col-start-2 text-[18px] font-normal leading-snug [text-wrap:balance] sm:text-xl">{scaleTitle(pref.name)}</span>
             </button>
           )
         })}
       </div>
-      <div className="mt-6 flex items-center gap-2" aria-hidden="true">
-        <span className="h-[1.5px] flex-1 bg-[#A9AA97]" />
-        <Heart className="h-3 w-3 text-[#8B6A3E]" strokeWidth={1.6} />
-        <span className="h-[1.5px] flex-1 bg-[#A9AA97]" />
-      </div>
-      <p className="mt-2 flex items-center justify-center gap-2 text-center text-[13px] text-[#5A544E]">
-        <Leaf className="h-4 w-4 shrink-0 text-[#B8AD9C]" strokeWidth={1.4} />
-        כל סקלת צבעים נבחרה בקפידה כדי ליצור חלל שמזין את הדמיון, מרגיע את הלב ומלווה את הילד להתפתחות.
-      </p>
-    </div>
+    </section>
   )
 }
 
@@ -482,7 +383,7 @@ const STEP_LABELS: Record<string, string> = {
   'design-gender': 'DESIGN DIRECTION',
   'design-age': 'DESIGN BY AGE',
   theme: 'CHOOSE A THEME',
-  color: 'THE COLOR PALETTE',
+  color: 'פלטת גוונים',
   wall: 'THE FEATURE WALL',
 }
 
@@ -652,22 +553,23 @@ export function QuestionnairePage() {
   }
 
   const pad = (value: number) => String(value).padStart(2, '0')
-  const wide = current.kind === 'wall' || current.kind === 'color'
+  const wide = current.kind === 'wall'
+  const colorStep = current.kind === 'color'
   const childStep = current.kind === 'child'
   const roomsStep = current.kind === 'rooms'
 
   return (
-    <div className={`min-h-screen ${roomsStep ? 'bg-white' : current.kind === 'theme' ? 'bg-[#F6F5F3]' : 'bg-[#F8F6F2]'}`}>
+    <div className={`min-h-screen ${roomsStep ? 'bg-white' : colorStep ? 'bg-[#F9F5EF]' : current.kind === 'theme' ? 'bg-[#F6F5F3]' : 'bg-[#F8F6F2]'}`}>
       <Header />
 
-      <div className={`mx-auto px-4 pb-8 sm:px-6 ${roomsStep ? 'max-w-xl pt-5 font-[Heebo]' : childStep ? 'max-w-[340px] pt-4' : `pt-3 sm:py-12 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}`}>
+      <div className={`mx-auto px-4 pb-8 sm:px-6 ${roomsStep ? 'max-w-xl pt-5 font-[Heebo]' : colorStep ? 'max-w-xl pt-5 font-[Heebo]' : childStep ? 'max-w-[340px] pt-4' : `pt-3 sm:py-12 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}`}>
         {!childStep && !roomsStep && (
           <>
-            <div className="mb-4 flex gap-2 px-1" data-progress={`${stepNumber}/${steps.length}`} aria-label={`שלב ${stepNumber} מתוך ${steps.length}`}>
+            <div className={colorStep ? "mx-auto mb-3 flex max-w-[430px] gap-1.5 px-2" : "mb-4 flex gap-2 px-1"} data-progress={`${stepNumber}/${steps.length}`} aria-label={`שלב ${stepNumber} מתוך ${steps.length}`}>
               {steps.map((item, index) => (
                 <span
                   key={`${item.kind}-${index}`}
-                  className={`h-[3px] flex-1 ${index <= safeIndex ? 'bg-[#7F5E40]' : 'bg-[#E3D9CE]'}`}
+                  className={`h-[3px] flex-1 ${colorStep ? 'rounded-full' : ''} ${(colorStep ? index === safeIndex : index <= safeIndex) ? 'bg-[#7F5E40]' : 'bg-[#D8CFC3]'}`}
                 />
               ))}
             </div>
@@ -683,8 +585,8 @@ export function QuestionnairePage() {
           </p>
         )}
 
-        <div className={roomsStep ? 'py-2' : childStep ? 'px-2 py-5' : 'px-1 py-5 sm:px-4'}>
-          {roomsStep ? <p dir="ltr" className="mb-6 text-center text-[13px] font-normal tracking-[.22em] text-[#302722]">01 | LET’S GET STARTED</p> : current.kind === 'theme' ? <p dir="ltr" className="mb-3 text-center text-[10.5px] uppercase tracking-[0.28em] text-[#7E7469]">{pad(stepNumber)} | <EditableText k="questionnaire.theme.label">CHOOSE A THEME</EditableText></p> : <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>}
+        <div className={roomsStep || colorStep ? 'py-2' : childStep ? 'px-2 py-5' : 'px-1 py-5 sm:px-4'}>
+          {roomsStep ? <p dir="ltr" className="mb-6 text-center text-[13px] font-normal tracking-[.22em] text-[#302722]">01 | LET’S GET STARTED</p> : colorStep ? <p dir="ltr" className="mb-5 text-center text-[13px] tracking-[.23em] text-[#493126]">{pad(stepNumber)} | <span dir="rtl">פלטת גוונים</span></p> : current.kind === 'theme' ? <p dir="ltr" className="mb-3 text-center text-[10.5px] uppercase tracking-[0.28em] text-[#7E7469]">{pad(stepNumber)} | <EditableText k="questionnaire.theme.label">CHOOSE A THEME</EditableText></p> : <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>}
           <ErrorBoundary resetKey={`${safeIndex}`} where={() => ({ stepKind: current.kind, stepIndex: safeIndex })}>
           {current.kind === 'rooms' && (
             <RoomsStep
@@ -767,7 +669,10 @@ export function QuestionnairePage() {
               <Link to="/" className="flex min-h-[48px] items-center justify-center border border-[#57483f] px-2 py-2 text-[21px] font-light text-[#302722]">לדף הבית</Link>
               <button type="button" onClick={handleNext} disabled={!canProceed()} className="flex min-h-[48px] items-center justify-center gap-3 border border-[#79533e] bg-[#79533e] px-2 py-2 text-[21px] font-light text-white disabled:opacity-70">המשך <ArrowLeft className="h-5 w-5" /></button>
             </div>
-          </section> : <div dir="rtl" className={`${childStep ? 'mt-6' : 'mt-8'} flex items-center justify-between`}>
+          </section> : colorStep ? <div dir="rtl" className="mt-9 grid grid-cols-2 gap-4 sm:gap-6">
+            <button type="button" onClick={handleBack} className="flex min-h-[46px] items-center justify-center border border-[#795633] px-3 py-2 text-[19px] font-light text-[#795633]">חזרה</button>
+            <button type="button" onClick={handleNext} disabled={!canProceed()} className="flex min-h-[46px] items-center justify-center gap-3 border border-[#89613D] bg-[#89613D] px-3 py-2 text-[19px] font-light text-white disabled:opacity-60">המשך <ArrowLeft className="h-5 w-5" /></button>
+          </div> : <div dir="rtl" className={`${childStep ? 'mt-6' : 'mt-8'} flex items-center justify-between`}>
             <button
               type="button"
               onClick={handleBack}
