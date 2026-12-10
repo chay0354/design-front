@@ -39,8 +39,8 @@ function readBucket(id: string): DesignPackageImages {
 function mergeImages(primary: DesignPackageImages, fallback: DesignPackageImages): DesignPackageImages {
   const gallery = primary.gallery.length > 0 ? primary.gallery : fallback.gallery
   const teaser = primary.teaser || fallback.teaser
-  const hero = primary.hero || fallback.hero || teaser
-  return { teaser, hero, gallery }
+  const hero = primary.hero || fallback.hero
+  return separateImages({ teaser, hero, gallery })
 }
 
 export function resolveDesignPackageImages(
@@ -59,9 +59,9 @@ export function resolveDesignPackageImages(
   const wallType = normalizeWall(wall)
   const render = renderFor(uploaded, colorScaleId, wallType)
   const teaser = teaserFor(uploaded, colorScaleId, wallType) || bundled.teaser
-  return render
+  return separateImages(render
     ? { teaser, hero: render.hero, gallery: render.gallery }
-    : { ...bundled, teaser, hero: bundled.hero === bundled.teaser ? teaser : bundled.hero }
+    : { ...bundled, teaser })
 }
 
 export function resolveDesignPackageImagesForSelection(
@@ -126,11 +126,18 @@ function isCollageTeaser(url: string): boolean {
   return /\/teaser-/.test(url)
 }
 
-/** One room photo. The old nine-image collage is used only when the package has no other photo. */
+/** Never use a teaser as a room image, including legacy duplicate assignments. */
+function separateImages(images: DesignPackageImages): DesignPackageImages {
+  const isRoom = (url: string) => Boolean(url) && url !== images.teaser && !isCollageTeaser(url)
+  return { teaser: images.teaser, hero: isRoom(images.hero) ? images.hero : '', gallery: images.gallery.filter(isRoom) }
+}
+
+/** One room photo; never a teaser. */
 export function previewRoomImage(images: DesignPackageImages): string {
-  const photos = [images.hero, ...images.gallery].filter((url): url is string => Boolean(url) && !isCollageTeaser(url))
+  const clean = separateImages(images)
+  const photos = [clean.hero, ...clean.gallery].filter(Boolean)
   const namedRoom = photos.find((url) => /\/(?:room|hero)-/.test(url))
-  return namedRoom || photos[0] || images.teaser || images.hero || ''
+  return namedRoom || photos[0] || ''
 }
 
 /** The images bundled with the site for a version (before admin uploads) — for the readiness table. */
