@@ -13,6 +13,7 @@ export function useRoomWorkspace<T>(userId:string, roomKey:string, kind:'notes'|
   const saveRemote=(next:T)=>{
     queue.current=queue.current.catch(()=>{}).then(async()=>{
       const {error}=await supabase.from('room_workspace').upsert({user_id:userId,room_key:roomKey,kind,payload:next,updated_at:new Date().toISOString()},{onConflict:'user_id,room_key,kind'})
+      if (!error) { try { if(localStorage.getItem(cacheKey)===JSON.stringify(next)) localStorage.removeItem(cacheKey+':pending') } catch {} }
       setStatus(error?'local':'saved')
     }).catch(()=>setStatus('local'))
   }
@@ -22,14 +23,14 @@ export function useRoomWorkspace<T>(userId:string, roomKey:string, kind:'notes'|
       if(cancelled)return
       if(error){setStatus('local');return}
       hydrated.current=true
-      if(data&&!dirty.current){current.current=data.payload as T;setValue(current.current);saveLocal(current.current);setStatus('saved')}
+      if(data&&!dirty.current){try{const local=localStorage.getItem(cacheKey);if(local&&local!==JSON.stringify(data.payload))localStorage.setItem(cacheKey+':backup',local)}catch{};current.current=data.payload as T;setValue(current.current);saveLocal(current.current);setStatus('saved')}
       else saveRemote(current.current)
     },()=>{if(!cancelled)setStatus('local')})
     return()=>{cancelled=true}
   },[userId,roomKey,kind])
   const update=(action:SetStateAction<T>)=>{
     const next=typeof action==='function'?(action as (previous:T)=>T)(current.current):action
-    current.current=next;dirty.current=true;setValue(next);saveLocal(next)
+    current.current=next;dirty.current=true;setValue(next);saveLocal(next);try{localStorage.setItem(cacheKey+':pending','1')}catch{}
     if(hydrated.current)saveRemote(next)
   }
   return [value,update,status] as const
