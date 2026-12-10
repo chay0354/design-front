@@ -1,3 +1,4 @@
+import { ClubMagazine } from '../components/ClubMagazine'
 import { currentThemeName } from '../data/packageCatalog'
 import { useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
@@ -18,7 +19,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
 import { displayColorScaleName } from '../data/colorScales'
 import type { ThemePackage } from '../data/themePackages'
-import { DEFAULT_APPLICATION_GUIDES, useApplicationGuides, useGuideVideos, videoEmbed } from '../utils/guideVideos'
+import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, useGuideVideos, videoEmbed } from '../utils/guideVideos'
 import { ExtraSuggestions } from '../components/ExtraSuggestions'
 import { getChildPackageEntries, getPackageStatusForChild, hasPurchased, type ChildInfo } from '../utils/auth'
 import {
@@ -319,6 +320,7 @@ export function AccountPage() {
   const { packages, getPackageById, getPackageContent, getColorScaleForPreference } = useData()
   const [showArchive, setShowArchive] = useState(false)
   const [showBasics, setShowBasics] = useState(false)
+  const [magazine, setMagazine] = useState<'current'|'archive'|null>(()=>new URLSearchParams(window.location.search).has('article')?'archive':null)
   const applicationGuides = useApplicationGuides()
 
   if (loading) {
@@ -346,9 +348,9 @@ export function AccountPage() {
   const roomNote = (room: AccountRoom) =>
     getPackageStatusForChild(room.pkg, room.entry).status === 'active' ? undefined : 'הגיע הזמן לשלב הבא ✦'
 
-  const guides = (applicationGuides ?? DEFAULT_APPLICATION_GUIDES).map((entry, index) => ({
+  const guides = (applicationGuides ?? DEFAULT_APPLICATION_GUIDES).filter(g=>rooms.some(r=>guideMatches(g,{packageId:r.pkg.id,wall:r.entry.wallDesignOption,ages:r.kids.map(k=>k.age)}))||orphanPackages.some(p=>guideMatches(g,{packageId:p.id,ages:[]}))).map((entry, index) => ({
     ...entry,
-    icon: GUIDE_ICONS[index % GUIDE_ICONS.length],
+    icon: entry.image || GUIDE_ICONS[index % GUIDE_ICONS.length],
     hasBody: Boolean(entry.body?.trim()),
   }))
 
@@ -456,11 +458,12 @@ export function AccountPage() {
               <div className="grid grid-cols-3 gap-2 sm:gap-4">
                 {[
                   {en:'FURNITURE MASTERCLASS',title:'יסודות החדר',text:'ידע מקצועי לבחירת ריהוט, אחסון וסביבת למידה.',image:'/assets/masterclass-storage.png',action:()=>setShowBasics(v=>!v)},
-                  {en:'THE PETITE EDIT',title:'מגזין העיצוב שלנו',text:'השראות, קולקציות ורעיונות.',image:'/assets/masterclass-corner.png',action:()=>navigate('/tips')},
-                  {en:'ARCHIVE',title:'ארכיון',text:'כל החבילות הקודמות במקום אחד.',image:'/assets/masterclass-play.png',action:()=>setShowArchive(true)}
+                  {en:'THE PETITE EDIT',title:'מגזין העיצוב שלנו',text:'השראות, קולקציות ורעיונות.',image:'/assets/masterclass-corner.png',action:()=>setMagazine('current')},
+                  {en:'ARCHIVE',title:'ארכיון',text:'כל התכנים והעדכונים במקום אחד.',image:'/assets/masterclass-play.png',action:()=>setMagazine('archive')}
                 ].map(item=><button key={item.en} type="button" onClick={item.action} className="flex min-w-0 flex-col bg-[#fffdf9]/80 text-center"><img src={item.image} alt="" className="aspect-[2/1] w-full object-cover"/><span className="flex flex-1 flex-col px-2 py-3"><span dir="ltr" className="min-h-8 break-words font-serif text-[9px] tracking-wider">{item.en}</span><span className="mt-1 text-sm font-medium">{item.title}</span><span className="mt-2 flex-1 text-[11px] leading-relaxed">{item.text}</span><ArrowLeft className="mx-auto mt-3 h-4 w-4"/></span></button>)}
               </div>
               {showBasics && <div className="mt-5"><RoomBasics/></div>}
+              {magazine && <ClubMagazine key={magazine} archive={magazine==='archive'} onClose={()=>setMagazine(null)}/>}
               <BrandDivider/>
               <EditorialHeading english="GROWING TOGETHER" title="גדלים יחד איתכם" subtitle="כי לכל שלב בחיים מגיע עיצוב משלו."/>
               {rooms.length>0 && <EditorialRow title="החדר שלי כשאגדל" text="הילדים גדלו? תיהנו מהטבה מיוחדת ברכישת חבילת העיצוב הבאה." image="/assets/masterclass-corner.png" onClick={()=>navigate('/account/grow')}/>}
