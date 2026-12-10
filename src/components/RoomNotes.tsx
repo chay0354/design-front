@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowLeft, CalendarDays, Check, Heart, Lock, Pencil, Plus, Ruler } from 'lucide-react'
+import { ArrowLeft, Check, Plus } from 'lucide-react'
 type NoteTask = { id: string; text: string; done: boolean }
 type RoomNotesState = {
   self: string[]
@@ -22,27 +22,24 @@ const TASK_PLACEHOLDERS = ['לתלות את המדפים...', 'לצבוע את �
 const MEASURE_PLACEHOLDERS = ['רוחב הקיר...', 'גובה התקרה...', 'מידות המיטה...']
 const COLLAPSED_LINES = 3
 
-const CARD = 'rounded-[26px] border border-[#EFE6DC] bg-white shadow-[0_6px_24px_rgba(120,95,70,0.07)]'
+const CARD = 'bg-[#eae4df]'
 
 function NoteCard({
   title,
-  icon,
   expanded,
   onToggle,
   onAdd,
   children,
 }: {
   title: string
-  icon: ReactNode
   expanded: boolean
   onToggle: () => void
   onAdd: () => void
   children: ReactNode
 }) {
   return (
-    <article className="flex flex-col rounded-2xl border border-[#EFE6DC] bg-[#FDFAF7] p-4">
+    <article className="flex flex-col bg-[#fffdf9] p-3">
       <h3 className="mb-3 flex items-center justify-center gap-2 text-[15px] font-medium text-[#3B302A]">
-        {icon}
         {title}
       </h3>
       <div className="flex-1 space-y-1">{children}</div>
@@ -106,17 +103,16 @@ export function RoomNotes({ userId, roomKey }: { userId: string; roomKey: string
   return (
     <section className={`${CARD} px-4 py-7 sm:px-7`}>
       <div className="mb-6 text-center">
-        <h2 className="mb-1 flex items-center justify-center gap-2 text-2xl font-medium text-[#3B302A]">
+        <p dir="ltr" className="text-[10px] tracking-[.27em]">MY ROOM NOTES</p>
+        <h2 className="mb-1 text-[27px] font-light text-[#3B302A]">
           הפתקים שלי
-          <CalendarDays className="h-6 w-6 text-[#A08670]" strokeWidth={1.4} />
         </h2>
-        <p className="text-sm text-[#6F655C]">רשימות קצרות, רעיונות וטיפים שימושיים מהנסיון שלי.</p>
+        <p className="text-sm text-[#6F655C]">כל הפרטים הקטנים, במקום אחד.</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-3">
         <NoteCard
           title="מדדתי ושמרתי"
-          icon={<Ruler className="h-5 w-5 text-[#A08670]" strokeWidth={1.4} />}
           expanded={expanded === 'measures'}
           onToggle={() => toggleList('measures')}
           onAdd={() => addLine('measures')}
@@ -134,7 +130,6 @@ export function RoomNotes({ userId, roomKey }: { userId: string; roomKey: string
 
         <NoteCard
           title="עוד רגע קורה"
-          icon={<Heart className="h-5 w-5 text-[#A08670]" strokeWidth={1.4} />}
           expanded={expanded === 'tasks'}
           onToggle={() => toggleList('tasks')}
           onAdd={() =>
@@ -182,7 +177,6 @@ export function RoomNotes({ userId, roomKey }: { userId: string; roomKey: string
 
         <NoteCard
           title="פתק לעצמי"
-          icon={<Pencil className="h-5 w-5 text-[#A08670]" strokeWidth={1.4} />}
           expanded={expanded === 'self'}
           onToggle={() => toggleList('self')}
           onAdd={() => addLine('self')}
@@ -200,7 +194,6 @@ export function RoomNotes({ userId, roomKey }: { userId: string; roomKey: string
       </div>
 
       <p className="mt-5 flex items-center justify-center gap-2 text-xs text-[#A39587]">
-        <Lock className="h-3.5 w-3.5" />
         נשמר אוטומטית באזור האישי שלכם
       </p>
     </section>
