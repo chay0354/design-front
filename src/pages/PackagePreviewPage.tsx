@@ -1,5 +1,4 @@
 import { currentThemeName } from '../data/packageCatalog'
-import { MediaView } from '../utils/media'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, CirclePlay, Gift, Infinity as InfinityIcon, ShoppingBag, Sofa, Tag, Wallet } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -8,7 +7,7 @@ import { Header } from '../components/Header'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
 import { colorScaleDescription, displayColorScaleName } from '../data/colorScales'
-import { previewRoomImage, resolveDesignPackageImagesForSelection } from '../data/designPackageImages'
+import { resolveDesignPackageImagesForSelection } from '../data/designPackageImages'
 import { getAgeGroup, getAgeGroupIdForAge, type CatalogGender } from '../data/packageCatalog'
 import type { ThemePackage } from '../data/themePackages'
 import { apiFetch } from '../utils/backend'
@@ -69,14 +68,12 @@ interface RoomCard {
 }
 
 function RoomPreview({ card }: { card: RoomCard }) {
-  const { getPackageContent, getColorScaleForPreference } = useData()
-  const content = getPackageContent(card.package.id)
+  const { getColorScaleForPreference } = useData()
   const colorScale = getColorScaleForPreference(card.colorPreference)
   const design = resolveDesignPackageImagesForSelection(card.gender, card.age, card.theme, colorScale.id, card.wall)
   const themeName = card.theme ? currentThemeName(card.theme) : card.package.theme || card.package.name
   const description = colorScaleDescription(colorScale)
   const scaleName = displayColorScaleName(card.colorPreference) || colorScale.name
-  const roomImage = previewRoomImage(design) || content?.heroImage || card.package.heroImage
 
   return (
     <section className="text-center">
@@ -93,8 +90,6 @@ function RoomPreview({ card }: { card: RoomCard }) {
 
       {design.teaser ? (
         <TeaserTiles src={design.teaser} />
-      ) : roomImage ? (
-        <MediaView src={roomImage} alt={`הדמיית ${themeName}`} className="aspect-square w-full rounded-xl object-cover" />
       ) : (
         <ThemeCard theme={themeName} />
       )}
