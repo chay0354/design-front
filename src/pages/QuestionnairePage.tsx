@@ -1,5 +1,5 @@
 import { themeHasName } from '../data/packageCatalog'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { getYearsSincePurchase } from '../utils/auth'
