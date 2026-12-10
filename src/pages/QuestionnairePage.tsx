@@ -555,17 +555,18 @@ export function QuestionnairePage() {
   const pad = (value: number) => String(value).padStart(2, '0')
   const wide = current.kind === 'wall'
   const colorStep = current.kind === 'color'
+  const directionStep = current.kind === 'design-gender'
   const childStep = current.kind === 'child'
   const roomsStep = current.kind === 'rooms'
 
   return (
-    <div className={`min-h-screen ${roomsStep ? 'bg-white' : colorStep ? 'bg-[#F9F5EF]' : current.kind === 'theme' ? 'bg-[#F6F5F3]' : 'bg-[#F8F6F2]'}`}>
+    <div className={`min-h-screen ${roomsStep ? 'bg-white' : colorStep ? 'bg-[#F9F5EF]' : directionStep ? 'bg-[#FAF7F5]' : current.kind === 'theme' ? 'bg-[#F6F5F3]' : 'bg-[#F8F6F2]'}`}>
       <Header />
 
-      <div className={`mx-auto px-4 pb-8 sm:px-6 ${roomsStep ? 'max-w-xl pt-5 font-[Heebo]' : colorStep ? 'max-w-xl pt-5 font-[Heebo]' : childStep ? 'max-w-[340px] pt-4' : `pt-3 sm:py-12 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}`}>
+      <div className={`mx-auto px-4 pb-8 sm:px-6 ${roomsStep ? 'max-w-xl pt-5 font-[Heebo]' : colorStep || directionStep ? 'max-w-xl pt-5 font-[Heebo]' : childStep ? 'max-w-[340px] pt-4' : `pt-3 sm:py-12 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}`}>
         {!childStep && !roomsStep && (
           <>
-            <div className={colorStep ? "mx-auto mb-3 flex max-w-[430px] gap-1.5 px-2" : "mb-4 flex gap-2 px-1"} data-progress={`${stepNumber}/${steps.length}`} aria-label={`שלב ${stepNumber} מתוך ${steps.length}`}>
+            <div dir={directionStep ? "rtl" : undefined} className={colorStep ? "mx-auto mb-3 flex max-w-[430px] gap-1.5 px-2" : directionStep ? "mx-auto mb-6 flex w-[95%] gap-2 px-1" : "mb-4 flex gap-2 px-1"} data-progress={`${stepNumber}/${steps.length}`} aria-label={`שלב ${stepNumber} מתוך ${steps.length}`}>
               {steps.map((item, index) => (
                 <span
                   key={`${item.kind}-${index}`}
@@ -585,8 +586,8 @@ export function QuestionnairePage() {
           </p>
         )}
 
-        <div className={roomsStep || colorStep ? 'py-2' : childStep ? 'px-2 py-5' : 'px-1 py-5 sm:px-4'}>
-          {roomsStep ? <p dir="ltr" className="mb-6 text-center text-[13px] font-normal tracking-[.22em] text-[#302722]">01 | LET’S GET STARTED</p> : colorStep ? <p dir="ltr" className="mb-5 text-center text-[13px] tracking-[.23em] text-[#493126]">{pad(stepNumber)} | <span dir="rtl">פלטת גוונים</span></p> : current.kind === 'theme' ? <p dir="ltr" className="mb-3 text-center text-[10.5px] uppercase tracking-[0.28em] text-[#7E7469]">{pad(stepNumber)} | <EditableText k="questionnaire.theme.label">CHOOSE A THEME</EditableText></p> : <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>}
+        <div className={roomsStep || colorStep || directionStep ? 'py-2' : childStep ? 'px-2 py-5' : 'px-1 py-5 sm:px-4'}>
+          {roomsStep ? <p dir="ltr" className="mb-6 text-center text-[13px] font-normal tracking-[.22em] text-[#302722]">01 | LET’S GET STARTED</p> : colorStep ? <p dir="ltr" className="mb-5 text-center text-[13px] tracking-[.23em] text-[#493126]">{pad(stepNumber)} | <span dir="rtl">פלטת גוונים</span></p> : directionStep ? <p dir="ltr" className="mb-6 text-center text-[13px] tracking-[.28em] text-[#302722]">{pad(stepNumber)} | DESIGN DIRECTION</p> : current.kind === 'theme' ? <p dir="ltr" className="mb-3 text-center text-[10.5px] uppercase tracking-[0.28em] text-[#7E7469]">{pad(stepNumber)} | <EditableText k="questionnaire.theme.label">CHOOSE A THEME</EditableText></p> : <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>}
           <ErrorBoundary resetKey={`${safeIndex}`} where={() => ({ stepKind: current.kind, stepIndex: safeIndex })}>
           {current.kind === 'rooms' && (
             <RoomsStep
@@ -672,6 +673,9 @@ export function QuestionnairePage() {
           </section> : colorStep ? <div dir="rtl" className="mt-9 grid grid-cols-2 gap-4 sm:gap-6">
             <button type="button" onClick={handleBack} className="flex min-h-[46px] items-center justify-center border border-[#795633] px-3 py-2 text-[19px] font-light text-[#795633]">חזרה</button>
             <button type="button" onClick={handleNext} disabled={!canProceed()} className="flex min-h-[46px] items-center justify-center gap-3 border border-[#89613D] bg-[#89613D] px-3 py-2 text-[19px] font-light text-white disabled:opacity-60">המשך <ArrowLeft className="h-5 w-5" /></button>
+          </div> : directionStep ? <div dir="rtl" className="mt-12 flex items-center justify-between gap-4 px-1 sm:mt-16">
+            <button type="button" onClick={handleBack} className="flex min-h-[46px] w-[27%] items-center justify-center border border-[#302722] px-2 py-2 text-[18px] font-light text-[#302722]">חזרה</button>
+            <button type="button" onClick={handleNext} disabled={!canProceed()} className="flex min-h-[46px] w-[42%] items-center justify-center gap-3 bg-[#946438] px-2 py-2 text-[18px] font-light text-white disabled:opacity-60">המשך <ArrowLeft className="h-5 w-5" /></button>
           </div> : <div dir="rtl" className={`${childStep ? 'mt-6' : 'mt-8'} flex items-center justify-between`}>
             <button
               type="button"
@@ -735,40 +739,43 @@ function DesignGenderStep({
   ]
 
   return (
-            <div>
-      <h2 className="mb-3 text-center text-[1.85rem] leading-tight font-normal text-[#3C3834]">
-        {roomPhrase(room)} יעוצב כ:
-              </h2>
-      <p className="mb-1 text-center text-sm leading-6 text-[#7E7469]">
-        כך נוכל להתאים לכם נושאי עיצוב, צבעים
-        <br />
-        והשראה שיתאימו בדיוק לכם.
+    <section dir="rtl" className="font-[Heebo] text-[#25211e]">
+      <h2 className="text-center text-[clamp(24px,6vw,34px)] font-normal leading-[1.35] tracking-[-0.5px] [text-wrap:balance]">
+        איך נעצב את {roomPhrase(room)}?
+      </h2>
+      <p className="mx-auto mt-3 text-center text-[15px] font-light leading-relaxed text-[#77716c] sm:text-lg [text-wrap:balance]">
+        נושאי העיצוב והגוונים יותאמו לבחירה שלכם.
       </p>
-      <BrandDivider className="mt-1 mb-6" />
-      <div className="space-y-3">
+      <div className="mx-auto mb-7 mt-5 flex w-[48%] max-w-[240px] items-center gap-3 sm:mb-10 sm:mt-6" aria-hidden="true">
+        <span className="h-px flex-1 bg-[#8e847c]" />
+        <Sparkle className="h-5 w-5 shrink-0 text-[#946438]" />
+        <span className="h-px flex-1 bg-[#8e847c]" />
+      </div>
+      <div role="group" aria-label="בחירת כיוון העיצוב" className="grid grid-cols-3 gap-2 sm:gap-3">
         {options.map((option) => {
           const selected = value === option.value
           const Icon = option.icon
           return (
-                  <button
+            <button
               key={option.value}
-                    type="button"
+              type="button"
+              aria-pressed={selected}
               onClick={() => onChange(option.value)}
-              className={`flex w-full items-center gap-3 rounded-[2px] border px-4 py-3.5 text-right transition-colors ${
-                selected ? 'border-[#E7D9C8] bg-[#F8F3EC]' : 'border-[#E7E1D8] bg-white'
-              }`}
+              className={`flex min-w-0 flex-col items-center border px-1.5 pb-3 pt-3 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B633C] sm:px-3 sm:pb-5 sm:pt-4 ${selected ? 'border-[#8B633C] bg-[#F8F1E8]' : 'border-[#D9D3D0] bg-white'}`}
             >
-              <Icon className="h-7 w-7 shrink-0 text-[#A8946F]" />
-              <span className="flex-1">
-                <span className="block text-[#3C3834]">{option.label}</span>
-                {option.hint && <span className="block text-sm text-[#8A847C]">{option.hint}</span>}
+              <span className={`flex aspect-square w-[60%] max-w-[88px] items-center justify-center rounded-full ${selected ? 'bg-[#F1E4D9]' : 'bg-[#F7F2EB]'}`}>
+                <Icon className={`h-[48%] w-[48%] ${selected ? 'text-[#946438]' : 'text-[#9B8874]'}`} />
               </span>
-              <ChoiceRadio selected={selected} />
-                  </button>
+              <span className="mt-2 text-[clamp(14px,3.7vw,22px)] font-normal leading-snug [text-wrap:balance]">{option.label}</span>
+              <span className="mt-1 min-h-[2.5em] text-[clamp(10px,2.5vw,13px)] leading-tight text-[#77716c]">{option.hint || ''}</span>
+              <span aria-hidden="true" className="mt-auto flex h-[19px] w-[19px] items-center justify-center rounded-full border border-[#946438] sm:h-6 sm:w-6">
+                {selected && <span className="h-2.5 w-2.5 rounded-full bg-[#946438] sm:h-3 sm:w-3" />}
+              </span>
+            </button>
           )
         })}
-              </div>
-            </div>
+      </div>
+    </section>
   )
 }
 
