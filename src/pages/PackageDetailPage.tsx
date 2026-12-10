@@ -1,3 +1,4 @@
+import { RoomNotes } from '../components/RoomNotes'
 import { trackedLink } from '../utils/affiliate'
 import { MediaView } from '../utils/media'
 import { currentThemeName } from '../data/packageCatalog'
@@ -584,6 +585,7 @@ export function PackageDetailPage() {
             נזכיר לכם בזמן הנכון - פשוט המשיכו ליהנות מהחדר היפה שלכם!
           </p>
         </section>
+        <RoomNotes key={orderItemId || room?.key || pkg.id} userId={user.id} roomKey={orderItemId || room?.key || pkg.id} />
       </main>
     </div>
   )
