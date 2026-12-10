@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { getYearsSincePurchase } from '../utils/auth'
 import { clearQuestionnaireProgress, loadQuestionnaireProgress, saveQuestionnaireProgress, trackQuestionnaire } from '../utils/tracking'
 import { ErrorBoundary } from '../components/ErrorBoundary'
+import { useSiteTexts, setPendingText } from '../data/siteTexts'
 import { EditableImage } from '../components/EditableImage'
 import { ArrowLeft, Atom, Bird, Bone, Car, Cloud, Compass, Crown, FerrisWheel, Fish, Flower2, Gamepad2, Gift, Heart, Info, Leaf, Minus, MoonStar, Mountain, Music, PaintRoller, Palette, PawPrint, Plus, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Star, Tent, TreePine, Trophy, User, Waves, X, type LucideIcon } from 'lucide-react'
 import { Sparkle } from '../components/BrushTitle'
@@ -18,7 +19,6 @@ import {
   emptyRoom,
   formatRoomNames,
   getQuestionnaireThemesForChild,
-  getAgeGroupIdForAge,
   normalizeRoom,
   roomDesignProfile,
   roomOrderMeta,
@@ -28,7 +28,6 @@ import {
   type QuestionnaireRoom,
   type RoomChild,
 } from '../utils/questionnaire'
-import { getAgeGroup } from '../data/packageCatalog'
 import { themeBought } from '../data/extraPackages'
 import type { CatalogTheme } from '../data/packageCatalog'
 import { BrandDivider, SectionLabel } from '../components/brand'
@@ -146,14 +145,15 @@ const themeIcons: Record<string, LucideIcon> = {
 
 function ThemeGlyph({ themeId }: { themeId: string }) {
   if (themeId === 'junior-superheroes' || themeId === 'superheroes') {
-    return <SuperheroIcon className="h-9 w-9 text-[#C4B39A]" />
+    return <SuperheroIcon className="h-[42%] w-[42%] text-[#94775E]" />
   }
   const Icon = themeIcons[themeId] ?? Sparkles
-  return <Icon className="h-9 w-9 text-[#C4B39A]" strokeWidth={1.4} />
+  return <Icon className="h-[42%] w-[42%] text-[#94775E]" strokeWidth={1.4} />
 }
 
 function ThemePicker({
   title,
+  names,
   gender,
   age,
   value,
@@ -162,6 +162,7 @@ function ThemePicker({
   isBought,
 }: {
   title: ReactNode
+  names: string
   gender: CatalogGender
   age: number
   value: string
@@ -172,7 +173,10 @@ function ThemePicker({
 }) {
   const all = getQuestionnaireThemesForChild(gender, age)
   const themes = isBought ? [...all.filter((t) => !isBought(t)), ...all.filter((t) => isBought(t))] : all
-  const ageGroup = getAgeGroup(getAgeGroupIdForAge(age))
+  const { text, editing } = useSiteTexts()
+  const subtitleTemplate = 'נושאים המותאמים לגיל של {name}'
+  const subtitle = text('questionnaire.theme.subtitle', subtitleTemplate)
+  const displaySubtitle = subtitle.replaceAll('{name}', names)
 
   return (
     <div>
@@ -187,8 +191,8 @@ function ThemePicker({
         </div>
       ) : (
         <>
-          <p className="mb-1 text-center text-[#7E7469]">נושאים מותאמים ל{ageGroup.label.toLowerCase()}</p>
-          <BrandDivider className="mt-1 mb-6" />
+          <p className="mb-1 text-center text-[#7E7469]" data-site-text="questionnaire.theme.subtitle" contentEditable={editing} suppressContentEditableWarning onBlur={e=>{if(editing && e.currentTarget.innerText!==subtitle) setPendingText('questionnaire.theme.subtitle',e.currentTarget.innerText,subtitleTemplate)}}>{editing ? subtitle : displaySubtitle}</p>
+          <BrandDivider className="mt-2 mb-6" />
         </>
       )}
       <div className="grid grid-cols-2 gap-3">
@@ -199,15 +203,16 @@ function ThemePicker({
               key={theme.id}
               type="button"
               onClick={() => onChange(theme.name)}
-              className={`flex flex-col items-center gap-3 rounded-[2px] border px-3 py-6 text-center transition-all ${
+              aria-pressed={isSelected}
+              className={`relative flex aspect-square min-w-0 flex-col items-center justify-center gap-3 rounded-none border px-2 text-center transition-colors ${
                 isSelected
-                  ? 'border-[#D2CECA] bg-[#EEECEA] shadow-[0_2px_10px_rgba(120,115,110,0.1)]'
-                  : 'border-[#E7E1D8] bg-white hover:border-[#D4C4B0]'
+                  ? 'border-[#7F5E40] bg-[#F2EDE8]'
+                  : 'border-[#DEDAD5] bg-white hover:border-[#B6A28E]'
               }`}
             >
-              <ThemeGlyph themeId={theme.id} />
+              <span className={`flex aspect-square w-[50%] shrink-0 items-center justify-center rounded-full ${isSelected ? 'bg-[#E5DBD0]' : 'bg-[#F1EEEA]'}`}><ThemeGlyph themeId={theme.id} /></span>
               <span className="text-[15px] text-[#4A4540]">{theme.name}</span>
-              {isBought?.(theme) && <span className="bg-[#F1EEEA] px-2 py-0.5 text-[11px] text-[#8A6A52]">כבר עיצבתם בנושא הזה</span>}
+              {isBought?.(theme) && <span className="absolute inset-x-1 bottom-1 text-[10px] text-[#8A6A52]">כבר עיצבתם בנושא הזה</span>}
             </button>
           )
         })}
@@ -483,9 +488,12 @@ export function QuestionnairePage() {
   const { user } = useAuth()
   const [searchParams] = useSearchParams()
   // Admin › טקסטים באתר opens the wall step directly, with a sample room, to replace its images.
+  const themePreview = searchParams.get('editTheme') === '1' && Boolean(user?.isAdmin)
   const wallPreview = searchParams.get('editWall') === '1'
+  const editorPreview = wallPreview || themePreview
+  const { text: siteText } = useSiteTexts()
   const [stepIndex, setStepIndex] = useState(() =>
-    wallPreview ? 5 : searchParams.get('roomId') ? 0 : restoreRooms()?.stepIndex ?? 0,
+    themePreview ? 3 : wallPreview ? 5 : searchParams.get('roomId') ? 0 : restoreRooms()?.stepIndex ?? 0,
   )
 
   // "New design for these rooms": start from each room's children (ages updated since purchase).
@@ -510,9 +518,9 @@ export function QuestionnairePage() {
       })
     })
   // A tab that was reloaded (by the visitor or by the phone) continues from the saved answers.
-  const [resumed] = useState(() => (redesignRoomIds.length || wallPreview ? null : restoreRooms()))
+  const [resumed] = useState(() => (redesignRoomIds.length || editorPreview ? null : restoreRooms()))
   const [rooms, setRooms] = useState<QuestionnaireRoom[]>(() =>
-    wallPreview
+    editorPreview
       ? [normalizeRoom({ ...emptyRoom(), children: [{ name: 'נועה', gender: 'girl', age: 5 }], designGender: 'girl' })]
       : redesignEntries.length
         ? roomsFromEntries(redesignEntries)
@@ -535,7 +543,7 @@ export function QuestionnairePage() {
   useEffect(() => {
     if (trackedStart.current) return
     trackedStart.current = true
-    if (!resumed && !wallPreview) trackQuestionnaire('start')
+    if (!resumed && !editorPreview) trackQuestionnaire('start')
   }, [])
 
   useEffect(() => {
@@ -551,13 +559,13 @@ export function QuestionnairePage() {
   const current = steps[safeIndex]
 
   useEffect(() => {
-    if (safeIndex > 0 && !wallPreview) trackQuestionnaire('step', { stepKind: current.kind, stepIndex: safeIndex })
+    if (safeIndex > 0 && !editorPreview) trackQuestionnaire('step', { stepKind: current.kind, stepIndex: safeIndex })
   }, [safeIndex, current.kind])
   const stepNumber = safeIndex + 1
 
   const completed = useRef(false)
   useEffect(() => {
-    if (redesignRoomIds.length === 0 && !completed.current && !wallPreview) saveQuestionnaireProgress(rooms, safeIndex)
+    if (redesignRoomIds.length === 0 && !completed.current && !editorPreview) saveQuestionnaireProgress(rooms, safeIndex)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rooms, safeIndex])
 
@@ -645,7 +653,7 @@ export function QuestionnairePage() {
   const childStep = current.kind === 'child'
 
   return (
-    <div className="min-h-screen bg-[#F8F6F2]">
+    <div className={`min-h-screen ${current.kind === 'theme' ? 'bg-[#F6F5F3]' : 'bg-[#F8F6F2]'}`}>
       <Header />
 
       <div className={`mx-auto px-4 pb-8 sm:px-6 ${childStep ? 'max-w-[340px] pt-4' : `pt-3 sm:py-12 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}`}>
@@ -672,7 +680,7 @@ export function QuestionnairePage() {
         )}
 
         <div className={childStep ? 'px-2 py-5' : 'px-1 py-5 sm:px-4'}>
-          <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>
+          <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${current.kind === 'theme' ? siteText('questionnaire.theme.label', 'CHOOSE A THEME') : STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>
           <ErrorBoundary resetKey={`${safeIndex}`} where={() => ({ stepKind: current.kind, stepIndex: safeIndex })}>
           {current.kind === 'rooms' && (
             <RoomsStep
@@ -710,6 +718,7 @@ export function QuestionnairePage() {
           {current.kind === 'theme' && (
             <ThemePicker
               title={themeTitle(rooms[current.roomIndex])}
+              names={formatRoomNames(rooms[current.roomIndex].children)}
               crossAge={isCrossAgeRoom(rooms[current.roomIndex])}
               gender={roomDesignProfile(rooms[current.roomIndex]).gender}
               age={roomDesignProfile(rooms[current.roomIndex]).age}
