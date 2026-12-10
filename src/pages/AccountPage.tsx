@@ -8,7 +8,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  DoorOpen,
+  Home,
   Heart,
   Lock,
   Pencil,
@@ -16,7 +16,6 @@ import {
   Plus,
   Ruler,
   Sparkles,
-  Sprout,
 } from 'lucide-react'
 import { Sparkle } from '../components/BrushTitle'
 import { Header } from '../components/Header'
@@ -264,9 +263,9 @@ function RoomCard({
   onNote?: () => void
 }) {
   return (
-    <article className={`${CARD} flex flex-col p-3 text-center`}>
-      <button type="button" onClick={onOpen} className="block overflow-hidden rounded-[20px]" aria-label={title}>
-        <img src={imageUrl} alt="" className="aspect-[4/3] w-full object-cover transition-transform hover:scale-[1.02]" />
+    <article className={'flex flex-col text-center'}>
+      <button type="button" onClick={onOpen} className="block overflow-hidden" aria-label={title}>
+        <img src={imageUrl} alt="" className="aspect-[5/3] w-full object-cover transition-transform hover:scale-[1.02]" />
       </button>
       <h3 className="mt-3 text-xl font-medium text-[#3B302A]">{title}</h3>
       <p className="text-[15px] text-[#5F554C]">{theme}</p>
@@ -294,65 +293,23 @@ function RoomCard({
       <button
         type="button"
         onClick={onOpen}
-        className="mt-auto inline-flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-sm text-white transition-opacity hover:opacity-90"
-        style={{ backgroundColor: BROWN }}
+        className="mt-auto inline-flex w-full items-center justify-center gap-2 py-2.5 text-sm text-[#49362b] hover:underline"
       >
-        כניסה לחבילה
+        לחבילת העיצוב
         <ArrowLeft className="h-4 w-4" />
       </button>
     </article>
   )
 }
 
-function ActionCard({
-  title,
-  text,
-  icon,
-  badge,
-  oneLine = false,
-  onClick,
-}: {
-  title: string
-  text: string
-  icon: ReactNode
-  badge?: string
-  oneLine?: boolean
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`${CARD} flex w-full items-center gap-3 px-4 py-5 text-right transition-colors hover:bg-[#FDFAF7] sm:gap-4 sm:px-6`}
-    >
-      <span className="flex w-14 shrink-0 justify-center text-[#9C7E66] sm:w-20">{icon}</span>
-      <span className="h-14 w-px shrink-0 bg-[#E6DACE]" aria-hidden="true" />
-      <span className="min-w-0 flex-1">
-        <span
-          className={`block font-medium text-[#3B302A] ${
-            oneLine ? 'whitespace-nowrap text-[17px] sm:text-2xl' : 'text-xl sm:text-2xl'
-          }`}
-        >
-          {title}
-        </span>
-        <span className="mt-1 block text-[13px] leading-6 text-[#5F554C] sm:text-sm">{text}</span>
-        {badge && (
-          <span className="mt-2 inline-block max-w-full whitespace-nowrap rounded-full bg-[#EFE4D9] px-2.5 py-1 text-[12px] leading-5 text-[#7A6150]">
-            {badge}
-          </span>
-        )}
-      </span>
-      <span
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white"
-        style={{ backgroundColor: '#B49A84' }}
-      >
-        <ArrowLeft className="h-5 w-5" />
-      </span>
-    </button>
-  )
+function EditorialRow({title,text,image,onClick}:{title:string;text:string;image:string;onClick:()=>void}) {
+return <button type="button" onClick={onClick} className="flex w-full items-center gap-3 border-b border-[#ded5cb] py-3 text-right"><ArrowLeft className="h-4 w-4 shrink-0"/><div className="min-w-0 flex-1 border-l border-[#ded5cb] pl-3"><h3 className="text-base font-medium sm:text-xl">{title}</h3><p className="mt-1 text-xs leading-relaxed sm:text-sm">{text}</p></div><img src={image} alt="" className="aspect-[2/1] w-[34%] object-cover"/></button>
 }
-
-const GUIDE_ICONS = ['/assets/icons/checklist.png', '/assets/icons/designed-corners.png', '/assets/icons/center-wall.png']
+function EditorialHeading({english,title,subtitle}:{english:string;title:string;subtitle?:string}) {
+return <div className="text-center"><p dir="ltr" className="font-serif text-[10px] tracking-[.24em] sm:text-xs">{english}</p><h2 className="mt-2 text-2xl font-medium sm:text-3xl">{title}</h2>{subtitle && <p className="mt-2 text-sm leading-relaxed">{subtitle}</p>}</div>
+}
+function BrandDivider(){return <div className="mx-auto my-3 flex max-w-32 items-center gap-3 text-[#9c8068]"><span className="h-px flex-1 bg-current"/><Sparkle className="h-3 w-3"/><span className="h-px flex-1 bg-current"/></div>}
+const GUIDE_ICONS = ['/assets/wall-panel-v5.jpg', '/assets/masterclass-corner.png', '/assets/masterclass-storage.png']
 
 const DEFAULT_LESSONS = [
   {
@@ -571,6 +528,7 @@ export function AccountPage() {
   const { user, loading } = useAuth()
   const { packages, getPackageById, getPackageContent, getColorScaleForPreference } = useData()
   const [showArchive, setShowArchive] = useState(false)
+  const [showBasics, setShowBasics] = useState(false)
   const applicationGuides = useApplicationGuides()
 
   if (loading) {
@@ -605,10 +563,10 @@ export function AccountPage() {
   }))
 
   return (
-    <div className="min-h-screen bg-[#FAF5F0]">
+    <div className="min-h-screen bg-[#faf7f3] text-[#49362b]">
       <Header />
 
-      <main className="mx-auto max-w-5xl space-y-5 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-5xl py-6">
         {showArchive ? (
           <ArchiveView
             entries={archivedEntries}
@@ -620,18 +578,13 @@ export function AccountPage() {
           />
         ) : (
           <>
-            <section className="relative text-center">
-              <h1 className="flex items-center justify-center gap-2.5 text-[2rem] font-medium leading-tight text-[#3B302A] sm:gap-3 sm:text-4xl">
-                <Sparkle className="h-3.5 w-3.5 shrink-0 text-[#8B6A3E] sm:h-4 sm:w-4" />
-                <span>החדרים שלי</span>
-                <Sparkle className="h-3.5 w-3.5 shrink-0 text-[#8B6A3E] sm:h-4 sm:w-4" />
-              </h1>
-              <p className="mx-auto mt-3 inline-block max-w-md rounded-2xl bg-[#EFE6DE] px-5 py-2.5 text-[15px] font-medium leading-6 text-[#3B302A] sm:text-base">
-                כל חבילות העיצוב שרכשתם במקום אחד,
-                <br />
-                כולל טיפים וכל מה שצריך כדי ליישם אותן.
-              </p>
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 sm:absolute sm:top-1 sm:left-0 sm:mt-0 sm:flex-col sm:items-end">
+            <div className="space-y-6 px-4 sm:px-8">
+            <section className="text-center">
+              <EditorialHeading english="MY DESIGN SPACE" title="האזור האישי שלי"/>
+              <BrandDivider/>
+              <p className="text-sm">כל מה שצריך כדי להפוך את העיצוב שלכם למציאות.</p>
+              <div className="mx-auto mt-7 flex max-w-lg items-center gap-4"><span className="h-px flex-1 bg-[#cfc3b7]"/><h2 className="text-2xl">החדרים שלי</h2><span className="h-px flex-1 bg-[#cfc3b7]"/></div>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
                 {rooms.length > 0 && (
                   <button
                     type="button"
@@ -670,7 +623,7 @@ export function AccountPage() {
                 </button>
               </section>
             ) : (
-              <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <section className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
                 {rooms.map((room) => (
                   <RoomCard
                     key={room.key}
@@ -696,54 +649,43 @@ export function AccountPage() {
               </section>
             )}
 
-            {rooms.length > 0 && user && <ExtraSuggestions user={user} />}
-
-            {rooms.length > 0 && (
-              <ActionCard
-                title="המקום שלי כשאגדל"
-                text="הילדים גדלים והצרכים משתנים. בחרו חבילת עיצוב חדשה שמתאימה לגילם ולחלומות שלהם."
-                icon={<Sprout className="h-12 w-12" strokeWidth={1.1} />}
-                onClick={() => navigate('/account/grow')}
-              />
-            )}
-            <ActionCard
-              title="מעצבים חדר נוסף"
-              oneLine
-              text="גם לילד נוסף מגיע חדר מלא קסם. בחרו חבילת עיצוב שמתאימה בדיוק לו."
-              icon={<DoorOpen className="h-12 w-12" strokeWidth={1.1} />}
-              badge={hasAnything ? '20% הנחה על חדר נוסף' : undefined}
-              onClick={() => navigate('/questionnaire')}
-            />
-
-            <section id="toolbox" className={`${CARD} scroll-mt-24 px-4 py-7 sm:px-7`}>
-              <div className="mb-5 text-center">
-                <h2 className="mb-1 text-2xl font-medium text-[#3B302A]">ארגז הכלים לביצוע מושלם</h2>
-                <p className="text-sm text-[#6F655C]">כל מה שיעזור לכם לתכנן, ליישם ולהשלים את העיצוב.</p>
-              </div>
+            <section id="toolbox" className="border-t border-[#ded5cb] pt-6">
+              <EditorialHeading english="THE DESIGN TOOLKIT" title="ארגז כלים לביצוע מושלם" subtitle="כל הידע והכלים ליישום חבילות העיצוב שלכם, עד לפרט האחרון."/>
+              <div className="mt-4">{guides.slice(0,3).map(guide=><EditorialRow key={guide.id} title={guide.title} text={guide.subtitle} image={guide.icon} onClick={()=>navigate(guide.hasBody ? `/guides/${guide.id}` : '/tips')}/>)}</div>
+              <button type="button" onClick={()=>navigate('/tips')} className="mx-auto mt-4 block py-2 text-sm">לכל מדריכי היישום ←</button>
+            </section>
+            </div>
+            <section className="relative mt-7 bg-[#f0e9e0] py-8 before:absolute before:inset-y-0 before:left-1/2 before:-z-10 before:w-screen before:-translate-x-1/2 before:bg-[#f0e9e0]">
+              <div className="px-4 sm:px-8">
+              <div className="flex justify-center gap-1"><Sparkle className="h-3 w-3"/><Sparkle className="h-4 w-4"/><Sparkle className="h-3 w-3"/></div>
+              <p className="mt-3 text-center font-serif text-xs tracking-[.24em]" dir="ltr">THE MEMBERS CLUB</p>
+              <h2 className="mt-2 text-center font-serif text-4xl" dir="ltr">Petite Dreams <i>Club</i></h2>
+              <p className="mt-2 text-center text-xl">עולם של עיצוב, מעבר לחדר</p>
+              <p className="mt-2 text-center text-sm">ידע מקצועי, השראות מתחדשות והטבות בלעדיות, שילוו אתכם גם בהמשך הדרך.</p>
+              <BrandDivider/>
               <div className="grid grid-cols-3 gap-2 sm:gap-4">
-                {guides.map((guide) => (
-                  <button
-                    key={guide.id}
-                    type="button"
-                    onClick={() => navigate(guide.hasBody ? `/guides/${guide.id}` : '/tips')}
-                    className="flex flex-col items-center rounded-2xl border border-[#EFE6DC] bg-[#FDFAF7] px-2 py-4 text-center transition-colors hover:bg-[#F7F0E8] sm:px-4 sm:py-6"
-                  >
-                    <img src={guide.icon} alt="" className="mb-3 h-12 w-auto object-contain sm:h-16" />
-                    <h3 className="text-[13px] font-medium leading-5 text-[#3B302A] sm:text-base">{guide.title}</h3>
-                    <p className="mt-1 text-[11px] leading-5 text-[#6F655C] sm:text-[13px]">{guide.subtitle}</p>
-                  </button>
-                ))}
+                {[
+                  {en:'FURNITURE MASTERCLASS',title:'יסודות החדר',text:'ידע מקצועי לבחירת ריהוט, אחסון וסביבת למידה.',image:'/assets/masterclass-storage.png',action:()=>setShowBasics(v=>!v)},
+                  {en:'THE PETITE EDIT',title:'מגזין העיצוב שלנו',text:'השראות, קולקציות ורעיונות.',image:'/assets/masterclass-corner.png',action:()=>navigate('/tips')},
+                  {en:'ARCHIVE',title:'ארכיון',text:'כל החבילות הקודמות במקום אחד.',image:'/assets/masterclass-play.png',action:()=>setShowArchive(true)}
+                ].map(item=><button key={item.en} type="button" onClick={item.action} className="flex min-w-0 flex-col bg-[#fffdf9]/80 text-center"><img src={item.image} alt="" className="aspect-[2/1] w-full object-cover"/><span className="flex flex-1 flex-col px-2 py-3"><span dir="ltr" className="min-h-8 break-words font-serif text-[9px] tracking-wider">{item.en}</span><span className="mt-1 text-sm font-medium">{item.title}</span><span className="mt-2 flex-1 text-[11px] leading-relaxed">{item.text}</span><ArrowLeft className="mx-auto mt-3 h-4 w-4"/></span></button>)}
+              </div>
+              {showBasics && <div className="mt-5"><RoomBasics/></div>}
+              <BrandDivider/>
+              <EditorialHeading english="GROWING TOGETHER" title="גדלים יחד איתכם" subtitle="כי לכל שלב בחיים מגיע עיצוב משלו."/>
+              {rooms.length>0 && <EditorialRow title="החדר שלי כשאגדל" text="הילדים גדלו? תיהנו מהטבה מיוחדת ברכישת חבילת העיצוב הבאה." image="/assets/masterclass-corner.png" onClick={()=>navigate('/account/grow')}/>}
+              <EditorialRow title="מקום לעוד אחד" text="ילד נוסף הצטרף למשפחה? הגיע הזמן לעצב גם את החדר של האחים." image="/assets/hero-room.jpg" onClick={()=>navigate('/questionnaire')}/>
+              {rooms.length > 0 && <ExtraSuggestions user={user}/>}
+              <div className="mt-7 bg-[#fffdf9]/80 px-5 py-6 text-center">
+                <Home className="mx-auto h-6 w-6" strokeWidth={1.2}/>
+                <EditorialHeading english="MY FAMILY" title="המשפחה שלי"/>
+                <BrandDivider/>
+                <p className="text-sm leading-relaxed">המשפחה גדלה? עברתם לבית חדש? הילדים החליפו חדרים? עדכנו את פרטי המשפחה והחדרים שלכם, כדי שנוכל להמשיך ולהתאים לכם עיצובים שמתאימים לחיים שלכם.</p>
+                <button type="button" onClick={()=>navigate('/account/rooms')} className="mt-5 bg-[#9c8068] px-5 py-3 text-sm text-white">עדכון המשפחה והחדרים שלי ←</button>
+              </div>
+              <div className="mt-6"><RoomNotes userId={user.id}/></div>
               </div>
             </section>
-
-            <RoomBasics />
-
-            <RoomNotes userId={user.id} />
-
-            <p className="flex items-center justify-center gap-2 pt-2 text-center text-xs text-[#A39587]">
-              <Sparkle className="h-2.5 w-2.5 text-[#8B6A3E]" />
-              כל חבילה כוללת פריטים שנבחרו בקפידה, קישורים לרכישה והנחיות לעיצוב שמתאימים לכם.
-            </p>
           </>
         )}
       </main>
