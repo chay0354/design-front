@@ -593,7 +593,7 @@ export function QuestionnairePage() {
     <div className={`min-h-screen ${roomsStep ? 'bg-white' : colorStep ? 'bg-[#F9F5EF]' : directionStep ? 'bg-[#FAF7F5]' : current.kind === 'theme' ? 'bg-[#F6F5F3]' : 'bg-[#F8F6F2]'}`}>
       <Header />
 
-      <div className={`mx-auto px-4 pb-8 sm:px-6 ${roomsStep ? 'max-w-xl pt-5 font-[Heebo]' : colorStep || directionStep ? 'max-w-xl pt-5 font-[Heebo]' : childStep ? 'max-w-[340px] pt-4' : `pt-3 sm:py-12 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}`}>
+      <div className={`mx-auto px-4 pb-8 sm:px-6 ${roomsStep ? 'max-w-xl pt-2 font-[Heebo] sm:pt-5' : colorStep || directionStep ? 'max-w-xl pt-5 font-[Heebo]' : childStep ? 'max-w-[340px] pt-4' : `pt-3 sm:py-12 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}`}>
         {!childStep && !roomsStep && (
           <>
             <div dir={directionStep ? "rtl" : undefined} className={colorStep ? "mx-auto mb-3 flex max-w-[430px] gap-1.5 px-2" : directionStep ? "mx-auto mb-6 flex w-[95%] gap-2 px-1" : "mb-4 flex gap-2 px-1"} data-progress={`${stepNumber}/${steps.length}`} aria-label={`שלב ${stepNumber} מתוך ${steps.length}`}>
@@ -616,8 +616,8 @@ export function QuestionnairePage() {
           </p>
         )}
 
-        <div className={roomsStep || colorStep || directionStep ? 'py-2' : childStep ? 'px-2 py-5' : 'px-1 py-5 sm:px-4'}>
-          {roomsStep ? <p dir="ltr" className="mb-6 text-center text-[13px] font-normal tracking-[.22em] text-[#302722]">01 | LET’S GET STARTED</p> : colorStep ? <p dir="ltr" className="mb-5 text-center text-[13px] tracking-[.23em] text-[#493126]">{pad(stepNumber)} | <span dir="rtl">פלטת גוונים</span></p> : directionStep ? <p dir="ltr" className="mb-6 text-center text-[13px] tracking-[.28em] text-[#302722]">{pad(stepNumber)} | DESIGN DIRECTION</p> : current.kind === 'theme' ? <p dir="ltr" className="mb-3 text-center text-[10.5px] uppercase tracking-[0.28em] text-[#7E7469]">{pad(stepNumber)} | <EditableText k="questionnaire.theme.label">CHOOSE A THEME</EditableText></p> : <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>}
+        <div className={roomsStep ? 'py-1 sm:py-2' : colorStep || directionStep ? 'py-2' : childStep ? 'px-2 py-5' : 'px-1 py-5 sm:px-4'}>
+          {roomsStep ? <p dir="ltr" className="mb-3 text-center text-[13px] font-normal tracking-[.22em] text-[#302722] sm:mb-6">01 | LET’S GET STARTED</p> : colorStep ? <p dir="ltr" className="mb-5 text-center text-[13px] tracking-[.23em] text-[#493126]">{pad(stepNumber)} | <span dir="rtl">פלטת גוונים</span></p> : directionStep ? <p dir="ltr" className="mb-6 text-center text-[13px] tracking-[.28em] text-[#302722]">{pad(stepNumber)} | DESIGN DIRECTION</p> : current.kind === 'theme' ? <p dir="ltr" className="mb-3 text-center text-[10.5px] uppercase tracking-[0.28em] text-[#7E7469]">{pad(stepNumber)} | <EditableText k="questionnaire.theme.label">CHOOSE A THEME</EditableText></p> : <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>}
           <ErrorBoundary resetKey={`${safeIndex}`} where={() => ({ stepKind: current.kind, stepIndex: safeIndex })}>
           {current.kind === 'rooms' && (
             <RoomsStep
@@ -693,10 +693,10 @@ export function QuestionnairePage() {
           )}
 
           </ErrorBoundary>
-          {roomsStep ? <section dir="rtl" className="-mx-4 mt-9 bg-[#F2EAE5] px-4 pb-8 pt-6 text-center sm:mx-0 sm:px-5">
+          {roomsStep ? <section dir="rtl" className="-mx-4 mt-4 bg-[#F2EAE5] px-4 pb-4 pt-3 text-center sm:mx-0 sm:mt-9 sm:px-5 sm:pb-8 sm:pt-6">
             <h2 className="text-[21px] font-medium leading-[1.35] text-[#302722] [text-wrap:balance]">כבר עיצבתם איתנו והילדים גדלו?</h2>
             <Link to="/account" className="mt-1 inline-block text-[17px] font-light leading-relaxed text-[#302722] underline underline-offset-4">הטבה לעיצוב מחדש דרך האזור האישי</Link>
-            <div className="mt-10 grid grid-cols-2 gap-4">
+            <div className="mt-4 grid grid-cols-2 gap-4 sm:mt-10">
               <Link to="/" className="flex min-h-[48px] items-center justify-center border border-[#57483f] px-2 py-2 text-[21px] font-light text-[#302722]">לדף הבית</Link>
               <button type="button" onClick={handleNext} disabled={!canProceed()} className="flex min-h-[48px] items-center justify-center gap-3 border border-[#79533e] bg-[#79533e] px-2 py-2 text-[21px] font-light text-white disabled:opacity-70">המשך <ArrowLeft className="h-5 w-5" /></button>
             </div>
@@ -937,18 +937,18 @@ function RoomsStep({
         <span className="[text-wrap:balance]">למי מעצבים את החדר?</span>
         <Sparkle className="h-4 w-4 shrink-0 text-[#8B6A3E]" />
       </h2>
-      <p className="mt-3 text-center text-[15px] leading-relaxed text-[#3C3834] sm:text-[17px]">בואו נכיר קצת את הילדים ואת החדרים שלהם.</p>
-      <div className="mx-auto my-5 h-px w-4/5 bg-[#9b887b]" aria-hidden="true" />
+      <p className="mt-1.5 text-center text-[15px] leading-snug sm:mt-3 sm:leading-relaxed text-[#3C3834] sm:text-[17px]">בואו נכיר קצת את הילדים ואת החדרים שלהם.</p>
+      <div className="mx-auto my-3 h-px sm:my-5 w-4/5 bg-[#9b887b]" aria-hidden="true" />
 
-      <div className="mb-5 text-center">
+      <div className="mb-3 text-center sm:mb-5">
         <p className="text-[23px] leading-[1.35] font-light text-[#302722]">כמה חדרים תרצו לעצב?</p>
-        <div className="mt-4 flex items-center justify-center gap-6 sm:gap-8" dir="ltr">
+        <div className="mt-2 flex items-center justify-center gap-5 sm:mt-4 sm:gap-8" dir="ltr">
           <button
             type="button"
             aria-label="הורדת חדר"
             disabled={rooms.length <= 1}
             onClick={() => setRoomCount(rooms.length - 1)}
-            className={`flex h-[62px] w-[66px] items-center justify-center border bg-white ${
+            className={`flex h-[48px] w-[54px] sm:h-[62px] sm:w-[66px] items-center justify-center border bg-white ${
               rooms.length <= 1
                 ? 'cursor-not-allowed border-[#DED6CF] text-[#302722]'
                 : 'border-[#DED6CF] text-[#302722] hover:bg-[#F6F2EE]'
@@ -956,7 +956,7 @@ function RoomsStep({
           >
             <Minus className="h-6 w-6" strokeWidth={2} />
           </button>
-          <span className="min-w-14 text-center text-[56px] leading-none font-light text-[#302722]">
+          <span className="min-w-14 text-center text-[44px] leading-none sm:text-[56px] font-light text-[#302722]">
             {rooms.length}
           </span>
           <button
@@ -964,7 +964,7 @@ function RoomsStep({
             aria-label="הוספת חדר"
             disabled={rooms.length >= MAX_ROOMS}
             onClick={() => setRoomCount(rooms.length + 1)}
-            className={`flex h-[62px] w-[66px] items-center justify-center border bg-white ${
+            className={`flex h-[48px] w-[54px] sm:h-[62px] sm:w-[66px] items-center justify-center border bg-white ${
               rooms.length >= MAX_ROOMS
                 ? 'cursor-not-allowed border-[#DED6CF] text-[#302722]'
                 : 'border-[#DED6CF] text-[#302722] hover:bg-[#F6F2EE]'
@@ -975,15 +975,15 @@ function RoomsStep({
         </div>
       </div>
 
-      <div data-sibling-banner className="bg-[#F2EAE5] px-2 py-2.5 text-center text-[17px] leading-6 text-[#302722]">
+      <div data-sibling-banner className="bg-[#F2EAE5] px-2 py-1.5 text-center text-[17px] leading-6 sm:py-2.5 text-[#302722]">
         <strong className="font-bold">20% הנחה</strong> על כל חדר נוסף
       </div>
-      <div className="mx-auto my-5 h-px w-[72%] bg-[#9b887b]" aria-hidden="true" />
+      <div className="mx-auto my-3 h-px sm:my-5 w-[72%] bg-[#9b887b]" aria-hidden="true" />
 
-      <div className="space-y-4">
+      <div className="space-y-3 sm:space-y-4">
         {rooms.map((room, roomIndex) => (
-          <div key={roomIndex} className={roomIndex > 0 ? 'border-t border-[#E3D9CE] pt-5' : ''}>
-            <h3 className="mb-4 text-center text-[23px] font-light leading-[1.35] text-[#302722]">{roomDesignLabel(roomIndex)}</h3>
+          <div key={roomIndex} className={roomIndex > 0 ? 'border-t border-[#E3D9CE] pt-3 sm:pt-5' : ''}>
+            <h3 className="mb-2 text-center text-[23px] sm:mb-4 font-light leading-[1.35] text-[#302722]">{roomDesignLabel(roomIndex)}</h3>
             <div className="space-y-2">
               {room.children.map((child, childIndex) => (
                 <div key={childIndex} className="relative flex items-center gap-1">
@@ -1038,7 +1038,7 @@ function RoomsStep({
                       )
                     }
                     placeholder="שם הילד/ה"
-                    className="min-w-0 w-full border border-[#A99B90] bg-white py-3 pr-4 pl-12 text-right text-[16px] placeholder:text-[#302722] focus:ring-2 focus:ring-[#C8B6A6] focus:outline-none"
+                    className="min-w-0 w-full border border-[#A99B90] bg-white py-2 pr-4 pl-12 sm:py-3 text-right text-[16px] placeholder:text-[#302722] focus:ring-2 focus:ring-[#C8B6A6] focus:outline-none"
                   />
                   <User className="pointer-events-none absolute top-1/2 left-3.5 h-6 w-6 -translate-y-1/2 text-[#6F5B4B]" strokeWidth={1.4} />
                 </div>
@@ -1055,7 +1055,7 @@ function RoomsStep({
                   ),
                 )
               }
-              className="mx-auto mt-5 flex max-w-full items-center justify-center gap-2 border-b border-[#302722] pb-1 text-[17px] text-[#302722]"
+              className="mx-auto mt-2.5 flex min-h-[44px] max-w-full sm:mt-5 items-center justify-center gap-2 border-b border-[#302722] pb-1 text-[17px] text-[#302722]"
             >
               <Plus className="h-4 w-4" strokeWidth={1.8} />
               הוספת ילד נוסף המתגורר בחדר
