@@ -225,13 +225,20 @@ export function PackagePreviewPage() {
             ].map(({Icon,title,copy}, index) => <div key={title} className={`flex items-center gap-5 text-right ${index % 2 ? 'flex-row-reverse' : ''}`}><div className="flex aspect-[2/1] w-[44%] shrink-0 items-center justify-center bg-[#e8ddd0] text-[#a38a74]"><Icon className="h-12 w-12" strokeWidth={1} /></div><div className="flex-1 border-s-4 border-[#a98b73] ps-4"><h3 className="font-[Heebo] text-[24px] font-light leading-[1.35] tracking-[-0.5px] text-center text-[#49362b] [text-wrap:balance]">{title}</h3><p className="mt-2 text-sm leading-relaxed">{copy}</p></div></div>)}
           </div>
         </section>
-        <section className="bg-[#f2eee8] px-5 py-8 sm:px-12">
-          <p className="text-xs tracking-[.24em]" dir="ltr">YOUR LIFETIME MEMBERSHIP</p>
-          <h2 className="mt-2 font-[Heebo] text-[30px] font-light leading-[1.35] tracking-[-0.5px] text-center text-[#49362b] [text-wrap:balance]">עולם שלם של עיצוב. שלכם לתמיד.</h2>
-          <p className="mt-4 text-xl"><strong className="text-4xl font-medium">{monthly}</strong> ₪ לחודש</p>
-          <p className="mt-1">משלמים {INSTALLMENT_COUNT} חודשים. גישה ללא הגבלת זמן.</p>
-          <button type="button" onClick={handlePurchase} className="mx-auto mt-5 block w-full max-w-md bg-[#9c7b63] px-5 py-3 text-xl text-white transition-colors hover:bg-[#80624e]">לפתיחת מועדון העיצוב</button>
-          <p className="mt-3 text-sm">{total} ₪ בתשלום אחד, כולל {roomCards.length > 1 ? 'חבילות העיצוב' : 'חבילת עיצוב מלאה'}. פריטי ההלבשה והריהוט נרכשים בנפרד.</p>
+        <section className="bg-[#f2eee8] px-5 py-8 text-center text-[#6d5e51] sm:px-12 sm:py-10">
+          <p className="font-[Heebo] text-[15px] font-light tracking-[.08em] text-[#9b9084]" dir="ltr">PETITE CLUB</p>
+          <h2 className="mt-5 font-[Heebo] text-[30px] font-medium leading-[1.4] tracking-[-0.5px] [text-wrap:balance]">עולם שלם של עיצוב.<span className="block">שלכם לתמיד.</span></h2>
+          <div dir="rtl" className="mt-7 flex flex-wrap items-baseline justify-center gap-x-2 font-[Heebo]">
+            <strong dir="ltr" className="text-[40px] font-medium leading-tight">{monthly} ₪</strong>
+            <span className="text-xl font-light">לחודש</span>
+          </div>
+          <p className="mt-2 font-[Heebo] text-xl font-light">ל{INSTALLMENT_COUNT === 6 ? 'שישה' : INSTALLMENT_COUNT} חודשים <strong className="font-bold underline underline-offset-4">בלבד</strong></p>
+          <p className="mt-2 font-[Heebo] text-[16px] font-light">או {total} ₪ בתשלום אחד</p>
+          <div className="mx-auto mb-6 mt-10 h-px w-[70%] bg-[#c4b9a9]" aria-hidden="true" />
+          <h3 className="font-[Heebo] text-[25px] font-medium leading-[1.35] [text-wrap:balance]">גישה ללא הגבלת זמן</h3>
+          <p className="mx-auto mt-3 max-w-md font-[Heebo] text-[16px] font-light leading-relaxed [text-wrap:balance]">החברות במועדון Petite Club כלולה ברכישה, ללא תשלום נוסף.</p>
+          <button type="button" onClick={handlePurchase} className="mx-auto mt-4 block w-full max-w-md bg-[#654b39] px-4 py-4 font-[Heebo] text-[19px] font-light leading-relaxed text-white transition-colors hover:bg-[#533e30] [text-wrap:balance]">לרכישת {roomCards.length > 1 ? 'חבילות העיצוב' : 'חבילת העיצוב'} והצטרפות למועדון Petite Club</button>
+          <p className="mt-3 text-sm font-light">פריטי ההלבשה והריהוט נרכשים בנפרד.</p>
           <button type="button" onClick={() => navigate('/questionnaire')} className="mx-auto mt-6 flex items-center gap-2 text-sm"><ArrowRight className="h-4 w-4" />חזור לשאלון</button>
         </section>
       </main>
