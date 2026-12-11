@@ -415,7 +415,7 @@ export function AccountPage() {
                 </button>
               </section>
             ) : (
-              <section className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
+              <section className={rooms.length + orphanPackages.length === 1 ? "mx-auto grid w-full max-w-[520px] grid-cols-1" : "grid grid-cols-2 gap-3 sm:gap-5"}>
                 {rooms.map((room) => (
                   <RoomCard
                     key={room.key}
