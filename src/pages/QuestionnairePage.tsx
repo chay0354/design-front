@@ -229,10 +229,40 @@ function scaleTitle(label: string) {
   return label.replace(/[\s\uFE0F]*\p{Extended_Pictographic}\uFE0F?/gu, '').trim()
 }
 
-function ColorPalettePreview({ swatches }: { swatches: { hex: string; name: string }[] }) {
+type PreviewSwatch = { hex: string; name: string }
+
+// Keep the purchased palette intact: normalize only its questionnaire preview to five tiles.
+function fivePreviewSwatches(swatches: PreviewSwatch[]): PreviewSwatch[] {
+  if (!swatches.length || swatches.length === 5) return swatches
+  if (swatches.length > 5) {
+    return Array.from({ length: 5 }, (_, i) => swatches[Math.round(i * (swatches.length - 1) / 4)])
+  }
+  const rgb = (hex: string) => {
+    const raw = hex.replace(/^#/, '')
+    const full = raw.length === 3 ? raw.split('').map(c => c + c).join('') : raw
+    return /^[0-9a-f]{6}$/i.test(full) ? [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16)) : null
+  }
+  const preview = [...swatches]
+  while (preview.length < 5) {
+    let best = 0
+    let distance = -1
+    for (let i = 0; i < preview.length - 1; i++) {
+      const a = rgb(preview[i].hex), b = rgb(preview[i + 1].hex)
+      if (!a || !b) continue
+      const d = a.reduce((sum, channel, j) => sum + (channel - b[j]) ** 2, 0)
+      if (d > distance) { best = i; distance = d }
+    }
+    const a = rgb(preview[best].hex), b = rgb(preview[best + 1]?.hex ?? preview[best].hex)
+    const hex = a && b ? '#' + a.map((channel, j) => Math.round((channel + b[j]) / 2).toString(16).padStart(2, '0')).join('') : preview[best].hex
+    preview.splice(best + 1, 0, { hex, name: 'גוון ביניים להמחשה' })
+  }
+  return preview
+}
+
+function ColorPalettePreview({ swatches }: { swatches: PreviewSwatch[] }) {
   return (
-    <div className="flex h-[clamp(48px,14.5vw,76px)] w-full overflow-hidden" dir="ltr">
-      {swatches.map((swatch, index) => (
+    <div className="grid h-[clamp(48px,14.5vw,76px)] w-full grid-cols-5 overflow-hidden" dir="ltr">
+      {fivePreviewSwatches(swatches).map((swatch, index) => (
         <div key={`${swatch.hex}-${index}`} className="min-w-0 flex-1 border-r border-white/75 last:border-r-0" style={{ backgroundColor: swatch.hex }} title={swatch.name} />
       ))}
     </div>
