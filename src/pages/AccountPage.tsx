@@ -20,7 +20,6 @@ import { useData } from '../contexts/DataContext'
 import { displayColorScaleName } from '../data/colorScales'
 import type { ThemePackage } from '../data/themePackages'
 import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, useGuideVideos, videoEmbed } from '../utils/guideVideos'
-import { ExtraSuggestions } from '../components/ExtraSuggestions'
 import { getChildPackageEntries, getPackageStatusForChild, hasPurchased, type ChildInfo } from '../utils/auth'
 import {
   getAccountRooms,
@@ -97,7 +96,7 @@ function EditorialRow({title,text,image,onClick}:{title:string;text:string;image
 return <button type="button" onClick={onClick} className="flex w-full items-center gap-3 border-b border-[#ded5cb] py-3 text-right"><ArrowLeft className="h-4 w-4 shrink-0"/><div className="min-w-0 flex-1 border-l border-[#ded5cb] pl-3"><h3 className="text-base font-medium sm:text-xl">{title}</h3><p className="mt-1 text-xs leading-relaxed sm:text-sm">{text}</p></div><img src={image} alt="" className="aspect-[2/1] w-[34%] object-cover"/></button>
 }
 function EditorialHeading({english,title,subtitle}:{english:string;title:string;subtitle?:string}) {
-return <div className="text-center"><p dir="ltr" className="font-serif text-[10px] tracking-[.24em] sm:text-xs">{english}</p><h2 className="mt-2 text-2xl font-medium sm:text-3xl">{title}</h2>{subtitle && <p className="mt-2 text-sm leading-relaxed">{subtitle}</p>}</div>
+return <div className="text-center"><p dir="ltr" className="font-[Heebo] text-[10.5px] font-normal tracking-[.28em] sm:text-xs">{english}</p><h2 className="mt-2 text-2xl font-medium sm:text-3xl">{title}</h2>{subtitle && <p className="mt-2 text-sm leading-relaxed">{subtitle}</p>}</div>
 }
 function BrandDivider(){return <div className="mx-auto my-3 flex max-w-32 items-center gap-3 text-[#9c8068]"><span className="h-px flex-1 bg-current"/><Sparkle className="h-3 w-3"/><span className="h-px flex-1 bg-current"/></div>}
 const GUIDE_ICONS = ['/assets/wall-panel-v5.jpg', '/assets/masterclass-corner.png', '/assets/masterclass-storage.png']
@@ -450,7 +449,7 @@ export function AccountPage() {
             <section className="relative mt-7 bg-[#f0e9e0] py-8 before:absolute before:inset-y-0 before:left-1/2 before:-z-10 before:w-screen before:-translate-x-1/2 before:bg-[#f0e9e0]">
               <div className="px-4 sm:px-8">
               <div className="flex justify-center gap-1"><Sparkle className="h-3 w-3"/><Sparkle className="h-4 w-4"/><Sparkle className="h-3 w-3"/></div>
-              <p className="mt-3 text-center font-serif text-xs tracking-[.24em]" dir="ltr">THE MEMBERS CLUB</p>
+              <p className="mt-3 text-center font-[Heebo] text-xs font-normal tracking-[.28em]" dir="ltr">THE MEMBERS CLUB</p>
               <h2 className="mt-2 text-center font-serif text-4xl" dir="ltr">Petite Dreams <i>Club</i></h2>
               <p className="mt-2 text-center text-xl">עולם של עיצוב, מעבר לחדר</p>
               <p className="mt-2 text-center text-sm">ידע מקצועי, השראות מתחדשות והטבות בלעדיות, שילוו אתכם גם בהמשך הדרך.</p>
@@ -460,7 +459,7 @@ export function AccountPage() {
                   {en:'FURNITURE MASTERCLASS',title:'יסודות החדר',text:'ידע מקצועי לבחירת ריהוט, אחסון וסביבת למידה.',image:'/assets/masterclass-storage.png',action:()=>setShowBasics(v=>!v)},
                   {en:'THE PETITE EDIT',title:'מגזין העיצוב שלנו',text:'השראות, קולקציות ורעיונות.',image:'/assets/masterclass-corner.png',action:()=>setMagazine('current')},
                   {en:'ARCHIVE',title:'ארכיון',text:'כל התכנים והעדכונים במקום אחד.',image:'/assets/masterclass-play.png',action:()=>setMagazine('archive')}
-                ].map(item=><button key={item.en} type="button" onClick={item.action} className="flex min-w-0 flex-col bg-[#fffdf9]/80 text-center"><img src={item.image} alt="" className="aspect-[2/1] w-full object-cover"/><span className="flex flex-1 flex-col px-2 py-3"><span dir="ltr" className="min-h-8 break-words font-serif text-[9px] tracking-wider">{item.en}</span><span className="mt-1 text-sm font-medium">{item.title}</span><span className="mt-2 flex-1 text-[11px] leading-relaxed">{item.text}</span><ArrowLeft className="mx-auto mt-3 h-4 w-4"/></span></button>)}
+                ].map(item=><button key={item.en} type="button" onClick={item.action} className="flex min-w-0 flex-col bg-[#fffdf9]/80 text-center"><img src={item.image} alt="" className="aspect-[2/1] w-full object-cover"/><span className="flex flex-1 flex-col px-2 py-3"><span dir="ltr" className="min-h-8 break-words font-[Heebo] text-[9px] font-normal tracking-wider">{item.en}</span><span className="mt-1 text-sm font-medium">{item.title}</span><span className="mt-2 flex-1 text-[11px] leading-relaxed">{item.text}</span><ArrowLeft className="mx-auto mt-3 h-4 w-4"/></span></button>)}
               </div>
               {showBasics && <div className="mt-5"><RoomBasics/></div>}
               {magazine && <ClubMagazine key={magazine} archive={magazine==='archive'} onClose={()=>setMagazine(null)}/>}
@@ -468,7 +467,6 @@ export function AccountPage() {
               <EditorialHeading english="GROWING TOGETHER" title="גדלים יחד איתכם" subtitle="כי לכל שלב בחיים מגיע עיצוב משלו."/>
               {rooms.length>0 && <EditorialRow title="החדר שלי כשאגדל" text="הילדים גדלו? תיהנו מהטבה מיוחדת ברכישת חבילת העיצוב הבאה." image="/assets/masterclass-corner.png" onClick={()=>navigate('/account/grow')}/>}
               <EditorialRow title="מקום לעוד אחד" text="ילד נוסף הצטרף למשפחה? הגיע הזמן לעצב גם את החדר של האחים." image="/assets/hero-room.jpg" onClick={()=>navigate('/questionnaire')}/>
-              {rooms.length > 0 && <ExtraSuggestions user={user}/>}
               <div className="mt-7 bg-[#fffdf9]/80 px-5 py-6 text-center">
                 <Home className="mx-auto h-6 w-6" strokeWidth={1.2}/>
                 <EditorialHeading english="MY FAMILY" title="המשפחה שלי"/>
