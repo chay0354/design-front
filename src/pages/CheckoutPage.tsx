@@ -5,37 +5,24 @@ import { apiFetch, ApiError } from '../utils/backend'
 import { getActiveReferral, getPendingVoucher, peekQuestionnaireSessionId, setPendingVoucher, trackQuestionnaire } from '../utils/tracking'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { TERMS_CONSENT, designModelConsent, useConsultConfig } from '../utils/consultConfig'
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  ChevronDown,
-  CircleCheck,
-  CreditCard,
-  Gift,
-  House,
-  Layers,
-  Infinity as InfinityIcon,
-  Lock,
-  Mail,
-  ReceiptText,
-  Ticket,
-  UserRound,
-  X,
-} from 'lucide-react'
-import { BRAND } from '../components/brand'
-import { Sparkle } from '../components/BrushTitle'
+import { TextSignature } from '../components/v11/V11'
+import { useRoomTeaser } from '../components/v11/teaser'
+import { currentThemeName, type CatalogGender } from '../data/packageCatalog'
+import '../styles/v11/s07.css'
+import '../styles/v11/s08.css'
+import '../styles/v11/s09.css'
+import '../styles/v11/s10.css'
+import '../styles/v11/overrides.css'
 import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
-import { displayColorScaleName } from '../data/colorScales'
-import { packagePreviewImage } from '../utils/rooms'
 import {
   formatRoomNames,
   parseRoomsParam,
   INSTALLMENT_COUNT,
   ROOM_PACKAGE_PRICE,
+  EXTRA_ROOM_DISCOUNT_PERCENT,
   installmentAmount,
   roomDesignProfile,
   roomOrderMeta,
@@ -44,10 +31,6 @@ import {
   type QuestionnaireChild,
 } from '../utils/questionnaire'
 
-const SAGE = '#8A917D'
-const CARD = 'rounded-[2px] border border-[#E4DDD4] bg-white'
-const INPUT =
-  'w-full rounded-[2px] border border-[#E4DBD0] bg-white px-3.5 py-3 text-[15px] text-[#3B342E] placeholder:text-[#B3A99D] focus:border-[#B9AC9C] focus:outline-none'
 
 function formatCardNumber(value: string) {
   const digits = value.replace(/\D/g, '').slice(0, 16)
@@ -91,146 +74,10 @@ const STEPS: { id: Step; label: string }[] = [
   { id: 3, label: 'סיכום ואישור' },
 ]
 
-/** Thin straight segments with the step names under them — the questionnaire's progress look. */
-function Stepper({ step }: { step: Step }) {
-  return (
-    <ol className="mx-auto flex max-w-sm gap-2 px-2" data-checkout-steps>
-      {STEPS.map((item) => {
-        const reached = item.id <= step
-        const active = item.id === step
-        return (
-          <li key={item.id} className="flex flex-1 flex-col gap-2" aria-current={active ? 'step' : undefined}>
-            <span aria-hidden="true" className="h-[3px] w-full" style={{ backgroundColor: reached ? BRAND.brown : '#E3D9CE' }} />
-            <span className={`text-center text-[12px] ${active ? 'text-[#3B342E]' : 'text-[#7C746B]'}`}>{item.label}</span>
-          </li>
-        )
-      })}
-    </ol>
-  )
-}
 
-function SectionHeading({ icon, title, subtitle }: { icon: ReactNode; title: string; subtitle?: string }) {
-  return (
-    <div className="mb-4">
-      <h2 className="flex items-center gap-2 text-[20px] font-normal text-[#2F2A26]">
-        <span className="text-[#6F665D]">{icon}</span>
-        {title}
-      </h2>
-      {subtitle && <p className="mt-1 text-[14px] leading-6 text-[#5F574F]">{subtitle}</p>}
-    </div>
-  )
-}
 
-function PrimaryButton({ children, onClick, disabled, type = 'button' }: { children: ReactNode; onClick?: () => void; disabled?: boolean; type?: 'button' | 'submit' }) {
-  return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled}
-      className="flex w-full items-center justify-center gap-2 py-3.5 text-[16px] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-      style={{ backgroundColor: BRAND.brown }}
-    >
-      {children}
-    </button>
-  )
-}
 
-function CardBrands() {
-  return (
-    <span dir="ltr" className="flex items-center gap-1.5">
-      <span className="rounded-[3px] border border-[#E3E3E3] bg-white px-1 text-[10px] font-extrabold italic leading-4 text-[#1A1F71]">VISA</span>
-      <span className="relative flex h-4 w-6 items-center" aria-label="Mastercard">
-        <span className="absolute left-0 h-4 w-4 rounded-full bg-[#EB001B]" />
-        <span className="absolute right-0 h-4 w-4 rounded-full bg-[#F79E1B] opacity-90" />
-      </span>
-      <CreditCard className="h-4 w-4 text-[#6F8FB7]" />
-    </span>
-  )
-}
 
-function CodeToggle({
-  icon,
-  label,
-  placeholder,
-  value,
-  onChange,
-  applied,
-  appliedText,
-  error,
-  note,
-  loading,
-  onApply,
-  onRemove,
-}: {
-  icon: ReactNode
-  label: string
-  placeholder: string
-  value: string
-  onChange: (value: string) => void
-  applied: boolean
-  appliedText: string
-  error?: string
-  note?: string
-  loading: boolean
-  onApply: () => void
-  onRemove: () => void
-}) {
-  const [open, setOpen] = useState(Boolean(value) || applied)
-  return (
-    <div className={`${CARD} px-3.5 py-3`}>
-      <button type="button" onClick={() => setOpen((current) => !current)} className="flex w-full items-center justify-between gap-2 text-[15px] text-[#3B342E]">
-        <span className="flex items-center gap-2">
-          <span className="text-[#8A7B6B]">{icon}</span>
-          {label}
-        </span>
-        <ChevronDown className={`h-4 w-4 text-[#8A8178] transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div className="mt-3">
-          {applied ? (
-            <div className="flex items-center gap-2 rounded-[2px] border border-[#E4DBD0] bg-[#FBF8F4] px-3 py-2.5">
-              <Check className="h-4 w-4 shrink-0" style={{ color: SAGE }} strokeWidth={2.5} />
-              <span dir="ltr" className="flex-1 text-right text-[15px] text-[#3B342E]">
-                {appliedText}
-              </span>
-              <button type="button" onClick={onRemove} aria-label="הסרת הקוד" className="text-[#8B8178] hover:text-[#3B342E]">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          ) : (
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={value}
-                onChange={(event) => onChange(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    if (value.trim()) onApply()
-                  }
-                }}
-                placeholder={placeholder}
-                dir="ltr"
-                className={`${INPUT} min-w-0 flex-1 py-2.5 text-left uppercase`}
-              />
-              <button
-                type="button"
-                onClick={onApply}
-                disabled={!value.trim() || loading}
-                className="shrink-0 px-4 text-[14px] text-white disabled:opacity-50"
-                style={{ backgroundColor: SAGE }}
-              >
-                {loading ? 'בודקים…' : 'החל'}
-              </button>
-            </div>
-          )}
-          {error && <p className="mt-2 text-[13px] text-[#A05A5A]">{error}</p>}
-          {note && <p className="mt-2 text-[12px] leading-5 text-[#6F665D]">{note}</p>}
-        </div>
-      )}
-    </div>
-  )
-}
 
 /** Price of one package on the summary: strike-through list price and a discount pill when discounted. */
 function LinePrice({
@@ -256,29 +103,6 @@ function LinePrice({
   )
 }
 
-function SummaryRows({ rows, total, installments }: { rows: { label: string; value: string }[]; total: number; installments: string }) {
-  return (
-    <div className="space-y-3">
-      {rows.length > 0 && (
-        <div className="space-y-1.5 px-1 text-[14px] text-[#4A433C]">
-          {rows.map((row) => (
-            <div key={row.label} className="flex items-center justify-between">
-              <span>{row.label}</span>
-              <span dir="ltr">{row.value}</span>
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="bg-[#F1EEEA] px-4 py-3">
-        <div className="flex items-center justify-between">
-          <span className="text-[16px] font-medium text-[#2F2A26]">סה״כ</span>
-          <span className="text-[24px] font-semibold text-[#2F2A26]">{ils(total)}</span>
-        </div>
-        {installments && <p className="mt-0.5 text-[13px] text-[#6F665D]">{installments}</p>}
-      </div>
-    </div>
-  )
-}
 
 export function CheckoutPage() {
   const { packageId } = useParams()
@@ -366,11 +190,16 @@ export function CheckoutPage() {
   const [step, setStep] = useState<Step>(1)
   const [completed, setCompleted] = useState<{ orderNumber: number; packages: number } | null>(null)
   const [phone, setPhone] = useState('')
-  const [marketingOptIn, setMarketingOptIn] = useState(false)
-  const [fullName, setFullName] = useState('')
+  const marketingOptIn = false
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const fullName = `${firstName.trim()} ${lastName.trim()}`.trim()
   // Pre-fill a real name from the profile (the default profile name is just the email prefix).
   useEffect(() => {
-    if (user?.name && user.name !== user.email.split('@')[0]) setFullName((current) => current || user.name)
+    if (!user?.name || user.name === user.email.split('@')[0]) return
+    const [first, ...rest] = user.name.trim().split(/\s+/)
+    setFirstName((current) => current || first || '')
+    setLastName((current) => current || rest.join(' '))
   }, [user])
   const [contactError, setContactError] = useState('')
   const [cardNumber, setCardNumber] = useState('')
@@ -436,48 +265,6 @@ export function CheckoutPage() {
   if (loading || dataLoading) return <PageLoading />
   if (!user) return <Navigate to="/login" replace />
 
-  if (completed) {
-    return (
-      <div className="min-h-screen bg-[#FAF7F2]">
-        <Header />
-        <main className="mx-auto max-w-md px-4 py-12 text-center">
-          <div className="relative mx-auto w-fit">
-            <Sparkle className="absolute -top-2 -right-7 h-4 w-4 text-[#8B6A3E]" />
-            <Sparkle className="absolute top-6 -left-8 h-3 w-3 text-[#8B6A3E]" />
-            <Sparkle className="absolute -bottom-1 -right-9 h-3 w-3 text-[#8B6A3E]" />
-            <CircleCheck className="h-20 w-20" style={{ color: '#6F7564' }} strokeWidth={1.2} />
-          </div>
-          <h1 className="mt-4 text-[30px] font-bold text-[#2F2A26]">הקסם מתחיל כאן!</h1>
-          <p className="mt-1 text-[17px] font-medium text-[#3B342E]">ההזמנה בוצעה בהצלחה!</p>
-          <p className="mt-2 text-[15px] leading-6 text-[#5F574F]">
-            {completed.packages === 1
-              ? 'חבילת העיצוב שלכם כבר מחכה לכם באזור האישי.'
-              : `${completed.packages} חבילות העיצוב שלכם כבר מחכות לכם באזור האישי.`}
-          </p>
-          <p className="mt-3 text-[15px] text-[#5F574F]">מספר הזמנה: #{completed.orderNumber}</p>
-          <div className={`${CARD} mt-8 flex items-center gap-3 px-4 py-4 text-right`}>
-            <Mail className="h-6 w-6 shrink-0 text-[#6F665D]" strokeWidth={1.4} />
-            <p className="min-w-0 flex-1 text-[14px] leading-6 text-[#3B342E]">
-              פרטי ההזמנה נשלחו למייל:
-              <span dir="ltr" className="block truncate text-[#5F574F]">
-                {user.email}
-              </span>
-            </p>
-          </div>
-          <div className="mt-8">
-            <PrimaryButton onClick={() => navigate('/account')}>
-              <House className="h-5 w-5" strokeWidth={1.6} />
-              כניסה לאזור האישי
-            </PrimaryButton>
-            <p className="mt-4 text-[14px] text-[#6F665D]">
-              {completed.packages === 1 ? 'חבילת העיצוב זמינה' : 'חבילות העיצוב זמינות'} עבורכם ללא הגבלת זמן.
-            </p>
-          </div>
-        </main>
-      </div>
-    )
-  }
-
   if (!mainPkg) {
     const previewParams = new URLSearchParams()
     if (childName) previewParams.set('childName', childName)
@@ -494,7 +281,6 @@ export function CheckoutPage() {
 
   const localTotal = ROOM_PACKAGE_PRICE + siblingOrders.reduce((sum, order) => sum + order.price, 0)
   const total = quote ? quote.total : localTotal
-  const subtotal = quote ? quote.subtotal : localTotal
   const paidInFull = Boolean(quote && quote.total === 0)
   const monthlyPayment = installmentAmount(total)
   const installmentsText =
@@ -508,9 +294,9 @@ export function CheckoutPage() {
     const discountOf = (type: string) =>
       quote.lines.filter((line) => line.discountType === type).reduce((sum, line) => sum + line.discountAmount, 0)
     const siblingDiscount = discountOf('sibling')
-    if (siblingDiscount > 0) discountRows.push({ label: 'הנחת חדר נוסף (20%)', value: `−${ils(siblingDiscount)}` })
+    if (siblingDiscount > 0) discountRows.push({ label: `הנחת חדר נוסף (${EXTRA_ROOM_DISCOUNT_PERCENT}%)`, value: `−${ils(siblingDiscount)}` })
     const upgradeDiscount = discountOf('upgrade')
-    if (upgradeDiscount > 0) discountRows.push({ label: 'עיצוב מחדש לחדר קיים (20%)', value: `−${ils(upgradeDiscount)}` })
+    if (upgradeDiscount > 0) discountRows.push({ label: `עיצוב מחדש לחדר קיים (${EXTRA_ROOM_DISCOUNT_PERCENT}%)`, value: `−${ils(upgradeDiscount)}` })
     if (quote.couponApplied && quote.coupon) {
       discountRows.push({ label: `הנחת קופון (${quote.coupon.discountPercent}%)`, value: `−${ils(quote.couponSavings)}` })
     }
@@ -519,17 +305,27 @@ export function CheckoutPage() {
       .reduce((sum, line) => sum + line.discountAmount, 0)
     if (voucherDiscount > 0) discountRows.push({ label: 'שובר מתנה', value: `−${ils(voucherDiscount)}` })
   }
-  const packagesLabel = roomCount === 1 ? 'חבילת עיצוב אחת' : `${roomCount} חבילות עיצוב`
-  const summaryRows = [{ label: packagesLabel, value: `${ils(subtotal)}` }, ...discountRows]
 
   const orderLines = [
-    { name: childName, theme: childTheme, colorPreference: childColorPreference, pkg: mainPkg },
-    ...siblingOrders.map((order) => ({ name: order.child.name, theme: order.child.theme, colorPreference: order.child.colorPreference, pkg: order.pkg })),
+    { name: childName, gender: childGender as CatalogGender, age: childAge, theme: childTheme, colorPreference: childColorPreference, wall: primary?.wallDesignOption ?? searchParams.get('wallDesignOption') ?? '', pkg: mainPkg },
+    ...siblingOrders.map((order) => ({
+      name: order.child.name,
+      gender: order.child.gender as CatalogGender,
+      age: order.child.age,
+      theme: order.child.theme,
+      colorPreference: order.child.colorPreference,
+      wall: order.child.wallDesignOption ?? '',
+      pkg: order.pkg,
+    })),
   ]
 
   const goToPayment = () => {
-    if (fullName.trim().length < 2) {
-      setContactError('יש להזין שם מלא')
+    if (!firstName.trim()) {
+      setContactError('יש להזין שם פרטי')
+      return
+    }
+    if (!lastName.trim()) {
+      setContactError('יש להזין שם משפחה')
       return
     }
     if (!validPhone(phone)) {
@@ -607,331 +403,438 @@ export function CheckoutPage() {
     }
   }
 
+  const steps = (
+    <nav className="steps" data-checkout-steps>
+      {STEPS.map((item) => (
+        <span key={item.id} className={item.id <= step ? 'done' : ''} aria-current={item.id === step ? 'step' : undefined}>
+          {item.label}
+        </span>
+      ))}
+    </nav>
+  )
+
+  const membership = (
+    <section className="membership">
+      <h2>{roomCount === 1 ? 'חבילת העיצוב המלאה שלכם' : `${roomCount} חבילות העיצוב המלאות שלכם`}</h2>
+      <p>כולל חברות במועדון</p>
+      <div className="serif">Petite Club</div>
+      <p>גישה {roomCount === 1 ? 'לחבילה' : 'לחבילות'} ולמועדון ללא הגבלת זמן.</p>
+      <p className="brown">ללא דמי מנוי.</p>
+    </section>
+  )
+
+  if (completed) {
+    const first = orderLines[0]
+    return (
+      <div className="min-h-screen bg-[#F8F6F2]">
+        <Header />
+        <div className="v11-s10" data-screen="v11-s10">
+          <main>
+            <section className="success">
+              <div className="eyebrow">LET THE MAGIC BEGIN</div>
+              <h1>עכשיו הקסם באמת מתחיל.</h1>
+              <p className="sub">הרכישה הושלמה בהצלחה!</p>
+              <TextSignature />
+              <OrderTeaser line={first} className="hero" />
+              <div className="serif">{first.theme ? currentThemeName(first.theme) : first.pkg.name}</div>
+              <p>{first.name ? `החדר של ${first.name}` : ''}</p>
+              {orderLines.length > 1 && <p>ועוד {orderLines.length - 1} {orderLines.length === 2 ? 'חדר' : 'חדרים'} בהזמנה</p>}
+              <p className="copy">העיצוב המלא וכל הכלים להפוך אותו למציאות כבר מחכים לכם באזור האישי.</p>
+            </section>
+            <section className="welcome">
+              <div className="eyebrow">WELCOME TO</div>
+              <div className="serif">Petite Club</div>
+              <h2>איזה כיף שאתם איתנו.</h2>
+              <p>
+                עולם מתחדש של השראה, רעיונות והטבות.
+                <br />
+                שלכם, ללא הגבלת זמן.
+              </p>
+              <button className="primary" type="button" onClick={() => navigate('/account')}>
+                לאזור האישי ולחשיפת העיצוב ←
+              </button>
+              <p className="mail">אישור הרכישה ופרטי ההזמנה נשלחו למייל שלכם.</p>
+              <p className="order-ref">
+                מספר הזמנה: <bdi id="order-number">#{completed.orderNumber}</bdi>
+              </p>
+            </section>
+          </main>
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="min-h-screen bg-[#FAF7F2]">
+    <div className="min-h-screen bg-[#F8F6F2]">
       <Header />
 
-      <main className="mx-auto max-w-md px-4 pt-6 pb-12">
-        <Stepper step={step} />
-
-        {step === 1 && (
-          <section className="mt-7">
-            <SectionHeading icon={<UserRound className="h-5 w-5" strokeWidth={1.6} />} title="פרטי קשר" subtitle="לכתובת המייל שתזינו יישלחו אישור ההזמנה ופרטי הכניסה לאזור האישי." />
-            <div className="space-y-4">
-              <label className="block">
-                <span className="mb-1.5 block text-[14px] font-medium text-[#3B342E]">
-                  שם מלא <span className="text-[#B4544F]">*</span>
-                </span>
-                <input
-                  type="text"
-                  value={fullName}
-                  onChange={(event) => setFullName(event.target.value)}
-                  placeholder="לדוגמה: הגר ברגיל"
-                  autoComplete="name"
-                  maxLength={120}
-                  className={INPUT}
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[14px] font-medium text-[#3B342E]">
-                  כתובת אימייל <span className="text-[#B4544F]">*</span>
-                </span>
-                <input type="email" value={user.email} readOnly dir="ltr" className={`${INPUT} bg-[#FBF8F4] text-left`} />
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[14px] font-medium text-[#3B342E]">
-                  מספר טלפון <span className="text-[#B4544F]">*</span>
-                </span>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
-                  placeholder="050-1234567"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  dir="ltr"
-                  className={`${INPUT} text-left`}
-                />
-              </label>
-              {contactError && <p className="text-[13px] text-[#A05A5A]">{contactError}</p>}
-              <label className="flex cursor-pointer items-start gap-2.5 pt-1">
-                <input
-                  type="checkbox"
-                  checked={marketingOptIn}
-                  onChange={(event) => setMarketingOptIn(event.target.checked)}
-                  className="mt-1 h-4 w-4 shrink-0 accent-[#8A917D]"
-                />
-                <span className="text-[14px] leading-6 text-[#4A433C]">אשמח לקבל עדכונים, הטבות והשראה לעיצוב חדרי ילדים.</span>
-              </label>
-            </div>
-            <div className="mt-10">
-              <PrimaryButton onClick={goToPayment}>
-                המשך לתשלום
-                <ArrowLeft className="h-5 w-5" />
-              </PrimaryButton>
-            </div>
-          </section>
-        )}
-
-        {step === 2 && (
-          <section className="mt-7 space-y-4">
-            <SectionHeading icon={<CreditCard className="h-5 w-5" strokeWidth={1.6} />} title="פרטי תשלום" subtitle={paidInFull ? undefined : 'בחרו את אופן התשלום'} />
-
-            <div className="flex items-center justify-between gap-3 border border-[#E4DDD4] bg-[#F1EEEA] px-4 py-3">
-              <div>
-                <p className="text-[17px] font-semibold text-[#2F2A26]">{packagesLabel}</p>
-                <p className="text-[14px] text-[#5F574F]">{roomCount === 1 ? 'לחדר ילדים אחד' : `ל-${roomCount} חדרי ילדים`}</p>
+      {step === 1 && (
+        <div className="v11-s07" data-screen="v11-s07">
+          <main>
+            <div className="content">
+              {steps}
+              <div className="intro">
+                <div className="eyebrow">01 | CONTACT DETAILS</div>
+                <h1>פרטי הקשר שלכם</h1>
+                <p>כדי שנוכל לשלוח לכם את פרטי ההזמנה.</p>
+                <TextSignature />
               </div>
-              <Layers className="h-9 w-9 shrink-0 text-[#8A8178]" strokeWidth={1.3} />
+              <form
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  goToPayment()
+                }}
+              >
+                <label>
+                  שם פרטי
+                  <input autoComplete="given-name" required type="text" value={firstName} maxLength={60} onChange={(event) => setFirstName(event.target.value)} />
+                </label>
+                <label>
+                  שם משפחה
+                  <input autoComplete="family-name" required type="text" value={lastName} maxLength={60} onChange={(event) => setLastName(event.target.value)} />
+                </label>
+                <label>
+                  כתובת מייל
+                  <input autoComplete="email" type="email" value={user.email} readOnly dir="ltr" />
+                </label>
+                <label>
+                  טלפון נייד
+                  <input autoComplete="tel" required type="tel" inputMode="tel" dir="ltr" value={phone} onChange={(event) => setPhone(event.target.value)} />
+                </label>
+                {contactError && (
+                  <p className="hint error" role="alert">
+                    {contactError}
+                  </p>
+                )}
+                <div className="nav">
+                  <button type="button" onClick={() => navigate(-1)}>
+                    חזרה
+                  </button>
+                  <button className="primary" type="submit">
+                    המשך לתשלום ←
+                  </button>
+                </div>
+              </form>
             </div>
+          </main>
+        </div>
+      )}
 
-            {!paidInFull && (
-              <div className="space-y-2.5">
-                {(['installments', 'full'] as const).map((option) => {
-                  const selected = paymentOption === option
-                  return (
-                    <label
-                      key={option}
-                      className={`flex cursor-pointer items-center gap-3 rounded-[2px] border px-4 py-3 transition-colors ${
-                        selected ? 'border-[#9CA58C] bg-[#EEF1E6]' : 'border-[#E4DBD0] bg-white'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="paymentOption"
-                        checked={selected}
-                        onChange={() => setPaymentOption(option)}
-                        className="h-4 w-4 shrink-0 accent-[#6F7564]"
-                      />
-                      <span className="min-w-0 flex-1 text-center">
-                        <span className="block text-[14px] font-medium text-[#3B342E]">
-                          {option === 'full' ? 'תשלום אחד' : `${INSTALLMENT_COUNT} תשלומים`}
-                        </span>
-                        <span className="block text-[22px] font-semibold leading-tight text-[#2F2A26]">
-                          {option === 'full' ? `${ils(total)}` : `${ils(monthlyPayment)}`}
-                          <span className="ms-1.5 text-[13px] font-normal text-[#5F574F]">
-                            {option === 'full' ? 'בתשלום מלא' : 'לחודש'}
-                          </span>
-                        </span>
-                      </span>
-                    </label>
-                  )
-                })}
+      {step === 2 && (
+        <div className="v11-s08" data-screen="v11-s08">
+          <main>
+            <div className="content">
+              {steps}
+              <div className="intro">
+                <div className="eyebrow">02 | PAYMENT DETAILS</div>
+                <h1>פרטי התשלום</h1>
+                <p>{paidInFull ? 'השובר מכסה את ההזמנה.' : 'בחרו את אופן התשלום הנוח לכם.'}</p>
+                <TextSignature />
               </div>
-            )}
-
-            <CodeToggle
-              icon={<Ticket className="h-4 w-4" />}
-              label="יש לכם קוד קופון?"
-              placeholder="קוד קופון"
-              value={couponInput}
-              onChange={setCouponInput}
-              applied={Boolean(quote?.coupon && couponCode)}
-              appliedText={quote?.coupon?.code ?? couponCode}
-              error={couponError}
-              loading={quoteLoading && couponInput.trim().toUpperCase() === couponCode}
-              onApply={() => setCouponCode(couponInput.trim().toUpperCase())}
-              onRemove={() => {
-                setCouponCode('')
-                setCouponInput('')
-              }}
-              note={
-                quote?.coupon && couponCode && !quote.couponApplied
-                  ? 'ההנחה הקיימת בהזמנה גבוהה יותר, לכן הקופון לא שינה את המחיר (אין כפל הנחות).'
-                  : ''
-              }
-            />
-
-            <CodeToggle
-              icon={<Gift className="h-4 w-4" />}
-              label="יש לכם שובר מתנה?"
-              placeholder="PD-XXXXXXXX"
-              value={voucherInput}
-              onChange={setVoucherInput}
-              applied={Boolean(quote?.voucher && voucherCode)}
-              appliedText={quote?.voucher?.code ?? voucherCode}
-              error={voucherError}
-              loading={quoteLoading && voucherInput.trim().toUpperCase() === voucherCode}
-              onApply={() => setVoucherCode(voucherInput.trim().toUpperCase())}
-              onRemove={() => {
-                setVoucherCode('')
-                setVoucherInput('')
-                setPendingVoucher(null)
-              }}
-              note={
-                quote?.voucher && voucherCode
-                  ? `השובר מכסה ${quote.voucherPackagesUsed} ${quote.voucherPackagesUsed === 1 ? 'חבילה' : 'חבילות'} בהזמנה הזו (נותרו בו ${quote.voucher.packagesRemaining})`
-                  : ''
-              }
-            />
-
-            <div className={`${CARD} p-4`}>
-              <h3 className="mb-3 flex items-center gap-2 text-[16px] font-medium text-[#2F2A26]">
-                <ReceiptText className="h-4 w-4 text-[#6F665D]" />
-                סיכום לתשלום
-              </h3>
-              <SummaryRows rows={summaryRows} total={total} installments={installmentsText} />
-            </div>
-
-            {!paidInFull && (
-              <div className={`${CARD} p-4`}>
-                <h3 className="mb-3 flex items-center gap-2 text-[16px] font-medium text-[#2F2A26]">
-                  <CreditCard className="h-4 w-4 text-[#6F665D]" />
-                  פרטי כרטיס אשראי
-                </h3>
-                <div className="space-y-3">
-                  <div className="relative">
+              {membership}
+              {!paidInFull && (
+                <div className="plans">
+                  <label className="plan">
+                    <input name="plan" type="radio" checked={paymentOption === 'installments'} onChange={() => setPaymentOption('installments')} />
+                    <div className="amount">{ilsAfter(monthlyPayment)}</div>
+                    <p>
+                      לחודש לשישה חודשים <u>בלבד</u>
+                    </p>
+                    <p className="total">סה״כ {ilsAfter(total)}</p>
+                  </label>
+                  <label className="plan">
+                    <input name="plan" type="radio" checked={paymentOption === 'full'} onChange={() => setPaymentOption('full')} />
+                    <p>{ilsAfter(total)} בתשלום אחד</p>
+                  </label>
+                </div>
+              )}
+              {discountRows.length > 0 && (
+                <div className="discounts" data-discounts>
+                  {discountRows.map((row) => (
+                    <p key={row.label}>
+                      <span>{row.label}</span>
+                      <span dir="ltr">{row.value}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+              <div className="extras">
+                <CodeField
+                  summary="יש לכם קוד הטבה?"
+                  note={
+                    <p style={{ fontSize: 13, marginTop: 6 }}>
+                      כולל קוד חברים של <span style={{ fontFamily: 'Georgia,serif' }}>Petite Friends</span>
+                    </p>
+                  }
+                  placeholder="קוד הטבה"
+                  value={couponInput}
+                  onChange={setCouponInput}
+                  applied={Boolean(quote?.coupon && couponCode)}
+                  appliedText={quote?.coupon?.code ?? couponCode}
+                  error={couponError}
+                  loading={quoteLoading && couponInput.trim().toUpperCase() === couponCode}
+                  onApply={() => setCouponCode(couponInput.trim().toUpperCase())}
+                  onRemove={() => {
+                    setCouponCode('')
+                    setCouponInput('')
+                  }}
+                  message={
+                    quote?.coupon && couponCode && !quote.couponApplied
+                      ? 'ההנחה הקיימת בהזמנה גבוהה יותר, לכן הקוד לא שינה את המחיר (אין כפל הטבות).'
+                      : ''
+                  }
+                />
+                <CodeField
+                  summary="יש לכם שובר מתנה?"
+                  placeholder="קוד שובר"
+                  value={voucherInput}
+                  onChange={setVoucherInput}
+                  applied={Boolean(quote?.voucher && voucherCode)}
+                  appliedText={quote?.voucher?.code ?? voucherCode}
+                  error={voucherError}
+                  loading={quoteLoading && voucherInput.trim().toUpperCase() === voucherCode}
+                  onApply={() => setVoucherCode(voucherInput.trim().toUpperCase())}
+                  onRemove={() => {
+                    setVoucherCode('')
+                    setVoucherInput('')
+                    setPendingVoucher(null)
+                  }}
+                  message={
+                    quote?.voucher && voucherCode
+                      ? `השובר מכסה ${quote.voucherPackagesUsed} ${quote.voucherPackagesUsed === 1 ? 'חבילה' : 'חבילות'} בהזמנה הזו (נותרו בו ${quote.voucher.packagesRemaining})`
+                      : ''
+                  }
+                />
+              </div>
+              {!paidInFull && (
+                <section className="cardfields">
+                  <h3>פרטי כרטיס אשראי</h3>
+                  <input
+                    className="mock"
+                    type="text"
+                    aria-label="מספר כרטיס אשראי"
+                    placeholder="מספר כרטיס אשראי"
+                    value={cardNumber}
+                    onChange={(event) => setCardNumber(formatCardNumber(event.target.value))}
+                    maxLength={19}
+                    inputMode="numeric"
+                    autoComplete="cc-number"
+                  />
+                  <div className="pair">
                     <input
+                      className="mock"
                       type="text"
-                      value={cardNumber}
-                      onChange={(event) => setCardNumber(formatCardNumber(event.target.value))}
-                      placeholder="1234 5678 9012 3456"
-                      maxLength={19}
-                      inputMode="numeric"
-                      autoComplete="cc-number"
-                      dir="ltr"
-                      className={`${INPUT} pe-24 text-left`}
-                    />
-                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
-                      <CardBrands />
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <input
-                      type="text"
-                      value={cvv}
-                      onChange={(event) => setCvv(event.target.value.replace(/\D/g, '').slice(0, 4))}
-                      placeholder="CVV"
-                      maxLength={4}
-                      inputMode="numeric"
-                      autoComplete="cc-csc"
-                      dir="ltr"
-                      className={`${INPUT} text-center`}
-                    />
-                    <input
-                      type="text"
+                      aria-label="תוקף הכרטיס"
+                      placeholder="תוקף הכרטיס"
                       value={expiry}
                       onChange={(event) => setExpiry(formatExpiry(event.target.value))}
-                      placeholder="MM/YY"
                       maxLength={5}
                       inputMode="numeric"
                       autoComplete="cc-exp"
-                      dir="ltr"
-                      className={`${INPUT} text-center`}
+                    />
+                    <input
+                      className="mock"
+                      type="text"
+                      aria-label="CVV"
+                      placeholder="CVV"
+                      value={cvv}
+                      onChange={(event) => setCvv(event.target.value.replace(/\D/g, '').slice(0, 4))}
+                      maxLength={4}
+                      inputMode="numeric"
+                      autoComplete="cc-csc"
                     />
                   </div>
-                </div>
+                </section>
+              )}
+              <div className="nav">
+                <button type="button" onClick={() => setStep(1)}>
+                  חזרה
+                </button>
+                <button className="primary" type="button" onClick={() => setStep(3)} disabled={quoteLoading && !quote}>
+                  המשך לסיכום ההזמנה ←
+                </button>
               </div>
-            )}
-
-            <div className="pt-2">
-              <PrimaryButton onClick={() => setStep(3)} disabled={quoteLoading && !quote}>
-                המשך לסיכום הזמנה
-                <ArrowLeft className="h-5 w-5" />
-              </PrimaryButton>
-              <button type="button" onClick={() => setStep(1)} className="mx-auto mt-3 flex items-center gap-1 text-[14px] text-[#5F574F] hover:text-[#2F2A26]">
-                <ArrowRight className="h-4 w-4" />
-                חזרה לפרטי קשר
-              </button>
             </div>
-          </section>
-        )}
+          </main>
+        </div>
+      )}
 
-        {step === 3 && (
-          <section className="mt-7 space-y-4">
-            <SectionHeading icon={<Lock className="h-5 w-5" strokeWidth={1.6} />} title="סיכום ואישור ההזמנה" />
-            <h3 className="px-1 text-[17px] font-medium text-[#2F2A26]">חבילות העיצוב שלכם ({orderLines.length})</h3>
-
-            <div className={`${CARD} divide-y divide-[#F0E9E0]`}>
+      {step === 3 && (
+        <div className="v11-s09" data-screen="v11-s09">
+          <main>
+            <div className="content">
+              {steps}
+              <div className="intro">
+                <div className="eyebrow">03 | YOUR ORDER</div>
+                <h1>סיכום ואישור ההזמנה</h1>
+                <p>עוד רגע, כל הקסם שלכם.</p>
+                <TextSignature />
+              </div>
               {orderLines.map((line, index) => (
-                <div key={`${line.name}-${index}`} className="flex items-center gap-3 p-3">
-                  <img src={packagePreviewImage(getPackageContent(line.pkg.id))} alt="" className="h-14 w-14 shrink-0 object-cover" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[15px] font-medium text-[#2F2A26]">{line.theme ? `חבילת ${line.theme}` : line.pkg.name}</p>
-                    <p className="truncate text-[13px] text-[#6F665D]">
-                      {[line.name ? `החדר של ${line.name}` : '', displayColorScaleName(line.colorPreference)].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-                  <LinePrice line={quote?.lines[index]} fallback={index === 0 ? ROOM_PACKAGE_PRICE : siblingOrders[index - 1]?.price ?? ROOM_PACKAGE_PRICE} />
-                </div>
+                <OrderCollection key={`${line.name}-${index}`} line={line} price={<LinePrice line={quote?.lines[index]} fallback={index === 0 ? ROOM_PACKAGE_PRICE : siblingOrders[index - 1]?.price ?? ROOM_PACKAGE_PRICE} />} showPrice={orderLines.length > 1} />
               ))}
-            </div>
-
-            <div className="bg-[#F1EEEA] px-4 py-3 text-center">
-              <p className="text-[18px] font-semibold text-[#2F2A26]">סכום לתשלום: {ils(total)}</p>
-              {installmentsText && <p className="text-[13px] text-[#6F665D]">{installmentsText}</p>}
-            </div>
-
-            <div className={`${CARD} divide-y divide-[#F0E9E0]`}>
-              <p className="flex items-center gap-3 px-4 py-3 text-[14px] leading-6 text-[#3B342E]">
-                <Mail className="h-5 w-5 shrink-0 text-[#6F665D]" strokeWidth={1.5} />
-                פרטי ההזמנה יישלחו למייל לאחר השלמת הרכישה
-              </p>
-              <p className="flex items-center gap-3 px-4 py-3 text-[14px] leading-6 text-[#3B342E]">
-                <InfinityIcon className="h-5 w-5 shrink-0 text-[#6F665D]" strokeWidth={1.5} />
-                {orderLines.length === 1 ? 'חבילת העיצוב זמינה' : 'חבילות העיצוב זמינות'} באזור האישי שלכם ללא הגבלת זמן
-              </p>
-            </div>
-
-            <div className="px-1">
-              <h3 className="text-[16px] font-medium text-[#2F2A26]">רגע לפני השלמת הרכישה</h3>
-              <p className="mt-1 text-[13px] leading-6 text-[#5F574F]">
-                למידע נוסף מומלץ לעיין בעמוד{' '}
-                <Link to="/faq" className="underline">
-                  לפני שרוכשים
-                </Link>
-                .
-              </p>
-              <label className="mt-3 flex cursor-pointer items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={acceptDesignModel}
-                  onChange={(event) => setAcceptDesignModel(event.target.checked)}
-                  className="mt-1 h-4 w-4 shrink-0 accent-[#8A917D]"
-                />
-                <span className="text-[13px] leading-6 text-[#4A433C]" data-consent="design-model">
-                  <strong className="font-medium">ידוע לי כי</strong>
-                  {designModelText.slice('ידוע לי כי'.length)}
-                </span>
-              </label>
-              <label className="mt-3 flex cursor-pointer items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={acceptTerms}
-                  onChange={(event) => setAcceptTerms(event.target.checked)}
-                  className="mt-1 h-4 w-4 shrink-0 accent-[#8A917D]"
-                />
-                <span className="text-[13px] leading-6 text-[#4A433C]">
-                  <strong className="font-medium">ידוע לי כי</strong> החבילה מוגנת בזכויות יוצרים ומיועדת לשימוש אישי בלבד, ללא העברה, הפצה או שימוש מסחרי. אני מסכים/ה ל
-                  <Link to="/terms" className="underline">
-                    תנאי השימוש
-                  </Link>{' '}
-                  ול
-                  <Link to="/privacy" className="underline">
-                    מדיניות הפרטיות
-                  </Link>
-                  .
-                </span>
-              </label>
-            </div>
-            {termsError && <p className="px-1 text-[13px] text-[#A05A5A]">{termsError}</p>}
-            {!termsError && !(acceptDesignModel && acceptTerms) && (
-              <p className="px-1 text-center text-[12.5px] text-[#8A8178]">יש לסמן את שני האישורים כדי להמשיך לתשלום</p>
-            )}
-
-            <div className="pt-1">
-              <PrimaryButton onClick={handleSubmit} disabled={processing || !acceptDesignModel || !acceptTerms}>
-                <Lock className="h-4 w-4" />
+              {membership}
+              <section className="pay" data-pay-summary>
+                <h3>סיכום לתשלום</h3>
+                {installmentsText ? (
+                  <div className="payment-line">
+                    <span>לחודש לשישה חודשים בלבד</span>
+                    <strong>{ilsAfter(monthlyPayment)}</strong>
+                  </div>
+                ) : null}
+                {discountRows.map((row) => (
+                  <div className="payment-line discount" key={row.label}>
+                    <span>{row.label}</span>
+                    <span dir="ltr">{row.value}</span>
+                  </div>
+                ))}
+                <div className="payment-line total">
+                  <span>סה״כ לתשלום</span>
+                  <span>{ilsAfter(total)}</span>
+                </div>
+                <p className="access-note muted">מיד לאחר הרכישה, {orderLines.length === 1 ? 'חבילת העיצוב תחכה' : 'חבילות העיצוב יחכו'} לכם באזור האישי.</p>
+              </section>
+              <p className="email">אישור הרכישה יישלח לכתובת המייל שלכם.</p>
+              <section className="consent">
+                <h3>רגע לפני השלמת הרכישה</h3>
+                <p className="muted">
+                  למידע נוסף ניתן לעיין בעמוד <Link to="/faq">לפני שרוכשים</Link>.
+                </p>
+                <label>
+                  <input className="agree" type="checkbox" checked={acceptDesignModel} onChange={(event) => setAcceptDesignModel(event.target.checked)} />
+                  <span data-consent="design-model">{designModelText}</span>
+                </label>
+                <label>
+                  <input className="agree" type="checkbox" checked={acceptTerms} onChange={(event) => setAcceptTerms(event.target.checked)} />
+                  <span>
+                    ידוע לי כי החבילה מוגנת בזכויות יוצרים ומיועדת לשימוש אישי בלבד, ללא העברה, הפצה או שימוש מסחרי. אני מסכים/ה ל
+                    <Link to="/terms">תנאי השימוש</Link> ול<Link to="/privacy">מדיניות הפרטיות</Link>.
+                  </span>
+                </label>
+              </section>
+              <button className="primary confirm" id="pay" type="button" onClick={handleSubmit} disabled={processing || !acceptDesignModel || !acceptTerms}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                  <rect x="5" y="11" width="14" height="10" rx="1" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                </svg>
                 {processing ? 'מעבדים את ההזמנה…' : paidInFull ? 'מימוש השובר ואישור ההזמנה' : 'לתשלום ואישור ההזמנה'}
-              </PrimaryButton>
-              <button type="button" onClick={() => setStep(2)} className="mx-auto mt-3 flex items-center gap-1 text-[14px] text-[#5F574F] hover:text-[#2F2A26]">
-                <ArrowRight className="h-4 w-4" />
-                חזרה לפרטי תשלום
               </button>
+              <button className="back" id="back" type="button" onClick={() => setStep(2)}>
+                חזרה לפרטי התשלום
+              </button>
+              <p className="hint" id="status" role="status">
+                {termsError}
+              </p>
             </div>
-          </section>
-        )}
-      </main>
+          </main>
+        </div>
+      )}
     </div>
+  )
+}
+
+/** "540 ₪" — the handoff writes the shekel sign after the number. */
+function ilsAfter(value: number) {
+  return `${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })} ₪`
+}
+
+interface OrderLineView {
+  name: string
+  gender: CatalogGender
+  age: number
+  theme: string
+  colorPreference: string
+  wall: string
+  pkg: ThemePackage
+}
+
+function OrderTeaser({ line, className }: { line: OrderLineView; className?: string }) {
+  const teaser = useRoomTeaser({ gender: line.gender, age: line.age, theme: line.theme, colorPreference: line.colorPreference, wall: line.wall, package: line.pkg })
+  return teaser.image ? <img alt={`${teaser.themeName} – טיזר הקולקציה`} className={className} src={teaser.image} /> : null
+}
+
+function OrderCollection({ line, price, showPrice }: { line: OrderLineView; price: ReactNode; showPrice: boolean }) {
+  const teaser = useRoomTeaser({ gender: line.gender, age: line.age, theme: line.theme, colorPreference: line.colorPreference, wall: line.wall, package: line.pkg })
+  return (
+    <section className="collection" data-order-line>
+      {teaser.image && <img alt={`${teaser.themeName} – טיזר הקולקציה`} src={teaser.image} />}
+      <div>
+        <div className="collection-name">{teaser.themeName}</div>
+        <p>{line.name ? `החדר של ${line.name}` : 'החדר'}</p>
+        <p className="muted">{teaser.scaleName}</p>
+        <div className="swatches">
+          {[...teaser.colors].reverse().map((hex, index) => (
+            <i key={`${hex}-${index}`} style={{ background: hex }} />
+          ))}
+        </div>
+        {showPrice && <div className="line-price">{price}</div>}
+      </div>
+    </section>
+  )
+}
+
+function CodeField({
+  summary,
+  note,
+  placeholder,
+  value,
+  onChange,
+  applied,
+  appliedText,
+  error,
+  loading,
+  onApply,
+  onRemove,
+  message,
+}: {
+  summary: string
+  note?: ReactNode
+  placeholder: string
+  value: string
+  onChange: (value: string) => void
+  applied: boolean
+  appliedText: string
+  error?: string
+  loading: boolean
+  onApply: () => void
+  onRemove: () => void
+  message?: string
+}) {
+  return (
+    <details open={applied || Boolean(value) || undefined}>
+      <summary>{summary}</summary>
+      {note}
+      {applied ? (
+        <p className="code-applied" data-code-applied>
+          <span dir="ltr">{appliedText}</span> הופעל
+          <button type="button" className="code-remove" onClick={onRemove}>
+            הסרה
+          </button>
+        </p>
+      ) : (
+        <div className="code-row">
+          <input
+            aria-label={placeholder}
+            placeholder={placeholder}
+            type="text"
+            value={value}
+            dir="ltr"
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && value.trim()) {
+                event.preventDefault()
+                onApply()
+              }
+            }}
+          />
+          <button type="button" className="code-apply" disabled={!value.trim() || loading} onClick={onApply}>
+            {loading ? 'בודקים…' : 'החלה'}
+          </button>
+        </div>
+      )}
+      {error && <p className="code-error">{error}</p>}
+      {message && <p className="code-message">{message}</p>}
+    </details>
   )
 }

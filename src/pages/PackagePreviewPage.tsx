@@ -1,21 +1,18 @@
-import { currentThemeName } from '../data/packageCatalog'
-import { MediaView } from '../utils/media'
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, CirclePlay, Gift, Infinity as InfinityIcon, ShoppingBag, Sofa, Tag, Wallet } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Sparkle } from '../components/BrushTitle'
 import { Header } from '../components/Header'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
-import { colorScaleDescription, displayColorScaleName } from '../data/colorScales'
-import { previewRoomImage, resolveDesignPackageImagesForSelection } from '../data/designPackageImages'
 import { getAgeGroup, getAgeGroupIdForAge, type CatalogGender } from '../data/packageCatalog'
 import type { ThemePackage } from '../data/themePackages'
 import { apiFetch } from '../utils/backend'
+import { TextSignature, Swatches } from '../components/v11/V11'
+import { useRoomTeaser } from '../components/v11/teaser'
+import '../styles/v11/s06.css'
+import '../styles/v11/overrides.css'
 import {
   INSTALLMENT_COUNT,
   ROOM_PACKAGE_PRICE,
-  buildQuestionnaireSteps,
   formatRoomNames,
   isCrossAgeRoom,
   parseRoomsParam,
@@ -23,37 +20,6 @@ import {
   roomPackagePrice,
   type QuestionnaireChild,
 } from '../utils/questionnaire'
-
-/** The teaser is one 3×3 collage image; each tile shows its own cell so the grid gets rounded tiles and gaps. */
-function TeaserTiles({ src }: { src: string }) {
-  return (
-    <div className="grid grid-cols-3 gap-1.5" dir="ltr">
-      {Array.from({ length: 9 }, (_, index) => (
-        <div
-          key={index}
-          role="presentation"
-          className="aspect-square rounded-lg bg-[#F3EEE8] shadow-[0_1px_3px_rgba(90,60,30,0.08)]"
-          style={{
-            backgroundImage: `url("${src}")`,
-            backgroundSize: '300% 300%',
-            backgroundPosition: `${(index % 3) * 50}% ${Math.floor(index / 3) * 50}%`,
-          }}
-        />
-      ))}
-    </div>
-  )
-}
-
-/** No designed teaser for this color scale yet: a calm theme card, never the shopping-list product photos. */
-function ThemeCard({ theme }: { theme: string }) {
-  return (
-    <div className="flex w-full flex-col items-center justify-center rounded-xl border border-[#EFE5DA] bg-[#FBF7F2] px-6 py-9 text-center">
-      <Sparkle className="h-4 w-4 text-[#8B6A3E]" />
-      <p className="mt-2 text-[24px] leading-tight font-semibold text-[#2F3A4A]">{theme}</p>
-      <p className="mt-2 text-[13px] text-[#8A7A6B]">טעימה מהסגנון שלכם</p>
-    </div>
-  )
-}
 
 interface RoomCard {
   name: string
@@ -68,62 +34,50 @@ interface RoomCard {
   index: number
 }
 
-function RoomPreview({ card }: { card: RoomCard }) {
-  const { getPackageContent, getColorScaleForPreference } = useData()
-  const content = getPackageContent(card.package.id)
-  const colorScale = getColorScaleForPreference(card.colorPreference)
-  const design = resolveDesignPackageImagesForSelection(card.gender, card.age, card.theme, colorScale.id, card.wall)
-  const themeName = card.theme ? currentThemeName(card.theme) : card.package.theme || card.package.name
-  const description = colorScaleDescription(colorScale)
-  const scaleName = displayColorScaleName(card.colorPreference) || colorScale.name
-  const roomImage = previewRoomImage(design) || content?.heroImage || card.package.heroImage
-
+function RoomMatch({ card, first }: { card: RoomCard; first: boolean }) {
+  const teaser = useRoomTeaser({ ...card, wall: card.wall })
+  const waiting = card.gender === 'girl' ? 'לה' : card.gender === 'boy' ? 'לו' : 'לכם'
   return (
-    <section className="text-center">
-      <h1 className="flex items-center justify-center gap-3 text-[26px] leading-tight font-bold text-[#2A2522] sm:text-[30px]">
-        <Sparkle className="h-5 w-5 text-[#8B6A3E]" />
-        חבילת העיצוב של {card.name || 'הילד/ה'}
-        <Sparkle className="h-5 w-5 text-[#8B6A3E]" />
-      </h1>
-      <p className="mx-auto mt-3 inline-block rounded-full bg-[#F4E7DB] px-6 py-1.5 text-[16px] font-medium text-[#6B4A35]">
-        חבילת {themeName} {card.ageLabel}
-      </p>
-      {card.index > 0 && <p className="mt-1.5 text-sm text-[#7BA05B]">20% הנחה על חדר נוסף</p>}
-      <p className="mt-3 mb-3 text-[17px] text-[#6B4A35]">הצצה לסגנון החבילה שלכם</p>
-
-      {design.teaser ? (
-        <TeaserTiles src={design.teaser} />
-      ) : roomImage ? (
-        <MediaView src={roomImage} alt={`הדמיית ${themeName}`} className="aspect-square w-full rounded-xl object-cover" />
+    <div className="room-match" data-room-preview={card.index}>
+      {first && <div className="eyebrow">YOUR DESIGN MATCH</div>}
+      <h1>העיצוב שבחרנו ל{card.name || 'חדר'}</h1>
+      <p style={{ fontSize: 18 }}>הצצה קטנה לקסם שמחכה {waiting}.</p>
+      <TextSignature />
+      {teaser.image ? (
+        <img alt={teaser.themeName} className="hero" src={teaser.image} />
       ) : (
-        <ThemeCard theme={themeName} />
-      )}
-
-      <div className="mt-3 rounded-2xl bg-[#F4EFEA] px-4 py-3">
-        <p className="text-[20px] font-bold text-[#2A2522]">{scaleName}</p>
-        {description && <p className="mt-0.5 text-[13px] text-[#4A4540]">{description}</p>}
-        <div className="mt-2.5 flex justify-center gap-2" dir="ltr">
-          {colorScale.colors.slice(0, 6).map((color) => (
-            <span
-              key={`${color.roleLabel}-${color.hex}`}
-              title={color.name}
-              className="h-10 w-14 rounded-lg shadow-[inset_0_0_0_1px_rgba(0,0,0,0.05)]"
-              style={{ backgroundColor: color.hex }}
-            />
-          ))}
+        <div className="hero theme-card">
+          <span>{teaser.themeName}</span>
         </div>
+      )}
+      <Swatches colors={teaser.colors} />
+      <div className="palette-copy">
+        <h3>{teaser.scaleName}</h3>
+        {teaser.description && <p>{teaser.description}</p>}
+        <p className="room-theme">חבילת {teaser.themeName} {card.ageLabel}</p>
+        {card.index > 0 && <p className="room-discount">הנחה על חדר נוסף בהזמנה</p>}
       </div>
-    </section>
+    </div>
   )
 }
 
-const FEATURES = [
-  { icon: ShoppingBag, label: <>מותאם<br />לגיל<br />ולהעדפות</> },
-  { icon: InfinityIcon, label: <>גישה ללא<br />הגבלת<br />זמן</> },
-  { icon: CirclePlay, label: <>סרטוני<br />הדרכה<br />מקצועיים</> },
-  { icon: Sofa, label: <>משתלב<br />בריהוט<br />קיים</> },
-  { icon: Wallet, label: <>עיצוב<br />בתקציב<br />נגיש</> },
-]
+function LockedReveal({ card }: { card: RoomCard }) {
+  // The blurred picture is the teaser the family already sees, so nothing from the package leaks.
+  const teaser = useRoomTeaser({ ...card, wall: card.wall })
+  return (
+    <div className="reveal" data-locked-reveal>
+      {teaser.image && <img alt="" src={teaser.image} />}
+      <div className="overlay">
+        <svg fill="none" height="42" stroke="white" strokeWidth="1.5" viewBox="0 0 38 42" width="38" aria-hidden="true">
+          <rect height="23" rx="2" width="28" x="5" y="17" />
+          <path d="M11 17V10a8 8 0 0 1 16 0v7" />
+        </svg>
+        <div className="eyebrow">THE FULL ROOM REVEAL</div>
+        <h2>הקסם השלם מחכה לכם</h2>
+      </div>
+    </div>
+  )
+}
 
 export function PackagePreviewPage() {
   const [searchParams] = useSearchParams()
@@ -207,7 +161,7 @@ export function PackagePreviewPage() {
 
   if (loading || !mainPackage) {
     return (
-      <div className="min-h-screen bg-[#FBF8F5]">
+      <div className="min-h-screen bg-[#F8F6F2]">
         <Header />
         <div className="mx-auto max-w-xl px-4 py-24 text-center text-[#8B8B8B]">טוען...</div>
       </div>
@@ -217,12 +171,6 @@ export function PackagePreviewPage() {
   const total =
     serverTotal ?? roomCards.reduce((sum, _card, index) => sum + roomPackagePrice(ROOM_PACKAGE_PRICE, index), 0)
   const monthly = Math.round(total / INSTALLMENT_COUNT)
-
-  // Progress: every questionnaire step is done; this screen and payment remain.
-  const questionnaireSteps = rooms ? buildQuestionnaireSteps(rooms).length : 6
-  const currentStep = questionnaireSteps + 1
-  const totalSteps = questionnaireSteps + 2
-  const percent = Math.round((currentStep / totalSteps) * 100)
 
   const handlePurchase = () => {
     const queryParams = rooms
@@ -247,115 +195,89 @@ export function PackagePreviewPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F1EC]">
+    <div className="min-h-screen bg-[#F8F6F2]">
       <Header />
-
-      <main className="mx-auto max-w-xl px-3 py-4 sm:py-8">
-        <div className="rounded-[28px] border border-[#EFE6DD] bg-[#FDFBF9] px-3 pt-4 pb-5 shadow-[0_10px_40px_rgba(110,80,50,0.08)] sm:px-6">
-          <div className="mb-1.5 flex items-center justify-between px-2 text-sm font-medium text-[#3C3530]">
-            <span>
-              {currentStep} מתוך {totalSteps}
-            </span>
-            <span dir="ltr">{percent}%</span>
-          </div>
-          <div
-            className="mx-2 mb-4 h-2 overflow-hidden rounded-full bg-[#F1E4D8]"
-            role="progressbar"
-            aria-valuenow={percent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
-            <div className="h-full rounded-full bg-gradient-to-l from-[#E7C3A0] to-[#C99A6E]" style={{ width: `${percent}%` }} />
-          </div>
-
-          <div className="rounded-3xl border border-[#F1E9E1] bg-white/60 px-3 py-4 sm:px-5">
-            <div className="space-y-10">
-              {roomCards.map((card) => (
-                <RoomPreview key={`${card.name}-${card.index}`} card={card} />
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-3 flex items-stretch gap-4 rounded-2xl bg-[#F8EEE5] px-4 py-4">
-            <div className="flex-1 text-center">
-              <h2 className="text-[#2A2522]">
-                <span className="block text-[16px] leading-snug font-medium sm:text-[18px]">העיצוב כבר מוכן.</span>
-                <span className="mt-1 block text-[20px] leading-snug font-bold sm:text-[22px]">
-                  כל שנותר הוא להכניס אותו לחדר.
-                </span>
-              </h2>
-              <p className="mt-3 text-[13.5px] leading-6 text-[#3C3530]">
-                חבילת עיצוב מקצועית הכוללת הדמיות של חדר מעוצב, שילובי צבעים, מבחר פריטי עיצוב ודקורציה שנבחרו בקפידה עם
-                קישורים ישירים לרכישה מאתרי אונליין בחו״ל במחירים נגישים, והנחיות ליישום העיצוב אצלכם בבית.
-              </p>
-              <p className="mt-2 text-[13.5px] leading-6 text-[#B07A50]">
-                בלי שעות של חיפושים, בלי התלבטויות ובלי פערי תיווך.
-              </p>
-            </div>
-            <span className="w-px shrink-0 bg-[#D9BFA8]" aria-hidden="true" />
-            <span className="flex shrink-0 items-center">
-              <Gift className="h-14 w-14 text-[#B07A50]" strokeWidth={1.2} />
-            </span>
-          </div>
-
-          <div className="mt-3 grid grid-cols-5 rounded-2xl border border-[#F1E9E1] bg-white px-1 py-4">
-            {FEATURES.map(({ icon: Icon, label }, index) => (
-              <div key={index} className={`px-1 text-center ${index > 0 ? 'border-s border-[#EADFD4]' : ''}`}>
-                <Icon className="mx-auto mb-1.5 h-7 w-7 text-[#B07A50]" strokeWidth={1.4} />
-                <p className="text-[11px] leading-[1.25] text-[#3C3530] sm:text-[12px]">{label}</p>
-              </div>
+      <div className="v11-s06" data-screen="v11-s06">
+        <main>
+          <section>
+            {roomCards.map((card, index) => (
+              <RoomMatch key={`${card.name}-${card.index}`} card={card} first={index === 0} />
             ))}
-          </div>
-
-          <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[#FAF1EA] px-4 py-3">
-            <p className="flex-1 text-center text-[13px] leading-6 text-[#3C3530]">
-              פריטי העיצוב והריהוט המוצגים אינם כלולים במחיר החבילה ונרכשים ישירות מאתרי אונליין בחו״ל, בהתאם לבחירתכם
-              ולתקציב שלכם.
+            <h2>זו רק ההתחלה.</h2>
+            <p>העיצוב המלא וכל הכלים להפוך אותו למציאות מחכים לכם באזור האישי, ליישום מיידי ובקצב שלכם.</p>
+            <LockedReveal card={roomCards[0]} />
+            <div className="eyebrow">MIX &amp; MATCH</div>
+            <h2>העיצוב שלנו. הבחירה שלכם.</h2>
+            <p>בחרו את הפריטים שמתאימים לכם מתוך המבחר שאצרנו עבורכם, והעניקו לעיצוב את הטאץ׳ האישי שלכם.</p>
+          </section>
+          <section className="club">
+            <div className="eyebrow">LIFETIME MEMBERSHIP</div>
+            <h2 className="serif">Petite Club</h2>
+            <p className="club-tagline">ההשראה ממשיכה גם אחרי שהחדר מוכן.</p>
+            <p className="club-included">חברות לכל החיים, הכלולה ברכישת חבילת העיצוב, ללא דמי מנוי.</p>
+            <div className="clubrow" style={{ flexDirection: 'row' }}>
+              <div className="copy">
+                <h3>עיצוב שמתחדש איתכם</h3>
+                <p>כשהילדים גדלים, גם הצרכים שלהם משתנים. השראה ואפשרויות לשדרוג העיצוב בהתאם לגיל ולשלבי ההתפתחות של הילדים.</p>
+              </div>
+              <img alt="" src="/assets/v11/club-grow.jpg" />
+            </div>
+            <div className="clubrow" style={{ flexDirection: 'row-reverse' }}>
+              <div className="copy">
+                <h3>עוד חדר, עוד הטבה</h3>
+                <p>רוצים לעצב חדר נוסף בבית? חברי המועדון נהנים מהטבות מיוחדות ברכישת חבילות נוספות.</p>
+              </div>
+              <img alt="" src="/assets/v11/club-room.jpg" />
+            </div>
+            <div className="clubrow" style={{ flexDirection: 'row' }}>
+              <div className="copy">
+                <h3>השראה שמתחדשת כל הזמן</h3>
+                <p>תכנים מתחדשים, טיפים מקצועיים ורעיונות נוספים לעיצוב חדרי הילדים, גם מעבר לחבילה שרכשתם.</p>
+              </div>
+              <img alt="" src="/assets/v11/club-inspire.jpg" />
+            </div>
+          </section>
+          <section className="friends">
+            <h2 className="serif">Petite Friends</h2>
+            <h3>דברים יפים נועדו לשיתוף</h3>
+            <p>כחברי Petite Club, תיהנו גם מתוכנית ההמלצות שלנו, עם הטבות מיוחדות לכם ולחברים שלכם.</p>
+          </section>
+          <section className="value">
+            <h2>
+              עיצוב בסטנדרט בינלאומי.
+              <br />
+              בהישג יד.
+            </h2>
+            <div className="value-rule" />
+            <p className="credentials">מאחורי כל חבילה עומדת מעצבת פנים בעלת תואר שני בעיצוב מאיטליה ולמעלה מ־15 שנות ניסיון בארץ ובעולם.</p>
+            <div className="value-lines">
+              <div>עיצוב מוקפד, מדריכים והנחיות ליישום החבילה</div>
+              <div>קישורים ישירים לפריטים במחירים נגישים</div>
+              <div>הטבות בלעדיות אצל ספקים נבחרים</div>
+            </div>
+            <p className="disclosure">היישום עשוי לכלול צביעה, מדבקות, חיפויים או טפטים. הפריטים והחומרים נרכשים בנפרד.</p>
+          </section>
+          <section className="price" data-price>
+            <div className="eyebrow">YOUR LIFETIME MEMBERSHIP</div>
+            <h2>עולם של עיצוב. שלכם לתמיד.</h2>
+            <p className="price-value-comparison">הידע, הניסיון והעין המקצועית של סטודיו לעיצוב פנים, בשבריר מהעלות וללא תהליך עיצוב אישי וממושך.</p>
+            <div className="amount" data-monthly>
+              {monthly.toLocaleString('en-US')} ₪
+            </div>
+            <p>
+              לחודש לשישה חודשים <u>בלבד</u>
+              <br />
+              או {total.toLocaleString('en-US')} ₪ בתשלום אחד
             </p>
-            <Tag className="h-7 w-7 shrink-0 text-[#B07A50]" strokeWidth={1.4} />
-          </div>
-
-          <button
-            type="button"
-            onClick={handlePurchase}
-            className="mt-3 block w-full rounded-2xl bg-gradient-to-l from-[#D2A57C] via-[#BE8C61] to-[#A9774F] px-4 py-3 text-center text-white shadow-[0_8px_20px_rgba(150,100,60,0.3)] transition-transform hover:scale-[1.01]"
-          >
-            <span className="block text-[15px] text-white/90">
-              {roomCards.length > 1 ? `לפתיחת ${roomCards.length} החבילות שלכם` : 'לפתיחת החבילה שלכם'}
-            </span>
-            <span className="mt-1 flex items-center justify-center gap-2 sm:gap-3">
-              <span className="text-[24px] leading-none font-bold whitespace-nowrap sm:text-[30px]">{monthly} ש״ח בלבד</span>
-              <span className="h-7 w-px bg-white/50" aria-hidden="true" />
-              <span className="flex gap-1.5 text-[15px] whitespace-nowrap sm:text-[17px]" dir="ltr">
-                <span>{INSTALLMENT_COUNT} X</span>
-                <span>חודשים</span>
-              </span>
-            </span>
-            <span className="mx-auto mt-2 block w-fit rounded-full bg-[#FDF8F3] px-6 py-1 text-[15px] font-semibold text-[#3C3530]">
-              או {total} ש״ח בתשלום אחד
-            </span>
-          </button>
-
-          <div className="mt-4 flex items-center justify-between px-1">
-            <button
-              type="button"
-              onClick={() => navigate('/questionnaire')}
-              className="inline-flex items-center gap-2 text-[17px] text-[#2A2522] hover:text-[#6B4A35]"
-            >
-              <ArrowRight className="h-5 w-5" />
-              חזור
+            <p className="price-included">
+              {roomCards.length > 1 ? `${roomCards.length} חבילות עיצוב מלאות` : 'חבילת עיצוב מלאה'} וחברות לכל החיים ב־Petite Club, ללא דמי מנוי.
+            </p>
+            <button className="cta" type="button" onClick={handlePurchase}>
+              {roomCards.length > 1 ? 'לרכישת חבילות העיצוב והצטרפות למועדון' : 'לרכישת חבילת העיצוב והצטרפות למועדון'}
             </button>
-            <button
-              type="button"
-              onClick={handlePurchase}
-              className="inline-flex items-center gap-3 rounded-2xl bg-[#D6A47A] px-8 py-2.5 text-[17px] text-white shadow-[0_4px_12px_rgba(150,100,60,0.25)] hover:bg-[#C7956B]"
-            >
-              הבא
-              <ArrowLeft className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
-      </main>
+          </section>
+        </main>
+      </div>
     </div>
   )
 }

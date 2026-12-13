@@ -152,8 +152,11 @@ export const ROOM_PACKAGE_PRICE = 540
 export const INSTALLMENT_COUNT = 6
 export const SHOW_PACKAGE_PRICE = true
 
+/** Discount on every extra room in the same order — must match the server (design-back src/lib/pricing.js). */
+export const EXTRA_ROOM_DISCOUNT_PERCENT = 20
+
 export function roomPackagePrice(basePrice: number, roomIndex: number): number {
-  return roomIndex === 0 ? basePrice : Math.round(basePrice * 0.8)
+  return roomIndex === 0 ? basePrice : Math.round(basePrice * (1 - EXTRA_ROOM_DISCOUNT_PERCENT / 100))
 }
 
 export function installmentAmount(total: number): number {

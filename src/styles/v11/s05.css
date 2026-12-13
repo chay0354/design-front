@@ -1,0 +1,518 @@
+/* Generated from handoff V11 05_Palette.html, scoped to .v11-s05. Do not edit by hand.
+   In the components layer: above the Tailwind base, below utilities, so site components nested inside keep their own look. */
+@layer components {
+/* Petite Dreams V9.1 — consolidated reference CSS, based on Brand Book V9.
+Load original logo and Heebo 300/400/500 separately. Libre Baskerville provisional.
+Use explicit pd-feature-left/right/left. Serve only pre-blurred preview before purchase.
+Friends: no CTA, icon, frame or percentages before purchase. No extra-room CTA.
+Discounts and authorization are application logic. */
+.v11-s05 {
+  --font-ui: 'Heebo', sans-serif;
+  --bg-header: #FFFFFF;
+  --bg-page: #F8F6F2;
+  --bg-secondary: #E9E4DE;
+  --primary: #7A5F44;
+  --text: #3B3834;
+  --text-secondary: #4D4842;
+  --input-bg: #FDFDFD;
+  --border: #DAD4CB;
+  --placeholder: #A19A90;
+  --sparkle: #866B44;
+  --signature-rule: #A9AA99;
+  --disabled: #E3DFDA;
+  --selected: #E9E4DE;
+  --error: #A34842;
+  --success: #526C58;
+  --weight-light: 300;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --h1: 26px;
+  --h1-line: 34px;
+  --h2: 18px;
+  --h2-line: 26px;
+  --h3: 16px;
+  --body: 16px;
+  --support: 14px;
+  --caption: 12px;
+  --eyebrow: 12px;
+  --eyebrow-tracking: 4px;
+  --price: 40px;
+  --page-padding: 20px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --section-gap: 24px;
+  --button-height: 48px;
+  --input-height: 48px;
+  --touch-target: 44px;
+  --radius: 0px;
+  --shadow: none;
+  --progress-height: 3px;
+  --sparkle-size: 14px;
+  --signature-rule-width: 64px;
+  --signature-gap: 10px;
+  --room-counter-width: 208px;
+  --offer-height: 32px;
+  --section-number: 48px;
+  --section-number-weight: 300;
+  --signature-rule-height: 1px;
+  --font-brand: 'Libre Baskerville', Georgia, serif;
+  --discount: 28px;
+  --reveal-ratio: 4/3;
+  --club-image-size: 140px;
+  --club-gap: 16px;
+  --club-title: 32px;
+  --friends-title: 26px;
+  --friends-space: 32px;
+  --club-bottom: 32px;
+  --room-name: 20px;
+  --room-description: 14px;
+  --room-divider-space: 16px;
+}
+.v11-s05 {
+  direction: rtl;
+  font-family: var(--font-ui);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--bg-page);
+  font: 400 16px/25px var(--font-ui);
+  margin: 0;
+}
+.v11-s05 .pd-header {
+  background: var(--bg-header);
+  flex-shrink: 0;
+  padding-inline: var(--page-padding);
+}
+.v11-s05 .pd-eyebrow {
+  direction: ltr;
+  font-size: var(--eyebrow);
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: var(--eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.v11-s05 .pd-footer {
+  flex: 1 0 auto;
+  background: var(--bg-secondary);
+  padding: 16px var(--page-padding);
+}
+.v11-s05 .pd-counter, .v11-s05 .pd-offer {
+  width: var(--room-counter-width);
+  max-width: 100%;
+  margin-inline: auto;
+}
+.v11-s05 .pd-offer {
+  background: var(--bg-secondary);
+  font-size: 13px;
+  min-height: var(--offer-height);
+  text-align: center;
+  margin-block-start: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  box-sizing: border-box;
+  gap: 0;
+  padding-inline: 4px;
+}
+.v11-s05 .pd-button {
+  min-height: var(--button-height);
+  border-radius: 0;
+  box-shadow: none;
+  font: 400 16px/24px var(--font-ui);
+  border: 1px solid transparent;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.v11-s05 .pd-button-primary {
+  background: var(--primary);
+  color: white;
+}
+.v11-s05 .pd-button:disabled {
+  background: var(--disabled);
+  color: var(--text-secondary);
+  cursor: not-allowed;
+}
+.v11-s05 .pd-section-number {
+  font: 300 var(--section-number)/53px var(--font-ui);
+  color: var(--primary);
+  direction: ltr;
+}
+.v11-s05 .pd-signature {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--signature-gap);
+}
+.v11-s05 .pd-signature::before,.v11-s05 .pd-signature::after {
+  content: "";
+  width: var(--signature-rule-width);
+  height: var(--signature-rule-height);
+  background: var(--signature-rule);
+}
+.v11-s05 .pd-signature svg {
+  width: var(--sparkle-size);
+  height: var(--sparkle-size);
+  fill: var(--sparkle);
+}
+.v11-s05 .pd-main {
+  background: var(--bg-page);
+  flex: 0 0 auto;
+  padding-inline: var(--page-padding);
+  min-width: 0;
+}
+.v11-s05 .pd-long-copy {
+  direction: rtl;
+  font: 400 16px/25px var(--font-ui);
+  text-align: right;
+}
+.v11-s05 .pd-section + .pd-section {
+  margin-block-start: var(--section-gap);
+}
+.v11-s05 .pd-room-summary {
+  display: flex;
+  flex-direction: column;
+  text-align: start;
+  gap: 0;
+}
+.v11-s05 .pd-room-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+}
+.v11-s05 .pd-teaser {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.v11-s05 .pd-gallery-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0;
+}
+.v11-s05 .pd-product-image {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--input-bg);
+}
+.v11-s05 .pd-order-detail-image {
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.v11-s05 .pd-reveal {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0;
+  aspect-ratio: var(--reveal-ratio);
+  background: var(--bg-secondary);
+}
+.v11-s05 .pd-reveal-preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.v11-s05 .pd-reveal-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: white;
+  text-align: center;
+  padding: 24px;
+  box-sizing: border-box;
+  gap: 8px;
+}
+.v11-s05 .pd-club-feature {
+  direction: rtl;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,var(--club-image-size));
+  gap: var(--club-gap);
+  align-items: center;
+  margin-block: 0 16px;
+}
+.v11-s05 .pd-brand-name {
+  font-family: var(--font-brand);
+  font-weight: 400;
+  direction: ltr;
+  font-size: 32px;
+  line-height: 40px;
+}
+.v11-s05 .pd-price {
+  font: 500 40px/48px var(--font-ui);
+  color: var(--primary);
+  display: inline-flex;
+  direction: ltr;
+  align-items: baseline;
+  gap: 4px;
+}
+.v11-s05 .pd-discount {
+  font: 400 28px/36px var(--font-ui);
+  color: var(--primary);
+}
+.v11-s05 .pd-package-page {
+  background: var(--bg-page);
+}
+.v11-s05 .pd-club {
+  background: var(--bg-secondary);
+  padding: 24px var(--page-padding);
+  padding-block-end: 32px;
+}
+.v11-s05 .pd-club-feature .pd-feature-text {
+  grid-column: 1;
+  grid-row: 1;
+  text-align: right;
+  border-inline-end: 0;
+  padding-inline-end: 0;
+}
+.v11-s05 .pd-club-feature .pd-feature-image {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 0;
+}
+.v11-s05 .pd-teaser,.v11-s05 .pd-reveal {
+  width: 100%;
+  max-width: 100%;
+  margin-inline: auto;
+  border-radius: 0;
+}
+.v11-s05 .pd-logo {
+  filter: none;
+  opacity: 1;
+  object-fit: contain;
+  display: block;
+  max-width: 100%;
+  margin-inline: auto;
+  margin: 16px auto;
+}
+.v11-s05 .pd-price .pd-currency {
+  order: 0;
+}
+.v11-s05 .pd-price .pd-amount {
+  order: 1;
+}
+.v11-s05 .pd-reveal-lock {
+  width: 28px;
+  height: 28px;
+  stroke: #fff;
+  stroke-width: 1.5;
+  fill: none;
+  margin: 0 auto 4px;
+}
+.v11-s05, .v11-s05 * {
+  box-sizing: border-box;
+}
+.v11-s05 .pd-h1 {
+  font: 400 26px/34px var(--font-ui);
+}
+.v11-s05 .pd-h2 {
+  font: 400 18px/26px var(--font-ui);
+}
+.v11-s05 .pd-h3 {
+  font: 500 16px/24px var(--font-ui);
+}
+.v11-s05 .pd-support {
+  font: 400 14px/22px var(--font-ui);
+  color: var(--text-secondary);
+}
+.v11-s05 .pd-caption {
+  font: 400 12px/18px var(--font-ui);
+}
+.v11-s05 .pd-heading + .pd-support {
+  margin-block-start: 8px;
+}
+.v11-s05 .pd-button-secondary {
+  background: var(--input-bg);
+  border-color: var(--border);
+  color: var(--text);
+}
+.v11-s05 .pd-input {
+  min-height: 48px;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  border-radius: 0;
+  font: 400 16px/24px var(--font-ui);
+  color: var(--text);
+  padding: 10px 12px;
+}
+.v11-s05 .pd-input::placeholder {
+  color: var(--placeholder);
+}
+.v11-s05 .pd-choice {
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--input-bg);
+  box-shadow: none;
+  min-height: 44px;
+}
+.v11-s05 .pd-choice[aria-checked="true"],.v11-s05 .pd-choice[aria-pressed="true"] {
+  background: var(--selected);
+  border-color: var(--primary);
+}
+.v11-s05 :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.v11-s05 .pd-progress {
+  display: flex;
+  direction: rtl;
+  gap: 8px;
+}
+.v11-s05 .pd-progress > span {
+  flex: 1;
+  height: 3px;
+  background: var(--border);
+}
+.v11-s05 .pd-progress > .is-complete,.v11-s05 .pd-progress > .is-current {
+  background: var(--primary);
+}
+.v11-s05 .pd-room-summary-row + .pd-room-summary-row {
+  border-block-start: 1px solid var(--border);
+  margin-block-start: 16px;
+  padding-block-start: 16px;
+}
+.v11-s05 .pd-room-name {
+  font: 400 20px/28px var(--font-ui);
+}
+.v11-s05 .pd-room-description {
+  font: 400 14px/22px var(--font-ui);
+  color: var(--text-secondary);
+}
+.v11-s05 .pd-room-counter-value {
+  font: 400 32px/40px var(--font-ui);
+}
+.v11-s05 .pd-club-title {
+  font: 400 32px/40px var(--font-brand);
+  color: var(--primary);
+}
+.v11-s05 .pd-club-feature.pd-feature-left {
+  grid-template-columns: minmax(0,1fr) minmax(0,var(--club-image-size));
+}
+.v11-s05 .pd-club-feature.pd-feature-left .pd-feature-image {
+  grid-column: 2;
+  grid-row: 1;
+}
+.v11-s05 .pd-club-feature.pd-feature-left .pd-feature-text {
+  grid-column: 1;
+  grid-row: 1;
+  border-inline-start: 0;
+  border-inline-end: 1px solid var(--primary);
+  padding-inline-start: 0;
+  padding-inline-end: 12px;
+}
+.v11-s05 .pd-club-feature.pd-feature-right {
+  grid-template-columns: minmax(0,var(--club-image-size)) minmax(0,1fr);
+}
+.v11-s05 .pd-club-feature.pd-feature-right .pd-feature-image {
+  grid-column: 1;
+  grid-row: 1;
+}
+.v11-s05 .pd-club-feature.pd-feature-right .pd-feature-text {
+  grid-column: 2;
+  grid-row: 1;
+  border-inline-end: 0;
+  border-inline-start: 1px solid var(--primary);
+  padding-inline-end: 0;
+  padding-inline-start: 12px;
+}
+.v11-s05 .pd-friends {
+  background: var(--bg-page);
+  padding: 32px var(--page-padding);
+  text-align: center;
+  border: 0;
+  border-radius: 0;
+}
+.v11-s05 .pd-friends-title {
+  font: 400 26px/34px var(--font-brand);
+  color: var(--primary);
+}
+.v11-s05 .pd-friends-copy {
+  font: 400 14px/22px var(--font-ui);
+  color: var(--text-secondary);
+}
+.v11-s05 .pd-pricing {
+  background: var(--bg-page);
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 24px;
+  text-align: center;
+}
+.v11-s05 .pd-price-secondary {
+  font: 400 16px/25px var(--font-ui);
+  color: var(--text);
+}
+.v11-s05 .pd-order-total {
+  font: 500 20px/28px var(--font-ui);
+  color: var(--text);
+}
+.v11-s05 .pd-club-feature:last-child {
+  margin-block-end: 0;
+}
+
+@media(max-width:360px){
+ .v11-s05 .pd-club-feature.pd-feature-left,.v11-s05 .pd-club-feature.pd-feature-right {grid-template-columns:1fr;}
+ .v11-s05 .pd-club-feature.pd-feature-left .pd-feature-image,.v11-s05 .pd-club-feature.pd-feature-right .pd-feature-image {grid-column:1;grid-row:1;}
+ .v11-s05 .pd-club-feature.pd-feature-left .pd-feature-text,.v11-s05 .pd-club-feature.pd-feature-right .pd-feature-text {grid-column:1;grid-row:2;border:0;padding:0;}
+}
+
+.v11-s05{margin:0}.v11-s05{max-width:480px;margin:auto}.v11-s05 .pd-header{height:76px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;direction:ltr}.v11-s05 .pd-logo{width:145px;margin:0 auto}.v11-s05 .header-icon{display:grid;place-items:center;color:var(--text)}.v11-s05 .pd-main{text-align:center;padding-top:16px;padding-bottom:28px}.v11-s05 .pd-progress{margin-bottom:24px}.v11-s05 .pd-eyebrow{margin:0 0 12px}.v11-s05 .pd-h1{margin:0}.v11-s05 .intro{margin:8px 0 16px}.v11-s05 .pd-signature{margin-bottom:24px}.v11-s05 .palette{display:block;position:relative;cursor:pointer;padding:12px;margin:0 0 20px;border:1px solid transparent;border-radius:0}.v11-s05 .palette input{position:absolute;opacity:0;width:1px;height:1px}.v11-s05 .swatches{display:flex;direction:ltr;gap:1px;background:white;height:55px;margin:0 0 8px}.v11-s05 .swatches span{flex:1}.v11-s05 .palette:has(input:checked){border-color:var(--primary)}.v11-s05 .palette:has(input:focus-visible){outline:2px solid var(--primary);outline-offset:3px}.v11-s05 .name{display:block}.v11-s05 .palette .pd-support{display:block;margin-top:2px}.v11-s05 .palette .name{display:flex;align-items:center;justify-content:center;gap:8px}.v11-s05 .palette .name:before,.v11-s05 .palette .name:after{content:'';width:8px;height:8px;flex:none;background:var(--sparkle);clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%);visibility:hidden}.v11-s05 .palette input:checked ~ .name:before,.v11-s05 .palette input:checked ~ .name:after{visibility:visible}.v11-s05 .nav{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:24px}.v11-s05 .notice{font-size:12px;margin:12px 0 0}.v11-s05 .notice:empty{display:none}.v11-s05 .palette .name{font-weight:400}
+.v11-s05 .palette .name{display:block;position:relative;padding-bottom:7px;margin-bottom:5px}.v11-s05 .palette .name:before{display:none}.v11-s05 .palette .name:after,.v11-s05 .palette input:checked ~ .name:after{display:block;visibility:visible;clip-path:none;width:32px;height:1px;background:var(--signature-rule);margin:5px auto 0}.v11-s05 .palette input:checked ~ .name:before{display:none}
+
+/* V9.5: compact palette rhythm, consistent step typography */
+.v11-s05 .pd-eyebrow,.v11-s05 .pd-eyebrow .step-number{font-family:var(--font-ui);font-size:12px;font-weight:500;line-height:18px;letter-spacing:4px;font-variant-numeric:lining-nums;vertical-align:baseline}
+.v11-s05 .palette{margin-bottom:8px;padding:10px 12px}
+.v11-s05 .palette .name{display:table;margin:0 auto 4px;padding-bottom:4px;border-bottom:2px solid var(--signature-rule);line-height:26px}
+.v11-s05 .palette .name:before,.v11-s05 .palette .name:after,.v11-s05 .palette input:checked ~ .name:after{display:none;content:none}
+.v11-s05 .palette .pd-support{margin-top:0;line-height:22px}
+.v11-s05 .swatches{margin-bottom:6px}
+.v11-s05 .nav{margin-top:16px}
+
+/* V9.6 */
+.v11-s05 .pd-eyebrow{font-size:12px;font-weight:500;line-height:18px;font-variant-numeric:lining-nums;font-feature-settings:"lnum" 1;letter-spacing:4px}
+.v11-s05 .pd-support.intro{font-size:16px;line-height:24px}
+.v11-s05 .pd-signature{margin-bottom:12px}
+.v11-s05 .palette{margin-bottom:4px;padding-block:8px}
+.v11-s05 .palette .name{padding-bottom:0;line-height:24px;margin-bottom:4px}
+
+/* V9.7 – palette typography and simplified selection */
+.v11-s05 .pd-support.intro{font-size:18px;line-height:27px}
+.v11-s05 .palette .pd-support{font-size:16px;line-height:24px;margin-top:0}
+.v11-s05 .palette .name{font-size:18px;line-height:26px;border-bottom:0;padding-bottom:0;margin:0 auto 4px}
+.v11-s05 .palette .name::before,.v11-s05 .palette .name::after{display:none!important;content:none!important}
+
+/* V9.8: palette-only refinements */
+.v11-s05 .palette{width:calc(100% - 20px);margin-inline:auto;margin-bottom:8px;padding:10px 12px}
+.v11-s05 .palette .name{font-size:20px;font-weight:500;line-height:28px;margin:0 auto 2px}
+.v11-s05 .palette .pd-support{font-size:16px;font-weight:400;line-height:23px;margin:0;color:var(--text-secondary)}
+.v11-s05 .pd-support.intro{margin-bottom:20px}
+.v11-s05 .pd-signature{margin-bottom:22px}
+.v11-s05 .pd-eyebrow{font-variant-numeric:lining-nums;font-feature-settings:"lnum" 1}
+
+/* V9.9 */
+.v11-s05 .pd-eyebrow .step-number{font-size:14px;font-weight:500;line-height:18px;vertical-align:baseline;letter-spacing:4px}
+.v11-s05 .palette .name{line-height:24px;margin:0 auto 0}
+.v11-s05 .palette .pd-support{margin:0;line-height:21px}
+.v11-s05 .nav .pd-button-primary{display:flex;align-items:center;justify-content:center;gap:10px;direction:rtl}
+.v11-s05 .nav .pd-button-primary svg{flex:none;display:block}
+
+/* V9.10: tighter heading group only */
+.v11-s05 .pd-progress{margin-bottom:20px}
+.v11-s05 .pd-eyebrow{margin-bottom:10px}
+.v11-s05 .pd-support.intro{font-size:19px;line-height:27px;margin-top:5px;margin-bottom:13px}
+.v11-s05 .pd-signature{margin-bottom:17px}
+
+/* Typography trial: heading hierarchy only */
+.v11-s05 .pd-main .pd-h1{font-size:28px;font-weight:500;line-height:36px}
+.v11-s05 .pd-main .pd-support.intro{font-size:18px;font-weight:400;line-height:27px}
+
+}

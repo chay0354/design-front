@@ -1,21 +1,20 @@
-import { themeHasName } from '../data/packageCatalog'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { themeHasName, getAgeGroup } from '../data/packageCatalog'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { getYearsSincePurchase } from '../utils/auth'
 import { clearQuestionnaireProgress, loadQuestionnaireProgress, saveQuestionnaireProgress, trackQuestionnaire } from '../utils/tracking'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { EditableImage } from '../components/EditableImage'
-import { ArrowLeft, Atom, Bird, Bone, Car, Cloud, Compass, Crown, FerrisWheel, Fish, Flower2, Gamepad2, Gift, Heart, Info, Leaf, Minus, MoonStar, Mountain, Music, PaintRoller, Palette, PawPrint, Plus, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Star, Tent, TreePine, Trophy, User, Waves, X, type LucideIcon } from 'lucide-react'
-import { Sparkle } from '../components/BrushTitle'
+import { Atom, Bird, Bone, Car, Cloud, Compass, Crown, Flower2, Gamepad2, Leaf, MoonStar, Mountain, Music, Palette, PawPrint, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Tent, Fish, Star, FerrisWheel, TreePine, Trophy, Waves, type LucideIcon } from 'lucide-react'
 import { Header } from '../components/Header'
-import { Slider } from '../components/ui/slider'
 import { useData } from '../contexts/DataContext'
 import { getQuestionnaireOptionsForScales } from '../data/colorScales'
 import { filterColorScalesForChild } from '../data/themeColorScales'
 import {
   buildQuestionnaireSteps,
   emptyRoom,
+  EXTRA_ROOM_DISCOUNT_PERCENT,
   formatRoomNames,
   getQuestionnaireThemesForChild,
   getAgeGroupIdForAge,
@@ -26,86 +25,44 @@ import {
   type AgeChoice,
   type CatalogGender,
   type QuestionnaireRoom,
+  type QuestionnaireStep,
   type RoomChild,
 } from '../utils/questionnaire'
-import { getAgeGroup } from '../data/packageCatalog'
 import { themeBought } from '../data/extraPackages'
 import type { CatalogTheme } from '../data/packageCatalog'
-import { BrandDivider, SectionLabel } from '../components/brand'
+import { SignatureSparkle, StageProgress, StepEyebrow, StepNav } from '../components/v11/V11'
+import '../styles/v11/s01.css'
+import '../styles/v11/s02.css'
+import '../styles/v11/s03.css'
+import '../styles/v11/s04.css'
+import '../styles/v11/s05.css'
+import '../styles/v11/overrides.css'
 
-const genderOptions = [
-  { value: 'boy' as const, label: 'בן' },
-  { value: 'girl' as const, label: 'בת' },
-]
-
-/** Gender icons — one thin-line family: a boy (short hair, shirt), a girl (pigtails with bows, dress), and both. */
-const ICON_PROPS = {
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 1.3,
-  strokeLinecap: 'round' as const,
-  strokeLinejoin: 'round' as const,
-  'aria-hidden': true,
+/* The handoff's own line icons for the four themes it shows; the other themes use the closest line icon. */
+const HANDOFF_THEME_ICONS: Record<string, ReactNode> = {
+  'camping-nature': <path d="M8 43 32 8 56 43H8M27 3l29 40M37 3 8 43M24 43l8-14 8 14" />,
+  underwater: (
+    <>
+      <path d="M15 30Q32 8 54 30Q32 52 15 30L5 18V42Z M39 17Q31 30 39 43M23 20l-4-9h12l6 6M23 40l-4 9h12l6-6" />
+      <circle cx="46" cy="27" fill="currentColor" r="1.5" stroke="none" />
+    </>
+  ),
+  'sky-stars': <path d="M32 6 40 23 59 26 45 39 48 58 32 49 16 58 19 39 5 26 24 23Z" />,
+  'circus-magic': (
+    <>
+      <circle cx="32" cy="27" r="20" />
+      <circle cx="32" cy="27" r="4" />
+      <path d="M32 7v8M32 39v8M12 27h8M44 27h8M18 13l6 6M40 35l6 6M46 13l-6 6M24 35l-6 6M28 32l-9 24h26L36 32" />
+    </>
+  ),
+  'junior-superheroes': (
+    <>
+      <circle cx="38.7" cy="13.9" r="5.6" />
+      <path d="M36.3 19.7 24.5 36.8M34.1 24.5 16.5 18.1M32.5 27.7l5.3 6.9M35.2 21.9c7.5 1.6 13.3 7.5 16.5 16.5-5.9-1-11.2 1-15.5 5.9M24.5 36.8 17.1 51.2M24.5 36.8l8 12.8" />
+    </>
+  ),
 }
-
-function BoyIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} {...ICON_PROPS} data-icon="boy">
-      <circle cx="12" cy="7.5" r="3.6" />
-      <path d="M8.5 6.6c1.2-.2 2.4-1 3.1-2.1.7 1.1 2 1.9 3.9 2" />
-      <path d="M6 20.5v-1.8a4.2 4.2 0 0 1 4.2-4.2h3.6a4.2 4.2 0 0 1 4.2 4.2v1.8" />
-    </svg>
-  )
-}
-
-function GirlIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} {...ICON_PROPS} data-icon="girl">
-      <circle cx="12" cy="7" r="3.5" />
-      <path d="M6 20v-1.5a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V20" />
-      <path d="M8.5 7.5 7 11" />
-      <path d="M15.5 7.5 17 11" />
-    </svg>
-  )
-}
-
-function SiblingsIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} {...ICON_PROPS} data-icon="unisex">
-      <circle cx="8" cy="8.5" r="2.8" />
-      <path d="M5.6 7.9c.8-.1 1.6-.6 2.1-1.4.5.8 1.3 1.3 2.7 1.4" />
-      <path d="M3.5 20v-1.4a3.3 3.3 0 0 1 3.3-3.3h2.4a3.3 3.3 0 0 1 3.3 3.3V20" />
-      <circle cx="16.5" cy="8.5" r="2.8" />
-      <path d="M14.1 8.2c.7-.3 1.7-1 2.4-2 .7 1 1.7 1.7 2.4 2" />
-      <path d="M15 15.3h3l2.8 4.7h-8.6z" />
-    </svg>
-  )
-}
-
-/** Flying hero with cape — replaces the theater-masks glyph. */
-function SuperheroIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="14.5" cy="5.2" r="2.1" />
-      <path d="M13.6 7.4 9.2 13.8" />
-      <path d="M12.8 9.2 6.2 6.8" />
-      <path d="M12.2 10.4 14.2 13" />
-      <path d="M13.2 8.2c2.8.6 5 2.8 6.2 6.2-2.2-.4-4.2.4-5.8 2.2" />
-      <path d="M9.2 13.8 6.4 19.2" />
-      <path d="M9.2 13.8 12.2 18.6" />
-    </svg>
-  )
-}
+HANDOFF_THEME_ICONS.superheroes = HANDOFF_THEME_ICONS['junior-superheroes']
 
 const themeIcons: Record<string, LucideIcon> = {
   safari: PawPrint,
@@ -145,246 +102,430 @@ const themeIcons: Record<string, LucideIcon> = {
 }
 
 function ThemeGlyph({ themeId }: { themeId: string }) {
-  if (themeId === 'junior-superheroes' || themeId === 'superheroes') {
-    return <SuperheroIcon className="h-9 w-9 text-[#C4B39A]" />
-  }
+  const own = HANDOFF_THEME_ICONS[themeId]
+  if (own) return <svg aria-hidden="true" viewBox="0 0 64 64">{own}</svg>
   const Icon = themeIcons[themeId] ?? Sparkles
-  return <Icon className="h-9 w-9 text-[#C4B39A]" strokeWidth={1.4} />
+  return <Icon aria-hidden="true" className="lucide" />
 }
 
+/** Which of the five stages a questionnaire step belongs to. */
+function stageOf(step: QuestionnaireStep): number {
+  if (step.kind === 'rooms') return 1
+  if (step.kind === 'child') return 2
+  if (step.kind === 'design-gender' || step.kind === 'design-age') return 3
+  if (step.kind === 'theme') return 4
+  return 5
+}
+
+const STAGE_LABELS = ['', 'LET’S GET STARTED', 'A LITTLE ABOUT THEM', 'DESIGN DIRECTION', 'CHOOSE A THEME', 'THE COLOR PALETTE']
+
+/** The common top of a questionnaire screen: progress, eyebrow, title, line, sparkle. */
+function StepHead({ stage, label, title, intro }: { stage: number; label?: string; title: ReactNode; intro?: ReactNode }) {
+  return (
+    <>
+      <StageProgress stage={stage} />
+      <StepEyebrow number={stage} label={label ?? STAGE_LABELS[stage]} />
+      <h1 className="pd-h1">{title}</h1>
+      {intro && <p className="pd-support intro">{intro}</p>}
+      <SignatureSparkle />
+    </>
+  )
+}
+
+/** A V11 screen: the site header, then the handoff page scoped to its screen class. */
+function Screen({ screen, children }: { screen: string; children: ReactNode }) {
+  return (
+    <div className="min-h-screen bg-[#F8F6F2]">
+      <Header />
+      <div className={`pd-page ${screen}`} data-screen={screen}>
+        <main className="pd-main">{children}</main>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- 01 · Start ---------- */
+
+const MAX_ROOMS = 5
+
+function RoomsStep({
+  rooms,
+  onChange,
+  onSubmit,
+  onHome,
+  onPersonal,
+  note,
+}: {
+  rooms: QuestionnaireRoom[]
+  onChange: (rooms: QuestionnaireRoom[]) => void
+  onSubmit: () => void
+  onHome: () => void
+  onPersonal: () => void
+  note?: ReactNode
+}) {
+  const update = (recipe: (rooms: QuestionnaireRoom[]) => QuestionnaireRoom[]) => onChange(recipe(rooms))
+  const setName = (roomIndex: number, childIndex: number, name: string) =>
+    update((list) =>
+      list.map((room, i) =>
+        i === roomIndex ? { ...room, children: room.children.map((child, j) => (j === childIndex ? { ...child, name } : child)) } : room,
+      ),
+    )
+  const addChild = (roomIndex: number) =>
+    update((list) => list.map((room, i) => (i === roomIndex ? { ...room, children: [...room.children, { name: '', gender: '', age: 5 }] } : room)))
+  const removeChild = (roomIndex: number, childIndex: number) =>
+    update((list) => list.map((room, i) => (i === roomIndex ? { ...room, children: room.children.filter((_, j) => j !== childIndex) } : room)))
+  const removeLastRoom = () => {
+    if (rooms.length <= 1) return
+    const last = rooms[rooms.length - 1]
+    if (last.children.some((child) => child.name.trim()) && !window.confirm('להסיר את החדר האחרון?')) return
+    update((list) => list.slice(0, -1))
+  }
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    onSubmit()
+  }
+
+  return (
+    <>
+      <StepHead stage={1} title="למי מעצבים את החדר?" intro="בואו לגלות את חבילת העיצוב שלכם." />
+      <h2 className="pd-h2 question">כמה חדרים תרצו לעצב?</h2>
+      <p className="intro-note room-note">התאמה והצצה ללא עלות</p>
+      <div className="counter">
+        <button aria-label="הוספת חדר" id="plus" type="button" disabled={rooms.length >= MAX_ROOMS} onClick={() => update((list) => [...list, emptyRoom()])}>
+          +
+        </button>
+        <output id="count" data-room-count>
+          {rooms.length}
+        </output>
+        <button aria-label="הפחתת חדר" id="minus" type="button" disabled={rooms.length <= 1} onClick={removeLastRoom}>
+          −
+        </button>
+      </div>
+      <div className="offer editorial-offer" dir="rtl" data-sibling-banner>
+        <strong dir="ltr">{EXTRA_ROOM_DISCOUNT_PERCENT}%</strong>
+        <i aria-hidden="true" />
+        <span className="offer-copy">
+          <b>הנחה על כל חדר נוסף</b>
+          <small>בהזמנה זו</small>
+        </span>
+      </div>
+      <form id="roomsForm" onSubmit={submit}>
+        <p className="rooms-eyebrow" dir="ltr" lang="en">
+          MY ROOMS
+        </p>
+        {note}
+        <div aria-label="פרטי הילדים לפי חדרים" id="rooms">
+          {rooms.map((room, roomIndex) => (
+            <section className="room" key={roomIndex} data-room={roomIndex}>
+              <div className="room-heading">
+                <span className="room-index">{String(roomIndex + 1).padStart(2, '0')}</span>
+                <h2>חדר</h2>
+              </div>
+              <div className="room-fields">
+                {room.children.map((child, childIndex) => (
+                  <div className="child" key={childIndex}>
+                    <input
+                      className="pd-input"
+                      placeholder="שם הילד/ה"
+                      aria-label={`שם ילד ${childIndex + 1} בחדר ${roomIndex + 1}`}
+                      required
+                      value={child.name}
+                      onChange={(event) => setName(roomIndex, childIndex, event.target.value)}
+                    />
+                    {childIndex > 0 && (
+                      <button type="button" className="remove" aria-label="הסרת ילד" onClick={() => removeChild(roomIndex, childIndex)}>
+                        ×
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <button className="link add-child" type="button" onClick={() => addChild(roomIndex)}>
+                + הוספת ילד נוסף המתגורר בחדר
+              </button>
+            </section>
+          ))}
+        </div>
+        <section aria-labelledby="preview-title" className="preview-promise">
+          <p className="preview-eyebrow" dir="ltr" lang="en">
+            A LITTLE SNEAK PEEK
+          </p>
+          <h2 id="preview-title">הקסם שלכם מתחיל כאן.</h2>
+          <p className="preview-description">אתם במרחק כמה צעדים מהצצה לחבילת העיצוב שלכם, הכוללת את כל הכלים להפוך אותה למציאות.</p>
+          <span aria-hidden="true" className="preview-rule" />
+          <p className="preview-free">ללא התחייבות לרכישה.</p>
+        </section>
+        <section className="existing">
+          <h2>
+            כבר חברים ב-
+            <bdi className="club-inline" dir="ltr">
+              Petite Club
+            </bdi>
+            ?
+          </h2>
+          <p>לעדכון החדרים ולהתאמת העיצוב למשפחה שלכם</p>
+          <button className="link" id="personal" type="button" onClick={onPersonal}>
+            עברו לאזור האישי ←
+          </button>
+          <div className="nav">
+            <button className="pd-button pd-button-secondary" id="home" type="button" onClick={onHome}>
+              לדף הבית
+            </button>
+            <button className="pd-button pd-button-primary" type="submit">
+              המשך{' '}
+              <svg fill="none" height="20" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24" width="20" aria-hidden="true">
+                <path d="M20 12H4m7-7-7 7 7 7" />
+              </svg>
+            </button>
+          </div>
+        </section>
+      </form>
+    </>
+  )
+}
+
+/* ---------- 02 · Child ---------- */
+
+function ageUnit(age: number) {
+  return age === 1 ? 'שנה' : 'שנים'
+}
+
+function ChildStep({ child, onChange, nav }: { child: RoomChild; onChange: (partial: Partial<RoomChild>) => void; nav: ReactNode }) {
+  const name = child.name.trim() || 'הילד/ה'
+  const options = [
+    { value: 'boy' as const, en: 'Boy', he: 'בן' },
+    { value: 'girl' as const, en: 'Girl', he: 'בת' },
+  ]
+  return (
+    <>
+      <StepHead stage={2} title={`קצת על ${name}`} intro="בואו נכיר טוב יותר." />
+      <h2 className="pd-h2">בן או בת?</h2>
+      <div aria-label="בן או בת" className="choices" role="group">
+        {options.map((option) => (
+          <button
+            key={option.value}
+            aria-pressed={child.gender === option.value}
+            className="pd-choice choice"
+            type="button"
+            onClick={() => onChange({ gender: option.value })}
+          >
+            <span className="choice-en" lang="en">
+              {option.en}
+            </span>
+            <span aria-hidden="true" className="choice-rule" />
+            <span className="choice-he">{option.he}</span>
+          </button>
+        ))}
+      </div>
+      <section className="age-section">
+        <h2 className="pd-h2" id="age-label">
+          באיזה גיל?
+        </h2>
+        <div className="age-display">
+          <output htmlFor="age" id="age-value">
+            {child.age}
+          </output>
+          <span id="unit">{ageUnit(child.age)}</span>
+        </div>
+        <div className="range-wrap">
+          <input
+            aria-labelledby="age-label"
+            id="age"
+            max={12}
+            min={0}
+            step={1}
+            type="range"
+            value={child.age}
+            style={{ ['--fill' as string]: `${(100 * child.age) / 12}%` }}
+            onChange={(event) => onChange({ age: Number(event.target.value) })}
+          />
+          <div className="range-labels">
+            <span>0</span>
+            <span>12</span>
+          </div>
+        </div>
+        {nav}
+      </section>
+    </>
+  )
+}
+
+/* ---------- 03 · Design direction ---------- */
+
+function DesignGenderStep({ room, value, onChange, nav }: { room: QuestionnaireRoom; value: CatalogGender | ''; onChange: (gender: CatalogGender) => void; nav: ReactNode }) {
+  const options: { value: CatalogGender; en: string; he: string; detail?: ReactNode }[] = [
+    { value: 'boy', en: 'Boy', he: 'חדר לבן' },
+    { value: 'girl', en: 'Girl', he: 'חדר לבת' },
+    {
+      value: 'unisex',
+      en: 'Neutral',
+      he: 'חדר ניטרלי',
+      detail: (
+        <>
+          מתאים
+          <br />
+          לבנים ולבנות
+        </>
+      ),
+    },
+  ]
+  return (
+    <>
+      <StepHead stage={3} title={`איך נעצב את ${roomPhrase(room)}?`} intro="נושאי העיצוב והגוונים יותאמו לבחירה שלכם." />
+      <div aria-label="כיוון עיצוב החדר" className="choices" role="group">
+        {options.map((option) => (
+          <button key={option.value} aria-pressed={value === option.value} className="pd-choice choice" type="button" onClick={() => onChange(option.value)}>
+            <span className="choice-en" lang="en">
+              {option.en}
+            </span>
+            <span aria-hidden="true" className="choice-rule" />
+            <span className="choice-he">{option.he}</span>
+            <span className="choice-detail">{option.detail}</span>
+          </button>
+        ))}
+      </div>
+      {nav}
+    </>
+  )
+}
+
+/** More than one child in the room, close in age: the theme follows one child's age. */
+function DesignAgeStep({ room, onChange, nav }: { room: QuestionnaireRoom; onChange: (choice: AgeChoice) => void; nav: ReactNode }) {
+  const selected = room.ageChoice?.type === 'child' ? room.ageChoice.childIndex : -1
+  return (
+    <>
+      <StepHead stage={3} title={`לפי איזה גיל נבחר את נושא העיצוב ${roomPhrase(room, 'le')}?`} intro="כשילדים בגילאים שונים חולקים חדר, בוחרים את הנושא לפי גילו של אחד מהם." />
+      <div aria-label="בחירת גיל לנושא העיצוב" className={`choices ${room.children.length === 2 ? 'two' : ''}`} role="group">
+        {room.children.map((child, index) => (
+          <button
+            key={index}
+            aria-pressed={selected === index}
+            className="pd-choice choice"
+            type="button"
+            onClick={() => onChange({ type: 'child', childIndex: index })}
+          >
+            <span className="choice-en">{child.age}</span>
+            <span aria-hidden="true" className="choice-rule" />
+            <span className="choice-he">{child.name}</span>
+            <span className="choice-detail">{childAgeLabel(child)}</span>
+          </button>
+        ))}
+      </div>
+      {nav}
+    </>
+  )
+}
+
+/* ---------- 04 · Theme ---------- */
+
 function ThemePicker({
-  title,
+  room,
   gender,
   age,
   value,
   onChange,
-  crossAge,
   isBought,
+  nav,
 }: {
-  title: ReactNode
+  room: QuestionnaireRoom
   gender: CatalogGender
   age: number
   value: string
   onChange: (theme: string) => void
-  crossAge?: boolean
-  /** Themes this room already had: shown last, marked, still selectable. */
   isBought?: (theme: CatalogTheme) => boolean
+  nav: ReactNode
 }) {
   const all = getQuestionnaireThemesForChild(gender, age)
   const themes = isBought ? [...all.filter((t) => !isBought(t)), ...all.filter((t) => isBought(t))] : all
-  const ageGroup = getAgeGroup(getAgeGroupIdForAge(age))
-
+  const crossAge = isCrossAgeRoom(room)
+  const named = room.children.filter((child) => child.name.trim())
+  const intro = crossAge
+    ? 'נושאים חוצי גילאים, שמתאימים לחדר משותף.'
+    : named.length === 1
+      ? `נושאים המותאמים לגיל של ${named[0].name.trim()}`
+      : `נושאים מותאמים ל${getAgeGroup(getAgeGroupIdForAge(age)).label.toLowerCase()}`
   return (
-    <div>
-      <h2 className="mb-2 text-center text-[1.9rem] leading-tight font-normal text-[#3C3834] sm:text-[2.2rem]">{title}</h2>
-      {crossAge ? (
-        <div className="mb-6 flex items-start gap-2 bg-[#F1EEEA] px-4 py-3 text-sm leading-6 text-[#6F6A64]">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#C4B39A]" strokeWidth={1.6} />
-          <p>
-            הילדים בחדר בגילאים שונים, ולכן ריכזנו נושאים חוצי גילאים — נושאים שמתאימים לחדר משותף, כך שהחדר לא ירגיש
-            קטן מדי לגדול/ה ולא גדול מדי לקטן/ה. בסוף תתקבל חבילת עיצוב אחת לחדר המשותף.
-          </p>
-        </div>
-      ) : (
-        <>
-          <p className="mb-1 text-center text-[#7E7469]">נושאים מותאמים ל{ageGroup.label.toLowerCase()}</p>
-          <BrandDivider className="mt-1 mb-6" />
-        </>
-      )}
-      <div className="grid grid-cols-2 gap-3">
-        {themes.map((theme) => {
-          const isSelected = themeHasName(theme, value)
-          return (
-            <button
-              key={theme.id}
-              type="button"
-              onClick={() => onChange(theme.name)}
-              className={`flex flex-col items-center gap-3 rounded-[2px] border px-3 py-6 text-center transition-all ${
-                isSelected
-                  ? 'border-[#D2CECA] bg-[#EEECEA] shadow-[0_2px_10px_rgba(120,115,110,0.1)]'
-                  : 'border-[#E7E1D8] bg-white hover:border-[#D4C4B0]'
-              }`}
-            >
-              <ThemeGlyph themeId={theme.id} />
-              <span className="text-[15px] text-[#4A4540]">{theme.name}</span>
-              {isBought?.(theme) && <span className="bg-[#F1EEEA] px-2 py-0.5 text-[11px] text-[#8A6A52]">כבר עיצבתם בנושא הזה</span>}
-            </button>
-          )
-        })}
+    <>
+      <StepHead stage={4} title={themeTitle(room)} intro={intro} />
+      <div aria-label="בחירת נושא העיצוב" className="choices" role="group">
+        {themes.map((theme) => (
+          <button
+            key={theme.id}
+            aria-pressed={themeHasName(theme, value)}
+            className="pd-choice choice"
+            type="button"
+            data-theme-id={theme.id}
+            onClick={() => onChange(theme.name)}
+          >
+            <ThemeGlyph themeId={theme.id} />
+            <span>{theme.name}</span>
+            {isBought?.(theme) && <small className="bought">כבר עיצבתם בנושא הזה</small>}
+          </button>
+        ))}
       </div>
-    </div>
+      {nav}
+    </>
   )
 }
 
-function scaleTitle(label: string) {
-  return label.replace(/[\s\uFE0F]*\p{Extended_Pictographic}\uFE0F?/gu, '').trim()
-}
-
-function PaletteIcon({ scaleId }: { scaleId: string }) {
-  const stroke = '#A89888'
-  if (scaleId === 'soft-pinks') {
-    return (
-      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
-        <circle cx="16" cy="17" r="4" fill="#E7B7C0" />
-        <circle cx="10.5" cy="13" r="3.2" fill="#F0C9CF" />
-        <circle cx="21.5" cy="13" r="3.2" fill="#F0C9CF" />
-        <circle cx="11" cy="21" r="3.2" fill="#E3A8B4" />
-        <circle cx="21" cy="21" r="3.2" fill="#E3A8B4" />
-        <circle cx="16" cy="17" r="1.6" fill="#C98492" />
-      </svg>
-    )
-  }
-  if (scaleId === 'elegant-grays') {
-    return (
-      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
-        <path d="M16 6l1.2 4.2L21.5 11.4l-4.3 1.2L16 17l-1.2-4.4-4.3-1.2 4.3-1.2L16 6z" fill="#C8C2BA" />
-        <path d="M23 16l.7 2.4 2.3.7-2.3.7-.7 2.4-.7-2.4-2.3-.7 2.3-.7L23 16z" fill="#B7B1A8" />
-        <path d="M9.5 18l.6 2 2 .6-2 .6-.6 2-.6-2-2-.6 2-.6.6-2z" fill="#D5D0C8" />
-      </svg>
-    )
-  }
-  if (scaleId === 'happy-colorful') {
-    return (
-      <svg viewBox="0 0 36 28" className="h-7 w-9" aria-hidden="true">
-        <path d="M4 20c4-8 8-12 14-12s10 4 14 12" fill="none" stroke="#C9A27A" strokeWidth="2.2" strokeLinecap="round" />
-        <path d="M7.5 20c3.2-6 6.4-9 10.5-9s7.3 3 10.5 9" fill="none" stroke="#B7C4A4" strokeWidth="2.2" strokeLinecap="round" />
-        <path d="M11 20c2.2-4 4.4-6 7-6s4.8 2 7 6" fill="none" stroke="#E4C2A8" strokeWidth="2.2" strokeLinecap="round" />
-      </svg>
-    )
-  }
-  if (scaleId === 'calming-blues') {
-    return (
-      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
-        <path d="M4 18c3 0 3-3 6-3s3 3 6 3 3-3 6-3 3 3 6 3" fill="none" stroke="#7FA4B8" strokeWidth="1.8" strokeLinecap="round" />
-        <path d="M4 23c3 0 3-3 6-3s3 3 6 3 3-3 6-3 3 3 6 3" fill="none" stroke="#A9C6D4" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-    )
-  }
-  if (scaleId === 'sunny-yellows') {
-    return (
-      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
-        <circle cx="16" cy="16" r="5" fill="#E8C878" />
-        <g stroke="#D4B56A" strokeWidth="1.4" strokeLinecap="round">
-          <path d="M16 5v3M16 24v3M5 16h3M24 16h3M8.2 8.2l2.1 2.1M21.7 21.7l2.1 2.1M23.8 8.2l-2.1 2.1M10.3 21.7l-2.1 2.1" />
-        </g>
-      </svg>
-    )
-  }
-  if (scaleId === 'fresh-greens' || scaleId === 'warm-natural') {
-    return (
-      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
-        <path d="M16 26V14" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" />
-        <path d="M16 18c-5-1-8-5-8-9 5 0 8 4 8 9z" fill="#C5D4B4" stroke="#8A9A78" strokeWidth="1.1" />
-        <path d="M16 16c5-1 8-5 8-9-5 0-8 4-8 9z" fill="#D5E0C8" stroke="#8A9A78" strokeWidth="1.1" />
-      </svg>
-    )
-  }
-  return null
-}
-
-function ColorPalettePreview({
-  swatches,
-}: {
-  swatches: { hex: string; name: string }[]
-}) {
-  return (
-    <div className="flex h-10 overflow-hidden rounded-md" dir="ltr">
-      {swatches.map((swatch, index) => (
-        <div
-          key={`${swatch.hex}-${index}`}
-          className="min-w-0 flex-1"
-          style={{ backgroundColor: swatch.hex }}
-          title={swatch.name}
-        />
-      ))}
-          </div>
-  )
-}
+/* ---------- 05 · Palette ---------- */
 
 function ColorPicker({
+  room,
   gender,
   age,
   theme,
   value,
-  room,
   onChange,
+  nav,
 }: {
+  room: QuestionnaireRoom
   gender: CatalogGender
   age: number
   theme: string
   value: string
-  room: QuestionnaireRoom
   onChange: (colorPreference: string) => void
+  nav: ReactNode
 }) {
   const { colorScales } = useData()
-  const options = getQuestionnaireOptionsForScales(
-    filterColorScalesForChild(colorScales, gender, age, theme),
-  )
-
+  const options = getQuestionnaireOptionsForScales(filterColorScalesForChild(colorScales, gender, age, theme))
   return (
-    <div className="px-1 py-1 sm:px-4">
-      <h2 className="mb-2 text-center text-[1.75rem] leading-snug font-normal text-[#3C3834] sm:text-[2.1rem]">
-        <span className="mx-auto flex w-full max-w-full items-center justify-center gap-2">
-          <Sparkle className="h-3 w-3 shrink-0 text-[#8B6A3E] sm:h-3.5 sm:w-3.5" />
-          <span className="min-w-0 text-balance">בחרי את סקלת הגוונים</span>
-          <Sparkle className="h-3 w-3 shrink-0 text-[#8B6A3E] sm:h-3.5 sm:w-3.5" />
-        </span>
-        <span className="mt-1 block text-[1.2rem] sm:text-[1.35rem]">{roomPhrase(room, 'le')}</span>
-      </h2>
-      <p className="mb-1 text-center text-base text-[#7E7469]">סגנונות מותאמים לחלומות גדולים</p>
-      <BrandDivider className="mt-1 mb-6" />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
-        {options.map((pref) => {
-          const isSelected = value === pref.name
-          return (
-            <button
-              key={pref.scaleId}
-              type="button"
-              onClick={() => onChange(pref.name)}
-              className={`rounded-[2px] border bg-[#FDFBF9] px-3.5 pt-4 pb-5 text-center transition-all ${
-                isSelected
-                  ? 'border-[#C9B5A3] shadow-[0_6px_20px_rgba(168,138,114,0.2)] ring-1 ring-[#C9B5A3]'
-                  : 'border-[#E3DBD2] shadow-[0_2px_8px_rgba(120,100,80,0.06)] hover:border-[#D4C4B0]'
-              }`}
-            >
-              <ColorPalettePreview swatches={pref.swatches} />
-              <div className="mt-4 flex flex-col items-center gap-1.5">
-                <PaletteIcon scaleId={pref.scaleId} />
-                <h3 className="flex items-center gap-2 text-center text-[1.6rem] font-light leading-tight text-[#3C3834]">
-                  {isSelected && <Sparkle className="h-3 w-3 text-[#8B6A3E]" />}
-                  {scaleTitle(pref.name)}
-                  {isSelected && <Sparkle className="h-3 w-3 text-[#8B6A3E]" />}
-                </h3>
-            </div>
-              {pref.benefit && (
-                <p className="mx-auto mt-1.5 max-w-[17rem] text-[13px] leading-6 text-[#6F6760]">{pref.benefit}</p>
-              )}
-            </button>
-          )
-        })}
-      </div>
-      <div className="mt-6 flex items-center gap-2" aria-hidden="true">
-        <span className="h-[1.5px] flex-1 bg-[#A9AA97]" />
-        <Heart className="h-3 w-3 text-[#8B6A3E]" strokeWidth={1.6} />
-        <span className="h-[1.5px] flex-1 bg-[#A9AA97]" />
-      </div>
-      <p className="mt-2 flex items-center justify-center gap-2 text-center text-[13px] text-[#5A544E]">
-        <Leaf className="h-4 w-4 shrink-0 text-[#B8AD9C]" strokeWidth={1.4} />
-        כל סקלת צבעים נבחרה בקפידה כדי ליצור חלל שמזין את הדמיון, מרגיע את הלב ומלווה את הילד להתפתחות.
-      </p>
-    </div>
+    <>
+      <StepHead
+        stage={5}
+        title={
+          <>
+            בחרו את סקאלת הגוונים
+            <br />
+            {roomPhrase(room, 'le')}
+          </>
+        }
+        intro="איזו אווירה תרצו ליצור בחדר?"
+      />
+      {options.map((option) => (
+        <label className="palette" key={option.scaleId} data-scale={option.scaleId}>
+          <input name="palette" type="radio" value={option.name} checked={value === option.name} onChange={() => onChange(option.name)} />
+          <span className="swatches">
+            {option.colors.slice(0, 5).map((hex, index) => (
+              <span key={`${hex}-${index}`} style={{ background: hex }} />
+            ))}
+          </span>
+          <span className="pd-h2 name">{scaleTitle(option.name)}</span>
+          {option.benefit && <span className="pd-support">{option.benefit}</span>}
+        </label>
+      ))}
+      {nav}
+    </>
   )
 }
 
-function WallDesignPicker({
-  value,
-  room,
-  onChange,
-}: {
-  value: string
-  room: QuestionnaireRoom
-  onChange: (wallDesignOption: string) => void
-}) {
+function scaleTitle(label: string) {
+  return label.replace(/[\s️]*\p{Extended_Pictographic}️?/gu, '').trim()
+}
+
+/** The feature wall belongs to the palette stage: the last choice of the room. */
+function WallDesignPicker({ room, value, onChange, nav }: { room: QuestionnaireRoom; value: string; onChange: (wall: string) => void; nav: ReactNode }) {
   const options = [
     {
       value: 'covering',
@@ -392,7 +533,6 @@ function WallDesignPicker({
       text: 'פתרון מעוצב ללא לכלוך של צבע, עם אפשרות להסרה בקלות.',
       image: '/assets/wall-panel-v5.jpg',
       imageKey: 'questionnaire.wallCoveringImg',
-      icon: <PanelIcon />,
     },
     {
       value: 'paint',
@@ -400,82 +540,80 @@ function WallDesignPicker({
       text: 'צביעת קיר אחד – עבודה פשוטה יחסית. בסיס על-זמני שמתאים לכל גיל.',
       image: '/assets/wall-paint-v4.jpg',
       imageKey: 'questionnaire.wallPaintImg',
-      icon: <PaintRoller className="h-12 w-12" strokeWidth={1} />,
     },
   ]
-
   return (
-    <div>
-      <h2 className="mb-1 text-center text-[1.5rem] leading-snug font-normal text-[#3C3834] sm:text-[2.1rem]">
-        איך תרצו לעצב את הקיר המרכזי
-        <br />
-        {roomPhrase(room, 'be')}?
-      </h2>
-      <p className="mb-1 text-center text-sm text-[#7E7469]">בחר/י את האופציה המתאימה {roomPhrase(room, 'le')}</p>
-      <BrandDivider className="mt-1 mb-4 sm:mb-5" />
-      <p className="mx-auto mb-3 flex max-w-xl items-center justify-center gap-1.5 rounded-full bg-[#EFEAE3] px-3 py-1.5 text-center text-[12px] leading-5 text-[#5A544E] sm:mb-5 sm:text-[13px]" data-wall-note>
-        <Info className="h-3.5 w-3.5 shrink-0 text-[#8B7340]" strokeWidth={1.6} />
+    <>
+      <StepHead stage={5} label="THE FEATURE WALL" title={<>איך תרצו לעצב את הקיר המרכזי {roomPhrase(room, 'be')}?</>} intro="בחרו את האופציה המתאימה לכם." />
+      <p className="wall-note" data-wall-note>
         ההדמיות נועדו להמחשת סוג הקיר המרכזי בלבד ואינן משקפות את עיצוב החדר עצמו
       </p>
-      <div className="grid grid-cols-2 gap-3 sm:gap-5" data-wall-options>
-        {options.map((option) => {
-          const isSelected = value === option.value
-          return (
-            <div
-              key={option.value}
-              role="button"
-              tabIndex={0}
-              aria-pressed={isSelected}
-              onClick={() => onChange(option.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  onChange(option.value)
-                }
-              }}
-              className={`cursor-pointer overflow-hidden rounded-[2px] border bg-white text-right transition-all ${
-                isSelected
-                  ? 'border-[#C9B5A3] shadow-[0_6px_20px_rgba(168,138,114,0.2)] ring-1 ring-[#C9B5A3]'
-                  : 'border-[#E3DBD2] hover:border-[#D4C4B0]'
-              }`}
-            >
-              <EditableImage k={option.imageKey} src={option.image} alt={option.title} className="aspect-[4/3] w-full object-cover sm:aspect-[16/9]" />
-              <div className="flex items-start justify-between gap-3 px-3 py-3 sm:px-4 sm:py-4">
-                <div>
-                  <h3 className="mb-1 flex items-center gap-1.5 text-[15px] leading-snug font-medium text-[#3C3834] sm:mb-1.5 sm:gap-2 sm:text-xl">
-                    {option.title}
-                    {isSelected && <Sparkle className="h-3 w-3 shrink-0 text-[#8B6A3E]" />}
-                  </h3>
-                  <p className="text-[12px] leading-5 text-[#5A544E] sm:text-[13px] sm:leading-6">{option.text}</p>
-                </div>
-                <span className="hidden shrink-0 text-[#C2A893] sm:block">{option.icon}</span>
-              </div>
-            </div>
-          )
-        })}
+      <div data-wall-options>
+        {options.map((option) => (
+          <label className="palette" key={option.value} data-wall={option.value}>
+            <input name="wall" type="radio" value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} />
+            <EditableImage k={option.imageKey} src={option.image} alt={option.title} className="wall-image" />
+            <span className="pd-h2 name">{option.title}</span>
+            <span className="pd-support">{option.text}</span>
+          </label>
+        ))}
       </div>
-    </div>
+      {nav}
+    </>
   )
 }
 
-function PanelIcon() {
-  return (
-    <svg viewBox="0 0 40 40" className="h-12 w-12" fill="none" stroke="currentColor" strokeWidth="1">
-      <rect x="6" y="6" width="28" height="28" rx="1" />
-      <path d="M6 9h28M6 31h28M12 9v22M18 9v22M24 9v22M30 9v22" />
-    </svg>
-  )
+function childAgeLabel(child: RoomChild) {
+  const who = child.gender === 'girl' ? 'בת' : 'בן'
+  if (child.age === 0) return `${who} עד שנה`
+  if (child.age === 1) return `${who} שנה`
+  if (child.age === 2) return `${who} שנתיים`
+  return `${who} ${child.age}`
 }
 
-const STEP_LABELS: Record<string, string> = {
-  rooms: 'WHO IS IT FOR',
-  child: 'A LITTLE ABOUT THEM',
-  'design-gender': 'DESIGN DIRECTION',
-  'design-age': 'DESIGN BY AGE',
-  theme: 'CHOOSE A THEME',
-  color: 'THE COLOR PALETTE',
-  wall: 'THE FEATURE WALL',
+function themeTitle(room: QuestionnaireRoom) {
+  const named = room.children.filter((child) => child.name.trim())
+  if (isCrossAgeRoom(room)) return `נושאים חוצי גילאים לחדר של ${formatRoomNames(named)}`
+  if (named.length === 1) {
+    const child = named[0]
+    const verb =
+      room.designGender === 'girl' ? 'אוהבת' : room.designGender === 'boy' ? 'אוהב' : 'אוהב/ת'
+    return `איזה נושא ${child.name} ${verb}?`
+  }
+  const verb = named.every((child) => child.gender === 'girl') ? 'אוהבות' : 'אוהבים'
+  return `איזה נושא אחד ${formatRoomNames(named)} ${verb}?`
 }
+
+/** Saved answers from this tab, used only when they are complete and valid. */
+function restoreRooms(): { rooms: QuestionnaireRoom[]; stepIndex: number } | null {
+  const saved = loadQuestionnaireProgress<QuestionnaireRoom>()
+  if (!saved) return null
+  try {
+    const rooms = saved.rooms.map((room) => {
+      const children = room?.children
+      if (!Array.isArray(children) || !children.length) throw new Error('bad room')
+      if (!children.every((child) => child && typeof child.name === 'string' && Number.isFinite(child.age))) throw new Error('bad child')
+      return normalizeRoom({ ...emptyRoom(), ...room })
+    })
+    return { rooms, stepIndex: Math.max(0, saved.stepIndex) }
+  } catch {
+    clearQuestionnaireProgress()
+    return null
+  }
+}
+
+function roomPhrase(room: QuestionnaireRoom, prefix: 'et' | 'le' | 'be' = 'et') {
+  const label = formatRoomNames(room.children)
+  if (label === 'החדר') {
+    if (prefix === 'le') return 'לחדר'
+    if (prefix === 'be') return 'בחדר'
+    return 'החדר'
+  }
+  if (prefix === 'le') return `לחדר של ${label}`
+  if (prefix === 'be') return `בחדר של ${label}`
+  return `החדר של ${label}`
+}
+
 
 export function QuestionnairePage() {
   const navigate = useNavigate()
@@ -553,7 +691,6 @@ export function QuestionnairePage() {
   useEffect(() => {
     if (safeIndex > 0 && !wallPreview) trackQuestionnaire('step', { stepKind: current.kind, stepIndex: safeIndex })
   }, [safeIndex, current.kind])
-  const stepNumber = safeIndex + 1
 
   const completed = useRef(false)
   useEffect(() => {
@@ -640,548 +777,91 @@ export function QuestionnairePage() {
     }
   }
 
-  const pad = (value: number) => String(value).padStart(2, '0')
-  const wide = current.kind === 'wall' || current.kind === 'color'
-  const childStep = current.kind === 'child'
+
+  const stage = stageOf(current)
+  const screen = `v11-s0${stage}`
+  const nav = (
+    <StepNav onBack={handleBack} onNext={handleNext} nextDisabled={!canProceed()} backDisabled={safeIndex === 0} />
+  )
+  const room = current.kind === 'rooms' ? undefined : rooms[current.roomIndex]
+  const profile = room ? roomDesignProfile(room) : undefined
+
+  const redesignNote =
+    redesignEntries.length > 0 && rooms.some((item) => item.roomId) ? (
+      <p className="intro-note redesign-note">
+        עיצוב חדש {redesignEntries.length === 1 ? 'לחדר' : 'לחדרים'} של {redesignEntries.map((entry) => formatRoomNames(entry.roomChildren ?? [])).join(' ושל ')}. אחרי
+        הרכישה החבילה הנוכחית תעבור לארכיון באזור האישי, וכל התוכן שלה יישאר זמין לצפייה.
+      </p>
+    ) : undefined
 
   return (
-    <div className="min-h-screen bg-[#F8F6F2]">
-      <Header />
-
-      <div className={`mx-auto px-4 pb-8 sm:px-6 ${childStep ? 'max-w-[340px] pt-4' : `pt-3 sm:py-12 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}`}>
-        {!childStep && (
-          <>
-            <div className="mb-4 flex gap-2 px-1" data-progress={`${stepNumber}/${steps.length}`} aria-label={`שלב ${stepNumber} מתוך ${steps.length}`}>
-              {steps.map((item, index) => (
-                <span
-                  key={`${item.kind}-${index}`}
-                  className={`h-[3px] flex-1 ${index <= safeIndex ? 'bg-[#7F5E40]' : 'bg-[#E3D9CE]'}`}
-                />
-              ))}
-            </div>
-          </>
+    <Screen screen={screen}>
+      <ErrorBoundary resetKey={`${safeIndex}`} where={() => ({ stepKind: current.kind, stepIndex: safeIndex })}>
+        {current.kind === 'rooms' && (
+          <RoomsStep
+            rooms={rooms}
+            onChange={(next) => setRooms(next.map((item) => normalizeRoom(item)))}
+            onSubmit={() => canProceed() && handleNext()}
+            onHome={() => navigate('/')}
+            onPersonal={() => navigate('/account')}
+            note={redesignNote}
+          />
         )}
 
-        {redesignEntries.length > 0 && rooms.some((room) => room.roomId) && current.kind === 'rooms' && (
-          <p className="mb-3 bg-[#F1EEEA] px-4 py-3 text-center text-sm leading-6 text-[#6F6A64]">
-            עיצוב חדש{' '}
-            {redesignEntries.length === 1 ? 'לחדר' : 'לחדרים'} של{' '}
-            {redesignEntries.map((entry) => formatRoomNames(entry.roomChildren ?? [])).join(' ושל ')}, עם 20% הנחה על
-            כל חדר. אחרי הרכישה החבילה הנוכחית תעבור לארכיון באזור האישי, וכל התוכן שלה יישאר זמין לצפייה.
-          </p>
+        {current.kind === 'child' && room && (
+          <ChildStep
+            child={room.children[current.childIndex]}
+            onChange={(partial) => updateChild(current.roomIndex, current.childIndex, partial)}
+            nav={nav}
+          />
         )}
 
-        <div className={childStep ? 'px-2 py-5' : 'px-1 py-5 sm:px-4'}>
-          <SectionLabel className="mb-3 text-center">{`${pad(stepNumber)} | ${STEP_LABELS[current.kind] ?? 'YOUR DESIGN'}`}</SectionLabel>
-          <ErrorBoundary resetKey={`${safeIndex}`} where={() => ({ stepKind: current.kind, stepIndex: safeIndex })}>
-          {current.kind === 'rooms' && (
-            <RoomsStep
-              rooms={rooms}
-              onChange={(next) => setRooms(next.map((room) => normalizeRoom(room)))}
-            />
-          )}
+        {current.kind === 'design-gender' && room && (
+          <DesignGenderStep
+            room={room}
+            value={room.designGender}
+            onChange={(designGender) => updateRoom(current.roomIndex, (item) => normalizeRoom({ ...item, designGender }))}
+            nav={nav}
+          />
+        )}
 
-          {current.kind === 'child' && (
-            <ChildStep
-              child={rooms[current.roomIndex].children[current.childIndex]}
-              onChange={(partial) => updateChild(current.roomIndex, current.childIndex, partial)}
-            />
-          )}
+        {current.kind === 'design-age' && room && (
+          <DesignAgeStep room={room} onChange={(ageChoice) => updateRoom(current.roomIndex, (item) => normalizeRoom({ ...item, ageChoice }))} nav={nav} />
+        )}
 
-          {current.kind === 'design-gender' && (
-            <DesignGenderStep
-              room={rooms[current.roomIndex]}
-              value={rooms[current.roomIndex].designGender}
-              onChange={(designGender) =>
-                updateRoom(current.roomIndex, (room) => normalizeRoom({ ...room, designGender }))
-              }
-            />
-          )}
+        {current.kind === 'theme' && room && profile && (
+          <ThemePicker
+            room={room}
+            gender={profile.gender}
+            age={profile.age}
+            value={room.theme}
+            onChange={(theme) => applyTheme(current.roomIndex, theme)}
+            isBought={room.roomId ? (theme) => themeBought(user?.children ?? [], theme, room.roomId) : undefined}
+            nav={nav}
+          />
+        )}
 
-          {current.kind === 'design-age' && (
-            <DesignAgeStep
-              room={rooms[current.roomIndex]}
-              onChange={(ageChoice) =>
-                updateRoom(current.roomIndex, (room) => normalizeRoom({ ...room, ageChoice }))
-              }
-            />
-          )}
+        {current.kind === 'color' && room && profile && room.theme !== '' && (
+          <ColorPicker
+            room={room}
+            gender={profile.gender}
+            age={profile.age}
+            theme={room.theme}
+            value={room.colorPreference}
+            onChange={(colorPreference) => updateRoom(current.roomIndex, (item) => ({ ...item, colorPreference }))}
+            nav={nav}
+          />
+        )}
 
-          {current.kind === 'theme' && (
-            <ThemePicker
-              title={themeTitle(rooms[current.roomIndex])}
-              crossAge={isCrossAgeRoom(rooms[current.roomIndex])}
-              gender={roomDesignProfile(rooms[current.roomIndex]).gender}
-              age={roomDesignProfile(rooms[current.roomIndex]).age}
-              value={rooms[current.roomIndex].theme}
-              onChange={(theme) => applyTheme(current.roomIndex, theme)}
-              isBought={
-                rooms[current.roomIndex].roomId
-                  ? (theme) => themeBought(user?.children ?? [], theme, rooms[current.roomIndex].roomId)
-                  : undefined
-              }
-            />
-          )}
-
-          {current.kind === 'color' && rooms[current.roomIndex].theme !== '' && (
-            <ColorPicker
-              gender={roomDesignProfile(rooms[current.roomIndex]).gender}
-              age={roomDesignProfile(rooms[current.roomIndex]).age}
-              theme={rooms[current.roomIndex].theme}
-              room={rooms[current.roomIndex]}
-              value={rooms[current.roomIndex].colorPreference}
-              onChange={(colorPreference) =>
-                updateRoom(current.roomIndex, (room) => ({ ...room, colorPreference }))
-              }
-            />
-          )}
-
-          {current.kind === 'wall' && (
-            <WallDesignPicker
-              room={rooms[current.roomIndex]}
-              value={rooms[current.roomIndex].wallDesignOption}
-              onChange={(wallDesignOption) =>
-                updateRoom(current.roomIndex, (room) => ({ ...room, wallDesignOption }))
-              }
-            />
-          )}
-
-          </ErrorBoundary>
-          <div dir="rtl" className={`${childStep ? 'mt-6' : 'mt-8'} flex items-center justify-between`}>
-            <button
-              type="button"
-              onClick={handleBack}
-              disabled={safeIndex === 0}
-              className={`border px-5 py-2.5 text-[15px] ${safeIndex === 0 ? 'cursor-not-allowed border-[#E3DED4] text-[#C5C5C5]' : 'border-[#3C3834] bg-white/60 text-[#3C3834] hover:bg-white'}`}
-            >
-              חזרה
-            </button>
-            <button
-              type="button"
-              onClick={handleNext}
-              disabled={!canProceed()}
-              className={`inline-flex items-center gap-2 px-7 py-2.5 text-[15px] transition-colors ${
-                canProceed()
-                  ? 'bg-[#7F5E40] text-white hover:bg-[#6F5236]'
-                  : 'cursor-not-allowed bg-[#E3DED4] text-[#9C9488]'
-              }`}
-            >
-              {safeIndex === steps.length - 1 ? 'סיום' : 'המשך'}
-              <ArrowLeft className="h-4 w-4" />
-            </button>
-          </div>
-                  </div>
-              </div>
-            </div>
-  )
-}
-
-function ChoiceRadio({ selected }: { selected: boolean }) {
-  return (
-    <span
-      className={`h-5 w-5 shrink-0 rounded-full border ${
-        selected ? 'border-[#C4A574] bg-[#C4A574]' : 'border-[#D5CBBF] bg-white'
-      }`}
-    />
-  )
-}
-
-function childAgeLabel(child: RoomChild) {
-  const who = child.gender === 'girl' ? 'בת' : 'בן'
-  if (child.age === 0) return `${who} עד שנה`
-  if (child.age === 1) return `${who} שנה`
-  if (child.age === 2) return `${who} שנתיים`
-  return `${who} ${child.age}`
-}
-
-function DesignGenderStep({
-  room,
-  value,
-  onChange,
-}: {
-  room: QuestionnaireRoom
-  value: CatalogGender | ''
-  onChange: (gender: CatalogGender) => void
-}) {
-  const options: { value: CatalogGender; label: string; hint?: string; icon: (p: { className?: string }) => React.ReactElement }[] = [
-    { value: 'boy', label: 'חדר לבן', icon: BoyIcon },
-    { value: 'girl', label: 'חדר לבת', icon: GirlIcon },
-    { value: 'unisex', label: 'חדר ניטרלי', hint: '(מתאים לבנים ולבנות)', icon: SiblingsIcon },
-  ]
-
-  return (
-            <div>
-      <h2 className="mb-3 text-center text-[1.85rem] leading-tight font-normal text-[#3C3834]">
-        {roomPhrase(room)} יעוצב כ:
-              </h2>
-      <p className="mb-1 text-center text-sm leading-6 text-[#7E7469]">
-        כך נוכל להתאים לכם נושאי עיצוב, צבעים
-        <br />
-        והשראה שיתאימו בדיוק לכם.
-      </p>
-      <BrandDivider className="mt-1 mb-6" />
-      <div className="space-y-3">
-        {options.map((option) => {
-          const selected = value === option.value
-          const Icon = option.icon
-          return (
-                  <button
-              key={option.value}
-                    type="button"
-              onClick={() => onChange(option.value)}
-              className={`flex w-full items-center gap-3 rounded-[2px] border px-4 py-3.5 text-right transition-colors ${
-                selected ? 'border-[#E7D9C8] bg-[#F8F3EC]' : 'border-[#E7E1D8] bg-white'
-              }`}
-            >
-              <Icon className="h-7 w-7 shrink-0 text-[#A8946F]" />
-              <span className="flex-1">
-                <span className="block text-[#3C3834]">{option.label}</span>
-                {option.hint && <span className="block text-sm text-[#8A847C]">{option.hint}</span>}
-              </span>
-              <ChoiceRadio selected={selected} />
-                  </button>
-          )
-        })}
-              </div>
-            </div>
-  )
-}
-
-function DesignAgeStep({
-  room,
-  onChange,
-}: {
-  room: QuestionnaireRoom
-  onChange: (choice: AgeChoice) => void
-}) {
-  const selectedKey = room.ageChoice?.type === 'child' ? `child-${room.ageChoice.childIndex}` : ''
-
-  return (
-            <div>
-      <h2 className="mb-3 text-center text-[1.85rem] leading-tight font-normal text-[#3C3834]">
-        לפי איזה גיל תרצו לבחור
-        <br />
-        את נושא העיצוב
-        <br />
-        {roomPhrase(room, 'le')}?
-              </h2>
-      <p className="mb-1 text-center text-sm leading-6 text-[#7E7469]">
-        כשאתם בגילאים שונים חולקים חדר, תוכלו
-        <br />
-        לבחור את נושא העיצוב לפי גילו של אחד מהם
-        .
-      </p>
-      <BrandDivider className="mt-1 mb-6" />
-      <div className="flex flex-col gap-3">
-        {room.children.map((child, index) => {
-          const key = `child-${index}`
-          const selected = selectedKey === key
-          return (
-                  <button
-              key={key}
-                    type="button"
-              onClick={() => onChange({ type: 'child', childIndex: index })}
-              className={`flex w-full items-center justify-between rounded-[2px] border px-4 py-3.5 transition-colors ${
-                selected ? 'border-[#E7D9C8] bg-[#F8F3EC]' : 'border-[#E7E1D8] bg-white'
-              }`}
-            >
-              <span className="text-[#3C3834]">
-                לפי {child.name}, {childAgeLabel(child)}
-              </span>
-              <ChoiceRadio selected={selected} />
-                  </button>
-          )
-        })}
-              </div>
-            </div>
-  )
-}
-
-function themeTitle(room: QuestionnaireRoom) {
-  const named = room.children.filter((child) => child.name.trim())
-  if (isCrossAgeRoom(room)) return `נושאים חוצי גילאים לחדר של ${formatRoomNames(named)}`
-  if (named.length === 1) {
-    const child = named[0]
-    const verb =
-      room.designGender === 'girl' ? 'אוהבת' : room.designGender === 'boy' ? 'אוהב' : 'אוהב/ת'
-    return `איזה נושא ${child.name} ${verb}?`
-  }
-  const verb = named.every((child) => child.gender === 'girl') ? 'אוהבות' : 'אוהבים'
-  return `איזה נושא אחד ${formatRoomNames(named)} ${verb}?`
-}
-
-const roomOrdinals = ['הראשון', 'השני', 'השלישי', 'הרביעי', 'החמישי', 'השישי', 'השביעי', 'השמיני', 'התשיעי', 'העשירי']
-
-function roomDesignLabel(index: number) {
-  const ordinal = roomOrdinals[index] ?? `ה-${index + 1}`
-  return `החדר ${ordinal} שתרצו לעצב`
-}
-
-/** Saved answers from this tab, used only when they are complete and valid. */
-function restoreRooms(): { rooms: QuestionnaireRoom[]; stepIndex: number } | null {
-  const saved = loadQuestionnaireProgress<QuestionnaireRoom>()
-  if (!saved) return null
-  try {
-    const rooms = saved.rooms.map((room) => {
-      const children = room?.children
-      if (!Array.isArray(children) || !children.length) throw new Error('bad room')
-      if (!children.every((child) => child && typeof child.name === 'string' && Number.isFinite(child.age))) throw new Error('bad child')
-      return normalizeRoom({ ...emptyRoom(), ...room })
-    })
-    return { rooms, stepIndex: Math.max(0, saved.stepIndex) }
-  } catch {
-    clearQuestionnaireProgress()
-    return null
-  }
-}
-
-function roomPhrase(room: QuestionnaireRoom, prefix: 'et' | 'le' | 'be' = 'et') {
-  const label = formatRoomNames(room.children)
-  if (label === 'החדר') {
-    if (prefix === 'le') return 'לחדר'
-    if (prefix === 'be') return 'בחדר'
-    return 'החדר'
-  }
-  if (prefix === 'le') return `לחדר של ${label}`
-  if (prefix === 'be') return `בחדר של ${label}`
-  return `החדר של ${label}`
-}
-
-const MAX_ROOMS = 5
-
-function RoomsStep({
-  rooms,
-  onChange,
-}: {
-  rooms: QuestionnaireRoom[]
-  onChange: (rooms: QuestionnaireRoom[]) => void
-}) {
-  const update = (recipe: (rooms: QuestionnaireRoom[]) => QuestionnaireRoom[]) => onChange(recipe(rooms))
-
-  const setRoomCount = (count: number) => {
-    const next = Math.max(1, Math.min(MAX_ROOMS, count))
-    if (next === rooms.length) return
-    if (next > rooms.length) {
-      update((list) => [...list, ...Array.from({ length: next - list.length }, () => emptyRoom())])
-      return
-    }
-    update((list) => list.slice(0, next))
-  }
-
-  return (
-            <div>
-      <h2 className="mb-2 text-center text-[2rem] leading-tight font-normal text-[#3C3834] sm:text-[2.3rem]">
-        למי מעצבים את החדר?
-              </h2>
-      <p className="mb-1 text-center text-[15px] leading-6 text-[#7E7469]">
-        ספרו לנו את שמות הילדים
-        <br />
-        וחלקו אותם לחדרים
-      </p>
-      <BrandDivider className="mt-1 mb-6" />
-
-      <div className="mb-4 px-3 py-1 text-center">
-        <p className="text-[17px] leading-6 font-bold text-[#3C3834]">כמה חדרים תרצו לעצב?</p>
-        <div className="mt-2.5 flex items-center justify-center gap-3" dir="ltr">
-          <button
-            type="button"
-            aria-label="הורדת חדר"
-            disabled={rooms.length <= 1}
-            onClick={() => setRoomCount(rooms.length - 1)}
-            className={`flex h-11 w-11 items-center justify-center rounded-[3px] border ${
-              rooms.length <= 1
-                ? 'cursor-not-allowed border-[#E8DED2] text-[#C5C5C5]'
-                : 'border-[#D5CBBF] text-[#6F6A64] hover:bg-white'
-            }`}
-          >
-            <Minus className="h-4 w-4" strokeWidth={2} />
-          </button>
-          <span className="min-w-14 text-center text-[2.4rem] leading-none font-light text-[#3C3834]">
-            {rooms.length}
-          </span>
-          <button
-            type="button"
-            aria-label="הוספת חדר"
-            disabled={rooms.length >= MAX_ROOMS}
-            onClick={() => setRoomCount(rooms.length + 1)}
-            className={`flex h-11 w-11 items-center justify-center rounded-[3px] border ${
-              rooms.length >= MAX_ROOMS
-                ? 'cursor-not-allowed border-[#E8DED2] text-[#C5C5C5]'
-                : 'border-[#D5CBBF] text-[#6F6A64] hover:bg-white'
-            }`}
-          >
-            <Plus className="h-4 w-4" strokeWidth={2} />
-          </button>
-        </div>
-      </div>
-
-      <div data-sibling-banner className="mb-5 flex items-center gap-3 rounded-[2px] bg-[#EFE6DD] px-3.5 py-2 text-sm leading-6 text-[#4F4842]">
-        <Gift className="h-8 w-8 shrink-0 text-[#7A6352]" strokeWidth={1.2} aria-hidden="true" />
-        <span className="h-8 w-px shrink-0 bg-[#CDBFAF]" aria-hidden="true" />
-        <p>
-          מעצבים יותר מחדר אחד?
-          <br />
-          <span className="whitespace-nowrap">
-            נהנים מ־<strong className="font-bold text-[#3C3834]">20% הנחה</strong> על כל חדר נוסף.
-          </span>
-        </p>
-      </div>
-
-      <div className="space-y-4">
-        {rooms.map((room, roomIndex) => (
-          <div key={roomIndex} className={roomIndex > 0 ? 'border-t border-[#E3D9CE] pt-5' : ''}>
-            <h3 className="mb-3 text-center text-[17px] font-bold text-[#3C3834]">{roomDesignLabel(roomIndex)}</h3>
-            <div className="space-y-2">
-              {room.children.map((child, childIndex) => (
-                <div key={childIndex} className="relative flex items-center gap-1">
-                  {(room.children.length > 1 || rooms.length > 1) && (
-                  <button
-                    type="button"
-                    aria-label={
-                      room.children.length === 1 && rooms.length > 1
-                        ? `הסרת ${roomDesignLabel(roomIndex)}`
-                        : `הסרת ${child.name || 'ילד'}`
-                    }
-                    onClick={() =>
-                      update((list) => {
-                        const current = list[roomIndex]
-                        const remainingChildren = current.children.filter((_, i) => i !== childIndex)
-                        // Last child in an extra room → remove the whole room (and the +/- counter updates).
-                        if (remainingChildren.length === 0 && list.length > 1) {
-                          return list.filter((_, index) => index !== roomIndex)
-                        }
-                        return list.map((item, index) => {
-                          if (index !== roomIndex) return item
-                          return {
-                            ...item,
-                            children:
-                              remainingChildren.length > 0
-                                ? remainingChildren
-                                : [{ name: '', gender: '', age: 5 }],
-                          }
-                        })
-                      })
-                    }
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#B7A89A]"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                  )}
-                  <input
-                    type="text"
-                    value={child.name}
-                    onChange={(event) =>
-                      update((list) =>
-                        list.map((item, index) =>
-                          index === roomIndex
-                            ? {
-                                ...item,
-                                children: item.children.map((entry, i) =>
-                                  i === childIndex ? { ...entry, name: event.target.value } : entry,
-                                ),
-                              }
-                            : item,
-                        ),
-                      )
-                    }
-                    placeholder="שם הילד/ה"
-                    className="w-full rounded-[3px] border border-[#DDD3C7] bg-[#FBFAF8] py-3 pr-4 pl-11 text-right text-[15px] focus:ring-2 focus:ring-[#C8B6A6] focus:outline-none"
-                  />
-                  <User className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-[#6F5B4B]" strokeWidth={1.4} />
-                </div>
-              ))}
-            </div>
-                      <button
-                        type="button"
-              onClick={() =>
-                update((list) =>
-                  list.map((item, index) =>
-                    index === roomIndex
-                      ? { ...item, children: [...item.children, { name: '', gender: '', age: 5 }] }
-                      : item,
-                  ),
-                )
-              }
-              className="mx-auto mt-4 flex items-center justify-center gap-2 border-b border-[#6F5B4B] pb-1 text-[15px] text-[#3C3834]"
-            >
-              <Plus className="h-4 w-4" strokeWidth={1.8} />
-              הוספת ילד נוסף המתגורר בחדר
-                      </button>
-          </div>
-                    ))}
-                  </div>
-
-      <Link
-        to="/account"
-        className="mt-7 flex w-full items-center justify-between rounded-[2px] bg-[#7A6352] px-5 py-2.5 text-[15px] text-white transition-colors hover:bg-[#6A5546]"
-      >
-        <span>כבר עיצבתם איתנו ורוצים לחדש את החדר?</span>
-        <ArrowLeft className="h-4 w-4 shrink-0" />
-      </Link>
-      <p className="mt-1.5 mb-8 text-center text-[12px] text-[#7E7469]">שדרוג במחיר מיוחד דרך האזור האישי</p>
-                </div>
-              )
-}
-
-function ChildStep({
-  child,
-  onChange,
-}: {
-  child: RoomChild
-  onChange: (partial: Partial<RoomChild>) => void
-}) {
-  return (
-    <div>
-      <h2 className="flex items-center justify-center gap-2.5 text-center text-[1.55rem] font-normal tracking-tight text-[#3A342F]">
-        <Sparkle className="h-3 w-3 text-[#8B6A3E]" />
-        קצת על {child.name}
-        <Sparkle className="h-3 w-3 text-[#8B6A3E]" />
-      </h2>
-      <p className="mt-1.5 text-center text-[14px] text-[#7E7469]">ספרו לנו עוד קצת</p>
-      <BrandDivider className="mt-3 mb-1" />
-
-      <p className="mt-7 text-center text-[16px] text-[#3C3834]">בן או בת?</p>
-      <div dir="ltr" className="mx-auto mt-3 flex w-fit items-center justify-center gap-3">
-        {genderOptions.map((option) => {
-          const selected = child.gender === option.value
-          return (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => onChange({ gender: option.value })}
-              className={`flex h-[112px] w-[86px] flex-col items-center justify-center gap-2 rounded-[2px] border transition-colors ${
-                selected
-                  ? 'border-[#D2CECA] bg-[#EEECEA] ring-1 ring-[#D2CECA]'
-                  : 'border-[#E4DDD4] bg-white hover:border-[#D4C4B0]'
-              }`}
-            >
-              {option.value === 'girl' ? <GirlIcon className="h-7 w-7 text-[#B79E7E]" /> : <BoyIcon className="h-7 w-7 text-[#B79E7E]" />}
-              <span className="text-[15px] text-[#4A4540]">{option.label}</span>
-            </button>
-          )
-        })}
-      </div>
-
-      <p className="mt-7 text-center text-[16px] text-[#3C3834]">באיזה גיל?</p>
-      <div className="mt-1 flex items-center justify-center gap-1.5">
-        <span className="text-[40px] leading-none text-[#7E8B74]">{child.age}</span>
-        <span className="text-[13px] text-[#A39C94]">
-          {child.age === 0 ? 'עד שנה' : child.age === 1 ? 'שנה' : 'שנים'}
-        </span>
-      </div>
-      <div dir="ltr" className="mt-3 px-1">
-        <Slider
-          value={[child.age]}
-          onValueChange={(value) => onChange({ age: value[0] })}
-          min={0}
-          max={12}
-          step={1}
-        />
-        <div className="mt-2 flex justify-between text-[14px] text-[#8A847C]">
-          <span>0</span>
-          <span>12</span>
-        </div>
-      </div>
-    </div>
+        {current.kind === 'wall' && room && (
+          <WallDesignPicker
+            room={room}
+            value={room.wallDesignOption}
+            onChange={(wallDesignOption) => updateRoom(current.roomIndex, (item) => ({ ...item, wallDesignOption }))}
+            nav={nav}
+          />
+        )}
+      </ErrorBoundary>
+    </Screen>
   )
 }
