@@ -2,6 +2,12 @@ import rawPackages from './themePackages.json'
 
 export interface ThemeShoppingItem {
   name: string
+  price?: number | string
+  quantity?: number
+  supplier?: string
+  dimensions?: string
+  alternatives?: ThemeShoppingItem[]
+  complementary?: boolean
   link: string
   backupLink?: string
   notes?: string
@@ -32,6 +38,13 @@ export interface ThemePackage {
   name: string
   theme: string
   questionnaireTheme: string
+  englishName?: string
+  roomVideo?: string
+  closeUpImages?: string[]
+  shoppingImage?: string
+  conciergeUrl?: string
+  conciergeImage?: string
+  midragUrl?: string
   price: number
   gender: 'boy' | 'girl' | 'unisex'
   ageRange: [number, number]

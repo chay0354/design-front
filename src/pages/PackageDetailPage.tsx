@@ -1,10 +1,14 @@
 import { trackedLink } from '../utils/affiliate'
-import { isVideoUrl, MediaView } from '../utils/media'
-import { DEFAULT_APPLICATION_GUIDES, useApplicationGuides } from '../utils/guideVideos'
+import { isVideoUrl } from '../utils/media'
+import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, videoEmbed } from '../utils/guideVideos'
+import { useRoomWorkspace } from '../utils/useRoomWorkspace'
+import { catalogPathForPackageId, parseCatalogVariantId, parseVariantId } from '../utils/packageVariants'
+import { bundledDesignImages } from '../data/designPackageImages'
+import { renderKey } from '../data/themeMedia'
 import '../styles/v11/s12.css'
 import '../styles/v11/overrides.css'
 import { currentThemeName, themeEnglishName } from '../data/packageCatalog'
-import { regroupCategories } from '../data/themeProducts'
+import { normalizeWall, regroupCategories } from '../data/themeProducts'
 import { supabase } from '../lib/supabase'
 import { displayColorScaleName } from '../data/colorScales'
 import { visibleShoppingCategories, type ThemePackage, type ThemeShoppingItem } from '../data/themePackages'
@@ -23,161 +27,132 @@ import { CollectionName, Ils } from '../components/v11/V11'
 import { formatRoomNames } from '../utils/questionnaire'
 import { getAccountRooms, packagePreviewImage, roomKids, type RoomKid } from '../utils/rooms'
 
-function usePurchasedItems(storageKey: string) {
-  const [checked, setChecked] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(storageKey) || '[]') as string[]
-    } catch {
-      return []
-    }
-  })
-
-  useEffect(() => {
-    try {
-      setChecked(JSON.parse(localStorage.getItem(storageKey) || '[]') as string[])
-    } catch {
-      setChecked([])
-    }
-  }, [storageKey])
-
-  const toggle = (name: string) =>
-    setChecked((current) => {
-      const next = current.includes(name) ? current.filter((item) => item !== name) : [...current, name]
-      localStorage.setItem(storageKey, JSON.stringify(next))
-      return next
-    })
-
-  return { checked, toggle }
-}
-
 export function PackageDetailPage() {
   const { packageId } = useParams()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { user, loading } = useAuth()
-  const { packages, getPackageById, getPackageContent, getColorScaleForPreference, loading: dataLoading } = useData()
+  const { packages, getPackageById, getPackageContent, getColorScaleForPreference, getThemeMediaFor, loading: dataLoading } = useData()
   const [zoom, setZoom] = useState<string | null>(null)
   const applicationGuides = useApplicationGuides()
 
-  // Archived packages open with ?item=<order item>: show the package exactly as it was bought.
   const orderItemId = searchParams.get('item')
-  const [snapshot, setSnapshot] = useState<ThemePackage | null>(null)
-  const [snapshotLoading, setSnapshotLoading] = useState(Boolean(orderItemId))
+  const currentPkg = packageId ? getPackageById(packageId) : undefined
+  // Which room this page is for: ?room=<key> from the personal area, otherwise the first room with this package.
+  const roomParam = searchParams.get('room')
+  const accountRooms = user ? getAccountRooms(user, packages, getPackageById) : []
+  const archivedEntry = orderItemId ? user?.children.find((child) => child.orderItemId === orderItemId && child.packageId === packageId) : undefined
+  const roomsWithPackage = accountRooms.filter((candidate) => candidate.pkg.id === currentPkg?.id)
+  const room = roomParam ? roomsWithPackage.find((candidate) => candidate.key === roomParam) : roomsWithPackage[0]
+  const entry = orderItemId ? archivedEntry : room?.entry
+
+  // The exact order line: the wall that was bought and, for archived packages, the content exactly as bought.
+  const exactOrderId = entry?.orderItemId || ''
+  const [orderData, setOrderData] = useState<{ id: string; wall: string; snapshot: ThemePackage | null; packageId: string } | null>(null)
   useEffect(() => {
-    if (!orderItemId) return
+    if (!exactOrderId || !user?.id) return
     let cancelled = false
     supabase
       .from('order_items')
-      .select('package_snapshot')
-      .eq('id', orderItemId)
+      .select('package_snapshot,wall_design_option,package_id')
+      .eq('id', exactOrderId)
+      .eq('user_id', user.id)
       .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled) setSnapshot((data?.package_snapshot as ThemePackage | null) ?? null)
-      })
       .then(
-        () => !cancelled && setSnapshotLoading(false),
-        () => !cancelled && setSnapshotLoading(false),
+        ({ data }) => {
+          if (!cancelled)
+            setOrderData({
+              id: exactOrderId,
+              wall: String(data?.wall_design_option ?? ''),
+              snapshot: (data?.package_snapshot as ThemePackage | null) ?? null,
+              packageId: String(data?.package_id ?? ''),
+            })
+        },
+        () => {
+          if (!cancelled) setOrderData({ id: exactOrderId, wall: '', snapshot: null, packageId: '' })
+        },
       )
     return () => {
       cancelled = true
     }
-  }, [orderItemId])
-
-  // Purchases from before the wall type was saved on the profile: read it from the order line.
-  const [orderWall, setOrderWall] = useState('')
-  const wallItemId = (() => {
-    if (orderItemId) return orderItemId
-    const child = user?.children.find((c) => c.packageId === packageId && !c.archivedAt && !c.wallDesignOption && c.orderItemId)
-    return child?.orderItemId ?? ''
-  })()
-  useEffect(() => {
-    if (!wallItemId) return
-    let cancelled = false
-    supabase
-      .from('order_items')
-      .select('wall_design_option')
-      .eq('id', wallItemId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled) setOrderWall(String(data?.wall_design_option ?? ''))
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [wallItemId])
-
-  const currentPkg = packageId ? getPackageById(packageId) : undefined
+  }, [exactOrderId, user?.id])
+  const snapshotLoading = Boolean(exactOrderId && orderData?.id !== exactOrderId)
+  const validOrder = orderData?.id === exactOrderId && orderData?.packageId === packageId
+  const snapshot = orderItemId && validOrder ? (orderData?.snapshot ?? null) : null
+  const orderWall = validOrder ? orderData?.wall || '' : ''
   const pkg = snapshot && currentPkg ? { ...currentPkg, ...snapshot, id: currentPkg.id } : currentPkg
 
-  // Which room this package page is for: ?room=<key> from the personal area, otherwise the first room with it.
-  const roomParam = searchParams.get('room')
-  const accountRooms = user ? getAccountRooms(user, packages, getPackageById) : []
-  const archivedEntry = orderItemId ? user?.children.find((child) => child.orderItemId === orderItemId) : undefined
-  const roomsWithPackage = accountRooms.filter((room) => room.pkg.id === pkg?.id)
-  const room = roomsWithPackage.find((candidate) => candidate.key === roomParam) ?? roomsWithPackage[0]
-  const entry = archivedEntry ?? room?.entry
   const childName = searchParams.get('childName') || ''
   const kids: RoomKid[] = entry ? roomKids(entry) : childName ? [{ name: childName, age: 0, gender: '' }] : []
-  const colorPreference = entry?.colorPreference || searchParams.get('colorPreference') || ''
+  const colorPreference = entry?.colorPreference || (user?.isAdmin ? searchParams.get('colorPreference') || '' : '')
   const colorScale = getColorScaleForPreference(colorPreference)
-
-  const { checked, toggle } = usePurchasedItems(`petite-purchased-items:${user?.id ?? ''}:${packageId ?? ''}:${entry?.name ?? childName}`)
 
   if (loading || dataLoading || snapshotLoading) {
     return <PageLoading />
   }
-
   if (!user) {
     return <Navigate to="/login" replace />
   }
-
   if (!pkg) {
     return <Navigate to="/account" replace />
   }
 
-  const justPurchased = searchParams.get('purchased') === 'true'
   // The admin can preview any package as customers see it (?preview=1&wall=paint|covering), without an order.
   const adminPreview = user.isAdmin && searchParams.get('preview') === '1'
-  if (!hasPurchased(user, pkg.id) && !justPurchased && !adminPreview) {
+  if ((!hasPurchased(user, pkg.id) || (roomParam && !room) || (exactOrderId && !validOrder)) && !adminPreview) {
     return <Navigate to="/account" replace />
   }
+  if (orderItemId && !adminPreview && (!archivedEntry || archivedEntry.packageId !== pkg.id)) return <Navigate to="/account" replace />
 
   // The products follow the wall the family chose (paint or decorative covering).
-  const liveContent = getPackageContent(pkg.id, {
-    wall: (adminPreview && searchParams.get('wall')) || entry?.wallDesignOption || orderWall,
-  })
+  const wall = (adminPreview && searchParams.get('wall')) || entry?.wallDesignOption || orderWall
+  const liveContent = getPackageContent(pkg.id, { wall })
   const content =
     liveContent && snapshot
-      ? {
-          ...liveContent,
-          heroImage: liveContent.heroImage || snapshot.heroImage || '',
-          galleryImages: liveContent.galleryImages.length ? liveContent.galleryImages : snapshot.galleryImages?.length ? snapshot.galleryImages : [],
-          shoppingCategories: visibleShoppingCategories(regroupCategories(snapshot.shoppingCategories || [])),
-        }
+      ? { ...liveContent, shoppingCategories: visibleShoppingCategories(regroupCategories(snapshot.shoppingCategories || [])) }
       : liveContent
-
   if (!content) {
     return <PageLoading />
   }
 
-  const title = kids.length > 0 ? `החדר של ${formatRoomNames(kids)}` : pkg.name
-  const themeName = entry?.theme ? currentThemeName(entry.theme) : pkg.name
-  const scaleName = displayColorScaleName(colorPreference)
-  const paletteColors =
-    colorScale.colors.length > 0
-      ? colorScale.colors.map((color) => ({
-          key: `${color.roleLabel}-${color.name}`,
-          hex: color.hex,
-          label: color.name,
-          code: color.code,
-        }))
-      : pkg.colorPalette.map((hex) => ({ key: hex, hex, label: '', code: '' }))
-  const totalItems = content.shoppingCategories.reduce((sum, category) => sum + category.items.length, 0)
-  const checkedCount = content.shoppingCategories.reduce((sum, category) => sum + category.items.filter((item) => checked.includes(item.name)).length, 0)
+  // Media and details of the exact version bought (color scale × wall); never a teaser as a room image.
+  const path = catalogPathForPackageId(pkg.id)
+  const scaleId = parseCatalogVariantId(pkg.id)?.colorScaleId ?? parseVariantId(pkg.id)?.colorScaleId ?? colorScale.id
+  const media = path ? getThemeMediaFor(path.gender, path.ageId, path.themeId) : undefined
+  const version = renderKey(scaleId, normalizeWall(wall))
+  const details = media?.roomDetails?.[version]
+  const exact = media?.renders[version]
+  const bundled = path && normalizeWall(wall) === 'paint' ? bundledDesignImages(path.gender, path.ageId, path.themeId, scaleId) : undefined
+  const teaserUrls = new Set([...Object.values(media?.teasers || {}), bundled?.teaser])
+  const isRoomImage = (url: string) => Boolean(url) && !teaserUrls.has(url) && !/\/teaser-|\/other-/.test(url) && !isVideoUrl(url)
+  const roomHero = path
+    ? [exact?.hero, bundled?.hero].find((url): url is string => !!url && isRoomImage(url)) || ''
+    : isRoomImage(content.heroImage)
+      ? content.heroImage
+      : ''
+  const video = details?.video || (path ? undefined : pkg.roomVideo) || (exact?.hero && isVideoUrl(exact.hero) ? exact.hero : undefined)
+  const rawStills = details?.stills ?? (path ? exact?.gallery || bundled?.gallery || [] : content.galleryImages)
+  const gallery = rawStills.filter((url) => isRoomImage(url) && url !== roomHero).slice(0, 3)
+  const closeups = (details?.closeups ?? (path ? [] : pkg.closeUpImages || [])).filter(isRoomImage)
 
-  const roomKey = room?.key ?? orderItemId ?? pkg.id
+  const title = kids.length > 0 ? `החדר של ${formatRoomNames(kids)}` : pkg.name
+  const themeName = entry?.theme ? currentThemeName(entry.theme) : pkg.theme || pkg.name
+  const themeNameEn = details?.englishName || pkg.englishName || themeEnglishName(themeName)
+  const scaleName = displayColorScaleName(colorPreference)
+  const paletteColors = details?.palette?.length
+    ? details.palette.map((hex) => ({ key: hex, hex, label: '', code: '' }))
+    : colorScale.colors.length > 0
+      ? colorScale.colors.map((color) => ({ key: `${color.roleLabel}-${color.name}`, hex: color.hex, label: color.name, code: color.code }))
+      : pkg.colorPalette.map((hex) => ({ key: hex, hex, label: '', code: '' }))
+  const wallColor = details?.wallName || details?.wallCode ? { name: details.wallName || '', code: details.wallCode || '' } : undefined
+  const conciergeUrl = details?.conciergeUrl ?? pkg.conciergeUrl
+  const conciergeImage = details?.conciergeImage ?? pkg.conciergeImage
+  const midragUrl = details?.midragUrl ?? pkg.midragUrl
+
+  // Saved per room on the account (shared with every device); the same scope as before the redesign.
+  const roomScope = entry?.orderItemId || room?.key || pkg.id
+  const oldRoomScope = !orderItemId ? room?.key : undefined
   const firstName = kids[0]?.name?.trim() || ''
-  const gallery = content.galleryImages.filter(Boolean).slice(0, 3)
   const allItems = content.shoppingCategories.flatMap((category) => category.items)
   const mixProducts = Array.from(
     new Map(
@@ -187,8 +162,10 @@ export function PackageDetailPage() {
         .map((item) => [item.image, item] as const),
     ).values(),
   )
-  const knownPrices = allItems.reduce((sum, item) => sum + priceOf((item as { price?: string }).price), 0)
-  const guides = applicationGuides ?? DEFAULT_APPLICATION_GUIDES
+  const guides = (applicationGuides ?? DEFAULT_APPLICATION_GUIDES).filter(
+    (guide) => guide.title && guideMatches(guide, { packageId: pkg.id, wall, ages: kids.map((kid) => kid.age) }),
+  )
+  const embed = videoEmbed(video || '')
 
   return (
     <div className="min-h-screen bg-[#F8F6F2]">
@@ -220,29 +197,30 @@ export function PackageDetailPage() {
                 {new Date(archivedEntry.purchaseDate).toLocaleDateString('he-IL')}
               </small>
             )}
-            {content.heroImage ? (
-              <MediaView src={content.heroImage} alt="הדמיית החדר" className="hero" />
+            {/* V12: the room video plays by itself, muted; otherwise the room picture. */}
+            {embed?.kind === 'video' ? (
+              <video className="hero" src={embed.src} poster={roomHero || undefined} autoPlay muted loop playsInline controls />
+            ) : embed?.kind === 'iframe' ? (
+              <iframe className="hero" title="סרטון החדר" src={`${embed.src}${embed.src.includes('?') ? '&' : '?'}autoplay=1&mute=1`} allow="autoplay; fullscreen" allowFullScreen />
+            ) : roomHero ? (
+              <img alt="הדמיית החדר" className="hero" src={roomHero} onClick={() => setZoom(roomHero)} />
             ) : (
               <div className="hero empty-hero">תמונות עיצוב החבילה יתווספו בקרוב</div>
             )}
             {gallery.length > 0 && (
               <div className="gallery">
-                {gallery.map((src, index) =>
-                  isVideoUrl(src) ? (
-                    <MediaView key={`${src}-${index}`} src={src} alt="מבט מתוך החדר" />
-                  ) : (
-                    <img key={`${src}-${index}`} alt="מבט מתוך החדר" src={src} onClick={() => setZoom(src)} />
-                  ),
-                )}
+                {gallery.map((src, index) => (
+                  <img key={`${src}-${index}`} alt="מבט מתוך החדר" src={src} onClick={() => setZoom(src)} />
+                ))}
               </div>
             )}
-            <CollectionName en={themeEnglishName(themeName)} he={themeName} />
+            <CollectionName en={themeNameEn} he={themeName} />
           </section>
 
           <section className="stone center">
             <div className="ey">THE DESIGN CONCEPT</div>
             <h2>קונספט העיצוב</h2>
-            <p className="concept">{themeConcept({ themeName: entry?.theme || '', packageId: pkg.id }, pkg.description)}</p>
+            <p className="concept">{details?.concept || themeConcept({ themeName: entry?.theme || '', packageId: pkg.id }, pkg.description)}</p>
             <div className="swatches" aria-label="פלטת גוונים">
               {paletteColors.slice(0, 5).map((color) => (
                 <i key={color.key} title={[color.label, color.code].filter(Boolean).join(' · ')} style={{ background: color.hex }} />
@@ -250,6 +228,36 @@ export function PackageDetailPage() {
             </div>
             {scaleName && <small>{scaleName}</small>}
           </section>
+
+          {(closeups.length > 0 || wallColor) && (
+            <section className="editorial" data-closeups>
+              <div className="ey">THE STYLED CORNERS</div>
+              <h2>כל פינה מספרת סיפור.</h2>
+              <p className="intro">הפרטים הקטנים שעושים את ההבדל.</p>
+              {closeups.length > 0 && (
+                <div className="corners">
+                  {closeups.slice(0, 3).map((url, index) => (
+                    <figure key={`${url}-${index}`}>
+                      <img alt="פרט מהחדר" src={url} onClick={() => setZoom(url)} />
+                    </figure>
+                  ))}
+                </div>
+              )}
+              {wallColor && (
+                <p className="wall-color" data-wall-color>
+                  <strong>{normalizeWall(wall) === 'covering' ? 'חיפוי הקיר המרכזי' : 'גוון הקיר המרכזי'}</strong>
+                  {wallColor.name && <span>{wallColor.name}</span>}
+                  {wallColor.code && <span dir="ltr">{wallColor.code}</span>}
+                  {details?.wallSupplier && <span>{details.wallSupplier}</span>}
+                  {details?.wallLink && (
+                    <a href={details.wallLink} target="_blank" rel="noreferrer">
+                      לפרטים ←
+                    </a>
+                  )}
+                </p>
+              )}
+            </section>
+          )}
 
           <section className="mix" id="mix">
             <div className="mixlead textlead">
@@ -284,75 +292,26 @@ export function PackageDetailPage() {
             </details>
           </section>
 
-          <section className="shopping" id="shopping-area">
-            <div className="ey">THE SHOPPING LIST</div>
-            <h2>רשימת הקניות שלי</h2>
-            <p>כל הפריטים שבחרתם, עם קישורים ישירים לרכישה.</p>
-            {totalItems > 0 && (
-              <small className="progress-note">
-                {checkedCount} מתוך {totalItems} פריטים נרכשו
-              </small>
-            )}
-            {allItems.length === 0 ? (
-              <p className="fine">רשימת הקנייה לנושא זה תתווסף בקרוב.</p>
-            ) : (
-              <>
-                <div id="shopping">
-                  {allItems.slice(0, 3).map((item) => (
-                    <ProductTile key={item.name} item={item} pkgId={pkg.id} checked={checked.includes(item.name)} onToggle={() => toggle(item.name)} />
-                  ))}
-                </div>
-                {allItems.length > 3 && (
-                  <details className="full-list">
-                    <summary className="cta">לרשימת הקניות המלאה ←</summary>
-                    {content.shoppingCategories.map((category) => (
-                      <div className="category" key={category.category}>
-                        <h3>{category.category}</h3>
-                        <ul>
-                          {category.items.map((item) => {
-                            const isChecked = checked.includes(item.name)
-                            const price = priceOf((item as { price?: string }).price)
-                            return (
-                              <li key={item.name} className={`product-row ${isChecked ? 'done' : ''}`}>
-                                <input type="checkbox" aria-label={`סימון ${item.name} כנרכש`} checked={isChecked} onChange={() => toggle(item.name)} />
-                                <ProductGallery images={[item.image, ...(item.images ?? [])]} alt={item.name} className="thumb" />
-                                <div className="row-copy">
-                                  <span className="row-name">{item.name}</span>
-                                  {item.notes && <small>{item.notes}</small>}
-                                  <span className="row-links">
-                                    {item.link && (
-                                      <a href={trackedLink(item, pkg.id)} target="_blank" rel="noopener noreferrer" aria-label={`לצפייה באתר: ${item.name}`}>
-                                        לצפייה באתר ←
-                                      </a>
-                                    )}
-                                    {item.backupLink && (
-                                      <a href={item.backupLink} target="_blank" rel="noopener noreferrer" className="backup">
-                                        קישור חלופי
-                                      </a>
-                                    )}
-                                  </span>
-                                </div>
-                                {price > 0 && (
-                                  <span className="price">
-                                    <Ils value={price} />
-                                  </span>
-                                )}
-                              </li>
-                            )
-                          })}
-                        </ul>
-                      </div>
-                    ))}
-                  </details>
-                )}
-              </>
-            )}
-            <small className="fine" data-affiliate-note>
-              חלק מקישורי הרכישה עשויים לכלול שיתופי פעולה, ללא עלות נוספת עבורכם.
-            </small>
-          </section>
+          <RoomBasket
+            key={`basket:${user.id}:${roomScope}`}
+            userId={user.id}
+            roomKey={roomScope}
+            legacyKey={`petite-purchased-items:${user.id}:${pkg.id}:${entry?.name ?? childName}`}
+            packageId={pkg.id}
+            categories={content.shoppingCategories}
+          />
 
-          <Budget storageKey={`petite-budget:${user.id}:${roomKey}`} knownPrices={knownPrices} />
+          {conciergeUrl && (
+            <section className="implementation concierge" data-concierge>
+              {conciergeImage && <img alt="" src={conciergeImage} loading="lazy" />}
+              <div className="ey">THE DESIGN CONCIERGE</div>
+              <h2>כל החבילה, בלי להתרוצץ</h2>
+              <p>מעדיפים לקבל את פריטי העיצוב במרוכז, במקום להזמין כל פריט בנפרד?</p>
+              <a className="cta" href={conciergeUrl} target="_blank" rel="noreferrer">
+                לבירור אפשרות לרכישה מרוכזת ←
+              </a>
+            </section>
+          )}
 
           <section className="implementation" id="implementation">
             <div className="ey">THE IMPLEMENTATION GUIDE</div>
@@ -380,7 +339,17 @@ export function PackageDetailPage() {
             </details>
           </section>
 
-          <RoomNotes storageKey={`petite-room-notes:${user.id}:${roomKey}`} childName={firstName} />
+          {midragUrl && (
+            <section className="implementation" data-midrag>
+              <h2>צריכים עזרה בביצוע?</h2>
+              <p>מצאו בעלי מקצוע לצביעה, התקנות ותלייה באמצעות מידרג.</p>
+              <a className="cta" href={midragUrl} target="_blank" rel="noreferrer">
+                למציאת בעלי מקצוע ←
+              </a>
+            </section>
+          )}
+
+          <RoomNotes key={`notes:${user.id}:${roomScope}`} userId={user.id} roomKey={roomScope} previousRoomKey={oldRoomScope} childName={firstName} />
 
           <section className="end center">
             <a
@@ -410,13 +379,245 @@ export function PackageDetailPage() {
 
 const TOOL_CARD = 'rounded-none border border-[#DAD4CB] bg-[#FDFDFD]'
 
-function priceOf(raw?: string) {
-  const value = Number(String(raw ?? '').replace(/[^\d.]/g, ''))
-  return Number.isFinite(value) ? value : 0
+/* ---------- Shopping list and budget (one basket per room, saved on the account) ---------- */
+
+type Choice = { qty?: number; status?: 'owned' | 'bought' | 'removed'; alternative?: number; added?: boolean }
+type Choices = Record<string, Choice>
+
+/** A known price, or null when the item has none (never guessed). */
+function priceOf(item: ThemeShoppingItem): number | null {
+  const value = item.price
+  if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? value : null
+  if (typeof value !== 'string' || !/^\s*(?:₪|ILS|NIS)?\s*\d[\d,]*(?:\.\d+)?\s*(?:₪|ILS|NIS|ש״ח|ש"ח)?\s*$/i.test(value)) return null
+  const n = Number(value.replace(/[^\d.]/g, ''))
+  return Number.isFinite(n) ? n : null
 }
 
-function ProductTile({ item, pkgId, checked, onToggle }: { item: ThemeShoppingItem; pkgId: string; checked: boolean; onToggle: () => void }) {
-  const price = priceOf((item as { price?: string }).price)
+function RoomBasket({
+  userId,
+  roomKey,
+  legacyKey,
+  packageId,
+  categories,
+}: {
+  userId: string
+  roomKey: string
+  legacyKey: string
+  packageId: string
+  categories: ThemePackage['shoppingCategories']
+}) {
+  const cacheKey = `petite-room-basket:${userId}:${roomKey}`
+  // Same row ids as the basket saved before the redesign, so saved choices carry over.
+  const rows = categories.flatMap((category) =>
+    category.items.map((item, index) => ({ id: JSON.stringify([category.category, item.name, index]), category: category.category, item })),
+  )
+  const [choices, setChoices, syncStatus] = useRoomWorkspace<Choices>(userId, roomKey, 'basket', cacheKey, () => {
+    try {
+      const saved = localStorage.getItem(cacheKey)
+      if (saved) return JSON.parse(saved) as Choices
+      const bought = JSON.parse(localStorage.getItem(legacyKey) || '[]') as string[]
+      return Object.fromEntries(rows.filter((row) => bought.includes(row.item.name)).map((row) => [row.id, { status: 'bought' as const }]))
+    } catch {
+      return {}
+    }
+  })
+  const [extra, setExtra] = useState(() => {
+    try {
+      return Number(localStorage.getItem(`petite-budget:${userId}:${roomKey}`) || 0) || 0
+    } catch {
+      return 0
+    }
+  })
+  const change = (id: string, patch: Choice) => {
+    if (syncStatus === 'loading') return
+    setChoices((previous) => ({ ...previous, [id]: { ...previous[id], ...patch } }))
+  }
+  const originalQty = (item: ThemeShoppingItem) => Math.max(1, Number(item.quantity) || 1)
+  const selected = rows.map((row) => {
+    const choice = choices[row.id] || {}
+    const item = choice.alternative === undefined ? row.item : row.item.alternatives?.[choice.alternative] || row.item
+    return { ...row, selected: item, choice, qty: choice.qty ?? originalQty(item) }
+  })
+  const active = selected.filter((row) => row.choice.status !== 'removed' && (!row.item.complementary || row.choice.added))
+  const listed = selected.filter((row) => !row.item.complementary || row.choice.added)
+  const bought = active.filter((row) => row.choice.status === 'bought' || row.choice.status === 'owned').length
+  // Marking an item as bought does not lower the budget (V12).
+  const priced = active.reduce((sum, row) => sum + (priceOf(row.selected) ?? 0) * row.qty, 0)
+  const missing = active.filter((row) => priceOf(row.selected) === null).length
+  const total = priced + extra
+  const saveExtra = (value: number) => {
+    setExtra(value)
+    try {
+      localStorage.setItem(`petite-budget:${userId}:${roomKey}`, String(value))
+    } catch {
+      /* private mode: keep it for this visit */
+    }
+  }
+  const byCategory = categories
+    .map((category) => ({ category: category.category, rows: selected.filter((row) => row.category === category.category) }))
+    .filter((group) => group.rows.length > 0)
+  const statusNote = syncStatus === 'saved' ? 'נשמר באזור האישי' : syncStatus === 'local' ? 'נשמר במכשיר; יסונכרן כשהחיבור יחזור' : ''
+
+  return (
+    <>
+      <section className="shopping" id="shopping-area">
+        <div className="ey">THE SHOPPING LIST</div>
+        <h2>רשימת הקניות שלי</h2>
+        <p>כל הפריטים שבחרתם, עם קישורים ישירים לרכישה.</p>
+        {active.length > 0 && (
+          <small className="progress-note">
+            {bought} מתוך {active.length} פריטים נרכשו
+          </small>
+        )}
+        {rows.length === 0 ? (
+          <p className="fine">רשימת הקנייה לנושא זה תתווסף בקרוב.</p>
+        ) : (
+          <fieldset disabled={syncStatus === 'loading'} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+            <div id="shopping">
+              {listed
+                .filter((row) => row.choice.status !== 'removed')
+                .slice(0, 3)
+                .map((row) => (
+                  <ProductTile
+                    key={row.id}
+                    item={row.selected}
+                    qty={row.qty}
+                    pkgId={packageId}
+                    checked={row.choice.status === 'bought'}
+                    onToggle={() => change(row.id, { status: row.choice.status === 'bought' ? undefined : 'bought' })}
+                  />
+                ))}
+            </div>
+            {rows.length > 3 && (
+              <details className="full-list">
+                <summary className="cta">לרשימת הקניות המלאה ←</summary>
+                {byCategory.map((group) => (
+                  <div className="category" key={group.category}>
+                    <h3>{group.category}</h3>
+                    <ul>
+                      {group.rows.map((row) => {
+                        const item = row.selected
+                        const price = priceOf(item)
+                        const removed = row.choice.status === 'removed'
+                        const optional = row.item.complementary && !row.choice.added
+                        return (
+                          <li key={row.id} className={`product-row ${row.choice.status === 'bought' ? 'done' : ''} ${removed || optional ? 'removed' : ''}`}>
+                            <input
+                              type="checkbox"
+                              aria-label={`סימון ${item.name} כנרכש`}
+                              checked={row.choice.status === 'bought'}
+                              disabled={removed || optional}
+                              onChange={(event) => change(row.id, { status: event.target.checked ? 'bought' : undefined })}
+                            />
+                            <ProductGallery images={[item.image, ...(item.images ?? [])]} alt={item.name} className="thumb" />
+                            <div className="row-copy">
+                              <span className="row-name">
+                                {item.name}
+                                {row.qty > 1 ? ` × ${row.qty}` : ''}
+                              </span>
+                              {item.notes && <small>{item.notes}</small>}
+                              {(item.supplier || item.dimensions) && <small>{[item.supplier, item.dimensions].filter(Boolean).join(' · ')}</small>}
+                              {row.item.alternatives && row.item.alternatives.length > 0 && (
+                                <label className="alt-choice">
+                                  <span>חלופה:</span>
+                                  <select
+                                    value={row.choice.alternative ?? -1}
+                                    onChange={(event) => {
+                                      const value = Number(event.target.value)
+                                      change(row.id, { alternative: value < 0 ? undefined : value })
+                                    }}
+                                  >
+                                    <option value={-1}>{row.item.name}</option>
+                                    {row.item.alternatives.slice(0, 3).map((alternative, index) => (
+                                      <option key={`${alternative.name}-${index}`} value={index}>
+                                        {alternative.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                              )}
+                              <span className="row-links">
+                                {item.link && (
+                                  <a href={trackedLink(item, packageId)} target="_blank" rel="noopener noreferrer" aria-label={`לצפייה באתר: ${item.name}`}>
+                                    לצפייה באתר ←
+                                  </a>
+                                )}
+                                {item.backupLink && (
+                                  <a href={item.backupLink} target="_blank" rel="noopener noreferrer" className="backup">
+                                    קישור חלופי
+                                  </a>
+                                )}
+                                {optional ? (
+                                  <button type="button" className="row-action" onClick={() => change(row.id, { added: true })}>
+                                    הוספה לרשימה
+                                  </button>
+                                ) : (
+                                  <button type="button" className="row-action" onClick={() => change(row.id, { status: removed ? undefined : 'removed' })}>
+                                    {removed ? 'החזרה לרשימה' : 'הסרה מהרשימה'}
+                                  </button>
+                                )}
+                              </span>
+                            </div>
+                            {price !== null && price > 0 && (
+                              <span className="price">
+                                <Ils value={price * row.qty} />
+                              </span>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                ))}
+              </details>
+            )}
+          </fieldset>
+        )}
+        <small className="fine" data-affiliate-note>
+          חלק מקישורי הרכישה עשויים לכלול שיתופי פעולה, ללא עלות נוספת עבורכם.
+          {statusNote && ` · ${statusNote}`}
+        </small>
+      </section>
+
+      <section className="budget" data-budget>
+        <div>
+          <div className="ey">YOUR DESIGN BUDGET</div>
+          <h2>התקציב שלי</h2>
+          <small>{priced > 0 ? 'סה״כ משוער לפריטים שבחרתם' : 'העלויות שהוספתם לחדר'}</small>
+        </div>
+        <div className="center">
+          <div className="amount" id="total">
+            <Ils value={total} />
+          </div>
+        </div>
+        <details style={{ gridColumn: '1/-1' }}>
+          <summary className="cta">למחשבון התקציב ←</summary>
+          <p>
+            פריטים: <Ils value={priced} />
+            {missing > 0 ? ` + ${missing} פריטים ללא מחיר` : ''}
+          </p>
+          <label>
+            עלויות נוספות{' '}
+            <input
+              id="cost"
+              min={0}
+              type="number"
+              inputMode="numeric"
+              style={{ width: 90 }}
+              value={extra || ''}
+              onChange={(event) => saveExtra(Math.max(0, Number(event.target.value) || 0))}
+            />{' '}
+            ₪
+          </label>
+        </details>
+        <small style={{ gridColumn: '1/-1' }}>המחירים משוערים. משלוח, מיסים והתקנה אינם כלולים אלא אם הוספתם אותם.</small>
+      </section>
+    </>
+  )
+}
+
+function ProductTile({ item, qty, pkgId, checked, onToggle }: { item: ThemeShoppingItem; qty: number; pkgId: string; checked: boolean; onToggle: () => void }) {
+  const price = priceOf(item)
   return (
     <div className={`product ${checked ? 'done' : ''}`}>
       <input aria-label={`סימון ${item.name} כנרכש`} type="checkbox" checked={checked} onChange={onToggle} />
@@ -434,124 +635,58 @@ function ProductTile({ item, pkgId, checked, onToggle }: { item: ThemeShoppingIt
       ) : (
         <div>{item.name}</div>
       )}
-      {price > 0 && (
-                                  <span className="price">
-                                    <Ils value={price} />
-                                  </span>
-                                )}
+      {price !== null && price > 0 && (
+        <span className="price">
+          <Ils value={price * qty} />
+        </span>
+      )}
     </div>
   )
 }
 
-/** The family's own budget for the room: known item prices plus the costs they add (kept on this device). */
-function Budget({ storageKey, knownPrices }: { storageKey: string; knownPrices: number }) {
-  const [extra, setExtra] = useState(() => {
-    try {
-      return Number(localStorage.getItem(storageKey) || 0) || 0
-    } catch {
-      return 0
-    }
-  })
-  const update = (value: number) => {
-    setExtra(value)
-    try {
-      localStorage.setItem(storageKey, String(value))
-    } catch {
-      /* private mode: keep it for this visit */
-    }
-  }
-  const total = knownPrices + extra
-  return (
-    <section className="budget" data-budget>
-      <div>
-        <div className="ey">YOUR DESIGN BUDGET</div>
-        <h2>התקציב שלי</h2>
-        <small>{knownPrices > 0 ? 'סה״כ משוער לפריטים' : 'העלויות שהוספתם לחדר'}</small>
-      </div>
-      <div className="center">
-        <div className="amount" id="total">
-          <Ils value={total} />
-        </div>
-      </div>
-      <details style={{ gridColumn: '1/-1' }}>
-        <summary className="cta">למחשבון התקציב ←</summary>
-        <label>
-          עלויות נוספות{' '}
-          <input
-            id="cost"
-            min={0}
-            type="number"
-            inputMode="numeric"
-            style={{ width: 90 }}
-            value={extra || ''}
-            onChange={(event) => update(Math.max(0, Number(event.target.value) || 0))}
-          />{' '}
-          ₪
-        </label>
-      </details>
-      <small style={{ gridColumn: '1/-1' }}>המחירים משוערים. משלוח, מיסים והתקנה אינם כלולים אלא אם הוספתם אותם.</small>
-    </section>
-  )
+/* ---------- Room notes (saved per room on the account, same data as before the redesign) ---------- */
+
+type NoteTask = { id: string; text: string; done: boolean }
+type RoomNotesState = { self: string[]; tasks: NoteTask[]; measures: string[] }
+const EMPTY_NOTES: RoomNotesState = {
+  self: ['', '', ''],
+  tasks: [
+    { id: 'shelves', text: '', done: false },
+    { id: 'paint', text: '', done: false },
+    { id: 'frames', text: '', done: false },
+  ],
+  measures: ['', '', ''],
 }
 
 const NOTE_TABS = [
-  {
-    label: 'מדדתי ושמרתי',
-    desc: 'כל המידות של החדר במקום אחד.',
-    hints: ['רוחב הקיר…', 'גובה התקרה…', 'מידות המיטה…'],
-    tasks: false,
-  },
-  {
-    label: 'עוד רגע קורה',
-    desc: 'משימות ודברים שנותרו לביצוע.',
-    hints: ['לתלות את המדפים…', 'לצבוע את הקיר…', 'להזמין תאורה…'],
-    tasks: true,
-  },
-  {
-    label: 'פתק לעצמי',
-    desc: 'רעיונות ודברים שחשוב לזכור.',
-    hints: ['רעיון או תזכורת…', 'משהו שחשוב לבדוק…', ''],
-    tasks: false,
-  },
+  { key: 'measures' as const, label: 'מדדתי ושמרתי', desc: 'כל המידות של החדר במקום אחד.', hints: ['רוחב הקיר…', 'גובה התקרה…', 'מידות המיטה…'] },
+  { key: 'tasks' as const, label: 'עוד רגע קורה', desc: 'משימות ודברים שנותרו לביצוע.', hints: ['לתלות את המדפים…', 'לצבוע את הקיר…', 'להכין את התאורה…'] },
+  { key: 'self' as const, label: 'פתק לעצמי', desc: 'רעיונות ודברים שחשוב לזכור.', hints: ['לבדוק מידות הקיר…', 'להשוות גוונים…', 'לתאם הזמנות…'] },
 ]
 
-type NoteLine = { text: string; done: boolean }
-
-/** Three notebooks for the room, kept on this device (saved per room). */
-function RoomNotes({ storageKey, childName }: { storageKey: string; childName: string }) {
+function RoomNotes({ userId, roomKey, previousRoomKey, childName }: { userId: string; roomKey: string; previousRoomKey?: string; childName: string }) {
+  const legacyKey = `petite-room-notes:${userId}`
+  const storageKey = `${legacyKey}:${roomKey}`
   const [tab, setTab] = useState(0)
-  const [lists, setLists] = useState<NoteLine[][]>(() => {
+  const [notes, setNotes, syncStatus] = useRoomWorkspace<RoomNotesState>(userId, roomKey, 'notes', storageKey, () => {
     try {
-      const saved = JSON.parse(localStorage.getItem(storageKey) || 'null')
-      if (Array.isArray(saved) && saved.length === 3) return saved as NoteLine[][]
+      const raw = localStorage.getItem(storageKey) || (previousRoomKey ? localStorage.getItem(`${legacyKey}:${previousRoomKey}`) : null)
+      if (!raw) return EMPTY_NOTES
+      const parsed = JSON.parse(raw) as RoomNotesState
+      return parsed.self && parsed.tasks && parsed.measures ? parsed : EMPTY_NOTES
     } catch {
-      /* start empty */
+      return EMPTY_NOTES
     }
-    return [[], [], []]
   })
-  const save = (next: NoteLine[][]) => {
-    setLists(next)
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next))
-    } catch {
-      /* private mode */
-    }
-  }
-  const rows = [...lists[tab]]
-  while (rows.length < 3) rows.push({ text: '', done: false })
-  const setRow = (index: number, line: NoteLine) => {
-    const next = lists.map((list) => [...list])
-    const current = [...rows]
-    current[index] = line
-    next[tab] = current
-    save(next)
-  }
-  const removeRow = (index: number) => {
-    const next = lists.map((list) => [...list])
-    next[tab] = rows.filter((_, i) => i !== index)
-    save(next)
-  }
   const meta = NOTE_TABS[tab]
+  const lines: NoteTask[] =
+    meta.key === 'tasks' ? notes.tasks : notes[meta.key].map((text, index) => ({ id: String(index), text, done: false }))
+  const write = (next: NoteTask[]) =>
+    setNotes((current) =>
+      meta.key === 'tasks' ? { ...current, tasks: next } : { ...current, [meta.key]: next.map((line) => line.text) },
+    )
+  const setLine = (index: number, patch: Partial<NoteTask>) => write(lines.map((line, i) => (i === index ? { ...line, ...patch } : line)))
+  const savedNote = syncStatus === 'saved' ? 'נשמרים באזור האישי' : syncStatus === 'local' ? 'נשמרים במכשיר; יסונכרנו כשהחיבור יחזור' : 'טוענים…'
   return (
     <section className="notes">
       <div className="ey">MY ROOM NOTES</div>
@@ -560,47 +695,40 @@ function RoomNotes({ storageKey, childName }: { storageKey: string; childName: s
       <div className="notebook">
         <div className="note-tabs" role="tablist">
           {NOTE_TABS.map((item, index) => (
-            <button key={item.label} aria-selected={tab === index} role="tab" type="button" onClick={() => setTab(index)}>
+            <button key={item.key} aria-selected={tab === index} role="tab" type="button" onClick={() => setTab(index)}>
               {item.label}
             </button>
           ))}
         </div>
-        <div className="note-paper">
+        <fieldset className="note-paper" disabled={syncStatus === 'loading'} style={{ border: 0, minWidth: 0 }}>
           <p id="note-desc">{meta.desc}</p>
           <div id="note-rows">
-            {rows.map((line, index) => (
-              <div className={`note-row ${line.done ? 'completed' : ''}`} key={`${tab}-${index}`}>
-                {meta.tasks && (
-                  <input
-                    type="checkbox"
-                    aria-label="סימון משימה שהושלמה"
-                    checked={line.done}
-                    onChange={(event) => setRow(index, { ...line, done: event.target.checked })}
-                  />
+            {lines.map((line, index) => (
+              <div className={`note-row ${line.done ? 'completed' : ''}`} key={`${meta.key}-${line.id}-${index}`}>
+                {meta.key === 'tasks' && (
+                  <input type="checkbox" aria-label="סימון משימה שהושלמה" checked={line.done} onChange={(event) => setLine(index, { done: event.target.checked })} />
                 )}
                 <input
                   aria-label={`שורת פתק ${index + 1}`}
                   placeholder={meta.hints[index] || 'כתבו כאן…'}
                   type="text"
                   value={line.text}
-                  onChange={(event) => setRow(index, { ...line, text: event.target.value })}
+                  onChange={(event) => setLine(index, { text: event.target.value })}
                 />
-                <button aria-label="מחיקת שורה" className="remove-note" type="button" onClick={() => removeRow(index)}>
+                <button aria-label="מחיקת שורה" className="remove-note" type="button" onClick={() => write(lines.filter((_, i) => i !== index))}>
                   ×
                 </button>
               </div>
             ))}
           </div>
-          <button
-            className="add-note"
-            id="add-note"
-            type="button"
-            onClick={() => save(lists.map((list, i) => (i === tab ? [...rows, { text: '', done: false }] : list)))}
-          >
+          <button className="add-note" id="add-note" type="button" onClick={() => write([...lines, { id: `n${Date.now()}`, text: '', done: false }])}>
             הוספת שורה +
           </button>
-        </div>
-        <small className="note-save">{childName ? `הפתקים של ${childName} · ` : ''}נשמרים במכשיר הזה</small>
+        </fieldset>
+        <small className="note-save">
+          {childName ? `הפתקים של ${childName} · ` : ''}
+          {savedNote}
+        </small>
       </div>
     </section>
   )

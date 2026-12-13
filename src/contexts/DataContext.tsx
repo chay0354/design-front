@@ -399,10 +399,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const designHero = previewRoomImage(design)
       const designGallery = design.gallery.filter((url) => url && url !== designHero && !/\/teaser-/.test(url))
       // A saved product collage must not cover the current room photo on the package or payment screens.
-      const heroImage = designHero || stored.heroImage
+      const heroImage = designHero || (stored.heroImage !== design.teaser && !/\/teaser-/.test(stored.heroImage) ? stored.heroImage : '')
       const galleryImages = designHero
         ? designGallery
-        : stored.galleryImages.filter((url) => url && url !== heroImage)
+        : stored.galleryImages.filter((url) => url && url !== heroImage && url !== design.teaser && !/\/teaser-/.test(url))
       return {
         heroImage,
         galleryImages,

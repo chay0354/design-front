@@ -34,7 +34,24 @@ export interface AiDraft {
   fixNote?: string
 }
 
+export interface RoomEditorialDetails {
+  englishName?: string
+  concept?: string
+  video?: string
+  stills?: string[]
+  closeups?: string[]
+  shoppingImage?: string
+  palette?: string[]
+  wallName?: string
+  wallCode?: string
+  wallSupplier?: string
+  wallLink?: string
+  conciergeUrl?: string
+  conciergeImage?: string
+  midragUrl?: string
+}
 export interface ThemeMedia {
+  roomDetails?: Record<string, RoomEditorialDetails>
   teasers: Record<string, string>
   renders: Record<string, RenderSlot>
   /** Source images the AI versions are made from (usually the warm color scale). */
@@ -81,6 +98,7 @@ export function normalizeThemeMedia(value: unknown): ThemeMedia {
   return {
     teasers,
     renders,
+    ...(raw.roomDetails ? { roomDetails: raw.roomDetails } : {}),
     ...(raw.sources ? { sources: raw.sources } : {}),
     ...(raw.refs ? { refs: raw.refs } : {}),
     ...(raw.aiNote ? { aiNote: raw.aiNote } : {}),

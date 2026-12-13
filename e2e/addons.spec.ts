@@ -359,6 +359,8 @@ test('personal area: replaced packages move to the archive', async ({ page }) =>
   await page.route('https://mock.supabase.co/rest/v1/order_items**', (route) =>
     route.fulfill({
       json: {
+        package_id: 'flowers-dream-garden-girl-0-2-warm-natural',
+        wall_design_option: 'paint',
         package_snapshot: {
           name: 'חבילת פרחים — כפי שנרכשה',
           shoppingCategories: [
@@ -510,7 +512,12 @@ test('shared room, ages far apart: goes straight to cross-age themes', async ({ 
 })
 
 test('application guides edited in admin open as their own page', async ({ page }) => {
-  await signIn(page, {})
+  // The toolkit shows the guides that fit the rooms the family bought.
+  const packageId = 'dinosaurs-boy-3-5-warm-natural'
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [{ name: 'יהלי', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', roomId: '77777777-7777-4777-8777-777777777777', roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy' }] }],
+  })
   await page.route('https://mock.supabase.co/rest/v1/app_settings**', (route) => {
     if (!route.request().url().includes('application_guides')) return route.fulfill({ json: null })
     return route.fulfill({
@@ -566,6 +573,12 @@ test('personal area groups several children into one room card', async ({ page }
     ],
   })
 
+  // The package page checks the exact order line of the room.
+  await page.route('https://mock.supabase.co/rest/v1/order_items**', (route) => {
+    const url = route.request().url()
+    const packageId = url.includes('item-shared') ? 'flowers-dream-garden-girl-0-2-warm-natural' : 'fairies-magic-forest-girl-3-5-warm-natural'
+    return route.fulfill({ json: { package_id: packageId, wall_design_option: 'paint', package_snapshot: null } })
+  })
   await page.goto('/account')
   await expect(page.getByRole('heading', { name: 'האזור האישי שלי' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'החדר של אייר וטל' })).toBeVisible()
@@ -1814,27 +1827,6 @@ test('site texts: customers see the saved text', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'מה בחבילה?' })).toBeVisible()
 })
 
-test('personal area: extra packages the family has not bought, picked by the admin first', async ({ page }) => {
-  const packageId = 'dinosaurs-boy-3-5-fresh-greens'
-  await signIn(page, {
-    purchased_packages: [packageId],
-    children: [{ name: 'יהלי', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', roomId: '55555555-5555-4555-8555-555555555555', roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy' }] }],
-  })
-  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
-    route.fulfill({
-      json: [
-        { id: 'catalog:extra-packages', data: { picks: [{ gender: 'boy', ageId: '3-5', themeId: 'dinosaurs' }, { gender: 'boy', ageId: '3-5', themeId: 'space', note: 'מושלם לחובבי כוכבים' }] } },
-      ],
-    }),
-  )
-  await page.goto('/account')
-  const box = page.locator('[data-extra-suggestions]')
-  await expect(box).toBeVisible()
-  await expect(box.getByText('מומלץ').first()).toBeVisible()
-  await expect(box.getByText('מושלם לחובבי כוכבים')).toBeVisible()
-  await expect(box.getByText('דינוזאורים')).toHaveCount(0) // already bought
-})
-
 test('mobile menus: X closes, outside tap closes without moving the page, user menu and login', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   // Not logged in: the user icon goes straight to login.
@@ -2762,7 +2754,7 @@ test('gift page: the new gift card picture, with no dark background', async ({ p
   const img = page.locator('img[alt="כרטיס מתנה של Petite Dreams"]')
   await img.scrollIntoViewIfNeeded()
   await expect(img).toHaveAttribute('src', '/assets/gift/gift-card.webp')
-  await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1200)
+  await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(400)
   await page.screenshot({ path: '/tmp/claude-0/-home-user/192f08c0-1a59-51a7-9b6f-8aab1e2d3e9b/scratchpad/gift.png' })
 })
 

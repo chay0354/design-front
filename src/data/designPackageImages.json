@@ -1,7 +1,7 @@
 {
   "boy:0-2:adventures:warm-natural": {
     "teaser": "/assets/design-packages/boy/0-2/adventures/warm-natural/teaser-1a0533d466.png",
-    "hero": "/assets/design-packages/boy/0-2/adventures/warm-natural/teaser-1a0533d466.png",
+    "hero": "",
     "gallery": [
       "/assets/design-packages/boy/0-2/adventures/warm-natural/other-a5222d0608.png",
       "/assets/design-packages/boy/0-2/adventures/warm-natural/other-873b4689ae.png"
@@ -9,7 +9,7 @@
   },
   "boy:0-2:safari:shared": {
     "teaser": "/assets/design-packages/boy/0-2/safari/shared/teaser-c500e570fb.png",
-    "hero": "/assets/design-packages/boy/0-2/safari/shared/teaser-c500e570fb.png",
+    "hero": "",
     "gallery": []
   },
   "boy:3-5:junior-superheroes:shared": {

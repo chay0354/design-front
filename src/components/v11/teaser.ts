@@ -1,9 +1,10 @@
 import { useData } from '../../contexts/DataContext'
 import { colorScaleDescription, displayColorScaleName } from '../../data/colorScales'
-import { previewRoomImage, resolveDesignPackageImagesForSelection } from '../../data/designPackageImages'
-import { currentThemeName, themeEnglishName, type CatalogGender } from '../../data/packageCatalog'
+import { resolveDesignPackageImagesForSelection } from '../../data/designPackageImages'
+import { currentThemeName, getAgeGroupIdForAge, themeEnglishName, themeIdForName, type CatalogGender } from '../../data/packageCatalog'
+import { renderKey } from '../../data/themeMedia'
+import { normalizeWall } from '../../data/themeProducts'
 import type { ThemePackage } from '../../data/themePackages'
-import { isVideoUrl } from '../../utils/media'
 
 export interface TeaserInput {
   gender: CatalogGender
@@ -16,17 +17,20 @@ export interface TeaserInput {
 
 /** What a family may see of a room before buying: the teaser picture, theme and palette (never the full room). */
 export function useRoomTeaser(input: TeaserInput) {
-  const { getPackageContent, getColorScaleForPreference } = useData()
-  const content = getPackageContent(input.package.id)
+  const { getColorScaleForPreference, getThemeMediaFor } = useData()
   const colorScale = getColorScaleForPreference(input.colorPreference)
   const design = resolveDesignPackageImagesForSelection(input.gender, input.age, input.theme, colorScale.id, input.wall)
   const themeName = input.theme ? currentThemeName(input.theme) : input.package.theme || input.package.name
-  const fallback = previewRoomImage(design) || content?.heroImage || input.package.heroImage
-  const image = design.teaser || (fallback && !isVideoUrl(fallback) ? fallback : '')
+  // Before purchase only the teaser is shown — never a room render, even when the teaser is missing.
+  const image = design.teaser
+  const themeId = themeIdForName(themeName)
+  const details = themeId
+    ? getThemeMediaFor(input.gender, getAgeGroupIdForAge(input.age), themeId).roomDetails?.[renderKey(colorScale.id, normalizeWall(input.wall || 'paint'))]
+    : undefined
   return {
     image,
     themeName,
-    themeNameEn: themeEnglishName(themeName),
+    themeNameEn: details?.englishName || input.package.englishName || themeEnglishName(themeName),
     scaleName: displayColorScaleName(input.colorPreference) || colorScale.name,
     description: colorScaleDescription(colorScale),
     colors: colorScale.colors.slice(0, 5).map((color) => color.hex),

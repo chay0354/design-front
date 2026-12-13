@@ -6,6 +6,8 @@ import { getYearsSincePurchase } from '../utils/auth'
 import { clearQuestionnaireProgress, loadQuestionnaireProgress, saveQuestionnaireProgress, trackQuestionnaire } from '../utils/tracking'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { EditableImage } from '../components/EditableImage'
+import { EditableText } from '../components/EditableText'
+import { useSiteTexts } from '../data/siteTexts'
 import { Atom, Bird, Bone, Car, Cloud, Compass, Crown, Flower2, Gamepad2, Leaf, MoonStar, Mountain, Music, Palette, PawPrint, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Tent, Fish, Star, FerrisWheel, TreePine, Trophy, Waves, type LucideIcon } from 'lucide-react'
 import { Header } from '../components/Header'
 import { useData } from '../contexts/DataContext'
@@ -440,14 +442,28 @@ function ThemePicker({
   const themes = isBought ? [...all.filter((t) => !isBought(t)), ...all.filter((t) => isBought(t))] : all
   const crossAge = isCrossAgeRoom(room)
   const named = room.children.filter((child) => child.name.trim())
-  const intro = crossAge
-    ? 'נושאים חוצי גילאים, שמתאימים לחדר משותף.'
-    : named.length === 1
-      ? `נושאים המותאמים לגיל של ${named[0].name.trim()}`
-      : `נושאים מותאמים ל${getAgeGroup(getAgeGroupIdForAge(age)).label.toLowerCase()}`
+  // Title and subtitle are editable from the admin site-texts editor ({name} stands for the children's names).
+  const { text, editing } = useSiteTexts()
+  const names = formatRoomNames(named)
+  const title = themeTitle(room)
+  const titleTemplate = names ? title.split(names).join('{name}') : title
+  const titleKey = crossAge ? 'questionnaire.theme.title.shared' : `questionnaire.theme.title.${gender}.${named.length > 1 ? 'multiple' : 'single'}`
+  const subtitleTemplate = 'נושאים המותאמים לגיל של {name}'
+  const fill = (template: string) => template.split('{name}').join(names)
+  const intro = crossAge ? (
+    'נושאים חוצי גילאים, שמתאימים לחדר משותף.'
+  ) : named.length === 1 ? (
+    editing ? (
+      <EditableText k="questionnaire.theme.subtitle">{subtitleTemplate}</EditableText>
+    ) : (
+      fill(text('questionnaire.theme.subtitle', subtitleTemplate))
+    )
+  ) : (
+    `נושאים מותאמים ל${getAgeGroup(getAgeGroupIdForAge(age)).label.toLowerCase()}`
+  )
   return (
     <>
-      <StepHead stage={4} title={themeTitle(room)} intro={intro} />
+      <StepHead stage={4} title={editing ? <EditableText k={titleKey}>{titleTemplate}</EditableText> : fill(text(titleKey, titleTemplate))} intro={intro} />
       <div aria-label="בחירת נושא העיצוב" className="choices" role="group">
         {themes.map((theme) => (
           <button

@@ -73,3 +73,13 @@
 @layer components {
   .v11-s11 [data-extra-suggestions], .v11-s11 [data-extra-suggestions] * { border-radius: 0 !important; box-shadow: none !important; }
 }
+@layer components {
+  .v11-s12 iframe.hero, .v11-s12 video.hero { display: block; width: 100%; aspect-ratio: 16/9; border: 0; object-fit: cover; background: #E9E4DE; }
+  .v11-s12 .wall-color { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin-top: 16px; font-size: 14px; color: #4D4842; }
+  .v11-s12 .wall-color a { text-decoration: underline; }
+  .v11-s12 .alt-choice { display: flex; align-items: center; gap: 6px; font-size: 13px; margin-top: 4px; }
+  .v11-s12 .alt-choice select { min-height: 32px; border: 1px solid #D9D2C8; background: #fff; font: inherit; padding: 0 6px; max-width: 100%; }
+  .v11-s12 .row-action { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: #7A5F44; text-decoration: underline; cursor: pointer; }
+  .v11-s12 .product-row.removed { opacity: .55; }
+  .v11-s12 .concierge img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; margin-bottom: 16px; }
+}

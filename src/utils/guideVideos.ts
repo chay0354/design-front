@@ -16,6 +16,15 @@ export interface ApplicationGuide {
   summary: string
   /** Full guide text; blank lines separate paragraphs, lines starting with "- " become bullets. */
   body: string
+  image?: string
+  packageIds?: string[]
+  walls?: string[]
+  minAge?: number | null
+  maxAge?: number | null
+}
+
+export function guideMatches(guide: ApplicationGuide, room: { packageId: string; wall?: string; ages: number[] }) {
+ return (!guide.packageIds?.length || guide.packageIds.includes(room.packageId)) && (!guide.walls?.length || Boolean(room.wall && guide.walls.includes(room.wall))) && (guide.minAge == null && guide.maxAge == null || room.ages.some(age => (guide.minAge == null || age >= guide.minAge) && (guide.maxAge == null || age <= guide.maxAge)))
 }
 
 /**

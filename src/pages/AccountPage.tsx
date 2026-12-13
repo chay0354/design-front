@@ -1,6 +1,6 @@
 import { currentThemeName, themeEnglishName } from '../data/packageCatalog'
 import { useRef, useState } from 'react'
-import { ExtraSuggestions } from '../components/ExtraSuggestions'
+import { ClubMagazine } from '../components/ClubMagazine'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Archive, ChevronLeft, ChevronRight, Play } from 'lucide-react'
 import { Header } from '../components/Header'
@@ -9,14 +9,16 @@ import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
 import { displayColorScaleName } from '../data/colorScales'
 import type { ThemePackage } from '../data/themePackages'
-import { DEFAULT_APPLICATION_GUIDES, useApplicationGuides, useGuideVideos, videoEmbed } from '../utils/guideVideos'
-import { getChildPackageEntries, hasPurchased, type ChildInfo } from '../utils/auth'
+import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, useGuideVideos, videoEmbed } from '../utils/guideVideos'
+import { getChildPackageEntries, getPackageStatusForChild, hasPurchased, type ChildInfo } from '../utils/auth'
 import {
   getAccountRooms,
   packagePath,
   packagePreviewImage,
   packageThemeName,
   roomKids,
+  kidAgeToday,
+  type AccountRoom,
 } from '../utils/rooms'
 import { EXTRA_ROOM_DISCOUNT_PERCENT, formatRoomNames } from '../utils/questionnaire'
 import { isVideoUrl, MediaView } from '../utils/media'
@@ -246,6 +248,9 @@ export function AccountPage() {
   const { packages, getPackageById, getPackageContent, getColorScaleForPreference } = useData()
   const [showArchive, setShowArchive] = useState(false)
   const [showLessons, setShowLessons] = useState(false)
+  const [magazine, setMagazine] = useState<'current' | 'archive' | null>(() =>
+    new URLSearchParams(window.location.search).has('article') ? 'archive' : null,
+  )
   const applicationGuides = useApplicationGuides()
 
   if (loading) {
@@ -271,13 +276,32 @@ export function AccountPage() {
   }
   const imageFor = (pkg: ThemePackage) => packagePreviewImage(getPackageContent(pkg.id))
 
-  const guides = (applicationGuides ?? DEFAULT_APPLICATION_GUIDES).map((entry, index) => ({
+  // Only the guides that fit the rooms the family bought (package, wall, children's ages).
+  const guides = (applicationGuides ?? DEFAULT_APPLICATION_GUIDES)
+    .filter(
+      (guide) =>
+        rooms.some((room) =>
+          guideMatches(guide, {
+            packageId: room.pkg.id,
+            wall: room.entry.wallDesignOption,
+            ages: room.kids.map((kid) => kidAgeToday(kid, room.entry.purchaseDate)),
+          }),
+        ) || orphanPackages.some((pkg) => guideMatches(guide, { packageId: pkg.id, ages: [] })),
+    )
+    .map((entry, index) => ({
     ...entry,
-    image: TOOLKIT_IMAGES[index % TOOLKIT_IMAGES.length],
+    image: entry.image || TOOLKIT_IMAGES[index % TOOLKIT_IMAGES.length],
     hasBody: Boolean(entry.body?.trim()),
   }))
+  // A child who outgrew the design: invite to the next stage.
+  const roomNote = (room: AccountRoom) =>
+    room.kids.some((kid) => getPackageStatusForChild(room.pkg, { ...room.entry, name: kid.name, age: kid.age }).status !== 'active')
+      ? 'הגיע הזמן לשלב הבא — הטבה לעיצוב מחדש'
+      : ''
   const cards = [
     ...rooms.map((room) => ({
+      note: roomNote(room),
+      collectionEn: room.pkg.englishName || themeEnglishName(packageThemeName(room)),
       key: room.key,
       title: `החדר של ${room.names}`,
       collection: packageThemeName(room),
@@ -287,6 +311,8 @@ export function AccountPage() {
       open: () => navigate(packagePath(room)),
     })),
     ...orphanPackages.map((pkg) => ({
+      note: '',
+      collectionEn: pkg.englishName || themeEnglishName(pkg.theme || pkg.name),
       key: pkg.id,
       title: pkg.name,
       collection: pkg.theme || pkg.name,
@@ -332,11 +358,16 @@ export function AccountPage() {
                       <article className="room" key={card.key} data-room-card>
                         <h2>{card.title}</h2>
                         {card.image && (isVideoUrl(card.image) ? <MediaView src={card.image} alt={card.collection} /> : <img alt={card.collection} src={card.image} />)}
-                        <CollectionName enClassName="serif collection" en={themeEnglishName(card.collection)} he={card.collection} />
+                        <CollectionName enClassName="serif collection" en={card.collectionEn} he={card.collection} />
                         <div className="palette-line">
                           <Swatches colors={card.colors} />
                           {card.scale && <div className="muted">{card.scale}</div>}
                         </div>
+                        {card.note && (
+                          <button className="link" type="button" onClick={() => navigate('/account/grow')}>
+                            {card.note} ←
+                          </button>
+                        )}
                         <button className="cta" type="button" onClick={card.open}>
                           לחבילת העיצוב ←
                         </button>
@@ -394,13 +425,51 @@ export function AccountPage() {
                       <div className="eyebrow">FURNITURE MASTERCLASS</div>
                       <h3>יסודות החדר</h3>
                       <p>ידע מקצועי לבחירת ריהוט, אחסון וסביבת למידה.</p>
-                      <button className="link" type="button" aria-expanded={showLessons} onClick={() => setShowLessons((open) => !open)}>
+                      <button
+                        className="link"
+                        type="button"
+                        aria-expanded={showLessons}
+                        onClick={() => {
+                          setMagazine(null)
+                          setShowLessons((open) => !open)
+                        }}
+                      >
                         {showLessons ? 'סגירת התכנים' : 'לכל התכנים ←'}
+                      </button>
+                    </div>
+                  </article>
+                  <article className="article" style={{ flexDirection: 'row' }} data-club-edit>
+                    <img alt="" src="/assets/v11/club-edit.jpg" />
+                    <div className="copy">
+                      <div className="eyebrow">THE PETITE EDIT</div>
+                      <h3>מגזין העיצוב שלנו</h3>
+                      <p>השראות, קולקציות ורעיונות.</p>
+                      <button
+                        className="link"
+                        type="button"
+                        aria-expanded={magazine === 'current'}
+                        onClick={() => {
+                          setShowLessons(false)
+                          setMagazine((open) => (open === 'current' ? null : 'current'))
+                        }}
+                      >
+                        {magazine === 'current' ? 'סגירת המגזין' : 'לכל התכנים ←'}
+                      </button>
+                      <button
+                        className="link"
+                        type="button"
+                        onClick={() => {
+                          setShowLessons(false)
+                          setMagazine('archive')
+                        }}
+                      >
+                        לארכיון המגזין ←
                       </button>
                     </div>
                   </article>
                 </div>
                 {showLessons && <RoomBasics />}
+                {magazine && <ClubMagazine key={magazine} archive={magazine === 'archive'} onClose={() => setMagazine(null)} />}
                 <div className="club-benefits">
                   <div className="eyebrow">GROWING TOGETHER</div>
                   <h3>גדלים יחד איתכם</h3>
@@ -424,7 +493,6 @@ export function AccountPage() {
                     </button>
                   </div>
                 </div>
-                {rooms.length > 0 && user && <ExtraSuggestions user={user} />}
                 <div className="friends">
                   <div className="serif">Petite Friends</div>
                   <BrandHebrew>תוכנית ההמלצות</BrandHebrew>
