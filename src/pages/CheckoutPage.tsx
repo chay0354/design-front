@@ -5,9 +5,9 @@ import { apiFetch, ApiError } from '../utils/backend'
 import { getActiveReferral, getPendingVoucher, peekQuestionnaireSessionId, setPendingVoucher, trackQuestionnaire } from '../utils/tracking'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { TERMS_CONSENT, designModelConsent, useConsultConfig } from '../utils/consultConfig'
-import { TextSignature } from '../components/v11/V11'
+import { CollectionName, Ils, TextSignature } from '../components/v11/V11'
 import { useRoomTeaser } from '../components/v11/teaser'
-import { currentThemeName, type CatalogGender } from '../data/packageCatalog'
+import { currentThemeName, themeEnglishName, type CatalogGender } from '../data/packageCatalog'
 import '../styles/v11/s07.css'
 import '../styles/v11/s08.css'
 import '../styles/v11/s09.css'
@@ -436,7 +436,11 @@ export function CheckoutPage() {
               <p className="sub">הרכישה הושלמה בהצלחה!</p>
               <TextSignature />
               <OrderTeaser line={first} className="hero" />
-              <div className="serif">{first.theme ? currentThemeName(first.theme) : first.pkg.name}</div>
+              <CollectionName
+                enClassName="serif"
+                en={first.theme ? themeEnglishName(currentThemeName(first.theme)) : ''}
+                he={first.theme ? currentThemeName(first.theme) : first.pkg.name}
+              />
               <p>{first.name ? `החדר של ${first.name}` : ''}</p>
               {orderLines.length > 1 && <p>ועוד {orderLines.length - 1} {orderLines.length === 2 ? 'חדר' : 'חדרים'} בהזמנה</p>}
               <p className="copy">העיצוב המלא וכל הכלים להפוך אותו למציאות כבר מחכים לכם באזור האישי.</p>
@@ -734,9 +738,9 @@ export function CheckoutPage() {
   )
 }
 
-/** "540 ₪" — the handoff writes the shekel sign after the number. */
+/** "₪ 540" — V12: the shekel sign on the left of the number. */
 function ilsAfter(value: number) {
-  return `${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })} ₪`
+  return <Ils value={Math.round(Number(value) * 100) / 100} />
 }
 
 interface OrderLineView {
@@ -760,7 +764,7 @@ function OrderCollection({ line, price, showPrice }: { line: OrderLineView; pric
     <section className="collection" data-order-line>
       {teaser.image && <img alt={`${teaser.themeName} – טיזר הקולקציה`} src={teaser.image} />}
       <div>
-        <div className="collection-name">{teaser.themeName}</div>
+        <CollectionName enClassName="collection-name" en={teaser.themeNameEn} he={teaser.themeName} />
         <p>{line.name ? `החדר של ${line.name}` : 'החדר'}</p>
         <p className="muted">{teaser.scaleName}</p>
         <div className="swatches">

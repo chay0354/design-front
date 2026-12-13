@@ -1,7 +1,7 @@
 import { useData } from '../../contexts/DataContext'
 import { colorScaleDescription, displayColorScaleName } from '../../data/colorScales'
 import { previewRoomImage, resolveDesignPackageImagesForSelection } from '../../data/designPackageImages'
-import { currentThemeName, type CatalogGender } from '../../data/packageCatalog'
+import { currentThemeName, themeEnglishName, type CatalogGender } from '../../data/packageCatalog'
 import type { ThemePackage } from '../../data/themePackages'
 import { isVideoUrl } from '../../utils/media'
 
@@ -26,6 +26,7 @@ export function useRoomTeaser(input: TeaserInput) {
   return {
     image,
     themeName,
+    themeNameEn: themeEnglishName(themeName),
     scaleName: displayColorScaleName(input.colorPreference) || colorScale.name,
     description: colorScaleDescription(colorScale),
     colors: colorScale.colors.slice(0, 5).map((color) => color.hex),

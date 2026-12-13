@@ -13,7 +13,7 @@
 .v11-s01 .redesign-note { margin: 0 0 16px; }
 .v11-s06 { min-height: calc(100dvh - 64px); }
 .v11-s06 .room-match + .room-match { margin-top: 36px; padding-top: 28px; border-top: 1px solid #DAD4CB; }
-.v11-s06 .theme-card { display: grid; place-items: center; background: #E9E4DE; font: 400 26px/34px Georgia, serif; color: #7A5F44; }
+.v11-s06 .hero.theme-card { display: flex !important; align-items: center; justify-content: center; text-align: center; padding: 24px; box-sizing: border-box; background: #E9E4DE; font: 400 26px/34px Georgia, serif; color: #7A5F44; }
 .v11-s06 .palette-copy .room-theme { font-size: 14px; color: #7A5F44; }
 .v11-s06 .palette-copy .room-discount { font-size: 13px; color: #526C58; margin-top: 2px; }
 /* Checkout: real codes are applied and checked by the server. */
@@ -68,4 +68,8 @@
 .v11-s12 .zoom { position: fixed; inset: 0; z-index: 60; background: rgba(59,56,52,.85); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
 .v11-s12 .zoom img { max-width: 100%; max-height: 78vh; object-fit: contain; }
 .v11-s12 .zoom button { width: auto; min-width: 120px; background: #F8F6F2; }
+}
+/* V12: no rounded corners or shadows inside the screens (site components included). */
+@layer components {
+  .v11-s11 [data-extra-suggestions], .v11-s11 [data-extra-suggestions] * { border-radius: 0 !important; box-shadow: none !important; }
 }

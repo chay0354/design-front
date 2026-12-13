@@ -546,4 +546,9 @@ Discounts and authorization are application logic. */
 /* Opening copy refinement */ .v11-s01 .pd-main .pd-support.intro{font-size:18px!important;line-height:25px!important;font-weight:400;margin:8px auto 0;max-width:350px;text-wrap:balance}.v11-s01 .intro-note{font:400 14px/22px var(--font-ui);color:var(--primary);text-align:center;margin:10px 0 16px}.v11-s01 .room .add-child{font-size:16px;line-height:24px}
 .v11-s01 .pd-main .room-note{margin:4px 0 0;line-height:22px}.v11-s01 .pd-main .question{margin-bottom:0}.v11-s01 .pd-main .counter{margin-top:12px}
 /* Equal spacing around the signature */ .v11-s01 .pd-main .pd-signature{margin:20px auto!important}.v11-s01 .pd-main .pd-signature + .question{margin-top:0!important}
+
+/* V12 final baseline */
+.v11-s01 h1{font-size:28px!important;line-height:36px!important;font-weight:500!important;}
+.v11-s01 .collection-he{font:400 18px/1.4 Heebo,Arial,sans-serif;color:#4D4842;text-align:center;margin-top:3px;}
+
 }

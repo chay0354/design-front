@@ -3,7 +3,7 @@ import { isVideoUrl, MediaView } from '../utils/media'
 import { DEFAULT_APPLICATION_GUIDES, useApplicationGuides } from '../utils/guideVideos'
 import '../styles/v11/s12.css'
 import '../styles/v11/overrides.css'
-import { currentThemeName } from '../data/packageCatalog'
+import { currentThemeName, themeEnglishName } from '../data/packageCatalog'
 import { regroupCategories } from '../data/themeProducts'
 import { supabase } from '../lib/supabase'
 import { displayColorScaleName } from '../data/colorScales'
@@ -19,6 +19,7 @@ import { RoomVisualizer } from '../components/RoomVisualizer'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
 import { hasPurchased } from '../utils/auth'
+import { CollectionName, Ils } from '../components/v11/V11'
 import { formatRoomNames } from '../utils/questionnaire'
 import { getAccountRooms, packagePreviewImage, roomKids, type RoomKid } from '../utils/rooms'
 
@@ -213,7 +214,6 @@ export function PackageDetailPage() {
             </a>
             <div className="ey">YOUR DESIGN PACKAGE</div>
             <h1>{title}</h1>
-            <div className="collection">{themeName}</div>
             {archivedEntry?.archivedAt && (
               <small className="archived">
                 חבילה מהארכיון · נרכשה ב־
@@ -236,6 +236,7 @@ export function PackageDetailPage() {
                 )}
               </div>
             )}
+            <CollectionName en={themeEnglishName(themeName)} he={themeName} />
           </section>
 
           <section className="stone center">
@@ -331,7 +332,11 @@ export function PackageDetailPage() {
                                     )}
                                   </span>
                                 </div>
-                                {price > 0 && <span className="price">{price.toLocaleString('en-US')} ₪</span>}
+                                {price > 0 && (
+                                  <span className="price">
+                                    <Ils value={price} />
+                                  </span>
+                                )}
                               </li>
                             )
                           })}
@@ -429,7 +434,11 @@ function ProductTile({ item, pkgId, checked, onToggle }: { item: ThemeShoppingIt
       ) : (
         <div>{item.name}</div>
       )}
-      {price > 0 && <span className="price">{price.toLocaleString('en-US')} ₪</span>}
+      {price > 0 && (
+                                  <span className="price">
+                                    <Ils value={price} />
+                                  </span>
+                                )}
     </div>
   )
 }
@@ -461,7 +470,7 @@ function Budget({ storageKey, knownPrices }: { storageKey: string; knownPrices: 
       </div>
       <div className="center">
         <div className="amount" id="total">
-          {total.toLocaleString('en-US')} ₪
+          <Ils value={total} />
         </div>
       </div>
       <details style={{ gridColumn: '1/-1' }}>

@@ -6,7 +6,7 @@ import { useData } from '../contexts/DataContext'
 import { getAgeGroup, getAgeGroupIdForAge, type CatalogGender } from '../data/packageCatalog'
 import type { ThemePackage } from '../data/themePackages'
 import { apiFetch } from '../utils/backend'
-import { TextSignature, Swatches } from '../components/v11/V11'
+import { BrandHebrew, CollectionName, Ils, TextSignature, Swatches } from '../components/v11/V11'
 import { useRoomTeaser } from '../components/v11/teaser'
 import '../styles/v11/s06.css'
 import '../styles/v11/overrides.css'
@@ -50,6 +50,7 @@ function RoomMatch({ card, first }: { card: RoomCard; first: boolean }) {
           <span>{teaser.themeName}</span>
         </div>
       )}
+      <CollectionName en={teaser.themeNameEn} he={teaser.themeName} enClassName="preview-collection" />
       <Swatches colors={teaser.colors} />
       <div className="palette-copy">
         <h3>{teaser.scaleName}</h3>
@@ -213,6 +214,7 @@ export function PackagePreviewPage() {
           <section className="club">
             <div className="eyebrow">LIFETIME MEMBERSHIP</div>
             <h2 className="serif">Petite Club</h2>
+            <BrandHebrew>מועדון החברים שלנו</BrandHebrew>
             <p className="club-tagline">ההשראה ממשיכה גם אחרי שהחדר מוכן.</p>
             <p className="club-included">חברות לכל החיים, הכלולה ברכישת חבילת העיצוב, ללא דמי מנוי.</p>
             <div className="clubrow" style={{ flexDirection: 'row' }}>
@@ -239,6 +241,7 @@ export function PackagePreviewPage() {
           </section>
           <section className="friends">
             <h2 className="serif">Petite Friends</h2>
+            <BrandHebrew>תוכנית ההמלצות</BrandHebrew>
             <h3>דברים יפים נועדו לשיתוף</h3>
             <p>כחברי Petite Club, תיהנו גם מתוכנית ההמלצות שלנו, עם הטבות מיוחדות לכם ולחברים שלכם.</p>
           </section>
@@ -262,12 +265,12 @@ export function PackagePreviewPage() {
             <h2>עולם של עיצוב. שלכם לתמיד.</h2>
             <p className="price-value-comparison">הידע, הניסיון והעין המקצועית של סטודיו לעיצוב פנים, בשבריר מהעלות וללא תהליך עיצוב אישי וממושך.</p>
             <div className="amount" data-monthly>
-              {monthly.toLocaleString('en-US')} ₪
+              <Ils value={monthly} />
             </div>
             <p>
               לחודש לשישה חודשים <u>בלבד</u>
               <br />
-              או {total.toLocaleString('en-US')} ₪ בתשלום אחד
+              או <Ils value={total} /> בתשלום אחד
             </p>
             <p className="price-included">
               {roomCards.length > 1 ? `${roomCards.length} חבילות עיצוב מלאות` : 'חבילת עיצוב מלאה'} וחברות לכל החיים ב־Petite Club, ללא דמי מנוי.

@@ -207,3 +207,48 @@ export function allCatalogThemeNames(): string[] {
   }
   return [...names].sort((a, b) => a.localeCompare(b, 'he'))
 }
+
+/** English collection names (shown in Georgia above the Hebrew name); unknown or custom themes show Hebrew only. */
+const THEME_ENGLISH_NAMES: Record<string, string> = {
+  safari: 'Safari',
+  adventures: 'Adventures',
+  'sea-ships': 'Sea & Ships',
+  transport: 'On the Move',
+  'junior-superheroes': 'Junior Superheroes',
+  dinosaurs: 'Dinosaurs',
+  space: 'Outer Space',
+  'nature-explore': 'Nature Explorers',
+  gamers: 'Gamers',
+  superheroes: 'Superheroes',
+  science: 'Science Lab',
+  sports: 'Football & Sports',
+  'flowers-dream-garden': 'Dreamy Garden',
+  'magical-forest-animals': 'Enchanted Forest',
+  'moon-stars-sky': 'Moon & Stars',
+  'sea-shells-treasures': 'Seashell Treasures',
+  'fairies-magic-forest': 'Fairy Forest',
+  'fairytales-princesses': 'Fairytales & Princesses',
+  'unicorn-rainbow': 'Unicorns & Rainbows',
+  'butterflies-birds': 'Butterflies & Birds',
+  'floral-boho': 'Floral Boho',
+  'fashion-style': 'Fashion & Style',
+  'music-dance-stage': 'Music & Dance',
+  'sea-surfing-freedom': 'Surf & Sea',
+  'nordic-forest': 'Nordic Forest',
+  'clouds-dreams': 'Clouds & Dreams',
+  'pastel-safari': 'Pastel Safari',
+  'beaches-shells': 'Beaches & Shells',
+  'camping-nature': 'Camping & Nature',
+  underwater: 'Under the Sea',
+  'sky-stars': 'Sky & Stars',
+  'circus-magic': 'Circus Magic',
+  'journeys-discovery': 'Journeys & Discovery',
+  'nature-adventure': 'Nature Adventure',
+  'music-world': 'World of Music',
+  'creation-inspiration': 'Create & Inspire',
+}
+
+export function themeEnglishName(name: string): string {
+  const id = themeIdForName(name)
+  return (id && THEME_ENGLISH_NAMES[id]) || ''
+}

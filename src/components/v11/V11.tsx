@@ -88,3 +88,37 @@ export function Swatches({ colors, className = 'swatches' }: { colors: string[];
     </div>
   )
 }
+
+/** A collection name as approved in V12: English in Georgia (when the theme has one), the Hebrew catalog name under it. */
+export function CollectionName({ en, he, enClassName = 'collection' }: { en?: string; he: string; enClassName?: string }) {
+  return (
+    <>
+      {en && (
+        <div className={enClassName} dir="ltr" lang="en">
+          {en}
+        </div>
+      )}
+      <div className="collection-he" dir="rtl" lang="he">
+        {he}
+      </div>
+    </>
+  )
+}
+
+/** Hebrew subtitle under a Georgia brand name (Petite Club, Petite Friends). */
+export function BrandHebrew({ children }: { children: ReactNode }) {
+  return (
+    <div className="brand-he" dir="rtl" lang="he">
+      {children}
+    </div>
+  )
+}
+
+/** A price with the ₪ sign on the left of the number (V12). */
+export function Ils({ value }: { value: number }) {
+  return (
+    <bdi dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+      ₪ {value.toLocaleString('en-US')}
+    </bdi>
+  )
+}

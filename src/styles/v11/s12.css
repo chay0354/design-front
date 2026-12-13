@@ -14,4 +14,23 @@
 .v11-s12{background:#FFFFFF}.v11-s12{background:#FFFFFF}.v11-s12 main{background:#F8F6F2}.v11-s12 section.stone.center{background:#FFFFFF}.v11-s12 section.editorial{background:#F8F6F2}.v11-s12 section.notes{background:#E9E4DE}.v11-s12 .swatches i{border:1px solid #DAD4CB}.v11-s12 .swatches i:first-child{border-color:#C9C1B5}
 
 .v11-s12 .mixstrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:14px}.v11-s12 .mixstrip figure{margin:0;min-width:0}.v11-s12 .mixstrip img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}.v11-s12 .mixstrip figcaption{font-size:13px;color:#4D4842;text-align:center;margin-top:5px;letter-spacing:0}
+ .v11-s12 .collection-he,.v11-s12 .brand-he{font-family:Heebo,Arial,sans-serif!important;font-weight:400!important;letter-spacing:0!important;text-align:center!important;color:#4D4842!important;font-size:15px!important;line-height:1.45!important;margin:2px 0 10px!important;} .v11-s12 .collection,.v11-s12 .clubtitle,.v11-s12 .friends .serif,.v11-s12 .club h2.serif{margin-bottom:0!important;} .v11-s12 .preview-collection{font-family:Georgia,serif;font-size:28px;color:#7A5F44;text-align:center;margin-top:12px;line-height:1.2;} .v11-s12 .brand-he{font-size:16px!important;margin-bottom:12px!important;} .v11-s12 .family-hebrew{margin-top:2px!important;} .v11-s12 .top .collection-he{margin-bottom:12px!important;} .v11-s12 h1{font-size:28px!important;font-weight:500!important;} 
+/* Bilingual typography approval */
+.v11-s12 .collection-he,.v11-s12 .brand-he,.v11-s12 .family-hebrew{font-family:Heebo,Arial,sans-serif!important;font-size:18px!important;font-weight:400!important;line-height:1.4!important;letter-spacing:0!important;color:#4D4842!important;text-align:center!important;margin:3px 0 12px!important;}
+.v11-s12 .top .collection{margin-top:12px!important;margin-bottom:0!important;line-height:1.2!important;}.v11-s12 .top .collection-he{margin-bottom:0!important;}.v11-s12 .family-title{margin-bottom:0!important;}.v11-s12 .family .family-hebrew{margin-top:3px!important;}
+
+
+/* Final bilingual heading spacing */
+.v11-s12 .eyebrow:has(+ h1),.v11-s12 .eyebrow:has(+ h2),.v11-s12 .eyebrow:has(+ h3),.v11-s12 .ey:has(+ h1),.v11-s12 .ey:has(+ h2),.v11-s12 .ey:has(+ h3){margin-bottom:2px!important;line-height:1.25!important;}
+.v11-s12 .eyebrow+h1,.v11-s12 .eyebrow+h2,.v11-s12 .eyebrow+h3,.v11-s12 .ey+h1,.v11-s12 .ey+h2,.v11-s12 .ey+h3{margin-top:0!important;}
+.v11-s12 .club-editorial .eyebrow:has(+h3){min-height:0!important;}
+.v11-s12 .club-benefits>.eyebrow{margin-bottom:2px!important;}
+.v11-s12 .top>h1{margin-bottom:12px!important;}
+.v11-s12 .room>h2,.v11-s12 .multi .room>h2{margin-bottom:12px!important;}
+
+
+/* V12 final baseline */
+.v11-s12 h1{font-size:28px!important;line-height:36px!important;font-weight:500!important;}
+.v11-s12 .collection-he{font:400 18px/1.4 Heebo,Arial,sans-serif;color:#4D4842;text-align:center;margin-top:3px;}
+
 }

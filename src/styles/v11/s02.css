@@ -537,4 +537,9 @@ Discounts and authorization are application logic. */
 .v11-s02 .age-section .pd-h2{margin-bottom:10px}
 .v11-s02 .age-section .nav{margin-top:24px}
 
+
+/* V12 final baseline */
+.v11-s02 h1{font-size:28px!important;line-height:36px!important;font-weight:500!important;}
+.v11-s02 .collection-he{font:400 18px/1.4 Heebo,Arial,sans-serif;color:#4D4842;text-align:center;margin-top:3px;}
+
 }

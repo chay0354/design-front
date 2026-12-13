@@ -1,4 +1,4 @@
-import { currentThemeName } from '../data/packageCatalog'
+import { currentThemeName, themeEnglishName } from '../data/packageCatalog'
 import { useRef, useState } from 'react'
 import { ExtraSuggestions } from '../components/ExtraSuggestions'
 import { Navigate, useNavigate } from 'react-router-dom'
@@ -20,7 +20,7 @@ import {
 } from '../utils/rooms'
 import { EXTRA_ROOM_DISCOUNT_PERCENT, formatRoomNames } from '../utils/questionnaire'
 import { isVideoUrl, MediaView } from '../utils/media'
-import { Swatches, TextSignature } from '../components/v11/V11'
+import { BrandHebrew, CollectionName, Swatches, TextSignature } from '../components/v11/V11'
 import '../styles/v11/s11.css'
 import '../styles/v11/overrides.css'
 
@@ -332,7 +332,7 @@ export function AccountPage() {
                       <article className="room" key={card.key} data-room-card>
                         <h2>{card.title}</h2>
                         {card.image && (isVideoUrl(card.image) ? <MediaView src={card.image} alt={card.collection} /> : <img alt={card.collection} src={card.image} />)}
-                        <div className="serif collection">{card.collection}</div>
+                        <CollectionName enClassName="serif collection" en={themeEnglishName(card.collection)} he={card.collection} />
                         <div className="palette-line">
                           <Swatches colors={card.colors} />
                           {card.scale && <div className="muted">{card.scale}</div>}
@@ -384,6 +384,7 @@ export function AccountPage() {
               <section className="stone club">
                 <div className="eyebrow">THE MEMBERS CLUB</div>
                 <div className="serif clubtitle">Petite Club</div>
+                <BrandHebrew>מועדון החברים שלנו</BrandHebrew>
                 <h2>ההשראה ממשיכה גם אחרי שהחדר מוכן.</h2>
                 <p>ידע מקצועי, השראות מתחדשות והטבות בלעדיות, בהתאמה לגיל הילדים ולחבילות העיצוב שלכם.</p>
                 <div className="club-editorial">
@@ -426,6 +427,7 @@ export function AccountPage() {
                 {rooms.length > 0 && user && <ExtraSuggestions user={user} />}
                 <div className="friends">
                   <div className="serif">Petite Friends</div>
+                  <BrandHebrew>תוכנית ההמלצות</BrandHebrew>
                   <h3>דברים יפים נועדו לשיתוף</h3>
                   <p>כחברי Petite Club, תיהנו גם מתוכנית ההמלצות שלנו, עם הטבות מיוחדות לכם ולחברים שלכם.</p>
                 </div>

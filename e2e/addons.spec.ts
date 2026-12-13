@@ -622,8 +622,11 @@ test('package preview after the questionnaire matches the new design', async ({ 
   await expect(page.getByText("חבילת גיבורי על ג'וניור לגיל 5")).toBeVisible()
   await expect(page.getByRole('heading', { name: 'אפורים אלגנטיים', exact: true })).toBeVisible()
   await expect(page.locator('[data-locked-reveal]')).toBeVisible()
-  await expect(page.locator('[data-monthly]')).toHaveText('90 ₪')
-  await expect(page.getByText(/או 540 ₪ בתשלום אחד/)).toBeVisible()
+  // V12: the shekel sign on the left of the number, English + Hebrew collection name.
+  await expect(page.locator('[data-monthly]')).toHaveText('₪ 90')
+  await expect(page.getByText(/או ₪ 540 בתשלום אחד/)).toBeVisible()
+  await expect(page.locator('.preview-collection')).toHaveText('Junior Superheroes')
+  await expect(page.locator('.collection-he')).toHaveText("גיבורי על ג'וניור")
   await page.getByRole('button', { name: /לרכישת חבילת העיצוב/ }).click()
   await expect(page).toHaveURL(/\/login$/)
 })

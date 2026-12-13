@@ -515,4 +515,9 @@ Discounts and authorization are application logic. */
 .v11-s05 .pd-main .pd-h1{font-size:28px;font-weight:500;line-height:36px}
 .v11-s05 .pd-main .pd-support.intro{font-size:18px;font-weight:400;line-height:27px}
 
+
+/* V12 final baseline */
+.v11-s05 h1{font-size:28px!important;line-height:36px!important;font-weight:500!important;}
+.v11-s05 .collection-he{font:400 18px/1.4 Heebo,Arial,sans-serif;color:#4D4842;text-align:center;margin-top:3px;}
+
 }

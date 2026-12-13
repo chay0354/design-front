@@ -541,4 +541,9 @@ Discounts and authorization are application logic. */
 /* Final approval candidate: reference proportions, RTL order */
 .v11-s03 .choices{direction:rtl;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}.v11-s03 .choices .choice{height:150px;min-width:0;box-sizing:border-box;padding:16px 3px 10px;gap:8px;justify-content:flex-start;border-radius:0;background:#FDFDFD}.v11-s03 .choice-en{font:300 24px/32px var(--font-ui);letter-spacing:0}.v11-s03 .choice-he{font:500 15px/22px var(--font-ui);white-space:nowrap}.v11-s03 .choice-rule{width:24px;height:1px;margin:4px 0 0}.v11-s03 .choice-detail{font:400 14px/20px var(--font-ui);height:auto;max-width:90px;white-space:normal}.v11-s03 .choices .choice[aria-pressed=true]{background:#E9E4DE;border-color:#7A5F44}.v11-s03 .choices .choice:focus-visible{outline:2px solid #7A5F44;outline-offset:2px}.v11-s03 .nav{direction:rtl;margin-top:32px}.v11-s03 .pd-progress{direction:rtl}.v11-s03 .pd-main .pd-h1{max-width:310px;margin-inline:auto}.v11-s03 .pd-main .pd-support.intro{font-size:18px;line-height:27px}@media(max-width:340px){.v11-s03 .choice-en{font-size:21px}.v11-s03 .choice-he{font-size:13px}.v11-s03 .choice-detail{font-size:12px}}
 
+
+/* V12 final baseline */
+.v11-s03 h1{font-size:28px!important;line-height:36px!important;font-weight:500!important;}
+.v11-s03 .collection-he{font:400 18px/1.4 Heebo,Arial,sans-serif;color:#4D4842;text-align:center;margin-top:3px;}
+
 }
