@@ -26,6 +26,7 @@ import { AiDesignAssistant, AiStylesLayer } from './components/AiDesignAssistant
 import { TextReplacementsLayer } from './data/textReplacements'
 import { BlockAdmin, RequireAdmin, RequireUser } from './components/RouteGuards'
 import { ConsentBanner } from './components/ConsentBanner'
+import { HelpChat } from './components/HelpChat'
 import { GiftVoucherPage } from './pages/GiftVoucherPage'
 import { GiftVoucherViewPage } from './pages/GiftVoucherViewPage'
 import { GiftRedeemPage } from './pages/GiftRedeemPage'
@@ -242,6 +243,7 @@ export default function App() {
             </Routes>
             </RouteErrorBoundary>
             <ConsentBanner />
+            <HelpChat />
           </div>
         </BrowserRouter>
       </DataProvider>

@@ -38,7 +38,7 @@ export function SiteTextsTab({ embedded = false }: { embedded?: boolean }) {
     }
   }
   // Footer and social settings have their own form below.
-  const changed = Object.entries(saved).filter(([key]) => key !== 'footer.config' && key !== 'ai.styles' && key !== 'ai.replacements' && key !== 'ai.media' && key !== 'ai.notes' && !key.startsWith('social.'))
+  const changed = Object.entries(saved).filter(([key]) => key !== 'footer.config' && key !== 'ai.styles' && key !== 'ai.replacements' && key !== 'ai.media' && key !== 'ai.notes' && key !== 'help.knowledge' && !key.startsWith('social.'))
 
   return (
     <div className="space-y-4">
@@ -88,6 +88,8 @@ export function SiteTextsTab({ embedded = false }: { embedded?: boolean }) {
       )}
 
       <FooterForm />
+
+      <HelpKnowledgeForm />
 
       <div className={cardClass}>
         <h4 className="mb-2 text-base font-medium text-[#4A4A4A]">טקסטים ותמונות ששונו ({changed.length})</h4>
@@ -195,6 +197,35 @@ function FooterForm() {
           שמירת התחתית
         </button>
         {dirty && !state && <span className="text-xs text-[#8B6A2B]">יש שינויים שלא נשמרו</span>}
+        {state && <span className="text-xs text-[#55634A]">{state}</span>}
+      </div>
+    </div>
+  )
+}
+
+/** What the site's help bot should also know (hours, news, answers the team wants it to give). */
+function HelpKnowledgeForm() {
+  const { saved } = useSiteTexts()
+  const [value, setValue] = useState(() => saved['help.knowledge'] || '')
+  const [state, setState] = useState('')
+  const save = async () => {
+    setState('שומרים…')
+    try {
+      await saveSiteText('help.knowledge', value.trim())
+      setState('נשמר ✓ — הבוט יענה לפי זה תוך דקה')
+    } catch (err) {
+      setState(err instanceof Error ? err.message : 'השמירה נכשלה')
+    }
+  }
+  return (
+    <div className={cardClass} data-help-knowledge>
+      <h4 className="mb-1 text-base font-medium text-[#4A4A4A]">בוט שירות הלקוחות</h4>
+      <p className="mb-3 text-xs leading-5 text-[#6F6A64]">
+        הבוט באתר עונה לפי השאלות והתשובות, המחירים ופרטי הקשר שבתחתית. כאן אפשר להוסיף מידע שתרצי שיידע — שעות מענה, מבצע פעיל, תשובה לשאלה שחוזרת.
+      </p>
+      <textarea className={`${inputClass} min-h-[110px]`} value={value} onChange={(e) => { setValue(e.target.value); setState('') }} maxLength={4000} aria-label="מידע נוסף לבוט" placeholder="לדוגמה: עונים במייל בימים א׳–ה׳ עד 17:00." />
+      <div className="mt-3 flex items-center gap-3">
+        <button type="button" className={primaryButton} onClick={() => void save()}>שמירה</button>
         {state && <span className="text-xs text-[#55634A]">{state}</span>}
       </div>
     </div>
