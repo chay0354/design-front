@@ -32,7 +32,6 @@ import { GiftVoucherViewPage } from './pages/GiftVoucherViewPage'
 import { GiftRedeemPage } from './pages/GiftRedeemPage'
 import { GuidePage } from './pages/GuidePage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
-import { StudioPage } from './pages/StudioPage'
 import { captureReferralFromUrl } from './utils/tracking'
 
 captureReferralFromUrl()
@@ -149,14 +148,6 @@ export default function App() {
             <Route
               path="/collage/:collageId"
               element={<CollageViewPage />}
-            />
-            <Route
-              path="/studio"
-              element={
-                <RequireAdmin>
-                  <StudioPage />
-                </RequireAdmin>
-              }
             />
             <Route
               path="/admin/collage"

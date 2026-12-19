@@ -69,7 +69,7 @@ interface AuthContextValue {
   loading: boolean
   signIn: (email: string, password: string) => Promise<AuthResult>
   signUp: (email: string, password: string) => Promise<AuthResult>
-  logout: () => Promise<void>
+  logout: (scope?: 'local' | 'global') => Promise<void>
   /** Re-reads the profile (purchases, children) after a server-side change. */
   refreshProfile: () => Promise<void>
   /** Creates a paid order on the server and refreshes the profile. */
@@ -324,8 +324,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [signIn],
   )
 
-  const logout = useCallback(async () => {
-    await supabase.auth.signOut()
+  const logout = useCallback(async (scope: 'local' | 'global' = 'global') => {
+    await supabase.auth.signOut({scope})
     setUser(null)
   }, [])
 

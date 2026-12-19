@@ -21,6 +21,7 @@ export function StudioSetup({ embedded, settings, onSave }: {
     window.addEventListener('appinstalled',done)
     return ()=>{window.removeEventListener('beforeinstallprompt',capture);window.removeEventListener('appinstalled',done)}
   },[])
+  if(installed && !embedded)return null
   const field='block mt-1 w-full border border-[#dad2c7] bg-white p-3 text-base'
   const button='inline-block bg-[#463e35] text-white px-4 py-3 text-sm'
   return <section className="mb-5 border-y border-[#d9d0c5] py-4 text-sm">
@@ -62,4 +63,24 @@ export function StudioSetup({ embedded, settings, onSave }: {
     </details>}
     {note&&<p className="mt-2 break-all" role="status">{note}</p>}
   </section>
+}
+
+// Only management controls live on the site. The workspace opens as its own document.
+export function StudioSettings() {
+  const [settings, set] = useState<Preferences>()
+  const [failed, fail] = useState(false)
+  const [attempt,retry] = useState(0)
+  useEffect(()=>{
+    let active = true
+    fail(false)
+    apiFetch<{preferences?:Preferences}>('/api/admin/studio')
+      .then(r=>{if(active)set(r.preferences ?? defaults)})
+      .catch(()=>{if(active)fail(true)})
+    return ()=>{active=false}
+  },[attempt])
+  return <div className="mx-auto max-w-xl">
+    <a className="mb-5 block bg-[#463e35] px-5 py-4 text-center text-white" href="/studio" target="_blank" rel="noopener">פתיחת אפליקציית הסטודיו ↗</a>
+    {settings ? <StudioSetup embedded settings={settings} onSave={set}/> : failed ?
+      <button onClick={()=>retry(n=>n+1)}>טעינת ההגדרות נכשלה. ניסיון נוסף</button> : 'טוען הגדרות…'}
+  </div>
 }

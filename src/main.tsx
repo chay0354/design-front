@@ -1,6 +1,7 @@
-import { StrictMode } from 'react'
+import { StrictMode, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App.tsx'
+const studio = /^\/studio\/?$/.test(window.location.pathname)
+const App = lazy(() => studio ? import('./studio/StudioRoot') : import('./App.tsx'))
 import './index.css'
 import { loadSiteTexts } from './data/siteTexts'
 import { reportClientError } from './utils/tracking'
@@ -9,9 +10,9 @@ import { watchAppVersion } from './utils/appVersion'
 watchAppVersion()
 
 // Replaced images and texts load first and on their own; refreshed when the visitor returns to the tab.
-void loadSiteTexts()
+if (!studio) void loadSiteTexts()
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') void loadSiteTexts()
+  if (!studio && document.visibilityState === 'visible') void loadSiteTexts()
 })
 
 // An image that fails to load (an old or blocked address) shows a neat placeholder instead of a broken icon.
@@ -39,6 +40,6 @@ window.addEventListener('unhandledrejection', (event) => {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Suspense fallback={null}><App /></Suspense>
   </StrictMode>,
 )

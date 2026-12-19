@@ -79,7 +79,7 @@ test('Design Builder guards its API from customer sessions', async ({ page }) =>
     return r.fulfill({ json: {} })
   })
   await page.goto('/studio?builder=1')
-  await expect(page).toHaveURL(/5174\/$/)
+  await expect(page.getByText('הכניסה לסטודיו מוגבלת למנהלי האתר.')).toBeVisible()
   expect(calls).toBe(0)
 })
 
@@ -142,6 +142,8 @@ test('Design Builder settings from admin apply on launch, setup stays reachable'
     return r.fulfill({json:{preferences}})
   })
   await page.goto('/admin?tab=studio')
+  await expect(page.getByRole('link',{name:/פתיחת אפליקציית הסטודיו/})).toHaveAttribute('target','_blank')
+  await expect(page.getByText('הסטודיו שלי')).toHaveCount(0)
   await page.getByText('הגדרות PWA לכל מכשירי הסטודיו').click()
   await page.getByLabel('מסך פתיחה').selectOption('board')
   await page.getByLabel('רוחב קיר ללוח חדש').fill('405')
@@ -156,8 +158,45 @@ test('Design Builder settings from admin apply on launch, setup stays reachable'
   await expect(page.locator('.db-canvas')).toBeVisible()
 })
 
-test('Design Builder preserves studio destination on login',async({page})=>{
+test('Design Builder signs in once, restores after closing, refreshes and signs out', async ({page,context})=>{
+  let logins=0, refreshes=0
+  async function services(tab:Page){
+    await mockSupabase(tab)
+    await tab.route('https://mock.supabase.co/auth/v1/token**',r=>{
+      if (r.request().url().includes('refresh_token')) refreshes++
+      else logins++
+      return r.fulfill({json:{access_token:fakeJwt(),refresh_token:'refresh',expires_in:3600,
+        token_type:'bearer',user:{id:USER_ID,email:'admin@example.com',role:'authenticated',aud:'authenticated',app_metadata:{},user_metadata:{}}}})
+    })
+    await tab.route('https://mock.supabase.co/rest/v1/petite_profiles**',r=>r.fulfill({json:[{id:USER_ID,email:'admin@example.com',is_admin:true,name:'Studio'}]}))
+    await tab.route('**/api/admin/studio',r=>r.fulfill({json:{items:[],folders:[]}}))
+    await tab.route('**/api/admin/studio/builder',r=>r.fulfill({json:{revision:'',workspace:null}}))
+  }
+  await services(page)
   await page.goto('/studio?builder=1')
-  await expect(page).toHaveURL(/\/login$/)
-  expect(await page.evaluate(()=>history.state.usr.studio)).toBe('?builder=1')
+  await page.getByLabel('דוא״ל').fill('admin@example.com')
+  await page.getByLabel('סיסמה').fill('test-only-password')
+  await page.getByRole('button',{name:'כניסה לסטודיו'}).click()
+  await expect(page.getByRole('heading',{name:'Design Builder'})).toBeVisible()
+  expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('test-only-password')
+  const reopened=await context.newPage()
+  await page.close()
+  await services(reopened)
+  await reopened.goto('/studio')
+  await expect(reopened.getByText('הסטודיו שלי')).toBeVisible()
+  await expect(reopened.getByText('לוח ניהול')).toHaveCount(0)
+  await reopened.evaluate(()=>{
+    const key='sb-mock-auth-token'
+    const session=JSON.parse(localStorage.getItem(key)!)
+    session.expires_at=1
+    localStorage.setItem(key,JSON.stringify(session))
+  })
+  await reopened.reload()
+  await expect(reopened.getByText('הסטודיו שלי')).toBeVisible()
+  expect(refreshes).toBeGreaterThan(0)
+  expect(logins).toBe(1)
+  await reopened.getByRole('button',{name:'התנתקות'}).click()
+  await expect(reopened.getByLabel('סיסמה')).toBeVisible()
+  await reopened.reload()
+  await expect(reopened.getByLabel('סיסמה')).toBeVisible()
 })

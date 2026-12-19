@@ -16,4 +16,4 @@ const snapshotFrame = typeof window !== 'undefined' && new URLSearchParams(windo
 
 export const supabase = snapshotFrame
   ? createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'pd-agent-snapshot' } })
-  : createClient(supabaseUrl, supabaseKey)
+  : createClient(supabaseUrl, supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } })

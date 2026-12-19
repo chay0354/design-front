@@ -1,7 +1,8 @@
+import { useAuth } from '../contexts/AuthContext'
 import { StudioSetup, defaults, destinations, type Preferences } from '../studio/StudioSetup'
 import { DesignBuilder } from '../studio/DesignBuilder'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight,
   Check,
@@ -32,8 +33,7 @@ import { convertForItems } from '../utils/affiliate'
 import { inspectLinks, type InspectedProduct } from '../components/admin/ProductIntake'
 
 /**
- * Petite Dreams Studio (/studio) — the admin's workspace on the phone, also in
- * the desktop admin. Installable as a home-screen app (PWA): links and photos
+ * Petite Dreams Studio (/studio) — a standalone admin workspace. Installable as a home-screen app (PWA): links and photos
  * shared from any app land here. Save products into packages or folders, keep
  * visualizations, copy between packages, add notes — the same data the admin
  * dashboard uses, so nothing is entered twice (instead of Raindrop).
@@ -129,12 +129,12 @@ function PackagePicker({ themes, value, onChange, multiple = true }: { themes: T
   )
 }
 
-export function StudioApp({ embedded = false }: { embedded?: boolean }) {
-  const navigate = useNavigate()
+export function StudioPage() {
+  const { logout } = useAuth()
   const [params, setParams] = useSearchParams()
   const { getThemeProducts, saveThemeProducts, getThemeMediaFor, saveThemeMedia, uploadImage, colorScales, customThemes, saveCustomThemes, packages } = useData()
   const [preferences, configure] = useState(defaults)
-  const initial = useRef(!embedded && !params.has('shared') && !params.has('setup') && !params.has('builder'))
+  const initial = useRef(!params.has('shared') && !params.has('setup') && !params.has('builder'))
   const [firstTab, setFirstTab] = useState(0)
   const [items, setItems] = useState<StudioItem[]>([])
   const [folders, setFolders] = useState<Folder[]>([])
@@ -170,26 +170,6 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
   useEffect(() => {
     void load()
   }, [load])
-
-  // Installable app: manifest + service worker (only on the studio, not the customer site).
-  useEffect(() => {
-    const apple = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')
-    const original = apple?.href
-    if (apple) apple.href = '/studio-icon-192.png'
-    const link = document.createElement('link')
-    link.rel = 'manifest'
-    link.href = '/studio.webmanifest'
-    document.head.appendChild(link)
-    const theme = document.querySelector('meta[name="theme-color"]')
-    const previous = theme?.getAttribute('content')
-    theme?.setAttribute('content', '#F7F4EF')
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/studio-sw.js', { scope: '/studio' }).catch(() => undefined)
-    return () => {
-      link.remove()
-      if (original && apple) apple.href = original
-      if (previous) theme?.setAttribute('content', previous)
-    }
-  }, [embedded])
 
   // Something was shared into the app: open the right screen with it.
   useEffect(() => {
@@ -284,7 +264,7 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
   )
 
   return (
-    <div dir="rtl" className={`${embedded ? '' : 'min-h-screen'} bg-[#F7F4EF] text-[#3B302A]`}>
+    <div dir="rtl" className="min-h-screen bg-[#F7F4EF] text-[#3B302A]">
       <div className={view === 'builder' ? 'mx-auto max-w-7xl px-4 pb-24 pt-6' : 'mx-auto max-w-xl px-4 pb-24 pt-6'}>
         {toast && <div className="fixed inset-x-4 top-4 z-50 mx-auto max-w-sm rounded-2xl bg-[#3B302A] px-4 py-3 text-center text-sm text-white shadow-lg">{toast}</div>}
         {error && <p className="mb-3 rounded-2xl bg-[#FCF2F1] px-4 py-3 text-sm text-[#A05A5A]">{error}</p>}
@@ -293,21 +273,15 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
         {view === 'builder' && !loading && <DesignBuilder preferences={preferences} firstTab={firstTab} items={items} refresh={load} add={addItem} patch={updateItem} close={() => go('home')} />}
         {view === 'home' && (
           <>
-            {!embedded && (
-              <header className="mb-6 text-center">
+            <header className="mb-6 text-center">
                 <h1 className="font-serif text-4xl text-[#8A6A52]">Petite Dreams</h1>
                 <p className="mt-1 text-xs tracking-[0.3em] text-[#6B6158]">DESIGN STUDIO</p>
-              </header>
-            )}
+            </header>
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-2xl font-semibold">הסטודיו שלי</h2>
-              {!embedded && (
-                <Link to="/admin" className="flex items-center gap-1 text-xs text-[#8A6A52]">
-                  <Monitor className="h-4 w-4" /> לוח הניהול
-                </Link>
-              )}
+              <button type="button" className="px-2 py-3 text-sm underline underline-offset-4" onClick={() => void logout('local')}>התנתקות</button>
             </div>
-            {!loading && !error && <StudioSetup settings={preferences} onSave={configure} embedded={embedded} />}
+            {!loading && !error && <StudioSetup settings={preferences} onSave={configure} embedded={false} />}
             <button className="mb-4 block w-full bg-[#463e35] p-5 text-right text-white" onClick={() => go('builder')}>
               <span className="block text-xs tracking-[.24em]">DESIGN BUILDER</span>
               <span className="mt-2 block text-lg font-light">סינון מוצרים, עיצוב חדר ויצירת חבילה ←</span>
@@ -490,18 +464,13 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
                   <ItemCard key={item.id} item={item} folders={folders} themes={themes} onUpdate={updateItem} onRemove={removeItem} onAddToList={addToList} />
                 ))}
               </div>
-              <Link to={`/admin?tab=packages&theme=${encodeURIComponent(ref.key)}`} className="mt-5 flex items-center justify-center gap-1.5 text-sm text-[#8A6A52]">
+              <Link target="_blank" rel="noopener" to={`/admin?tab=packages&theme=${encodeURIComponent(ref.key)}`} className="mt-5 flex items-center justify-center gap-1.5 text-sm text-[#8A6A52]">
                 <Monitor className="h-4 w-4" /> עריכה מלאה בלוח הניהול
               </Link>
             </>
           )
         })()}
 
-        {!embedded && view !== 'home' && (
-          <button type="button" onClick={() => navigate('/studio')} className="sr-only">
-            בית
-          </button>
-        )}
       </div>
     </div>
   )
@@ -1064,8 +1033,4 @@ function NewTheme({
       </button>
     </div>
   )
-}
-
-export function StudioPage() {
-  return <StudioApp />
 }

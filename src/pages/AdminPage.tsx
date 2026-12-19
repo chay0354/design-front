@@ -30,7 +30,7 @@ import { ColorScalesTab } from '../components/admin/ColorScalesTab'
 import { LinksTab } from '../components/admin/LinksTab'
 import { AffiliateTab } from '../components/admin/AffiliateTab'
 import { WallLibraryTab } from '../components/admin/WallLibraryTab'
-import { StudioApp } from './StudioPage'
+import { StudioSettings } from '../studio/StudioSetup'
 import { convertForItems } from '../utils/affiliate'
 import { PackagesWorkspace } from '../components/admin/PackagesWorkspace'
 import { countSharedItemsFor, packageAgeGroup } from '../data/ageSharedItems'
@@ -1191,7 +1191,7 @@ export function AdminPage() {
         {tab === 'manage' && <PackagesManagerTab />}
         {tab === 'site' && <SiteAgentTab />}
         {tab === 'consult' && <ConsultTab />}
-        {tab === 'studio' && <StudioApp embedded />}
+        {tab === 'studio' && <StudioSettings />}
       </div>
     </div>
   )

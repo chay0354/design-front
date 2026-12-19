@@ -316,7 +316,7 @@ export function Production({
         <button onClick={() => window.print()}>הדפסה / שמירה כ־PDF</button>
       </section>
       {b.draft ? (
-        <Link to={'/admin?tab=packages&theme=' + encodeURIComponent(b.draft)}>
+        <Link target="_blank" rel="noopener" to={'/admin?tab=packages&theme=' + encodeURIComponent(b.draft)}>
           פתיחת הטיוטה לבדיקה ופרסום במערכת הניהול ←
         </Link>
       ) : (
