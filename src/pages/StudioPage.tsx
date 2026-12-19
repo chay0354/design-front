@@ -1,3 +1,4 @@
+import { DesignBuilder } from '../studio/DesignBuilder'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -37,7 +38,7 @@ import { inspectLinks, type InspectedProduct } from '../components/admin/Product
  * dashboard uses, so nothing is entered twice (instead of Raindrop).
  */
 
-interface StudioItem {
+export interface StudioItem {
   id: string
   kind: 'product' | 'image' | 'note'
   url: string
@@ -61,7 +62,7 @@ interface ThemeRef {
   ageId: PackageAgeGroupId
   theme: CatalogTheme
 }
-type View = 'home' | 'product' | 'render' | 'board' | 'theme-new' | 'package'
+type View = 'builder' | 'home' | 'product' | 'render' | 'board' | 'theme-new' | 'package'
 
 const GENDER_LABEL: Record<CatalogGender, string> = { boy: 'בנים', girl: 'בנות', unisex: 'ניטרלי' }
 const PLACEHOLDER = '/assets/packages/item-decor.svg'
@@ -136,7 +137,7 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
-  const [view, setView] = useState<View>('home')
+  const [view, setView] = useState<View>(params.get('builder') === '1' ? 'builder' : 'home')
   const [packageKey, setPackageKey] = useState('')
   const [shared, setShared] = useState<{ text: string; url: string; files: File[] } | null>(null)
   const [query, setQuery] = useState('')
@@ -146,6 +147,7 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
   const load = useCallback(async () => {
     try {
       const state = await apiFetch<{ items: StudioItem[]; folders: Folder[] }>('/api/admin/studio')
+      setError('')
       setItems(state.items)
       setFolders(state.folders)
     } catch (err) {
@@ -269,10 +271,11 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
 
   return (
     <div dir="rtl" className={`${embedded ? '' : 'min-h-screen'} bg-[#F7F4EF] text-[#3B302A]`}>
-      <div className="mx-auto max-w-xl px-4 pb-24 pt-6">
+      <div className={view === 'builder' ? 'mx-auto max-w-7xl px-4 pb-24 pt-6' : 'mx-auto max-w-xl px-4 pb-24 pt-6'}>
         {toast && <div className="fixed inset-x-4 top-4 z-50 mx-auto max-w-sm rounded-2xl bg-[#3B302A] px-4 py-3 text-center text-sm text-white shadow-lg">{toast}</div>}
         {error && <p className="mb-3 rounded-2xl bg-[#FCF2F1] px-4 py-3 text-sm text-[#A05A5A]">{error}</p>}
 
+        {view === 'builder' && !loading && <DesignBuilder items={items} refresh={load} add={addItem} patch={updateItem} close={() => go('home')} />}
         {view === 'home' && (
           <>
             {!embedded && (
@@ -289,13 +292,17 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
                 </Link>
               )}
             </div>
+            <button className="mb-4 block w-full bg-[#463e35] p-5 text-right text-white" onClick={() => go('builder')}>
+              <span className="block text-xs tracking-[.24em]">DESIGN BUILDER</span>
+              <span className="mt-2 block text-lg font-light">סינון מוצרים, עיצוב חדר ויצירת חבילה ←</span>
+            </button>
             <div className="grid grid-cols-2 gap-3">
               {(
                 [
                   ['product', 'שמירת מוצר', Link2],
                   ['render', 'העלאת הדמיה', ImagePlus],
                   ['theme-new', 'חבילה חדשה', FolderPlus],
-                  ['board', 'לוח עיצוב', LayoutGrid],
+                  ['board', 'תיקיות והשראה', LayoutGrid],
                 ] as const
               ).map(([target, text, Icon]) => (
                 <button key={target} type="button" onClick={() => go(target)} className="flex flex-col items-center gap-3 rounded-3xl bg-[#EFE6DA] px-3 py-6 text-[15px] text-[#3B302A] active:scale-[0.98]">

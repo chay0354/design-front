@@ -1,0 +1,203 @@
+import { useState } from 'react'
+import { ArrowRight, Undo2 } from 'lucide-react'
+import { useData } from '../contexts/DataContext'
+import { PACKAGE_AGE_GROUPS, CATALOG_GENDERS } from '../data/packageCatalog'
+import type { StudioItem } from '../pages/StudioPage'
+import { blank, classify, type Board } from './model'
+import { useWorkspace } from './useWorkspace'
+import { Intake, type Add } from './Intake'
+import { Canvas } from './Canvas'
+import { Options, Production } from './Production'
+import './builder.css'
+
+export function DesignBuilder({
+  items,
+  add,
+  refresh,
+  close,
+  patch,
+}: {
+  items: StudioItem[]
+  add: Add
+  patch: (id: string, v: Partial<StudioItem>) => Promise<void>
+  refresh: () => Promise<void>
+  close: () => void
+}) {
+  const { doc, error, saving, change, retry, conflict, reload, undo, canUndo } = useWorkspace(refresh)
+  const { colorScales } = useData()
+  const [tab, open] = useState(0)
+  const [id, select] = useState('')
+  const [busy, wait] = useState(false)
+  const [notice, notify] = useState('')
+  const warning = error && (
+    <div role="alert">
+      {error}{' '}
+      {conflict ? (
+        <button
+          onClick={() => {
+            if (confirm('למחוק שינויים מקומיים שלא נשמרו ולטעון את הגרסה מהשרת?')) reload()
+          }}
+        >
+          טעינה מהשרת
+        </button>
+      ) : (
+        <button onClick={retry}>ניסיון נוסף</button>
+      )}
+    </div>
+  )
+  if (!doc)
+    return (
+      <div className="db">
+        <button onClick={close}>חזרה לסטודיו</button>
+        {warning || 'טוען את הסטודיו…'}
+      </div>
+    )
+  const b = doc.boards.find((x) => x.id === id) ?? doc.boards[0]
+  const pool = items.filter((x) => x.kind === 'product').map((x) => ({ ...x, ...(doc.reviews[x.id] ?? classify(x)) }))
+  function update(v: Partial<Board>) {
+    if (!doc) return
+    const invalidate =
+      v.scale ||
+      v.base ||
+      v.pieces?.some(
+        (p, i) =>
+          p.id !== b.pieces[i]?.id || p.w !== b.pieces[i]?.w || p.x !== b.pieces[i]?.x || p.y !== b.pieces[i]?.y,
+      ) ||
+      (v.pieces && v.pieces.length !== b.pieces.length)
+    const assets = invalidate ? b.assets.map((x) => ({ ...x, approved: false })) : b.assets
+    change({ ...doc, boards: doc.boards.map((x) => (x === b ? { ...b, assets, ...v } : x)) }, !v.draft)
+  }
+  async function run(f: () => Promise<void>) {
+    wait(true)
+    notify('')
+    try {
+      await f()
+    } catch (e) {
+      notify(String(e))
+    } finally {
+      wait(false)
+    }
+  }
+  function create(copy: boolean) {
+    if (!doc) return
+    const next = blank()
+    if (copy) Object.assign(next, { ...b, id: next.id, name: b.name + ' · גרסה נוספת', assets: [], draft: undefined })
+    change({ ...doc, boards: [next, ...doc.boards] })
+    select(next.id)
+    open(2)
+  }
+  return (
+    <main className="db">
+      <div className="db-row">
+        <button disabled={busy || saving} onClick={close}>
+          <ArrowRight size={18} />
+          סטודיו
+        </button>
+        <small dir="ltr">PETITE DREAMS</small>
+        <button disabled={!canUndo || busy} onClick={undo}>
+          <Undo2 size={16} />
+          ביטול
+        </button>
+      </div>
+      <h2 dir="ltr">Design Builder</h2>
+      <p role="status">
+        {busy ? 'בעבודה…' : error ? 'הסנכרון נעצר' : saving ? 'שומר שינויים…' : 'מסונכרן'} ·{' '}
+        {pool.filter((x) => x.status === 'approved').length} מוצרים מאושרים
+      </p>
+      {warning}
+      {notice && <p role="alert">{notice}</p>}
+      <fieldset disabled={busy || conflict}>
+        <nav>
+          {['סינון', 'ספרייה', 'לוח עיצוב', 'חלופות', 'הפקה'].map((t, i) => (
+            <button
+              key={t}
+              aria-pressed={i === tab}
+              onClick={() => {
+                open(i)
+                notify('')
+              }}
+            >
+              {t}
+            </button>
+          ))}
+        </nav>
+        {tab < 2 ? (
+          <Intake key={tab} library={tab === 1} pool={pool} doc={doc} change={change} add={add} patch={patch} />
+        ) : (
+          <>
+            <div className="db-row">
+              <select aria-label="בחירת לוח" value={b.id} onChange={(e) => select(e.target.value)}>
+                {doc.boards.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+              <button onClick={() => create(false)}>+ לוח חדש</button>
+              <button onClick={() => create(true)}>שכפול לגרסה</button>
+            </div>
+            <details className="db-block">
+              <summary>{b.name} · פרטי החדר והצבעים</summary>
+              <div className="db-fields">
+                <label>
+                  שם החדר
+                  <input value={b.name} onChange={(e) => update({ name: e.target.value })} />
+                </label>
+                <label>
+                  קונספט
+                  <input value={b.concept} onChange={(e) => update({ concept: e.target.value })} />
+                </label>
+                <label>
+                  גיל
+                  <select value={b.age} onChange={(e) => update({ age: e.target.value as Board['age'] })}>
+                    {PACKAGE_AGE_GROUPS.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  קהל
+                  <select value={b.gender} onChange={(e) => update({ gender: e.target.value as Board['gender'] })}>
+                    {CATALOG_GENDERS.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  משפחת צבעים
+                  <select value={b.scale} onChange={(e) => update({ scale: e.target.value })}>
+                    {colorScales.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </details>
+            {b.draft && <p>הלוח הועבר לטיוטה. שינויים נוספים כאן נשארים בסטודיו.</p>}
+            {tab === 2 ? (
+              <Canvas key={b.id} b={b} pool={pool} update={update} />
+            ) : tab === 3 ? (
+              <Options b={b} pool={pool} update={update} />
+            ) : (
+              <Production
+                key={b.id}
+                ready={!saving && !error}
+                busy={busy}
+                run={run}
+                b={b}
+                pool={pool}
+                update={update}
+              />
+            )}
+          </>
+        )}
+      </fieldset>
+    </main>
+  )
+}
