@@ -1,3 +1,4 @@
+import { defaults, type Preferences } from './StudioSetup'
 import { useState } from 'react'
 import { ArrowRight, Undo2 } from 'lucide-react'
 import { useData } from '../contexts/DataContext'
@@ -11,21 +12,24 @@ import { Options, Production } from './Production'
 import './builder.css'
 
 export function DesignBuilder({
+  preferences = defaults, firstTab = 0,
   items,
   add,
   refresh,
   close,
   patch,
 }: {
+  preferences?: Preferences
+  firstTab?: number
   items: StudioItem[]
   add: Add
   patch: (id: string, v: Partial<StudioItem>) => Promise<void>
   refresh: () => Promise<void>
   close: () => void
 }) {
-  const { doc, error, saving, change, retry, conflict, reload, undo, canUndo } = useWorkspace(refresh)
+  const { doc, error, saving, change, retry, conflict, reload, undo, canUndo } = useWorkspace(refresh, preferences.width)
   const { colorScales } = useData()
-  const [tab, open] = useState(0)
+  const [tab, open] = useState(firstTab)
   const [id, select] = useState('')
   const [busy, wait] = useState(false)
   const [notice, notify] = useState('')
@@ -54,6 +58,11 @@ export function DesignBuilder({
     )
   const b = doc.boards.find((x) => x.id === id) ?? doc.boards[0]
   const pool = items.filter((x) => x.kind === 'product').map((x) => ({ ...x, ...(doc.reviews[x.id] ?? classify(x)) }))
+  const preferred = preferences.suppliers.toLowerCase().split(',').map(s=>s.trim()).filter(Boolean)
+  if(preferred.length){
+    const priority=(supplier:string)=>Number(preferred.some(s=>supplier?.toLowerCase().includes(s)))
+    pool.sort((a,b)=>priority(b.supplier)-priority(a.supplier))
+  }
   function update(v: Partial<Board>) {
     if (!doc) return
     const invalidate =
@@ -80,7 +89,7 @@ export function DesignBuilder({
   }
   function create(copy: boolean) {
     if (!doc) return
-    const next = blank()
+    const next = {...blank(), roomWidth:preferences.width}
     if (copy) Object.assign(next, { ...b, id: next.id, name: b.name + ' · גרסה נוספת', assets: [], draft: undefined })
     change({ ...doc, boards: [next, ...doc.boards] })
     select(next.id)
@@ -122,7 +131,7 @@ export function DesignBuilder({
           ))}
         </nav>
         {tab < 2 ? (
-          <Intake key={tab} library={tab === 1} pool={pool} doc={doc} change={change} add={add} patch={patch} />
+          <Intake minRating={preferences.minRating} key={tab} library={tab === 1} pool={pool} doc={doc} change={change} add={add} patch={patch} />
         ) : (
           <>
             <div className="db-row">

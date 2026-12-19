@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { ChevronLeft, Eye, EyeOff, Mail } from 'lucide-react'
 import { BRAND, BrandDivider } from '../components/brand'
 import { Header } from '../components/Header'
@@ -14,6 +14,7 @@ const INPUT =
 
 export function LoginPage() {
   const navigate = useNavigate()
+  const studio = useLocation().state?.studio
   const { signIn, signUp } = useAuth()
   const [mode, setMode] = useState<AuthMode>(() =>
     sessionStorage.getItem('intended_package') ? 'signup' : 'signin',
@@ -27,7 +28,7 @@ export function LoginPage() {
 
   const redirectAfterAuth = (isAdmin: boolean, isNewSignup: boolean) => {
     if (isAdmin) {
-      navigate('/admin')
+      navigate(typeof studio === 'string' && studio.startsWith('?') ? '/studio' + studio : '/admin')
       return
     }
 

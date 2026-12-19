@@ -4,7 +4,7 @@ import { blank, type Workspace } from './model'
 
 const path = '/api/admin/studio/builder'
 type Payload = { workspace: Workspace | null; revision: string }
-export function useWorkspace(refresh: () => Promise<void>) {
+export function useWorkspace(refresh: () => Promise<void>, roomWidth:number) {
   const [doc, set] = useState<Workspace>()
   const [error, fail] = useState('')
   const [saving, status] = useState(false)
@@ -38,7 +38,7 @@ export function useWorkspace(refresh: () => Promise<void>) {
         if (r.revision !== s.revision || !doc) {
           history.current = []
           s.revision = r.revision
-          set(r.workspace ?? { version: 1, boards: [blank()], reviews: {}, searches: [] })
+          set(r.workspace ?? { version: 1, boards: [{...blank(),roomWidth}], reviews: {}, searches: [] })
         }
       } catch (e) {
         if (active && seq === s.seq) fail(String(e))
@@ -67,7 +67,7 @@ export function useWorkspace(refresh: () => Promise<void>) {
       window.removeEventListener('online', focus)
       window.removeEventListener('beforeunload', leave)
     }
-  }, [doc, refresh, tick])
+  }, [doc, refresh, tick, roomWidth])
   useEffect(() => {
     const s = state.current
     if (!doc || !s.dirty || conflict || s.writing) return

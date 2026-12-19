@@ -10,6 +10,7 @@ import { amounts, categories, states, type Product, type Review, type Status, ty
 
 export type Add = (item: Partial<StudioItem>) => Promise<StudioItem>
 export function Intake({
+  minRating,
   pool,
   add,
   doc,
@@ -17,6 +18,7 @@ export function Intake({
   library,
   patch,
 }: {
+  minRating: number
   pool: Product[]
   add: Add
   patch: (id: string, v: Partial<StudioItem>) => Promise<void>
@@ -33,7 +35,7 @@ export function Intake({
   const [cat, category] = useState('')
   const [price, max] = useState('')
   const [width, size] = useState('')
-  const [rating, stars] = useState('')
+  const [rating, stars] = useState(library || !minRating ? '' : String(minRating))
   const [input, type] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, notify] = useState('')
@@ -162,6 +164,7 @@ export function Intake({
           </button>
         )}
       </details>
+      {!!rating && <button onClick={()=>stars('')}>דירוג {rating} ומעלה · ביטול הסינון</button>}
       {message && <p role="alert">{message}</p>}
       <div className="db-row">
         {(Object.keys(states) as Status[]).map((s) => (

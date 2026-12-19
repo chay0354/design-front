@@ -1,5 +1,5 @@
 import { useAiDesignState } from '../data/aiStyles'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { PageLoading } from './PageLoading'
 import { useAuth } from '../contexts/AuthContext'
@@ -25,12 +25,13 @@ export function BlockAdmin({ children }: { children: ReactNode }) {
 export function RequireAdmin({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
 
+  const location = useLocation()
   if (loading) {
     return <PageLoading />
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/login" replace state={location.pathname === '/studio' ? { studio: location.search || '?' } : undefined} />
   }
 
   if (!user.isAdmin) {

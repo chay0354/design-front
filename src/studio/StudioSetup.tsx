@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'react'
+import { apiFetch } from '../utils/backend'
+
+export const destinations = ['home','review','library','board','options','production']
+export const defaults = { landing:'home', width:350, suppliers:'', minRating:0 }
+export type Preferences = typeof defaults
+type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{outcome:string}> }
+
+export function StudioSetup({ embedded, settings, onSave }: {
+  embedded:boolean; settings:Preferences; onSave:(p:Preferences)=>void
+}) {
+  const [draft, edit] = useState(settings)
+  const [prompt, offer] = useState<InstallEvent>()
+  const [busy, wait] = useState(false)
+  const [note, notify] = useState('')
+  const [installed, mark] = useState(()=>window.matchMedia('(display-mode: standalone)').matches || !!(navigator as Navigator & {standalone?:boolean}).standalone)
+  useEffect(()=>{
+    const capture = (e:Event)=>{e.preventDefault();offer(e as InstallEvent)}
+    const done = ()=>{mark(true);offer(undefined)}
+    window.addEventListener('beforeinstallprompt',capture)
+    window.addEventListener('appinstalled',done)
+    return ()=>{window.removeEventListener('beforeinstallprompt',capture);window.removeEventListener('appinstalled',done)}
+  },[])
+  const field='block mt-1 w-full border border-[#dad2c7] bg-white p-3 text-base'
+  const button='inline-block bg-[#463e35] text-white px-4 py-3 text-sm'
+  return <section className="mb-5 border-y border-[#d9d0c5] py-4 text-sm">
+    <div className="flex items-center gap-3">
+      <img className="h-12 w-12" alt="" src="/studio-icon-192.png"/>
+      <div><h3 className="text-lg font-normal">אפליקציית הסטודיו</h3>
+        <p>{installed?'האפליקציה מותקנת במכשיר הזה':'התקנה על מסך הבית · לאדמין בלבד'}</p></div>
+    </div>
+    <div className="my-3 flex flex-wrap items-center gap-3">
+      {embedded&&<a className={button} href="/studio?setup=1">פתיחת מסך ההתקנה</a>}
+      {!installed && prompt&&<button className={button} onClick={async()=>{
+        try{await prompt.prompt();await prompt.userChoice}
+        catch{notify('יש לפתוח את הסטודיו בדפדפן להתקנה ידנית')}
+        finally{offer(undefined)}
+      }}>התקנת הסטודיו כאפליקציה</button>}
+      {embedded&&<button className="underline underline-offset-4" onClick={async()=>{
+        const url=location.origin+'/studio?setup=1'
+        try{await navigator.clipboard.writeText(url);notify('קישור ההתקנה הועתק')}catch{notify(url)}
+      }}>העתקת קישור לטלפון</button>}
+    </div>
+    {!installed&&<p className="leading-6">{embedded?'פתחו את מסך ההתקנה במכשיר הרצוי. ':''}באייפון פתחו ב־Safari, לחצו על שיתוף ובחרו ״הוספה למסך הבית״. באנדרואיד פתחו ב־Chrome ובחרו בתפריט ״התקנת אפליקציה״ או ״הוספה למסך הבית״.</p>}
+    {embedded&&<details className="mt-3">
+      <summary className="cursor-pointer py-2 font-medium">הגדרות PWA לכל מכשירי הסטודיו</summary>
+      <form className="space-y-3 py-3" onSubmit={async e=>{
+        e.preventDefault();wait(true);notify('')
+        try{
+          const result=await apiFetch<{preferences:Preferences}>('/api/admin/studio/preferences',{method:'PUT',body:draft})
+          onSave(result.preferences);edit(result.preferences);notify('נשמר. ההגדרות יחולו בפתיחה הבאה של הסטודיו.')
+        }catch(err){notify(String(err))}finally{wait(false)}
+      }}>
+        <label className="block">מסך פתיחה<select className={field} value={draft.landing} onChange={e=>edit({...draft,landing:e.target.value})}>
+          {['בית הסטודיו','סינון','ספרייה','לוח עיצוב','חלופות','הפקה'].map((name,i)=><option key={name} value={destinations[i]}>{name}</option>)}
+        </select></label>
+        <label className="block">ספקים מועדפים, מופרדים בפסיקים<input className={field} maxLength={600} value={draft.suppliers} onChange={e=>edit({...draft,suppliers:e.target.value})}/></label>
+        <label className="block">דירוג מינימלי לסינון (0 מבטל)<input className={field} type="number" min="0" max="5" step="0.1" required value={draft.minRating} onChange={e=>edit({...draft,minRating:+e.target.value})}/></label>
+        <label className="block">רוחב קיר ללוח חדש בס״מ<input className={field} type="number" min="50" max="3000" required value={draft.width||''} onChange={e=>edit({...draft,width:+e.target.value})}/></label>
+        <button disabled={busy} className={button}>{busy?'שומר…':'שמירת הגדרות הסטודיו'}</button>
+      </form>
+    </details>}
+    {note&&<p className="mt-2 break-all" role="status">{note}</p>}
+  </section>
+}

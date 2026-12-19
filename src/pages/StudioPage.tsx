@@ -1,5 +1,6 @@
+import { StudioSetup, defaults, destinations, type Preferences } from '../studio/StudioSetup'
 import { DesignBuilder } from '../studio/DesignBuilder'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight,
@@ -14,7 +15,7 @@ import {
   Loader2,
   Monitor,
   Search,
-  Share2,
+
   Trash2,
   Upload,
   X,
@@ -132,6 +133,9 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { getThemeProducts, saveThemeProducts, getThemeMediaFor, saveThemeMedia, uploadImage, colorScales, customThemes, saveCustomThemes, packages } = useData()
+  const [preferences, configure] = useState(defaults)
+  const initial = useRef(!embedded && !params.has('shared') && !params.has('setup') && !params.has('builder'))
+  const [firstTab, setFirstTab] = useState(0)
   const [items, setItems] = useState<StudioItem[]>([])
   const [folders, setFolders] = useState<Folder[]>([])
   const [loading, setLoading] = useState(true)
@@ -146,10 +150,16 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
 
   const load = useCallback(async () => {
     try {
-      const state = await apiFetch<{ items: StudioItem[]; folders: Folder[] }>('/api/admin/studio')
+      const state = await apiFetch<{ items: StudioItem[]; folders: Folder[]; preferences?: Preferences }>('/api/admin/studio')
       setError('')
       setItems(state.items)
       setFolders(state.folders)
+      configure(state.preferences ?? defaults)
+      if (initial.current) {
+        initial.current = false
+        const index = destinations.indexOf(state.preferences?.landing ?? 'home')
+        if (index > 0) { setFirstTab(index - 1); setView('builder') }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'הטעינה נכשלה')
     } finally {
@@ -163,7 +173,9 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
 
   // Installable app: manifest + service worker (only on the studio, not the customer site).
   useEffect(() => {
-    if (embedded) return
+    const apple = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')
+    const original = apple?.href
+    if (apple) apple.href = '/studio-icon-192.png'
     const link = document.createElement('link')
     link.rel = 'manifest'
     link.href = '/studio.webmanifest'
@@ -174,6 +186,7 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/studio-sw.js', { scope: '/studio' }).catch(() => undefined)
     return () => {
       link.remove()
+      if (original && apple) apple.href = original
       if (previous) theme?.setAttribute('content', previous)
     }
   }, [embedded])
@@ -255,6 +268,7 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
     .sort((a, b) => b.pool + b.renders - (a.pool + a.renders))
 
   const go = (next: View, key = '') => {
+    initial.current = false
     setView(next)
     setPackageKey(key)
     window.scrollTo(0, 0)
@@ -275,7 +289,8 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
         {toast && <div className="fixed inset-x-4 top-4 z-50 mx-auto max-w-sm rounded-2xl bg-[#3B302A] px-4 py-3 text-center text-sm text-white shadow-lg">{toast}</div>}
         {error && <p className="mb-3 rounded-2xl bg-[#FCF2F1] px-4 py-3 text-sm text-[#A05A5A]">{error}</p>}
 
-        {view === 'builder' && !loading && <DesignBuilder items={items} refresh={load} add={addItem} patch={updateItem} close={() => go('home')} />}
+        {loading && <p>טוען את הסטודיו…</p>}
+        {view === 'builder' && !loading && <DesignBuilder preferences={preferences} firstTab={firstTab} items={items} refresh={load} add={addItem} patch={updateItem} close={() => go('home')} />}
         {view === 'home' && (
           <>
             {!embedded && (
@@ -292,6 +307,7 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
                 </Link>
               )}
             </div>
+            {!loading && !error && <StudioSetup settings={preferences} onSave={configure} embedded={embedded} />}
             <button className="mb-4 block w-full bg-[#463e35] p-5 text-right text-white" onClick={() => go('builder')}>
               <span className="block text-xs tracking-[.24em]">DESIGN BUILDER</span>
               <span className="mt-2 block text-lg font-light">סינון מוצרים, עיצוב חדר ויצירת חבילה ←</span>
@@ -337,7 +353,7 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
                 ))}
               </div>
             )}
-            {!embedded && <InstallHint />}
+
           </>
         )}
 
@@ -487,35 +503,6 @@ export function StudioApp({ embedded = false }: { embedded?: boolean }) {
           </button>
         )}
       </div>
-    </div>
-  )
-}
-
-function InstallHint() {
-  const [prompt, setPrompt] = useState<(Event & { prompt: () => Promise<void> }) | null>(null)
-  useEffect(() => {
-    const handler = (e: Event) => {
-      e.preventDefault()
-      setPrompt(e as Event & { prompt: () => Promise<void> })
-    }
-    window.addEventListener('beforeinstallprompt', handler)
-    return () => window.removeEventListener('beforeinstallprompt', handler)
-  }, [])
-  if (window.matchMedia?.('(display-mode: standalone)').matches) return null
-  return (
-    <div className={`${card} mt-6 text-sm text-[#6B6158]`}>
-      <p className="mb-2 flex items-center gap-1.5 font-medium text-[#3B302A]">
-        <Share2 className="h-4 w-4" /> התקנה על מסך הבית
-      </p>
-      {prompt ? (
-        <button type="button" className={primary} onClick={() => void prompt.prompt()}>
-          התקנת הסטודיו כאפליקציה
-        </button>
-      ) : (
-        <p>
-          באנדרואיד: תפריט הדפדפן ⋮ ← ״התקנת אפליקציה״ / ״הוספה למסך הבית״. באייפון: כפתור השיתוף ← ״הוספה למסך הבית״. אחרי ההתקנה ״Petite Dreams Studio״ יופיע ברשימת השיתוף של כל אפליקציה.
-        </p>
-      )}
     </div>
   )
 }

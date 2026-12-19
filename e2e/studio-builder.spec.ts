@@ -128,3 +128,36 @@ test('Design Builder mobile approvals, undo, lock and desktop restore', async ({
   await pieces.first().click()
   await expect(root.getByRole('button', { name: 'שחרור' })).toBeVisible()
 })
+
+test('Design Builder settings from admin apply on launch, setup stays reachable', async ({page}) => {
+  await page.setViewportSize({width:390,height:844})
+  await signIn(page,{is_admin:true})
+  let preferences
+  await page.route('**/api/admin/**',r=>r.fulfill({json:{}}))
+  await page.route('**/api/admin/studio',r=>r.fulfill({json:{items:[],folders:[],preferences}}))
+  await page.route('**/api/admin/studio/builder',r=>r.fulfill({json:{revision:'',workspace:null}}))
+  await page.route('**/api/admin/studio/preferences',r=>{
+    expect(r.request().method()).toBe('PUT')
+    preferences=r.request().postDataJSON()
+    return r.fulfill({json:{preferences}})
+  })
+  await page.goto('/admin?tab=studio')
+  await page.getByText('הגדרות PWA לכל מכשירי הסטודיו').click()
+  await page.getByLabel('מסך פתיחה').selectOption('board')
+  await page.getByLabel('רוחב קיר ללוח חדש').fill('405')
+  await page.getByLabel('ספקים מועדפים').fill('IKEA')
+  await page.getByRole('button',{name:'שמירת הגדרות הסטודיו'}).click()
+  await expect(page.getByText(/נשמר. ההגדרות/)).toBeVisible()
+  await page.getByRole('link',{name:'פתיחת מסך ההתקנה'}).click()
+  await expect(page.getByText('אפליקציית הסטודיו')).toBeVisible()
+  await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href','/studio.webmanifest')
+  await page.goto('/studio')
+  await expect(page.getByLabel('רוחב קיר בס״מ')).toHaveValue('405')
+  await expect(page.locator('.db-canvas')).toBeVisible()
+})
+
+test('Design Builder preserves studio destination on login',async({page})=>{
+  await page.goto('/studio?builder=1')
+  await expect(page).toHaveURL(/\/login$/)
+  expect(await page.evaluate(()=>history.state.usr.studio)).toBe('?builder=1')
+})
