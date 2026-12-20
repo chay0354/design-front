@@ -11,7 +11,7 @@ import { useSiteTexts } from '../data/siteTexts'
 import { Atom, Bird, Bone, Car, Cloud, Compass, Crown, Flower2, Gamepad2, Leaf, MoonStar, Mountain, Music, Palette, PawPrint, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Tent, Fish, Star, FerrisWheel, TreePine, Trophy, Waves, type LucideIcon } from 'lucide-react'
 import { Header } from '../components/Header'
 import { useData } from '../contexts/DataContext'
-import { PALETTE_DISPLAY, colorScaleDescription, getQuestionnaireOptionsForScales } from '../data/colorScales'
+import { PALETTE_DISPLAY, SWATCH_ENGLISH, colorScaleDescription, getQuestionnaireOptionsForScales } from '../data/colorScales'
 import { filterColorScalesForChild } from '../data/themeColorScales'
 import {
   buildQuestionnaireSteps,
@@ -512,7 +512,7 @@ function ColorPicker({
     .sort((a, b) => (a.display?.order ?? 99) - (b.display?.order ?? 99))
   const current = options.find((option) => option.name === value) ?? options[0]
   const swatches = current
-    ? current.display?.swatches ?? current.swatches.slice(0, 6).map((swatch) => ({ he: swatch.name, en: '', hex: swatch.hex }))
+    ? current.display?.swatches ?? current.swatches.slice(0, 6).map((swatch) => ({ he: swatch.name, en: SWATCH_ENGLISH[swatch.name] ?? '', hex: swatch.hex }))
     : []
   return (
     <>

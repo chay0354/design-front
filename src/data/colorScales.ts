@@ -19,7 +19,7 @@ const SCALE_DESCRIPTIONS: Record<string, string> = {
   'warm-natural': 'גווני אדמה ופשתן יוצרים תחושה חמימה, טבעית ועוטפת, ומשתלבים יפה עם עץ וחומרים טבעיים.',
   'calming-blues': 'גוונים מרגיעים שמשרים שלווה ומתאימים לשעות של משחק ומנוחה',
   'fresh-greens': 'גוונים בהשראת הטבע, המעניקים לחדר תחושה רעננה, שקטה והרמונית.',
-  'elegant-grays': 'גוונים רכים ומאוזנים של שמנת, חול וטאופ, למראה רגוע, נקי ועל-זמני.',
+  'elegant-grays': 'למראה נקי ואלגנטי שיוצר שקט בעין ונותן במה לאישיות של הילד',
   'happy-colorful': 'שילוב צבעוני ושמח שמעורר דמיון, אנרגיה ויצירתיות',
   'soft-pinks': 'גווני ורוד מעודנים בשילוב פשתן, היוצרים תחושה רכה, חמימה והרמונית.',
   'sunny-yellows': 'גוונים שמשיים ומאירים שמכניסים לחדר אור, שמחה וחום',
@@ -212,10 +212,21 @@ export const PALETTE_DISPLAY: Record<string, { he: string; en: string; order: nu
       { he: 'קפה', en: 'Coffee', hex: '#C39C73' },
     ],
   },
-  'elegant-grays': { he: 'שקטים ניטרליים', en: 'Calm Neutrals', order: 1, strip: ['#F0E8E0', '#E7DBD0', '#D6C9BB', '#C2B5A8', '#AF9F91'] },
-  'fresh-greens': { he: 'טבע ירוק', en: 'Green Nature', order: 2, strip: ['#E5E4D3', '#D9D9C3', '#CACBAC', '#B6BA94', '#9BA27B'] },
-  'soft-pinks': { he: 'ורודים עדינים', en: 'Soft Pinks', order: 3, strip: ['#F7E4E5', '#F2D9DB', '#E9C9C8', '#E0B9B9', '#D0A09E'] },
-  'calming-blues': { he: 'כחולים מרגיעים', en: 'Calming Blues', order: 4 },
+  'fresh-greens': { he: 'טבע ירוק', en: 'Green Nature', order: 1, strip: ['#E5E4D3', '#D9D9C3', '#CACBAC', '#B6BA94', '#9BA27B'] },
+  'soft-pinks': { he: 'ורודים עדינים', en: 'Soft Pinks', order: 2, strip: ['#F7E4E5', '#F2D9DB', '#E9C9C8', '#E0B9B9', '#D0A09E'] },
+  'calming-blues': { he: 'כחולים מרגיעים', en: 'Calming Blues', order: 3 },
+  'elegant-grays': { he: 'אפורים אלגנטיים', en: 'Elegant Grays', order: 4 },
   'happy-colorful': { he: 'צבעוניים שמחים', en: 'Happy Colors', order: 5 },
   'sunny-yellows': { he: 'צהובים שמשיים', en: 'Sunny Yellows', order: 6 },
+}
+
+/** English names for the swatch names used in the scales (shown under the Hebrew name on the palette step). */
+export const SWATCH_ENGLISH: Record<string, string> = {
+  'שמנת חמה': 'Warm Cream', 'בז׳ בהיר': 'Light Beige', 'טאופ חם': 'Warm Taupe', 'מרווה מאובקת': 'Dusty Sage', 'בז׳ חם': 'Warm Beige',
+  'כחול אבקתי': 'Powder Blue', 'כחול רך': 'Soft Blue', 'כחול בהיר': 'Light Blue', 'שמנת רכה': 'Soft Cream',
+  'חאקי בהיר': 'Light Khaki', 'חלוקי נחל': 'Pebble', 'אפור אקליפטוס': 'Eucalyptus Gray', 'ירוק פיסטוק בהיר': 'Light Pistachio', 'ירוק יער כהה': 'Deep Forest',
+  'אפור ענן': 'Cloud Gray', 'אפור בהיר': 'Light Gray', 'אפור אבן': 'Stone Gray', 'אפור כחלחל': 'Blue Gray',
+  'מרווה': 'Sage', 'מרווה בהירה': 'Light Sage', 'טרקוטה רכה': 'Soft Terracotta', 'אפרסק': 'Peach', 'ורוד אבקתי': 'Powder Pink',
+  'ורוד אבקה': 'Powder Rose', 'ורוד ערב': 'Evening Rose', 'שמנת ורדרד': 'Blush Cream', 'ורוד מעושן': 'Smoky Rose', 'ורוד עמוק': 'Deep Rose',
+  'צהוב חלמי': 'Pale Yellow', 'חמניה עדינה': 'Soft Sunflower', 'קרם שמש': 'Sun Cream', 'חול זהוב': 'Golden Sand', 'ענבר חם': 'Warm Amber',
 }

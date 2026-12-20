@@ -5,7 +5,7 @@
 .v11-s05 .palette-he{font-size:30px;font-weight:500;color:#7A5F44;line-height:1.25;margin:0}
 .v11-s05 .palette-en{font-family:Georgia,'Libre Baskerville',serif;color:#8C7556;font-size:19px;direction:ltr;margin-top:2px}
 .v11-s05 .palette-text{font-size:15px;line-height:1.7;color:#4D4842;margin:12px auto 0;max-width:420px}
-.v11-s05 .palette-swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px;margin:22px auto 0;max-width:420px}
+.v11-s05 .palette-swatches{display:flex;flex-wrap:wrap;justify-content:center;gap:18px 0;margin:22px auto 0;max-width:420px}.v11-s05 .palette-swatches>.palette-swatch{width:33.333%}
 .v11-s05 .palette-swatch{display:flex;flex-direction:column;align-items:center;gap:2px}
 .v11-s05 .palette-swatch i{display:block;width:76px;height:76px;border-radius:50%;margin-bottom:6px}
 .v11-s05 .palette-swatch strong{font-size:16px;font-weight:500;color:#3B3834}
