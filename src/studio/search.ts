@@ -38,3 +38,25 @@ export function proposedItems(pool:Product[]){
  for(const p of pool)for(const x of feature(p)) votes.set(x,(votes.get(x)||0)+(p.status==='approved'?1:p.status==='rejected'?-1:0))
  return pool.filter(p=>p.status==='pending'||p.status==='maybe').sort((a,b)=>feature(b).reduce((n,x)=>n+(votes.get(x)||0),0)-feature(a).reduce((n,x)=>n+(votes.get(x)||0),0))
 }
+
+
+export type AlternativeSearch = 'similar'|'cheaper'|'color'|'supplier'
+const knownCurrency=(p:Product)=>p.facts?.currency||(/₪|ILS/i.test(p.price)?'ILS':/USD|\$/i.test(p.price)?'USD':/EUR|€/i.test(p.price)?'EUR':'')
+function knownTotal(p:Product){
+  const currency=knownCurrency(p), parsed=String(p.price).replace(/,/g,'').match(/\d+(?:\.\d+)?/g)
+  const shipping=p.facts?.shippingCost?.trim()
+  if(!currency||parsed?.length!==1||!shipping||!/^\d+(?:\.\d+)?$/.test(shipping))return null
+  return {currency,total:+parsed[0]+Number(shipping)}
+}
+export function alternativeMatches(product:Product, pool:Product[], mode:AlternativeSearch){
+  const group=pool.filter(p=>p.id!==product.id&&p.status!=='rejected'&&p.facts?.availability!=='out'&&(p.category===product.category||p.extraCategories?.split(',').map(t=>t.trim()).includes(product.category)))
+  const comparison=knownTotal(product)
+  const colors=(p:Product)=>new Set((p.colorTags||'').split(',').map(t=>t.trim().toLowerCase()).filter(Boolean))
+  const oldColors=colors(product)
+  return group.filter(p=>{
+    if(mode==='cheaper'){const next=knownTotal(p);return !!comparison&&!!next&&next.currency===comparison.currency&&next.total<comparison.total}
+    if(mode==='supplier')return !!product.supplier&&!!p.supplier&&product.supplier.trim().toLowerCase()!==p.supplier.trim().toLowerCase()
+    if(mode==='color'){const next=colors(p);return oldColors.size>0&&next.size>0&&[...next].some(t=>!oldColors.has(t))}
+    return true
+  }).sort((a,b)=>mode==='cheaper'?(knownTotal(a)!.total-knownTotal(b)!.total):textScore(productText(product),b)-textScore(productText(product),a))
+}

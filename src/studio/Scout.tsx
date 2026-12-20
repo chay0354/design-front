@@ -21,6 +21,7 @@ export function Scout({ pool, add, rank }: { pool: Product[]; add: Add; rank: (i
   const [brief, describe] = useState('')
   const [file, choose] = useState<File>()
   const [rows, show] = useState<Row[]>([])
+  const [usage,setUsage]=useState<{attempts:number;completed:number;failed:number;estimatedImageUsd:number;unknownEstimate:number;limit:{requests:number;minutes:number;concurrent:number};entries:{id:string;kind:string;startedAt:number;status:string;model?:string;estimatedUsd:number|null}[]} | null>(null)
   const [report,setReport]=useState<{at:string;candidateIds:string[];counts:{category:string;approved:number}[];missingPrices:number;missingImages:number;products:number}>()
   const [background,setBackground]=useState<string|null>(null)
   const [source,setSource]=useState('')
@@ -74,6 +75,8 @@ export function Scout({ pool, add, rank }: { pool: Product[]; add: Add; rank: (i
     <section className="db-block db-panel">
       <h3>חיפוש לפי השראה וייבוא קטלוגים</h3>
       <button disabled={busy} onClick={async()=>{wait(true);try{const r=await apiFetch<{report:NonNullable<typeof report>;lastBackgroundReport:string|null}>('/api/admin/studio/scout-report');setReport(r.report);setBackground(r.lastBackgroundReport)}catch(e){notify(String(e))}finally{wait(false)}}}>דוח פערים והמלצות</button>
+      <button disabled={busy} onClick={async()=>{wait(true);try{setUsage(await apiFetch<NonNullable<typeof usage>>('/api/admin/studio/usage'))}catch(e){notify(String(e))}finally{wait(false)}}}>יומן שימוש ב-AI</button>
+      {usage&&<section className="db-block"><p>24 שעות: {usage.attempts} בקשות בתשלום אפשרי · {usage.completed} הסתיימו · {usage.failed} נכשלו.</p><p>עלות משוערת לתמונות שנשלחו: ${usage.estimatedImageUsd.toFixed(2)} USD · {usage.unknownEstimate} בקשות ללא אומדן. זה אינו חיוב בפועל.</p><p>מגבלה: {usage.limit.requests} בקשות ל-{usage.limit.minutes} דקות, עד {usage.limit.concurrent} במקביל.</p>{usage.entries.map(e=><p key={e.id}>{new Date(e.startedAt).toLocaleString('he-IL')} · {({catalog:'קטלוג',search:'חיפוש',render:'הדמיה',angle:'זווית',touchup:'תיקון',teaser:'טיזר'} as Record<string,string>)[e.kind]||e.kind} · {({done:'הושלם',failed:'נכשל',running:'נשלח'} as Record<string,string>)[e.status]||e.status} {e.model||''}</p>)}</section>}
       {report&&<div className="db-block"><p>{report.products} מוצרים · {report.missingPrices} ללא מחיר · {report.missingImages} ללא תמונה</p><p>קטגוריות ללא מוצר מאושר: {report.counts.filter(c=>!c.approved).map(c=>c.category).join(', ')||'אין'}</p><p>סריקת רקע אחרונה: {background?new Date(background).toLocaleString('he-IL'):'טרם בוצעה'}</p><button onClick={()=>rank(report.candidateIds)}>פתיחת תור ההמלצות</button></div>}
       <p>חיפוש בכל הספרייה לפי תיאור, או דירוג חכם של עד 150 מועמדים לפי תמונת השראה. ייבוא מקטלוגים רשמיים: PDF, תמונה, CSV, Excel או JSON מספק מורשה.</p>
       <textarea

@@ -3,7 +3,7 @@ import { Plus, SlidersHorizontal, Search } from 'lucide-react'
 import { useData } from '../contexts/DataContext'
 import { Scout } from './Scout'
 import { StudioPhoto } from './StudioPhoto'
-import { productText, localMatches, proposedItems } from './search'
+import { productText, localMatches, proposedItems, alternativeMatches, type AlternativeSearch } from './search'
 import { useRef, useState } from 'react'
 import { Check, X, Heart } from 'lucide-react'
 import { inspectLinks, useProductLibrary, type InspectedProduct } from '../components/admin/ProductIntake'
@@ -49,6 +49,18 @@ export function Intake({
   const [tag,setTag]=useState('')
   const [currency,setCurrency]=useState('ILS')
   const [suggestions,setSuggestions]=useState(false)
+  const [existingSearch,setExistingSearch]=useState('')
+  const [existingPanel,setExistingPanel]=useState(false)
+  const existingProducts=[...used.values()].filter(entry=>!pool.some(p=>p.productKey===entry.key||productKey(p.url)===entry.key))
+  const existingMatches=existingProducts.filter(entry=>[entry.item.name,entry.item.supplier,entry.usedIn.join(' ')].join(' ').toLowerCase().includes(existingSearch.trim().toLowerCase()))
+  async function reuse(entry:typeof existingProducts[number]){
+    setBusy(true)
+    try{
+      const x=entry.item
+      await add({kind:'product',title:x.name,url:x.link,productKey:entry.key,supplier:x.supplier||'',image:x.image==='/assets/packages/item-decor.svg'?'':x.image||'',price:x.price==null?'':String(x.price),facts:{dimensions:x.dimensions||'',variants:x.variant?.name||'',source:'ספריית חבילות קיימות'},note:[x.notes,x.variant?.name,'נמצא בחבילות: '+entry.usedIn.join(', ')].filter(Boolean).join(' · ')})
+      notify('המוצר הועבר לתור הבדיקה ללא שינוי בחבילות הקיימות');filter('pending');rank(null)
+    }catch(e){notify(String(e))}finally{setBusy(false)}
+  }
 
   const [rating, stars] = useState(library || !minRating ? '' : String(minRating))
   const [input, type] = useState('')
@@ -82,6 +94,14 @@ export function Intake({
       },
     })
     if (v.status) select('')
+  }
+  function findAlternative(mode:AlternativeSearch){
+    if(!p)return
+    const candidates=alternativeMatches(p,pool,mode)
+    rank(candidates.map(x=>x.id));select('');setPanel('')
+    search('');shop('');category('');max('');size('');stars('');setMinWidth('');setPurchases('')
+    if(candidates.length&&!candidates.some(x=>x.status===status)) filter(candidates[0].status)
+    notify(candidates.length?'נמצאו '+candidates.length+' חלופות בספרייה. אפשר לעבור בין מצבי האישור.':mode==='cheaper'?'לא נמצאה חלופה עם מחיר כולל משלוח נמוך יותר במטבע זהה.':mode==='color'?'לא נמצאה חלופה מתאימה עם תגית צבע שונה ומאומתת.':'לא נמצאו חלופות מתאימות בספרייה.')
   }
   async function inspect() {
     const links = [...new Set(input.match(/https?:\/\/[^\s,"<>]+/gi)?.map((x) => x.replace(/[).;\]]+$/, '')))]
@@ -150,6 +170,17 @@ export function Intake({
       {ranked !== null && <button onClick={() => rank(null)}>ביטול סינון חכם · {ranked.length} התאמות</button>}
       <section hidden={panel!=='links'} className="db-block db-panel">
         <h3>הוספת מוצרים מקישורים או מקובץ CSV</h3>
+        <button aria-expanded={existingPanel} onClick={()=>setExistingPanel(!existingPanel)}>שימוש בספריית החבילות הקיימת · {existingProducts.length} מוצרים</button>
+        {existingPanel&&<section className="db-block">
+          <p>העברה לתור הבדיקה ללא שכפול וללא שינוי בחבילות קיימות.</p>
+          <input placeholder="חיפוש בספריית החבילות" value={existingSearch} onChange={e=>setExistingSearch(e.target.value)}/>
+          <p>{existingMatches.length} מוצרים זמינים · עד 40 בתצוגה זו</p>
+          {existingMatches.slice(0,40).map(entry=><div className="db-row" key={entry.key}>
+            {entry.item.image&&<StudioPhoto src={entry.item.image} alt="" />}
+            <span>{entry.item.name}<small>{entry.usedIn.join(' · ')}</small></span>
+            <button disabled={busy} onClick={()=>reuse(entry)}>העברה לבדיקה</button>
+          </div>)}
+        </section>}
         <textarea
           value={input}
           onChange={(e) => type(e.target.value)}
@@ -424,7 +455,7 @@ export function Intake({
               ))}
               {factFields.map(([k,label])=><label key={k}>{label}<input key={p.id+k+(p.facts?.[k]||'')} defaultValue={p.facts?.[k]||''} onBlur={async e=>{const v=e.target.value.trim();if(v!==(p.facts?.[k]||''))try{await patch(p.id,{facts:{[k]:v}})}catch(err){notify(String(err))}}}/></label>)}
             </div>
-            <button onClick={()=>{rank(localMatches([p.category,p.tags,p.colorTags].filter(Boolean).join(' '),pool.filter(x=>x.id!==p.id)).map(x=>x.id));select('');setPanel('')}}>חיפוש מוצרים דומים</button>
+            <div className="db-row"><button onClick={()=>findAlternative('similar')}>חיפוש מוצרים דומים</button><button onClick={()=>findAlternative('cheaper')}>זול יותר כולל משלוח</button><button onClick={()=>findAlternative('color')}>צבע נוסף</button><button onClick={()=>findAlternative('supplier')}>ספק חלופי</button></div>
             <button disabled={busy||!p.url} onClick={async()=>{setBusy(true);try{const [r]=await inspectLinks([p.url]);if(r){await patch(p.id,{...(r.image?{image:r.image}:{}),...(r.price?{price:[r.price,r.currency].join(' ')}:{}),facts:Object.fromEntries(Object.entries(r.facts||{}).filter(([,v])=>v))});notify(r.problem||'פרטי המקור נבדקו');}}catch(e){notify(String(e))}finally{setBusy(false)}}}>בדיקת נתוני ספק מחדש</button>
           </details>
           {/^https?:\/\//.test(p.url) && (

@@ -46,11 +46,12 @@ export interface LibraryEntry {
 
 /** Every product used in any theme list or age-wide list, one entry per supplier product. */
 export function useProductLibrary(): Map<string, LibraryEntry> {
-  const { getThemeProducts, ageSharedItems } = useData()
+  const { getThemeProducts, ageSharedItems, customThemes } = useData()
   return useMemo(() => {
     const library = new Map<string, LibraryEntry>()
-    const add = (item: ThemeShoppingItem, where: string) => {
-      if (!item.link?.trim()) return
+    const add = (item: ThemeShoppingItem, where: string, includeAlternatives = true) => {
+      if (includeAlternatives) for (const option of item.alternatives || []) add(option, where, false)
+      if (!item.link?.trim() || !/^https?:\/\//i.test(item.link)) return
       const key = productKey(item.link)
       const entry = library.get(key)
       if (entry) {
@@ -64,6 +65,8 @@ export function useProductLibrary(): Map<string, LibraryEntry> {
           const { products } = getThemeProducts(gender, ageId, theme.id)
           const where = `${theme.name} · ${GENDER_LABEL[gender]} ${ageId}`
           for (const { id } of SECTIONS) products.master[id].forEach((item) => add(item, where))
+          Object.values(products.wallItems || {}).forEach(item => add(item, where))
+          Object.values(products.ageShared?.replaced || {}).forEach(item => add(item, where))
           for (const layer of Object.values(products.layers)) {
             Object.values(layer.replaced).forEach((item) => add(item, where))
             layer.added.forEach(({ item }) => add(item, where))
@@ -75,7 +78,7 @@ export function useProductLibrary(): Map<string, LibraryEntry> {
       for (const category of categories) category.items.forEach((item) => add(item, `מוצרים קבועים · גילאי ${ageId}`))
     }
     return library
-  }, [getThemeProducts, ageSharedItems])
+  }, [getThemeProducts, ageSharedItems, customThemes])
 }
 
 /** Reads product details for links, a few at a time so each request stays short. */
