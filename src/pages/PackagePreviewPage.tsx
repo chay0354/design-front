@@ -7,7 +7,8 @@ import { getAgeGroup, getAgeGroupIdForAge, type CatalogGender } from '../data/pa
 import type { ThemePackage } from '../data/themePackages'
 import { apiFetch } from '../utils/backend'
 import { BrandHebrew, CollectionName, Ils, TextSignature, Swatches } from '../components/v11/V11'
-import { useRoomTeaser } from '../components/v11/teaser'
+import { useRoomTeaser, resolveRoomTeaser, type RoomTeaser } from '../components/v11/teaser'
+import { savePreviewLock, type PreviewLock } from '../utils/previewLock'
 import '../styles/v11/s06.css'
 import '../styles/v11/overrides.css'
 import {
@@ -32,10 +33,12 @@ interface RoomCard {
   wall?: string
   package: ThemePackage
   index: number
+  frozenTeaser?: RoomTeaser
 }
 
 function RoomMatch({ card, first }: { card: RoomCard; first: boolean }) {
-  const teaser = useRoomTeaser({ ...card, wall: card.wall })
+  const liveTeaser = useRoomTeaser({ ...card, wall: card.wall })
+  const teaser = card.frozenTeaser ?? liveTeaser
   const waiting = card.gender === 'girl' ? 'לה' : card.gender === 'boy' ? 'לו' : 'לכם'
   return (
     <div className="room-match" data-room-preview={card.index}>
@@ -64,7 +67,8 @@ function RoomMatch({ card, first }: { card: RoomCard; first: boolean }) {
 
 function LockedReveal({ card }: { card: RoomCard }) {
   // The blurred picture is the teaser the family already sees, so nothing from the package leaks.
-  const teaser = useRoomTeaser({ ...card, wall: card.wall })
+  const liveTeaser = useRoomTeaser({ ...card, wall: card.wall })
+  const teaser = card.frozenTeaser ?? liveTeaser
   return (
     <div className="reveal" data-locked-reveal>
       {teaser.image && <img alt="" src={teaser.image} />}
@@ -84,7 +88,8 @@ export function PackagePreviewPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { user } = useAuth()
-  const { packages, findMatchingPackages, loading } = useData()
+  const data = useData()
+  const { packages, findMatchingPackages, loading, getPackageContent } = data
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
   }, [searchParams])
@@ -133,16 +138,57 @@ export function PackagePreviewPage() {
           ageLabel: `לגיל ${child.age}`,
           theme: child.theme,
           colorPreference: child.colorPreference,
+          wall: child.wallDesignOption,
         })),
       ]
 
-  const roomCards: RoomCard[] = baseCards
+  const candidates: RoomCard[] = baseCards
     .map((card, index) => ({
       ...card,
       index,
       package: findMatchingPackages(card.gender, card.age, card.theme, card.colorPreference)[0] || packages[0],
     }))
     .filter((card) => Boolean(card.package))
+
+  // Keep the displayed selection and its sealed server snapshot together.
+  const selectionKey = searchParams.toString()
+  const [frozen, setFrozen] = useState<{ key: string; cards: RoomCard[]; lock: PreviewLock } | null>(null)
+  const [freezeError, setFreezeError] = useState('')
+  const [retryFreeze, setRetryFreeze] = useState(0)
+  const activeLock = frozen?.key === selectionKey ? frozen : null
+  const candidateKey = candidates.map(c => c.package.id + ':' + (c.wall || '')).join('|')
+  useEffect(() => {
+    if (loading || activeLock || !candidates.length || candidates.length !== baseCards.length) return
+    let cancelled = false
+    setFreezeError('')
+    const cards = candidates.map(card => ({ ...card, frozenTeaser: resolveRoomTeaser(card, data) }))
+    const selections = cards.map(card => {
+      const content = getPackageContent(card.package.id, { wall: card.wall })
+      return { packageId: card.package.id, wallDesignOption: card.wall || '', packageSnapshot: {
+        ...card.package, ...(content ? { heroImage: content.heroImage, galleryImages: content.galleryImages, shoppingCategories: content.shoppingCategories } : {}),
+        previewImage: card.frozenTeaser.image || '', colorPalette: card.frozenTeaser.colors, ageSharedMerged: true,
+      } }
+    })
+    apiFetch<{ token: string; previews?: {id:string;teaser:string;colors:string[];englishName?:string}[] }>('/api/checkout/freeze', { body: { rooms: selections }, auth: false })
+      .then(({ token, previews }) => {
+        if (cancelled) return
+        if (!token) throw new Error('Preview lock unavailable')
+        const lockedCards=cards.map((card,i)=> {
+          const server=previews?.[i]
+          if(!server||server.id!==card.package.id)return card
+          return {...card,frozenTeaser:{...card.frozenTeaser,image:server.teaser,colors:server.colors.length?server.colors.slice(0,5):card.frozenTeaser.colors,themeNameEn:server.englishName||card.frozenTeaser.themeNameEn}}
+        })
+        const lock: PreviewLock = { id: crypto.randomUUID(), token, expiresAt: Date.now() + 7 * 86400000,
+          selections: lockedCards.map(card => ({ pkg: { ...card.package, heroImage: '', galleryImages: [], shoppingCategories: [] }, teaser: card.frozenTeaser })) }
+        savePreviewLock(lock)
+        setFrozen({ key: selectionKey, cards:lockedCards, lock })
+      })
+      .catch(() => { if (!cancelled) setFreezeError('לא ניתן לשמור כרגע את העיצוב שנבחר. נסו שוב לפני הרכישה.') })
+    return () => { cancelled = true }
+    // Freeze the first complete selection, not subsequent catalog refreshes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, selectionKey, candidateKey, retryFreeze, Boolean(activeLock)])
+  const roomCards = activeLock?.cards ?? candidates
 
   // Prices come from the server (admin settings); the constants are only a fallback.
   const [serverTotal, setServerTotal] = useState<number | null>(null)
@@ -174,6 +220,7 @@ export function PackagePreviewPage() {
   const monthly = Math.round(total / INSTALLMENT_COUNT)
 
   const handlePurchase = () => {
+    if (!activeLock) return
     const queryParams = rooms
       ? new URLSearchParams({ rooms: JSON.stringify(rooms) })
       : new URLSearchParams({
@@ -186,6 +233,7 @@ export function PackagePreviewPage() {
           additionalChildren: JSON.stringify(additionalChildren),
         })
 
+    queryParams.set('previewLock', activeLock.lock.id)
     if (!user) {
       sessionStorage.setItem('intended_package', mainPackage.id)
       sessionStorage.setItem('intended_checkout_query', queryParams.toString())
@@ -268,14 +316,15 @@ export function PackagePreviewPage() {
               <Ils value={monthly} />
             </div>
             <p>
-              לחודש לשישה חודשים <u>בלבד</u>
+              לחודש לשישה חודשים <strong><u>בלבד</u></strong>
               <br />
               או <Ils value={total} /> בתשלום אחד
             </p>
             <p className="price-included">
               {roomCards.length > 1 ? `${roomCards.length} חבילות עיצוב מלאות` : 'חבילת עיצוב מלאה'} וחברות לכל החיים ב־Petite Club, ללא דמי מנוי.
             </p>
-            <button className="cta" type="button" onClick={handlePurchase}>
+            {freezeError && <p role="alert">{freezeError} <button type="button" onClick={() => setRetryFreeze(n => n + 1)}>ניסיון נוסף</button></p>}
+            <button className="cta" type="button" disabled={!activeLock} onClick={handlePurchase}>
               {roomCards.length > 1 ? 'לרכישת חבילות העיצוב והצטרפות למועדון' : 'לרכישת חבילת העיצוב והצטרפות למועדון'}
             </button>
           </section>

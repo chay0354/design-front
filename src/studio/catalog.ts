@@ -5,7 +5,7 @@ const aliases:Record<keyof CatalogRow,string[]> = {
 }
 const clean=(v:unknown)=>typeof v==='string'||typeof v==='number'?String(v).trim().slice(0,1500):''
 export function catalogRows(records:Record<string,unknown>[]):CatalogRow[] {
- return records.slice(0,500).map(record=>{
+ return records.slice(0,500).filter(record=>record&&typeof record==='object'&&!Array.isArray(record)).map(record=>{
   const keys=Object.fromEntries(Object.entries(record).map(([k,v])=>[k.toLowerCase().replace(/^\uFEFF/,'').trim(),v]))
   const row=emptyRow()
   for(const field of Object.keys(aliases) as (keyof CatalogRow)[]) row[field]=clean(aliases[field].map(k=>keys[k]).find(v=>v!==undefined&&v!==''))
@@ -79,6 +79,24 @@ export async function readCatalog(file:File){
  if(file.size>5_000_000)throw new Error('קובץ קטלוג עד 5MB')
  if(/\.xlsx$/i.test(file.name))return parseXlsx(file)
  const text=await file.text()
- if(/\.json$/i.test(file.name)){const json=JSON.parse(text);const records=Array.isArray(json)?json:json.products;if(!Array.isArray(records))throw new Error('נדרש מערך products');return catalogRows(records)}
+ if(/\.json$/i.test(file.name))return parseSupplierPayload(text)
  return parseDelimited(text)
+}
+
+// Licensed adapters can send the same contract via a public, CORS-enabled HTTPS feed.
+export function parseSupplierPayload(text:string){
+  const json=JSON.parse(text)
+  const records=Array.isArray(json)?json:json?.products
+  if(!Array.isArray(records))throw new Error('נדרש מערך products')
+  return catalogRows(records)
+}
+export async function readSupplierFeed(source:string){
+  const url=new URL(source)
+  if(url.protocol!=='https:'||url.username||url.password||url.hostname==='localhost'||!url.hostname.includes('.'))throw new Error('יש להזין קישור HTTPS רשמי ללא פרטי התחברות')
+  const res=await fetch(url,{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Accept:'application/json'}})
+  if(!res.ok)throw new Error('הספק לא החזיר קטלוג מורשה. אפשר להעלות קובץ JSON במקום.')
+  if(Number(res.headers.get('content-length'))>5_000_000)throw new Error('קטלוג גדול מדי (עד 5MB)')
+  const text=await res.text()
+  if(text.length>5_000_000)throw new Error('קטלוג גדול מדי (עד 5MB)')
+  return parseSupplierPayload(text)
 }

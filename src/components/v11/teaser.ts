@@ -17,7 +17,10 @@ export interface TeaserInput {
 
 /** What a family may see of a room before buying: the teaser picture, theme and palette (never the full room). */
 export function useRoomTeaser(input: TeaserInput) {
-  const { getColorScaleForPreference, getThemeMediaFor } = useData()
+  return resolveRoomTeaser(input, useData())
+}
+
+export function resolveRoomTeaser(input: TeaserInput, { getColorScaleForPreference, getThemeMediaFor }: Pick<ReturnType<typeof useData>, 'getColorScaleForPreference' | 'getThemeMediaFor'>) {
   const colorScale = getColorScaleForPreference(input.colorPreference)
   const design = resolveDesignPackageImagesForSelection(input.gender, input.age, input.theme, colorScale.id, input.wall)
   const themeName = input.theme ? currentThemeName(input.theme) : input.package.theme || input.package.name
@@ -36,3 +39,5 @@ export function useRoomTeaser(input: TeaserInput) {
     colors: colorScale.colors.slice(0, 5).map((color) => color.hex),
   }
 }
+
+export type RoomTeaser = ReturnType<typeof resolveRoomTeaser>

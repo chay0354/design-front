@@ -1,5 +1,8 @@
+import { buildPlacementPlan } from '../utils/placement'
+import { PlacementDiagram } from '../components/PlacementDiagram'
 import { FilePicker } from './FilePicker'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { boardFingerprint, generationJob, type GenerationKind, type QueueStatus, type QueueJob } from './generationQueue'
 import { Link } from 'react-router-dom'
 import { useData } from '../contexts/DataContext'
 import { apiFetch } from '../utils/backend'
@@ -103,7 +106,12 @@ export function Production({
 }: Props & { busy: boolean; run: (f: () => Promise<void>) => void; ready: boolean }) {
   const { uploadImage, colorScales, saveThemeProducts, saveThemeMedia, customThemes, saveCustomThemes } = useData()
   const [prompt, instruct] = useState('')
-  const [kind, choose] = useState('render')
+  const [kind, choose] = useState<GenerationKind>('render')
+  const [queue,setQueue] = useState<QueueStatus|null>(null)
+  const [queueError,setQueueError] = useState('')
+  const [queueOpen,setQueueOpen] = useState(false)
+  const refreshQueue=async()=>{try{const result=await apiFetch<QueueStatus>('/api/admin/studio/queue');setQueue(result);setQueueError('')}catch(e){setQueueError(String(e))}}
+  useEffect(()=>{if(!queueOpen)return;void refreshQueue();const timer=setInterval(refreshQueue,12000);return()=>clearInterval(timer)},[queueOpen])
   const [angle,setAngle]=useState(1)
   const scale = colorScales.find((s) => s.id === b.scale)
   const picked = b.pieces.flatMap((x) => {
@@ -144,37 +152,24 @@ export function Production({
     })
   async function generate() {
     if (!source || (kind!=='teaser' && !window.confirm('לשלוח בקשה למנוע ההדמיה? הפעולה עשויה לחייב את חשבון הסטודיו.'))) return
-    const refs = []
-    for (const p of picked.filter((p) => p.image)) {
-      if (p.image.startsWith('/') || p.image.includes('/package-images/')) refs.push(p.image)
-      else {
-        const stored = await apiFetch<{ url: string }>('/api/admin/products/store-image', { body: { url: p.image } })
-        if (!stored.url) throw new Error('לא ניתן לשמור את תמונת המוצר ' + p.title)
-        refs.push(stored.url)
-      }
-    }
-    const result = await apiFetch<{ url: string }>('/api/admin/ai/generate', {
-      body: {
-        mode: kind==='teaser'?'studio-teaser':kind==='render'?'studio-render':kind==='angle'?'studio-angle':'touchup',
-        sourceUrl: source,
-        themeName: b.name,
-        themeNote: b.concept,
-        scale,
-        refs: { extra: refs, studio:true, labels:picked.map(p=>[p.title,p.variant,p.size,'quantity '+p.quantity].filter(Boolean).join(' · ')) },
-        prompt: [
-          kind === 'render'
-            ? 'Furnish the supplied room with the referenced products. Center window, 2.4m ceiling, natural Roman shade, bed in corner, no doorframe, realistic proportions.'
-            : kind === 'angle'
-              ? 'Show this exact approved room from '+(['','an angle facing the bed','an angle facing the window','an angle from the opposite corner'][angle])+', keeping every object fixed.'
-              : kind === 'teaser'
-                ? 'Square collage using only the approved products.'
-                : 'Only correct the requested detail.',
-          prompt,
-          ...picked.map(p => {const position=b.pieces.find(x=>x.id===p.id)!;return [p.title, 'quantity '+p.quantity, p.variant, p.size, p.locked ? 'locked' : '', position.x + '%', position.y + '%'].join(' ')}),
-        ].join('\n'),
-      },
-    })
+    const job=await generationJob(b,pool,scale,kind,source,prompt,angle)
+    const result=await apiFetch<{url:string}>('/api/admin/ai/generate',{body:job.input})
     append(result.url)
+  }
+  async function enqueue() {
+    if(!source)return
+    const status=await apiFetch<QueueStatus>('/api/admin/studio/queue')
+    const cost=kind==='teaser'?0:status.estimatedUsd
+    if(!confirm('להוסיף משימה אחת לרקע? אומדן עלות: $'+cost.toFixed(2)+' USD. לא תתבצע הרצה חוזרת ללא אישור.'))return
+    const job=await generationJob(b,pool,scale,kind,source,prompt,angle)
+    await apiFetch('/api/admin/studio/queue',{body:{jobs:[job],confirmed:true,maxEstimatedUsd:cost}})
+    setQueueOpen(true);await refreshQueue()
+  }
+  async function attach(job:QueueJob){
+    const origin=job.kind==='render'?b.base:hero
+    if(!origin||!job.url||boardFingerprint(b,pool,origin)!==job.fingerprint)throw new Error('הלוח השתנה מאז ההרצה. יש ליצור תוצר חדש.')
+    if(b.assets.some(a=>a.url===job.url))return
+    update({assets:[{kind:job.kind==='touchup'?'render':job.kind,url:job.url,approved:false,at:new Date().toISOString(),...(job.angle?{angle:job.angle}:{})},...b.assets]})
   }
   const row = (p: Product) => ({
     name: p.title,
@@ -216,6 +211,7 @@ export function Production({
         .slice(0, 3),
     }
     media.teasers[b.scale] = teaser
+    media.roomDetails = { [b.scale + ':paint']: { placement: buildPlacementPlan(b, pool), concept:b.concept, palette:scale?.colors.map(c=>c.hex), midragUrl:'https://www.midrag.co.il/' } }
     await saveThemeProducts(b.gender, b.age, id, products, b.name)
     await saveThemeMedia(b.gender, b.age, id, media, b.name)
     const settings = await apiFetch<{ themeColorScales?: Record<string, string[]> }>('/api/admin/settings')
@@ -247,7 +243,7 @@ export function Production({
         </label>
         <label>
           סוג התוצר
-          <select value={kind} onChange={(e) => choose(e.target.value)}>
+          <select value={kind} onChange={(e) => choose(e.target.value as GenerationKind)}>
             <option value="render">הדמיה ראשית</option>
             <option value="fix">תיקון מקומי</option>
             <option value="angle">זווית נוספת</option>
@@ -289,6 +285,12 @@ export function Production({
           />
         </label>
       </div>
+      <div className="db-row"><button disabled={busy||!source||!approved||!ready||picked.length>12||picked.some(p=>!p.image)} onClick={()=>run(enqueue)}>הוספה לתור הפקה ברקע</button><button onClick={()=>setQueueOpen(!queueOpen)} aria-expanded={queueOpen}>תור הפקות שמור</button></div>
+      {queueOpen&&<section className="db-block db-panel"><h3>תור הפקות</h3><p>משימות מאושרות נשמרות בשרת ומבוצעות גם כשהאפליקציה סגורה. הרצה יומית, או הרצה מיידית ידנית של המשימה הבאה. התוצרים ממתינים לאישור.</p>
+      {queueError&&<p role="alert">{queueError}</p>}
+      <div className="db-row"><button onClick={()=>void refreshQueue()}>רענון</button><button disabled={busy||!queue?.jobs.some(j=>j.status==='queued')} onClick={()=>run(async()=>{await apiFetch('/api/admin/studio/queue/run',{body:{}});await refreshQueue()})}>הרצת המשימה הבאה כעת</button></div>
+      {queue?.jobs.slice().reverse().map(j=><div key={j.id} className="db-block"><strong>{j.input.themeName} · {({render:'הדמיה',angle:'זווית',teaser:'טיזר',touchup:'תיקון'})[j.kind]} {j.angle||''}</strong><p>{({queued:'ממתינה',running:'בהרצה',done:'מוכנה לבדיקה',failed:'נכשלה',cancelled:'בוטלה'})[j.status]} · אומדן ${j.estimatedUsd.toFixed(2)}</p>{j.error&&<p>{j.error}</p>}{j.status==='queued'&&<button onClick={()=>run(async()=>{await apiFetch('/api/admin/studio/queue/'+j.id+'/cancel',{body:{}});await refreshQueue()})}>ביטול משימה</button>}{j.status==='done'&&j.url&&j.boardId===b.id&&<div className="db-row"><a href={j.url} target="_blank" rel="noreferrer">צפייה בתוצר</a><button disabled={b.assets.some(a=>a.url===j.url)} onClick={()=>run(()=>attach(j))}>הוספה ללוח לבדיקה</button></div>}</div>)}
+      {!queue?.jobs.length&&<p>אין משימות בתור.</p>}</section>}
       <p>
         ליצירת הדמיה יש לבחור עד 12 מוצרים מאושרים עם תמונות וקישורים. לתיקון, זוויות וטיזר נדרשת הדמיה מאושרת. הטיזר מורכב מתצלומי המוצרים ותקריבים בלבד.
       </p>
@@ -321,6 +323,7 @@ export function Production({
       </div>
       <section className="db-block">
         <h3>רשימת רכישה ומדריך ביצוע</h3>
+        <PlacementDiagram plan={buildPlacementPlan(b,pool)}/>
         {picked.map((p) => (
           <div className="db-row" key={p.id}>
             <span>

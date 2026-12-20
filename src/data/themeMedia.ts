@@ -1,4 +1,5 @@
 import type { CatalogGender, PackageAgeGroupId } from './packageCatalog'
+import type { PlacementPlan } from '../utils/placement'
 import type { WallType } from './themeProducts'
 import type { ThemeWallChoice } from './wallLibrary'
 
@@ -49,6 +50,7 @@ export interface RoomEditorialDetails {
   conciergeUrl?: string
   conciergeImage?: string
   midragUrl?: string
+  placement?: PlacementPlan
 }
 export interface ThemeMedia {
   roomDetails?: Record<string, RoomEditorialDetails>

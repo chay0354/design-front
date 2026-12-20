@@ -39,6 +39,7 @@ export interface OrderRoomRequest {
 
 export interface OrderRequest {
   rooms: OrderRoomRequest[]
+  previewLock?: string
   couponCode?: string
   voucherCode?: string
   referral?: { visitorId: string } | null

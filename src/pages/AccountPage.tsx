@@ -1,5 +1,6 @@
 import { currentThemeName, themeEnglishName } from '../data/packageCatalog'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { supabase } from '../lib/supabase'
 import { ClubMagazine } from '../components/ClubMagazine'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Archive, ChevronLeft, ChevronRight, Play } from 'lucide-react'
@@ -182,7 +183,7 @@ function ArchiveView({
   onBack,
 }: {
   entries: { child: ChildInfo; pkg: ThemePackage }[]
-  imageFor: (pkg: ThemePackage) => string
+  imageFor: (pkg: ThemePackage, child?: ChildInfo) => string
   onOpen: (pkg: ThemePackage, child: ChildInfo) => void
   onBack: () => void
 }) {
@@ -218,7 +219,7 @@ function ArchiveView({
                   key={`${child.packageId}-${child.purchaseDate}`}
                   className="flex items-center gap-4 rounded-2xl border border-[#EFE6DC] bg-[#FDFAF7] p-3"
                 >
-                  <img src={imageFor(pkg)} alt="" className="h-20 w-24 shrink-0 rounded-xl object-cover" />
+                  <img src={imageFor(pkg, child)} alt="" className="h-20 w-24 shrink-0 rounded-xl object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="text-[#3B302A]">{child.theme ? `חבילת ${currentThemeName(child.theme)}` : pkg.name}</p>
                     <p className="text-xs text-[#A39A8F]">
@@ -252,6 +253,16 @@ export function AccountPage() {
     new URLSearchParams(window.location.search).has('article') ? 'archive' : null,
   )
   const applicationGuides = useApplicationGuides()
+  const [orderSnapshots,setOrderSnapshots]=useState<{userId:string;byId:Record<string,ThemePackage>}>({userId:'',byId:{}})
+  const orderIds=(user?.children||[]).flatMap(c=>c.orderItemId?[c.orderItemId]:[]).join(',')
+  useEffect(()=>{
+    if(!user?.id||!orderIds)return
+    let alive=true
+    supabase.from('order_items').select('id,package_id,package_snapshot').eq('user_id',user.id).in('id',orderIds.split(',')).then(({data})=>{
+      if(alive&&Array.isArray(data))setOrderSnapshots({userId:user.id,byId:Object.fromEntries(data.filter(r=>r.package_snapshot?.id===r.package_id).map(r=>[r.id,r.package_snapshot as ThemePackage]))})
+    })
+    return()=>{alive=false}
+  },[user?.id,orderIds])
 
   if (loading) {
     return <PageLoading />
@@ -261,9 +272,11 @@ export function AccountPage() {
     return <Navigate to="/login" replace />
   }
 
-  const allEntries = getChildPackageEntries(user, packages, getPackageById)
+  const byId=orderSnapshots.userId===user.id?orderSnapshots.byId:{}
+  const resolveBought=(id:string)=>getPackageById(id)||Object.values(byId).find(p=>p.id===id)
+  const allEntries = getChildPackageEntries(user, packages, resolveBought)
   const archivedEntries = allEntries.filter((entry) => entry.child.archivedAt)
-  const rooms = getAccountRooms(user, packages, getPackageById)
+  const rooms = getAccountRooms(user, packages, resolveBought)
   // Packages bought before children were recorded.
   const orphanPackages = packages.filter(
     (pkg) => hasPurchased(user, pkg.id) && !allEntries.some((entry) => entry.pkg.id === pkg.id),
@@ -271,10 +284,15 @@ export function AccountPage() {
   const hasAnything = rooms.length > 0 || orphanPackages.length > 0
 
   const colorsFor = (pkg: ThemePackage, child?: ChildInfo) => {
+    const snapshot=child?.orderItemId?byId[child.orderItemId]:undefined
+    if(snapshot?.frozenAt&&snapshot.colorPalette?.length)return snapshot.colorPalette
     const fromScale = getColorScaleForPreference(child?.colorPreference || '').colors.map((c) => c.hex)
     return fromScale.length > 0 ? fromScale : pkg.colorPalette
   }
-  const imageFor = (pkg: ThemePackage) => packagePreviewImage(getPackageContent(pkg.id))
+  const imageFor = (pkg: ThemePackage, child?: ChildInfo) => {
+    const snapshot=child?.orderItemId?byId[child.orderItemId]:undefined
+    return snapshot?.heroImage&&!isVideoUrl(snapshot.heroImage)?snapshot.heroImage:packagePreviewImage(getPackageContent(pkg.id,{wall:child?.wallDesignOption}))
+  }
 
   // Only the guides that fit the rooms the family bought (package, wall, children's ages).
   const guides = (applicationGuides ?? DEFAULT_APPLICATION_GUIDES)
@@ -306,7 +324,7 @@ export function AccountPage() {
       title: `החדר של ${room.names}`,
       collection: packageThemeName(room),
       scale: displayColorScaleName(room.entry.colorPreference || ''),
-      image: imageFor(room.pkg),
+      image: imageFor(room.pkg,room.entry),
       colors: colorsFor(room.pkg, room.entry).slice(0, 5),
       open: () => navigate(packagePath(room)),
     })),

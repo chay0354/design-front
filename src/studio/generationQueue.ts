@@ -1,0 +1,35 @@
+import { apiFetch } from '../utils/backend'
+import type { Board, Product } from './model'
+import type { ColorScale } from '../data/colorScales'
+export type GenerationKind = 'render'|'angle'|'teaser'|'fix'
+export type QueueJob = {id:string;boardId:string;fingerprint:string;kind:'render'|'angle'|'teaser'|'touchup';angle?:number;status:'queued'|'running'|'done'|'failed'|'cancelled';estimatedUsd:number;createdAt:number;finishedAt?:number;url?:string;error?:string;input:{themeName:string;sourceUrl:string}}
+export type QueueStatus = { jobs: QueueJob[]; estimatedUsd: number }
+export function boardFingerprint(b:Board,pool:Product[],source:string) {
+  const data=JSON.stringify([b.id,b.name,b.concept,b.scale,b.roomWidth,b.roomHeight,b.pieces,b.pieces.map(p=>{const x=pool.find(y=>y.id===p.id);return [x?.title,x?.image,x?.url,x?.variant,x?.size,x?.status]}),source])
+  let a=2166136261,c=5381
+  for(let i=0;i<data.length;i++){a=Math.imul(a^data.charCodeAt(i),16777619);c=Math.imul(c,33)^data.charCodeAt(i)}
+  return (a>>>0).toString(36)+'-'+(c>>>0).toString(36)
+}
+export function generationReady(b:Board,pool:Product[],source:string){
+  return !!source&&b.pieces.length>0&&b.pieces.length<=12&&b.pieces.every(x=>pool.some(p=>p.id===x.id&&p.status==='approved'&&p.facts?.availability!=='out'&&!!p.image&&/^https?:\/\//.test(p.url)))
+}
+export async function generationJob(b:Board,pool:Product[],scale:ColorScale | undefined,kind:GenerationKind,source:string,prompt='',angle=1){
+  if(!scale||!generationReady(b,pool,source))throw new Error('נדרשים מקור, סקלה ומוצרים מאושרים עם תמונה וקישור.')
+  const picked=b.pieces.map(x=>({...pool.find(p=>p.id===x.id)!,position:x}))
+  const refs:string[]=[]
+  for(const p of picked){
+    if(p.image.startsWith('/')||p.image.includes('/package-images/'))refs.push(p.image)
+    else{
+      const stored=await apiFetch<{url:string}>('/api/admin/products/store-image',{body:{url:p.image}})
+      if(!stored.url)throw new Error('לא ניתן לשמור את תמונת המוצר '+p.title)
+      refs.push(stored.url)
+    }
+  }
+  const body={
+    mode:kind==='teaser'?'studio-teaser':kind==='render'?'studio-render':kind==='angle'?'studio-angle':'touchup',
+    sourceUrl:source,themeName:b.name,themeNote:b.concept,scale,
+    refs:{extra:refs,studio:true,labels:picked.map(p=>[p.title,p.variant,p.size,'quantity '+p.position.qty].filter(Boolean).join(' · '))},
+    prompt:[kind==='render'?'Furnish the supplied room with the referenced products. Keep centered window, 2.4m ceiling, natural Roman shade, bed in corner and realistic proportions.':kind==='angle'?'Show this exact approved room from '+(['','an angle facing the bed','an angle facing the window','an angle from the opposite corner'][angle])+', keeping every object fixed.':kind==='teaser'?'Square collage using only the approved products.':'Only correct the requested detail.',prompt,...picked.map(p=>[p.title,'quantity '+p.position.qty,p.variant,p.size,p.position.locked?'locked':'',p.position.x+'%',p.position.y+'%'].join(' '))].join('\n').slice(0,2000),
+  }
+  return {boardId:b.id,fingerprint:boardFingerprint(b,pool,source),input:body,angle:kind==='angle'?angle:undefined}
+}

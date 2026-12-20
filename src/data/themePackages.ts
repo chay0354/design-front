@@ -1,3 +1,4 @@
+import type { RoomEditorialDetails } from './themeMedia'
 import rawPackages from './themePackages.json'
 
 export interface ThemeShoppingItem {
@@ -35,6 +36,9 @@ export interface ThemeShoppingCategory {
 
 export interface ThemePackage {
   id: string
+  frozenAt?: string
+  frozenRoomDetails?: RoomEditorialDetails
+  frozenTeaser?: string
   name: string
   theme: string
   questionnaireTheme: string

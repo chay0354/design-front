@@ -1,3 +1,4 @@
+import { generationJob, generationReady, type QueueStatus } from './generationQueue'
 import { defaults, type Preferences } from './StudioSetup'
 import { apiFetch } from '../utils/backend'
 import { useState } from 'react'
@@ -118,6 +119,18 @@ export function DesignBuilder({
     })
     if(next.length){change({...doc,boards:[...next,...doc.boards.map(x=>x.id===b.id?{...x,collectionId}:x)]});select(next[0].id);notify('נוצרו '+next.length+' גרסאות בתור העבודה. פריטים בלי וריאציה מאומתת לא הועתקו.');setCollection(false);selectScales([])}
   }
+  async function enqueueCollection(){
+    if(!doc||!b.collectionId)return
+    const boards=doc.boards.filter(x=>x.collectionId===b.collectionId&&!x.draft&&!x.assets.some(a=>a.kind==='render'&&a.approved)&&generationReady(x,pool,x.base)).slice(0,6)
+    if(!boards.length){notify('אין לוחות בקולקציה שמוכנים להפקה — יש לאשר מוצרים ותמונת מקור.');return}
+    const status=await apiFetch<QueueStatus>('/api/admin/studio/queue')
+    const cost=status.estimatedUsd*boards.length
+    if(!confirm('לשלוח '+boards.length+' לוחות מוכנים לתור הרקע? אומדן כולל $'+cost.toFixed(2)+' USD. רק הדמיות ראשיות; זוויות וטיזרים אחרי אישור.'))return
+    const jobs=[]
+    for(const board of boards)jobs.push(await generationJob(board,pool,colorScales.find(s=>s.id===board.scale),'render',board.base))
+    await apiFetch('/api/admin/studio/queue',{body:{jobs,confirmed:true,maxEstimatedUsd:cost}})
+    notify(boards.length+' לוחות נשלחו לתור ההפקה השמור בשרת.')
+  }
   const tabs = [['סינון',Layers],['ספרייה',LayoutGrid],['לוח עיצוב',PanelsTopLeft],['חלופות',Shuffle],['הפקה',Send]] as const
   return (
     <main className="db">
@@ -174,7 +187,7 @@ export function DesignBuilder({
               <button onClick={()=>setCollection(!collection)} aria-expanded={collection}>יצירת קולקציה</button>
             </div>
             {collection&&<section className="db-panel db-block"><h3>גרסאות צבע מתור העבודה</h3><p>תחילה יש לאשר את גרסת האב החמה. כל לוח חדש כולל רק וריאציות מוצר שתויגו בפועל למשפחת הצבע, ופריטים נעולים או ניטרליים. ההדמיות והטיזרים ממתינים לאישור נפרד.</p>{colorScales.filter(s=>s.id!==b.scale).map(s=><label key={s.id} className="db-check"><input type="checkbox" checked={scales.includes(s.id)} onChange={e=>selectScales(old=>e.target.checked?[...old,s.id]:old.filter(x=>x!==s.id))}/>{s.name}</label>)}<button className="dark" disabled={!scales.length||b.scale!=='warm-natural'||!b.assets.some(a=>a.kind==='render'&&a.approved)} onClick={batch}>יצירת לוחות בתור</button></section>}
-            {b.collectionId&&<p>קולקציה · {doc.boards.filter(x=>x.collectionId===b.collectionId).length} גרסאות · {doc.boards.filter(x=>x.collectionId===b.collectionId&&x.draft).length} טיוטות</p>}
+            {b.collectionId&&<div className="db-row"><p>קולקציה · {doc.boards.filter(x=>x.collectionId===b.collectionId).length} גרסאות · {doc.boards.filter(x=>x.collectionId===b.collectionId&&x.draft).length} טיוטות</p><button disabled={saving||busy||!!error} onClick={()=>run(enqueueCollection)}>הפקת הלוחות המוכנים ברקע</button></div>}
             <details className="db-block">
               <summary>פרטי החדר והצבעים</summary>
               <div className="db-fields">

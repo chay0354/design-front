@@ -1,3 +1,5 @@
+import { PlacementDiagram } from '../components/PlacementDiagram'
+import type { PlacementPlan } from '../utils/placement'
 import { trackedLink } from '../utils/affiliate'
 import { isVideoUrl } from '../utils/media'
 import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, videoEmbed } from '../utils/guideVideos'
@@ -25,7 +27,7 @@ import { useData } from '../contexts/DataContext'
 import { hasPurchased } from '../utils/auth'
 import { CollectionName, Ils } from '../components/v11/V11'
 import { formatRoomNames } from '../utils/questionnaire'
-import { getAccountRooms, packagePreviewImage, roomKids, type RoomKid } from '../utils/rooms'
+import { getAccountRooms, packagePreviewImage, roomKids, roomKey, type RoomKid } from '../utils/rooms'
 
 export function PackageDetailPage() {
   const { packageId } = useParams()
@@ -42,9 +44,9 @@ export function PackageDetailPage() {
   const roomParam = searchParams.get('room')
   const accountRooms = user ? getAccountRooms(user, packages, getPackageById) : []
   const archivedEntry = orderItemId ? user?.children.find((child) => child.orderItemId === orderItemId && child.packageId === packageId) : undefined
-  const roomsWithPackage = accountRooms.filter((candidate) => candidate.pkg.id === currentPkg?.id)
+  const roomsWithPackage = accountRooms.filter((candidate) => candidate.pkg.id === packageId)
   const room = roomParam ? roomsWithPackage.find((candidate) => candidate.key === roomParam) : roomsWithPackage[0]
-  const entry = orderItemId ? archivedEntry : room?.entry
+  const entry = orderItemId ? archivedEntry : room?.entry ?? user?.children.find(c=>c.packageId===packageId&&!c.archivedAt&&(!roomParam||roomKey(c)===roomParam))
 
   // The exact order line: the wall that was bought and, for archived packages, the content exactly as bought.
   const exactOrderId = entry?.orderItemId || ''
@@ -80,7 +82,7 @@ export function PackageDetailPage() {
   const validOrder = orderData?.id === exactOrderId && orderData?.packageId === packageId
   const snapshot = validOrder ? (orderData?.snapshot ?? null) : null
   const orderWall = validOrder ? orderData?.wall || '' : ''
-  const pkg = snapshot && currentPkg ? { ...currentPkg, ...snapshot, id: currentPkg.id } : currentPkg
+  const pkg = snapshot ? { ...currentPkg, ...snapshot, id: snapshot.id || packageId || currentPkg?.id || '' } : currentPkg
 
   const childName = searchParams.get('childName') || ''
   const kids: RoomKid[] = entry ? roomKids(entry) : childName ? [{ name: childName, age: 0, gender: '' }] : []
@@ -99,7 +101,7 @@ export function PackageDetailPage() {
 
   // The admin can preview any package as customers see it (?preview=1&wall=paint|covering), without an order.
   const adminPreview = user.isAdmin && searchParams.get('preview') === '1'
-  if ((!hasPurchased(user, pkg.id) || (roomParam && !room) || (exactOrderId && !validOrder)) && !adminPreview) {
+  if ((!hasPurchased(user, pkg.id) || (roomParam && !entry) || (exactOrderId && !validOrder)) && !adminPreview) {
     return <Navigate to="/account" replace />
   }
   if (orderItemId && !adminPreview && (!archivedEntry || archivedEntry.packageId !== pkg.id)) return <Navigate to="/account" replace />
@@ -108,8 +110,8 @@ export function PackageDetailPage() {
   const wall = (adminPreview && searchParams.get('wall')) || entry?.wallDesignOption || orderWall
   const liveContent = getPackageContent(pkg.id, { wall })
   const content =
-    liveContent && snapshot
-      ? { ...liveContent, shoppingCategories: visibleShoppingCategories(regroupCategories(snapshot.shoppingCategories || [])) }
+    snapshot
+      ? { placementGuide: [], ...liveContent, heroImage: snapshot.heroImage || liveContent?.heroImage || '', galleryImages: snapshot.galleryImages || liveContent?.galleryImages || [], shoppingCategories: visibleShoppingCategories(regroupCategories(snapshot.shoppingCategories || [])) }
       : liveContent
   if (!content) {
     return <PageLoading />
@@ -120,10 +122,10 @@ export function PackageDetailPage() {
   const scaleId = parseCatalogVariantId(pkg.id)?.colorScaleId ?? parseVariantId(pkg.id)?.colorScaleId ?? colorScale.id
   const media = path ? getThemeMediaFor(path.gender, path.ageId, path.themeId) : undefined
   const version = renderKey(scaleId, normalizeWall(wall))
-  const details = media?.roomDetails?.[version]
-  const exact = media?.renders[version]
-  const bundled = path && normalizeWall(wall) === 'paint' ? bundledDesignImages(path.gender, path.ageId, path.themeId, scaleId) : undefined
-  const teaserUrls = new Set([...Object.values(media?.teasers || {}), bundled?.teaser])
+  const details = snapshot?.frozenAt ? snapshot.frozenRoomDetails : media?.roomDetails?.[version]
+  const exact = snapshot?.frozenAt ? undefined : media?.renders[version]
+  const bundled = !snapshot?.frozenAt && path && normalizeWall(wall) === 'paint' ? bundledDesignImages(path.gender, path.ageId, path.themeId, scaleId) : undefined
+  const teaserUrls = new Set(snapshot?.frozenAt ? [snapshot.frozenTeaser].filter(Boolean) : [...Object.values(media?.teasers || {}), bundled?.teaser])
   const isRoomImage = (url: string) => Boolean(url) && !teaserUrls.has(url) && !/\/teaser-|\/other-/.test(url) && !isVideoUrl(url)
   const roomHero = path
     ? [snapshot?.heroImage, exact?.hero, bundled?.hero].find((url): url is string => !!url && isRoomImage(url)) || ''
@@ -131,7 +133,7 @@ export function PackageDetailPage() {
       ? content.heroImage
       : ''
   const video = details?.video || (path ? undefined : pkg.roomVideo) || (exact?.hero && isVideoUrl(exact.hero) ? exact.hero : undefined)
-  const rawStills = snapshot?.galleryImages?.length ? snapshot.galleryImages : details?.stills ?? (path ? exact?.gallery || bundled?.gallery || [] : content.galleryImages)
+  const rawStills = snapshot?.frozenAt || snapshot?.galleryImages?.length ? (snapshot.galleryImages || []) : details?.stills ?? (path ? exact?.gallery || bundled?.gallery || [] : content.galleryImages)
   const gallery = rawStills.filter((url) => isRoomImage(url) && url !== roomHero).slice(0, 3)
   const closeups = (details?.closeups ?? (path ? [] : pkg.closeUpImages || [])).filter(isRoomImage)
 
@@ -141,13 +143,14 @@ export function PackageDetailPage() {
   const scaleName = displayColorScaleName(colorPreference)
   const paletteColors = details?.palette?.length
     ? details.palette.map((hex) => ({ key: hex, hex, label: '', code: '' }))
+    : snapshot?.frozenAt && pkg.colorPalette?.length ? pkg.colorPalette.map(hex=>({key:hex,hex,label:'',code:''}))
     : colorScale.colors.length > 0
       ? colorScale.colors.map((color) => ({ key: `${color.roleLabel}-${color.name}`, hex: color.hex, label: color.name, code: color.code }))
       : pkg.colorPalette.map((hex) => ({ key: hex, hex, label: '', code: '' }))
   const wallColor = details?.wallName || details?.wallCode ? { name: details.wallName || '', code: details.wallCode || '' } : undefined
   const conciergeUrl = details?.conciergeUrl ?? pkg.conciergeUrl
   const conciergeImage = details?.conciergeImage ?? pkg.conciergeImage
-  const midragUrl = details?.midragUrl ?? pkg.midragUrl
+  const midragUrl = details?.midragUrl ?? pkg.midragUrl ?? 'https://www.midrag.co.il/'
 
   // Saved per room on the account (shared with every device); the same scope as before the redesign.
   const roomScope = entry?.orderItemId || room?.key || pkg.id
@@ -300,6 +303,7 @@ export function PackageDetailPage() {
             packageId={pkg.id}
             categories={content.shoppingCategories}
             hero={roomHero}
+            placement={details?.placement}
             palette={paletteColors.map(c=>[c.label,c.code,c.hex].filter(Boolean).join(' · '))}
           />
 
@@ -344,7 +348,7 @@ export function PackageDetailPage() {
           {midragUrl && (
             <section className="implementation" data-midrag>
               <h2>צריכים עזרה בביצוע?</h2>
-              <p>מצאו בעלי מקצוע לצביעה, התקנות ותלייה באמצעות מידרג.</p>
+              <p>מצאו בעלי מקצוע לצביעה, התקנות ותלייה באמצעות מידרג לפי תחום ועיר. ההתקשרות עצמאית; עבודות חשמל בידי בעל רישיון בלבד.</p>
               <a className="cta" href={midragUrl} target="_blank" rel="noreferrer">
                 למציאת בעלי מקצוע ←
               </a>
@@ -401,7 +405,7 @@ function RoomBasket({
   legacyKey,
   packageId,
   categories,
-  hero, palette,
+  hero, palette, placement,
 }: {
   userId: string
   roomKey: string
@@ -410,6 +414,7 @@ function RoomBasket({
   categories: ThemePackage['shoppingCategories']
   hero?:string
   palette?:string[]
+  placement?:PlacementPlan
 }) {
   const cacheKey = `petite-room-basket:${userId}:${roomKey}`
   // Same row ids as the basket saved before the redesign, so saved choices carry over.
@@ -587,7 +592,7 @@ function RoomBasket({
       </section>
 
       <section className="implementation"><div className="ey">WORK PLAN</div><h2>מסמך לבעל מקצוע</h2><p>רשימת המשימות מתעדכנת בהתאם לבחירות שלכם. ההתקשרות מול בעל המקצוע עצמאית.</p><button className="cta" type="button" onClick={()=>setPrintWork(!printWork)}>{printWork?'סגירה':'פתיחת מסמך ביצוע ←'}</button>
-      {printWork&&<div className="pd-work-document"><h3>תכנית ביצוע לחדר · Petite Dreams</h3>{hero&&<img src={hero} alt="הדמיה מאושרת"/>}<p>{palette?.join(' | ')}</p><ul>{active.map(row=><li key={row.id}><strong>{row.qty} × {row.selected.name}</strong><p>{[row.selected.dimensions,row.selected.notes,row.selected.supplier].filter(Boolean).join(' · ')||'יש לאמת את המידות והוראות היצרן מול הספק.'}</p>{row.selected.link&&<a href={row.selected.link} target="_blank" rel="noreferrer">קישור למוצר</a>}</li>)}</ul><p>מבקשים הצעת מחיר לביצוע העבודות לפי התכנית המצורפת. נא לכלול פירוט חומרים וזמן עבודה; לאמת מידות בשטח לפני ביצוע. עבודות חשמל יבוצעו בידי בעל רישיון בלבד.</p><button className="cta" type="button" onClick={()=>{document.body.classList.add('pd-print-work');try{window.print()}finally{document.body.classList.remove('pd-print-work')}}}>הדפסה / שמירה כ־PDF</button></div>}
+      {printWork&&<div className="pd-work-document"><h3>תכנית ביצוע לחדר · Petite Dreams</h3>{hero&&<img src={hero} alt="הדמיה מאושרת"/>}<p>{palette?.join(' | ')}</p>{placement&&<PlacementDiagram plan={placement} activeNames={active.filter(row=>row.selected===row.item && row.qty===Number(row.item.quantity||1)).map(row=>row.selected.name)}/>}<ul>{active.map(row=><li key={row.id}><strong>{row.qty} × {row.selected.name}</strong><p>{[row.selected.dimensions,row.selected.notes,row.selected.supplier].filter(Boolean).join(' · ')||'יש לאמת את המידות והוראות היצרן מול הספק.'}</p>{row.selected.link&&<a href={row.selected.link} target="_blank" rel="noreferrer">קישור למוצר</a>}</li>)}</ul><p>מבקשים הצעת מחיר לביצוע העבודות לפי התכנית המצורפת. נא לכלול פירוט חומרים וזמן עבודה; לאמת מידות בשטח לפני ביצוע. עבודות חשמל יבוצעו בידי בעל רישיון בלבד.</p><button className="cta" type="button" onClick={()=>{document.body.classList.add('pd-print-work');try{window.print()}finally{document.body.classList.remove('pd-print-work')}}}>הדפסה / שמירה כ־PDF</button></div>}
       </section>
       <section className="budget" data-budget>
         <div>

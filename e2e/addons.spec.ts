@@ -65,6 +65,7 @@ async function mockSupabase(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await mockSupabase(page)
+  await page.route('**/api/checkout/freeze', route=>route.fulfill({json:{token:'integration-test-sealed-preview'}}))
 })
 
 test('referral link is recorded only after cookie consent', async ({ page }) => {
@@ -2839,4 +2840,26 @@ test('help bot: a server error is shown in the chat instead of an answer', async
   await page.setViewportSize({ width: 1280, height: 800 })
   const box = await page.locator('[data-help-panel]').boundingBox()
   expect(box!.width).toBe(380)
+})
+
+test('teaser locks the exact selection before moving to checkout, token stays out of URL', async ({page})=>{
+  await signIn(page)
+  const frozen: {rooms?:{packageId:string;wallDesignOption:string}[]}={}
+  await page.route('**/api/checkout/freeze',async route=>{
+    Object.assign(frozen,route.request().postDataJSON())
+    await route.fulfill({json:{token:'sealed-preview-test'}})
+  })
+  await page.route('**/api/checkout/quote',route=>route.fulfill({json:{total:540,lines:[{listPrice:540,price:540,discountAmount:0}],subtotal:540,discountTotal:0,roomPrice:540}}))
+  const rooms=[{children:[{name:'ארד',gender:'boy',age:4}],designGender:'boy',ageChoice:null,theme:'דינוזאורים',colorPreference:'חמים טבעיים',wallDesignOption:'paint'}]
+  await page.goto('/preview/recommended?rooms='+encodeURIComponent(JSON.stringify(rooms)))
+  const purchase=page.getByRole('button',{name:/לרכישת חבילת העיצוב/})
+  await expect(purchase).toBeEnabled()
+  expect(frozen.rooms).toHaveLength(1)
+  expect(frozen.rooms![0].wallDesignOption).toBe('paint')
+  await purchase.click()
+  await expect(page).toHaveURL(/\/checkout\/.+previewLock=/)
+  expect(page.url()).toContain('/checkout/'+frozen.rooms![0].packageId)
+  expect(page.url()).not.toContain('sealed-preview-test')
+  const lockId=new URL(page.url()).searchParams.get('previewLock')
+  expect(await page.evaluate(id=>JSON.parse(sessionStorage.getItem('pd-preview-lock:'+id)||'{}').token,lockId)).toBe('sealed-preview-test')
 })

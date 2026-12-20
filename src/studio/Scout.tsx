@@ -5,7 +5,7 @@ import { productKey } from '../utils/productKey'
 import type { Add } from './Intake'
 import type { Product } from './model'
 import { localMatches, productText } from './search'
-import { readCatalog, emptyRow, type CatalogRow } from './catalog'
+import { readCatalog, readSupplierFeed, emptyRow, type CatalogRow } from './catalog'
 import { StudioPhoto } from './StudioPhoto'
 
 type Row = CatalogRow
@@ -88,8 +88,10 @@ export function Scout({ pool, add, rank }: { pool: Product[]; add: Add; rank: (i
         accept="image/jpeg,image/webp,image/png,application/pdf,.csv,.tsv,.xlsx,.json"
         onChange={(e) => choose(e.target.files?.[0])}
       />
-      <div className="db-fields"><label>שם ספק<input value={supplier} onChange={e=>setSupplier(e.target.value)} placeholder="נירלט / Blinds for You / ספק אחר"/></label><label>קישור מקור רשמי / גרסה<input value={source} onChange={e=>setSource(e.target.value)}/></label></div>
+      <div className="db-fields"><label>שם ספק<input value={supplier} onChange={e=>setSupplier(e.target.value)} placeholder="נירלט / Blinds for You / ספק אחר" list="pd-suppliers"/></label><label>קישור מקור רשמי / גרסה<input value={source} onChange={e=>setSource(e.target.value)}/></label></div>
+      <datalist id="pd-suppliers"><option value="נירלט"/><option value="Blinds for You"/><option value="AliExpress"/><option value="Pinterest"/></datalist>
       <label className="db-check"><input type="checkbox" checked={terms} onChange={e=>acceptTerms(e.target.checked)}/> הקטלוג ממקור רשמי המותר לשימוש</label>
+      <details className="db-block"><summary>חיבור ספק רשמי / תבנית API</summary><p>חיבור ידני לפיד JSON מאושר בלבד, אם הספק תומך ב־CORS. נתוני גישה לא נשמרים; לספק ללא פיד יש להעלות קובץ. החיבור אינו סורק חשבונות או מחלץ נתונים ללא הרשאה.</p><button disabled={!terms||!source.startsWith('https://')||busy} onClick={async()=>{wait(true);notify('');try{const result=await readSupplierFeed(source);show(result.map(r=>({...r,supplier:r.supplier||supplier})));notify('התקבלו '+result.length+' שורות לבדיקת המעצב.')}catch(e){notify('הפיד אינו נגיש מהדפדפן. ניתן לייבא קובץ מורשה. '+String(e))}finally{wait(false)}}}>טעינת פיד JSON מורשה</button><a download="petite-supplier-template.json" href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({version:1,products:[emptyRow()]},null,2))}>הורדת תבנית JSON לספק</a></details>
       <div className="db-row">
         <button disabled={busy||!brief.trim()} onClick={()=>{const found=localMatches(brief,pool.filter(p=>p.status!=='rejected'));rank(found.map(p=>p.id));notify('נמצאו '+found.length+' התאמות בחיפוש מקומי ללא חיוב.')}}>חיפוש מקומי</button>
         <button disabled={busy || (!brief && !file) || (file && !file.type.startsWith('image/'))} onClick={() => request(false)}>

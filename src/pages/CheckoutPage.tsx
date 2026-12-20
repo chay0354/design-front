@@ -6,7 +6,8 @@ import { getActiveReferral, getPendingVoucher, peekQuestionnaireSessionId, setPe
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { TERMS_CONSENT, designModelConsent, useConsultConfig } from '../utils/consultConfig'
 import { CollectionName, Ils, TextSignature } from '../components/v11/V11'
-import { useRoomTeaser } from '../components/v11/teaser'
+import { useRoomTeaser, type RoomTeaser } from '../components/v11/teaser'
+import { readPreviewLock } from '../utils/previewLock'
 import { currentThemeName, themeEnglishName, type CatalogGender } from '../data/packageCatalog'
 import '../styles/v11/s07.css'
 import '../styles/v11/s08.css'
@@ -119,6 +120,8 @@ export function CheckoutPage() {
   })
 
   const rooms = parseRoomsParam(searchParams.get('rooms'))
+  const lockId = searchParams.get('previewLock')
+  const previewLock = useMemo(() => readPreviewLock(lockId), [lockId])
 
   const legacyChildren: QuestionnaireChild[] = (() => {
     const raw = searchParams.get('additionalChildren')
@@ -163,6 +166,8 @@ export function CheckoutPage() {
     : legacyChildren
 
   const mainPkg = useMemo(() => {
+    if (previewLock) return previewLock.selections[0]?.pkg
+    if (packageId && rooms) { const fromId = getPackageById(packageId); if (fromId) return fromId }
     if (packageId && !rooms) {
       const fromId = getPackageById(packageId)
       if (fromId) return fromId
@@ -172,19 +177,19 @@ export function CheckoutPage() {
     }
     if (packageId) return getPackageById(packageId)
     return undefined
-  }, [packageId, rooms, getPackageById, findMatchingPackages, childGender, childAge, childTheme, childColorPreference])
+  }, [previewLock, packageId, rooms, getPackageById, findMatchingPackages, childGender, childAge, childTheme, childColorPreference])
 
   const siblingOrders = useMemo(
     () =>
       additionalChildren.map((child, index) => {
-        const matched = findMatchingPackages(child.gender, child.age, child.theme, child.colorPreference)[0] || mainPkg
+        const matched = previewLock?.selections[index + 1]?.pkg ?? (findMatchingPackages(child.gender, child.age, child.theme, child.colorPreference)[0] || mainPkg)
         return {
           child,
           pkg: matched!,
           price: roomPackagePrice(ROOM_PACKAGE_PRICE, index + 1),
         }
       }),
-    [additionalChildren, findMatchingPackages, mainPkg],
+    [additionalChildren, findMatchingPackages, mainPkg, previewLock],
   )
 
   const [step, setStep] = useState<Step>(1)
@@ -265,7 +270,7 @@ export function CheckoutPage() {
   if (loading || dataLoading) return <PageLoading />
   if (!user) return <Navigate to="/login" replace />
 
-  if (!mainPkg) {
+  if (!mainPkg || (lockId && (!previewLock || previewLock.selections.length !== roomCount || previewLock.selections[0]?.pkg.id !== packageId))) {
     const previewParams = new URLSearchParams()
     if (childName) previewParams.set('childName', childName)
     if (childGender) previewParams.set('gender', childGender)
@@ -307,8 +312,9 @@ export function CheckoutPage() {
   }
 
   const orderLines = [
-    { name: childName, gender: childGender as CatalogGender, age: childAge, theme: childTheme, colorPreference: childColorPreference, wall: primary?.wallDesignOption ?? searchParams.get('wallDesignOption') ?? '', pkg: mainPkg },
-    ...siblingOrders.map((order) => ({
+    { name: childName, gender: childGender as CatalogGender, age: childAge, theme: childTheme, colorPreference: childColorPreference, wall: primary?.wallDesignOption ?? searchParams.get('wallDesignOption') ?? '', pkg: mainPkg, frozenTeaser: previewLock?.selections[0]?.teaser },
+    ...siblingOrders.map((order, index) => ({
+      frozenTeaser: previewLock?.selections[index + 1]?.teaser,
       name: order.child.name,
       gender: order.child.gender as CatalogGender,
       age: order.child.age,
@@ -356,7 +362,7 @@ export function CheckoutPage() {
               ageChoice: room.ageChoice,
               packageId: pkg.id,
               packageName: pkg.name,
-              packageSnapshot: snapshotFor(pkg, room.wallDesignOption),
+              packageSnapshot: previewLock ? undefined : snapshotFor(pkg, room.wallDesignOption),
               theme: room.theme,
               colorPreference: room.colorPreference,
               wallDesignOption: room.wallDesignOption,
@@ -375,7 +381,7 @@ export function CheckoutPage() {
             ageTrack: 'child' as const,
             packageId: entry.pkg.id,
             packageName: entry.pkg.name,
-            packageSnapshot: snapshotFor(entry.pkg, entry.wallDesignOption),
+            packageSnapshot: previewLock ? undefined : snapshotFor(entry.pkg, entry.wallDesignOption),
             theme: entry.theme,
             colorPreference: entry.colorPreference,
             wallDesignOption: entry.wallDesignOption,
@@ -383,6 +389,7 @@ export function CheckoutPage() {
 
       const result = await submitOrder({
         rooms: orderRooms,
+        previewLock: previewLock?.token,
         couponCode: quote?.coupon ? couponCode : undefined,
         voucherCode: quote?.voucher ? voucherCode : undefined,
         referral: getActiveReferral(),
@@ -751,15 +758,18 @@ interface OrderLineView {
   colorPreference: string
   wall: string
   pkg: ThemePackage
+  frozenTeaser?: RoomTeaser
 }
 
 function OrderTeaser({ line, className }: { line: OrderLineView; className?: string }) {
-  const teaser = useRoomTeaser({ gender: line.gender, age: line.age, theme: line.theme, colorPreference: line.colorPreference, wall: line.wall, package: line.pkg })
+  const liveTeaser = useRoomTeaser({ gender: line.gender, age: line.age, theme: line.theme, colorPreference: line.colorPreference, wall: line.wall, package: line.pkg })
+  const teaser = line.frozenTeaser ?? liveTeaser
   return teaser.image ? <img alt={`${teaser.themeName} – טיזר הקולקציה`} className={className} src={teaser.image} /> : null
 }
 
 function OrderCollection({ line, price, showPrice }: { line: OrderLineView; price: ReactNode; showPrice: boolean }) {
-  const teaser = useRoomTeaser({ gender: line.gender, age: line.age, theme: line.theme, colorPreference: line.colorPreference, wall: line.wall, package: line.pkg })
+  const liveTeaser = useRoomTeaser({ gender: line.gender, age: line.age, theme: line.theme, colorPreference: line.colorPreference, wall: line.wall, package: line.pkg })
+  const teaser = line.frozenTeaser ?? liveTeaser
   return (
     <section className="collection" data-order-line>
       {teaser.image && <img alt={`${teaser.themeName} – טיזר הקולקציה`} src={teaser.image} />}
