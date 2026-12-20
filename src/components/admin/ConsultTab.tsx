@@ -114,8 +114,15 @@ export function ConsultTab() {
   const save = (next = settings) =>
     run('save', async () => {
       if (!next) return
+      const before = settings
       const { settings: stored } = await apiFetch<{ settings: ConsultSettings }>('/api/admin/consult/settings', { method: 'PUT', body: next })
-      setSettings(stored)
+      // A save response (including the automatic service toggle) must not
+      // overwrite edits to another field made while that request was pending.
+      setSettings((current) => {
+        if (!current || !before || current === before) return stored
+        const edits = Object.fromEntries(Object.entries(current).filter(([key, value]) => value !== before[key as keyof ConsultSettings]))
+        return { ...stored, ...edits }
+      })
       setSavedJson(JSON.stringify(stored))
       setMessage('נשמר ✓')
     })

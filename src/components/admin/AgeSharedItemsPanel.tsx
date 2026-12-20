@@ -41,8 +41,11 @@ export function AgeSharedItemsPanel() {
 
   useEffect(() => {
     setCategories(structuredClone(ageSharedItems[ageId] ?? []))
-    setMessage(null)
   }, [ageId, ageSharedItems])
+
+  // Switching age clears feedback. A successful save also changes ageSharedItems;
+  // clearing the message on that change would swallow the save confirmation.
+  useEffect(() => setMessage(null), [ageId])
 
   const dirty = JSON.stringify(categories) !== JSON.stringify(ageSharedItems[ageId] ?? [])
   const itemCount = categories.reduce((sum, c) => sum + c.items.filter((i) => !i.hidden).length, 0)
