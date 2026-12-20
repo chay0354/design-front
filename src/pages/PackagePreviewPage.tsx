@@ -220,7 +220,7 @@ export function PackagePreviewPage() {
   const monthly = Math.round(total / INSTALLMENT_COUNT)
 
   const handlePurchase = () => {
-    if (!activeLock) return
+    if (!activeLock || user?.isAdmin) return
     const queryParams = rooms
       ? new URLSearchParams({ rooms: JSON.stringify(rooms) })
       : new URLSearchParams({
@@ -324,8 +324,8 @@ export function PackagePreviewPage() {
               {roomCards.length > 1 ? `${roomCards.length} חבילות עיצוב מלאות` : 'חבילת עיצוב מלאה'} וחברות לכל החיים ב־Petite Club, ללא דמי מנוי.
             </p>
             {freezeError && <p role="alert">{freezeError} <button type="button" onClick={() => setRetryFreeze(n => n + 1)}>ניסיון נוסף</button></p>}
-            <button className="cta" type="button" disabled={!activeLock} onClick={handlePurchase}>
-              {roomCards.length > 1 ? 'לרכישת חבילות העיצוב והצטרפות למועדון' : 'לרכישת חבילת העיצוב והצטרפות למועדון'}
+            <button className="cta" type="button" disabled={!activeLock || user?.isAdmin} onClick={handlePurchase}>
+              {user?.isAdmin ? 'תצוגת מנהל — ללא רכישה' : roomCards.length > 1 ? 'לרכישת חבילות העיצוב והצטרפות למועדון' : 'לרכישת חבילת העיצוב והצטרפות למועדון'}
             </button>
           </section>
         </main>

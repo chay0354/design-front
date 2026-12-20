@@ -750,7 +750,7 @@ export function ThemeProductsEditor({
         wallDesignOption: wall,
       },
     ]
-    return `/preview/recommended?rooms=${encodeURIComponent(JSON.stringify(rooms))}`
+    return `/preview/recommended?preview=1&rooms=${encodeURIComponent(JSON.stringify(rooms))}`
   }
 
   const wallKey = version ? wallItemKey(version.scaleId, version.wall) : ''

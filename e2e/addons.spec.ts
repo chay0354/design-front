@@ -2863,3 +2863,15 @@ test('teaser locks the exact selection before moving to checkout, token stays ou
   const lockId=new URL(page.url()).searchParams.get('previewLock')
   expect(await page.evaluate(id=>JSON.parse(sessionStorage.getItem('pd-preview-lock:'+id)||'{}').token,lockId)).toBe('sealed-preview-test')
 })
+
+
+test('admin customer teaser preview works explicitly and prevents purchases', async ({page})=>{
+  await signIn(page,{is_admin:true})
+  const rooms=[{children:[{name:'תצוגה',gender:'boy',age:4}],designGender:'boy',ageChoice:null,theme:'דינוזאורים',colorPreference:'חמים טבעיים',wallDesignOption:'paint'}]
+  const params='rooms='+encodeURIComponent(JSON.stringify(rooms))
+  await page.goto('/preview/recommended?preview=1&'+params)
+  await expect(page.locator('[data-screen="v11-s06"]')).toBeVisible()
+  await expect(page.getByRole('button',{name:'תצוגת מנהל — ללא רכישה'})).toBeDisabled()
+  await page.goto('/preview/recommended?'+params)
+  await expect(page).toHaveURL(/\/admin$/)
+})

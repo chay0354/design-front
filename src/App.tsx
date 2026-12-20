@@ -84,7 +84,7 @@ export default function App() {
             <Route
               path="/preview/recommended"
               element={
-                <BlockAdmin>
+                <BlockAdmin allowAdminPreview>
                   <PackagePreviewPage />
                 </BlockAdmin>
               }

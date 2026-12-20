@@ -6,15 +6,17 @@ import { useAuth } from '../contexts/AuthContext'
 import { useSiteTexts } from '../data/siteTexts'
 
 /** Customer-facing routes — logged-in admins are sent to the admin panel. */
-export function BlockAdmin({ children }: { children: ReactNode }) {
+export function BlockAdmin({ children, allowAdminPreview = false }: { children: ReactNode; allowAdminPreview?: boolean }) {
   const { user, loading } = useAuth()
   const { editing } = useSiteTexts()
   const { open: aiDesign } = useAiDesignState()
 
   // The site agent reads each page in a hidden frame of the admin panel (?agentSnapshot=1).
-  const snapshot = new URLSearchParams(window.location.search).has('agentSnapshot')
+  const params = new URLSearchParams(window.location.search)
+  const snapshot = params.has('agentSnapshot')
+  const adminPreview = allowAdminPreview && params.get('preview') === '1'
   // Admins see customer pages only while editing the site texts, working with the site agent, or being read by it.
-  if (!loading && user?.isAdmin && !editing && !aiDesign && !snapshot) {
+  if (!loading && user?.isAdmin && !editing && !aiDesign && !snapshot && !adminPreview) {
     return <Navigate to="/admin" replace />
   }
 
