@@ -363,3 +363,64 @@
  .db-utility svg{width:14px}
 }
 @media print{.db button,.db nav,.db details,.db label,.db select,.db textarea,.db [role=status],.db-pick{display:none!important}.db a:after{content:attr(href)}}
+
+/* Shared studio surfaces. These styles are in the entry stylesheet, not a lazy chunk. */
+.pd-studio{--paper:#fbfaf7;--ink:#39332b;--line:#dcd4c9;--stone:#eee9e0;font-family:Heebo,Arial,sans-serif;color:var(--ink)}
+.studio-shell{width:100%;max-width:720px;margin-inline:auto}
+.studio-masthead{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:3px 0 12px;border-bottom:1px solid var(--line)}
+.studio-brand{display:block;width:128px;max-width:44%;height:auto;margin:0;mix-blend-mode:multiply}
+.studio-logout{font-size:13px;min-height:44px;color:#74695e;text-decoration:underline;text-underline-offset:4px;padding:6px 0}
+.studio-home-title{font-weight:300;font-size:26px;line-height:1.3;margin:18px 0 12px}
+.studio-cover{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:155px;margin:0 0 12px;background:#eae5dc;overflow:hidden;align-items:stretch}
+.studio-cover>img{height:100%;min-height:155px;max-height:220px;object-fit:cover;object-position:50% 60%}
+.studio-cover>span{padding:18px 16px;align-self:center;font-size:14px}
+.studio-cover strong{font:400 15px/1.3 Arial,sans-serif;letter-spacing:.12em;margin-bottom:9px;text-align:right}
+.studio-cover em{display:flex;align-items:center;gap:6px;margin-top:13px;font-weight:400;font-size:12px;line-height:1.5}
+.studio-cover em svg{flex:none}
+.studio-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.studio-links button{padding:6px 0;min-height:53px;gap:8px;font-weight:400;line-height:1.4}
+.studio-links button span{flex:1}
+.studio-links svg{flex:none;width:20px;height:20px}
+.studio-links .studio-link-arrow{width:14px;height:14px;color:#978a7a}
+.studio-install{border-bottom:1px solid var(--line);margin:6px 0 12px;font-size:13px;color:#6e6559}
+.studio-install>summary{min-height:40px}
+.studio-search{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:#fff;padding:4px 12px;margin-top:14px;min-height:46px}
+.studio-search svg{flex:none}
+.studio-section-title{font-size:18px;font-weight:400;margin:20px 0 8px}
+.studio-package-list{border-top:1px solid var(--line)}
+.studio-package-row{display:flex;width:100%;align-items:center;gap:12px;padding:12px 0;text-align:right;border-bottom:1px solid var(--line)}
+.studio-package-row>svg{flex:none}
+.studio-package-image{display:grid;place-items:center;width:76px;height:76px;flex:none;overflow:hidden;background:var(--stone)}
+.studio-page-header{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:0 0 12px;margin:0 0 18px}
+.studio-back{width:44px;height:44px;flex:none;display:grid;place-items:center;border:1px solid var(--line);background:white}
+.studio-form-section{background:#fff;border:1px solid var(--line);padding:16px;margin-bottom:12px}
+.studio-field{display:block;width:100%;min-width:0;min-height:46px;border:1px solid var(--line);background:#fbfaf7;padding:10px 12px;font-size:16px;line-height:1.5;resize:vertical}
+.studio-field:focus{border-color:#927753;outline:none}
+.studio-primary,.studio-secondary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:9px 13px;font-weight:400;font-size:14px;line-height:1.5;border:1px solid var(--line)}
+.studio-primary{width:100%;background:#564a3c;border-color:#564a3c;color:white}
+.studio-secondary{background:white;color:#51483d}
+.studio-primary:disabled,.studio-secondary:disabled{opacity:.5;cursor:default}
+.db .db-panel{background:#f4f0e9;border:1px solid var(--line);padding:12px}
+.db .db-panel[hidden]{display:none}
+.db .db-boards{border:1px solid var(--line);background:white;padding:8px}
+.db .db-boards button{font-size:13px}
+.db-tools{border:1px solid var(--line);padding:10px;margin-top:10px;background:#fff}
+.db-layout aside{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
+.db .db-production>h3,.db-suggest h3{font-weight:400;line-height:1.3}
+.db .db-block>h3{font-size:17px}
+@media(max-width:760px){
+ .studio-home-title{font-size:23px;margin:14px 0 12px}
+ .studio-brand{width:116px}
+ .studio-cover strong{font-size:13px;letter-spacing:.09em}
+ .studio-cover>span{padding:14px 12px}
+ .studio-cover>img{max-height:175px}
+ .studio-form-section{padding:12px}
+ .db .db-boards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .db .db-boards select{grid-column:1/-1;max-width:none;margin:0}
+}
+@media(max-width:370px){
+ .studio-links{gap:0 10px}
+ .studio-links button{font-size:13px;gap:6px}
+ .studio-links .studio-link-arrow{display:none}
+ .studio-cover>span{font-size:13px}
+}

@@ -1,8 +1,12 @@
 import { StrictMode, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 const studio = /^\/studio\/?$/.test(window.location.pathname)
-const App = lazy(() => studio ? import('./studio/StudioRoot') : import('./App.tsx'))
+// Keep the two imports separate: Vite must associate each chunk with its own CSS.
+const App = studio ? lazy(() => import('./studio/StudioRoot')) : lazy(() => import('./App.tsx'))
 import './index.css'
+// Studio styles are scoped to the workspace and must be present at first paint,
+// including when installed as a standalone PWA.
+import './studio/builder.css'
 import { loadSiteTexts } from './data/siteTexts'
 import { reportClientError } from './utils/tracking'
 import { watchAppVersion } from './utils/appVersion'

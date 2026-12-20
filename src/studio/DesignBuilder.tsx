@@ -9,7 +9,6 @@ import { useWorkspace } from './useWorkspace'
 import { Intake, type Add } from './Intake'
 import { Canvas } from './Canvas'
 import { Options, Production } from './Production'
-import './builder.css'
 
 export function DesignBuilder({
   preferences = defaults, firstTab = 0,

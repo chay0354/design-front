@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test:e2e": "playwright test",
     "generate:packages": "python scripts/generate-theme-packages.py && python scripts/fetch-product-images.py",
-    "test:e2e:mocked": "playwright test --config playwright.mocked.config.ts"
+    "test:e2e:mocked": "playwright test --config playwright.mocked.config.ts",
+    "test:e2e:production": "playwright test --config playwright.production.config.ts"
   },
   "dependencies": {
     "@radix-ui/react-slider": "^1.2.3",

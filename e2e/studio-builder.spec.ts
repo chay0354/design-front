@@ -233,3 +233,56 @@ test('Design Builder keeps phone actions visible and can remove an orphaned boar
     }
   }
 })
+
+test('Studio production styles lay out every mobile workspace and the actual navigation', async ({page}) => {
+  await page.setViewportSize({width:390,height:844})
+  await signIn(page,{is_admin:true})
+  const items = [{id:'1',title:'מנורת ראטן',kind:'product',price:'159 ₪',supplier:'חנות עיצוב',image:'/assets/hero-room.jpg',url:'https://example.com/1',note:'ראטן טבעי',themeKeys:[],folderId:''}]
+  await page.route('**/api/admin/studio',r=>r.fulfill({json:{items,folders:[]}}))
+  await page.route('**/api/admin/studio/builder',r=>r.fulfill({json:{revision:'',workspace:null}}))
+  const errors: string[] = []
+  page.on('pageerror', e=>errors.push(e.message))
+  await page.goto('/studio')
+  const logo = page.locator('.studio-brand')
+  const cover = page.locator('.studio-cover')
+  const links = page.locator('.studio-links')
+  await expect(logo).toBeVisible()
+  await expect(logo).toHaveCSS('width','116px')
+  await expect(cover).toHaveCSS('display','grid')
+  await expect(links).toHaveCSS('display','grid')
+  expect((await cover.evaluate(e=>getComputedStyle(e).gridTemplateColumns)).split(' ')).toHaveLength(2)
+  const a = (await links.locator('button').nth(0).boundingBox())!
+  const b = (await links.locator('button').nth(1).boundingBox())!
+  const c = (await links.locator('button').nth(2).boundingBox())!
+  expect(a.y).toBe(b.y)
+  expect(c.y).toBeGreaterThan(a.y)
+  const snap = async (name:string) => {
+    expect(await page.locator('.pd-studio').evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1)
+    if (process.env.STUDIO_SCREENSHOT_DIR) await page.screenshot({path:process.env.STUDIO_SCREENSHOT_DIR+'/'+name+'.png'})
+  }
+  await snap('home')
+  for(const [action,title] of [['שמירת מוצר','שמירת מוצר'],['העלאת הדמיה','העלאת הדמיה'],['חבילה חדשה','חבילה חדשה'],['תיקיות והשראה','לוח עיצוב']]){
+    await links.getByRole('button',{name:action}).click()
+    await expect(page.getByRole('heading',{name:title})).toBeVisible()
+    await expect(page.locator('.studio-form-section').first()).toHaveCSS('border-top-width','1px')
+    await snap(action)
+    await page.getByRole('button',{name:'חזרה',exact:true}).click()
+  }
+  await page.locator('.studio-package-row').first().click()
+  await expect(page.locator('.studio-page-header')).toBeVisible()
+  await snap('package')
+  await page.getByRole('button',{name:'חזרה',exact:true}).click()
+  await cover.click()
+  const nav = page.getByRole('navigation',{name:'כלי עיצוב'})
+  await expect(nav).toHaveCSS('position','fixed')
+  await expect(page.locator('.db-photo')).toHaveCSS('display','grid')
+  for (const name of ['סינון','ספרייה','לוח עיצוב','חלופות','הפקה']){
+    await nav.getByRole('button',{name,exact:true}).click()
+    await expect(nav.getByRole('button',{name,exact:true})).toHaveAttribute('aria-pressed','true')
+    await expect(nav).toBeInViewport()
+    if(name==='לוח עיצוב') await expect(page.locator('.db-canvas')).toHaveCSS('display','grid')
+    if(name==='הפקה') await expect(page.locator('.db-production select').first()).toHaveCSS('border-top-width','1px')
+    await snap(name)
+  }
+  expect(errors).toEqual([])
+})
