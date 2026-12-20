@@ -87,23 +87,34 @@ test('referral link is recorded only after cookie consent', async ({ page }) => 
   expect(JSON.parse(stored!)).toMatchObject({ ref: 'maya' })
 })
 
-test('home page: the new story page, the questionnaire call to action and the gift voucher link', async ({ page }) => {
+test('home page V9: sections in the approved order, both questionnaire CTAs, the gift CTA, header logo and the site footer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  // The top of the page is the hero video (the admin redesigned it with the site agent).
+  // The site's own opening video stays (V9 approved a still of it), with one call to action.
   await expect(page.locator('main video').first()).toBeAttached()
-  await expect(page.getByRole('heading', { name: /חדר החלומות שלהם/ })).toBeVisible()
-  const slider = page.getByRole('slider', { name: /השוואה לפני ואחרי/ })
-  await slider.scrollIntoViewIfNeeded()
-  await slider.fill('20')
-  await expect(page.getByRole('img', { name: 'לפני ההלבשה' })).toBeAttached()
-  await expect(page.getByRole('img', { name: 'אחרי ההלבשה' })).toBeAttached()
-  await page.getByRole('link', { name: /בואו נמצא את העיצוב שלכם/ }).click()
-  await expect(page).toHaveURL(/\/questionnaire/)
+  await expect(page.locator('header img[src*="logo-designed-to-grow"]').first()).toBeVisible()
+  const order = await page.locator('main.pd-homepage > section').evaluateAll((els) => els.map((e) => e.className))
+  expect(order).toEqual(['concept stone', 'process', 'worlds', 'mix', 'club stone', 'gift', 'next'])
+  await expect(page.locator('[data-club-frame]')).toHaveCSS('border-top-width', '1px')
+  await expect(page.locator('[data-growth-strip] .polaroid')).toHaveCount(3)
+  // No old sections: no before/after slider, no consult band.
+  await expect(page.getByRole('slider')).toHaveCount(0)
+  await expect(page.locator('[data-consult-band]')).toHaveCount(0)
+  // The arrow scrolls to the concept.
+  await page.getByRole('button', { name: 'גלו את העולם של Petite Dreams' }).click()
+  await expect(page.locator('#concept')).toBeInViewport()
+  await page.locator('[data-home-cta="hero"]').click()
+  await expect(page).toHaveURL(/\/questionnaire$/)
+  await page.goto('/')
+  await page.locator('[data-home-cta="next"]').click()
+  await expect(page).toHaveURL(/\/questionnaire$/)
+  await page.goto('/')
+  await page.locator('[data-home-cta="gift"]').click()
+  await expect(page).toHaveURL(/\/gift$/)
   await page.goto('/')
   await page.locator('footer').getByRole('link', { name: 'שובר מתנה' }).click()
   await expect(page).toHaveURL(/\/gift$/)
   // From any page: the menu goes straight to the questionnaire.
-  await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'תפריט' }).click()
   await page.locator('header').getByRole('link', { name: 'העיצוב מתחיל כאן' }).click()
   await expect(page).toHaveURL(/\/questionnaire$/)
@@ -2023,22 +2034,6 @@ test('admin: personal consult — hours, blocked days and designers are saved; G
   await expect(page.locator('[data-slots-preview]')).toContainText('בדיקת היומן נכשלה: invalid_grant')
 })
 
-
-test('round 6: the home consult band and checkout wording follow the consult switch', async ({ page }) => {
-  let enabled = true
-  await page.route('**/api/consult/config', (route) => route.fulfill({ json: { enabled, price: 290, meetingMinutes: 20, eligibilityDays: 90 } }))
-  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
-  await page.goto('/')
-  const band = page.locator('[data-consult-band]')
-  await expect(band).toHaveAttribute('data-consult-band', 'on')
-  await expect(band).toContainText('מיישמים בעצמכם,')
-  await expect(band).toContainText('שירות אופציונלי בתוספת תשלום.')
-  enabled = false
-  await page.reload()
-  await expect(band).toHaveAttribute('data-consult-band', 'off')
-  await expect(band).toContainText('כל הכלים בידיים שלכם.')
-  await expect(band).not.toContainText('ייעוץ')
-})
 
 test('round 6: mobile menu order with icons, Instagram and Facebook icons always, FAQ and login in the new look', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })

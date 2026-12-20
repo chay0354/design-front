@@ -49,7 +49,7 @@ export function Header() {
       <header className="sticky top-0 z-50 border-b border-[#E8DED2] bg-white">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link to="/admin" aria-label="PETITE DREAMS" className="min-w-0">
-            <img src="/assets/logo-header.png?v=6" alt="" className="h-11 w-auto object-contain" />
+            <img src="/assets/logo-designed-to-grow.png" alt="" className="h-12 w-auto object-contain" />
           </Link>
 
           <nav className="flex items-center gap-2 sm:gap-4">
@@ -185,7 +185,7 @@ export function Header() {
           aria-label="PETITE DREAMS"
           className="absolute left-1/2 shrink-0 -translate-x-1/2 sm:static sm:translate-x-0"
         >
-          <img src="/assets/logo-header.png?v=6" alt="" className="h-11 w-auto sm:h-12" />
+          <img src="/assets/logo-designed-to-grow.png" alt="" className="h-12 w-auto sm:h-[52px]" />
         </Link>
 
         {user ? (
