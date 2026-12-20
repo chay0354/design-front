@@ -6,7 +6,7 @@ import { apiFetch } from '../utils/backend'
 import { emptyThemeProducts, newItemId } from '../data/themeProducts'
 import { emptyThemeMedia } from '../data/themeMedia'
 import { themeCatalogKey } from '../data/themeColorScales'
-import { alternatives, limits, categories, amounts, type Product, type Board } from './model'
+import { alternatives, limits, categories, amounts, publicationIssues, type Product, type Board } from './model'
 
 export function Options({ b, pool, update }: Props) {
   return (
@@ -127,10 +127,9 @@ export function Production({
     !hero && 'הדמיה מאושרת',
     approvedAngles < 3 && 'שלוש זוויות מאושרות',
     !teaser && 'טיזר מאושר',
-    (()=>{const primary=picked.find(p=>p.category==='תמונות');const pictureOptions=b.options.filter(o=>o.approved&&pool.some(p=>p.id===o.id&&p.category==='תמונות'));return primary && ![2,3,6].every(n=>[primary.quantity,...pictureOptions.map(o=>o.quantity)].includes(n))})() && 'קומפוזיציות של 2 / 3 / 6 תמונות',
     !b.name.trim() && 'שם חדר',
     !b.concept.trim() && 'תיאור העיצוב',
-    ...limits.map((limit,i)=>{const category=categories[i];const count=Number(picked.some(p=>p.category===category))+b.options.filter(o=>o.approved&&pool.some(p=>p.id===o.id&&p.category===category&&p.status==='approved')).length;return count<limit?category+' '+count+'/'+limit:false})
+    ...publicationIssues(b,pool)
   ].filter(Boolean)
   const valid = !missing.length && !!scale && !b.draft
   const costs= picked.reduce<Record<string,number>>((acc,p)=>{const value=amounts(p);const currency=p.facts?.currency||(/₪|ILS/.test(p.price)?'ILS':/USD|\$/.test(p.price)?'USD':/EUR|€/.test(p.price)?'EUR':'');if(value!==null&&currency)acc[currency]=(acc[currency]||0)+value*p.quantity;return acc},{})
@@ -171,9 +170,7 @@ export function Production({
                 ? 'Square collage using only the approved products.'
                 : 'Only correct the requested detail.',
           prompt,
-          ...picked.map((p, i) =>
-            [p.title, 'quantity '+p.quantity, p.variant, p.size, p.locked ? 'locked' : '', b.pieces[i].x + '%', b.pieces[i].y + '%'].join(' '),
-          ),
+          ...picked.map(p => {const position=b.pieces.find(x=>x.id===p.id)!;return [p.title, 'quantity '+p.quantity, p.variant, p.size, p.locked ? 'locked' : '', position.x + '%', position.y + '%'].join(' ')}),
         ].join('\n'),
       },
     })

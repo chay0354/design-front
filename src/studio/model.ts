@@ -119,7 +119,7 @@ export function alternatives(b: Board, products: Product[]) {
   const ids = new Set(b.pieces.map((p) => p.id))
   const out: Choice[] = []
   limits.forEach((max, i) => {
-    const pool = rankProducts(products,b).filter((p) => p.category === categories[i] && p.status === 'approved' && p.facts?.availability!=='out')
+    const pool = rankProducts(products,b).filter((p) => p.category === categories[i] && p.status === 'approved' && p.facts?.availability!=='out' && (!Number(p.width)||Number(p.width)<=b.roomWidth))
     const picked = pool.find((p) => ids.has(p.id))
     if (!picked) return
     const rest = pool.filter((p) => !ids.has(p.id))
@@ -148,4 +148,41 @@ export function rankProducts(pool: Product[], board: Board) {
     features(p).reduce((sum, k) => sum + (weight.get(k) ?? 0), 0) +
     tokens.filter((t) => [p.title, p.tags, p.note].join(' ').includes(t)).length * 5
   return [...pool].sort((a, b) => score(b) - score(a))
+}
+
+
+/** A package cannot be publish-ready if an approved alternative lacks the same
+ * evidence required from a primary item. Count only unique, approved, usable
+ * products; an obsolete reference or a repeated item cannot satisfy a slot. */
+export function publicationIssues(b: Board, pool: Product[]): string[] {
+  const issues: string[] = []
+  const primaryIds = new Set(b.pieces.map(x => x.id))
+  const approvedOptions = b.options.filter(x => x.approved)
+  const validProduct = (p: Product | undefined) => p?.status === 'approved' &&
+    /^https?:\/\//i.test(p.url) && !!p.image && amounts(p) !== null &&
+    !!(p.size || p.width || p.facts?.dimensions || p.facts?.height || p.facts?.diameter) &&
+    !!p.guide.trim() && p.facts?.availability !== 'out' &&
+    (!Number(p.width) || Number(p.width) <= b.roomWidth)
+  const seen = new Set<string>()
+  for (const opt of approvedOptions) {
+    const p = pool.find(x => x.id === opt.id)
+    if (primaryIds.has(opt.id) || seen.has(opt.id) || !validProduct(p) ||
+        !p || !categories.slice(0, limits.length).includes(p.category) ||
+        !b.pieces.some(x => pool.find(y => y.id === x.id)?.category === p.category)) {
+      issues.push('חלופה לא מוכנה: ' + (p?.title || 'מוצר חסר'))
+    }
+    seen.add(opt.id)
+  }
+  for (let i=0; i<limits.length; i++) {
+    const category=categories[i]
+    const primary=b.pieces.find(x=>pool.find(p=>p.id===x.id)?.category===category)
+    const count=(primary?1:0)+new Set(approvedOptions.filter(x=>!primaryIds.has(x.id)&&pool.some(p=>p.id===x.id&&p.category===category&&validProduct(p))).map(x=>x.id)).size
+    if(count!==limits[i])issues.push(category+' '+count+'/'+limits[i])
+    if(i===2 && primary) {
+      const quantities=[primary.qty,...approvedOptions.filter(x=>!primaryIds.has(x.id)&&pool.some(p=>p.id===x.id&&p.category===category)).map(x=>x.quantity)]
+      if(quantities.length!==3||![2,3,6].every(n=>quantities.includes(n)))issues.push('קומפוזיציות של 2 / 3 / 6 תמונות')
+    }
+  }
+  if(b.pieces.some(x=>{const p=pool.find(y=>y.id===x.id);return p&&Number(p.width)>b.roomWidth}))issues.push('מוצר ראשי רחב מהקיר')
+  return issues
 }
