@@ -113,6 +113,7 @@ test('Design Builder mobile approvals, undo, lock and desktop restore', async ({
   for (let i = 0; i < 3; i++) await click('אישור')
   await click('לוח עיצוב')
   await click('השלמת חדר אוטומטית')
+  await click('אישור כל ההצעה')
   const pieces = root.locator('.db-canvas button')
   await expect(pieces).toHaveCount(2)
   await pieces.first().click()
@@ -285,4 +286,44 @@ test('Studio production styles lay out every mobile workspace and the actual nav
     await snap(name)
   }
   expect(errors).toEqual([])
+})
+
+test('local smart search finds Hebrew query in English supplier description, and empty results stay empty',async({page})=>{
+ await signIn(page,{is_admin:true})
+ const items=[{id:'garland',kind:'product',title:'Nordic Style Hanging Decorations Cotton Dots Floral Garland Kids Room',url:'https://example.com/garland',image:'/assets/hero-room.jpg',supplier:'shop',price:'',note:'',themeKeys:[]},{id:'other',kind:'product',title:'Office desk',url:'https://example.com/desk',image:'',supplier:'shop',price:'',note:'',themeKeys:[]}]
+ await page.route('**/api/admin/studio',r=>r.fulfill({json:{items,folders:[]}}))
+ await page.route('**/api/admin/studio/builder',r=>r.fulfill({json:{workspace:null,revision:''}}))
+ await page.goto('/studio?builder=1')
+ await page.getByRole('button',{name:'חיפוש AI'}).click()
+ const query=page.getByPlaceholder('לדוגמה, מנורת עץ טבעי לחדר תינוקות')
+ await query.fill('קישוט תלוי מכותנה לחדר ילדים')
+ await page.getByRole('button',{name:'חיפוש מקומי',exact:true}).click()
+ await expect(page.locator('.db-card h3')).toContainText('Garland')
+ await expect(page.getByText(/ביטול סינון חכם · 1 התאמות/)).toBeVisible()
+ await query.fill('unmatchable123')
+ await page.getByRole('button',{name:'חיפוש מקומי',exact:true}).click()
+ await expect(page.locator('.db-card')).toHaveCount(0)
+ await expect(page.getByText(/ביטול סינון חכם · 0 התאמות/)).toBeVisible()
+})
+
+test('catalog CSV approval, data provenance, no AI call and missing fields not invented',async({page})=>{
+ await signIn(page,{is_admin:true})
+ let saved:any
+ let ai=0
+ await page.route('**/api/admin/studio',r=>r.fulfill({json:{items:[],folders:[]}}))
+ await page.route('**/api/admin/studio/builder',r=>r.fulfill({json:{workspace:null,revision:''}}))
+ await page.route('**/api/admin/studio/scout',r=>{ai++;return r.fulfill({json:{rows:[]}})})
+ await page.route('**/api/admin/studio/items',r=>{saved=r.request().postDataJSON();return r.fulfill({json:{item:{id:'1',createdAt:'2026-12-20',...saved,themeKeys:[],folderId:''}}})})
+ await page.goto('/studio?builder=1')
+ await page.getByRole('button',{name:'חיפוש AI'}).click()
+ await page.getByLabel('בחירת קטלוג או תמונה',{exact:true}).setInputFiles({name:'official.csv',mimeType:'text/csv',buffer:Buffer.from('name,supplier,code,price,currency,material\nCotton blind,Supplier,SKU-1,45,ILS,Cotton')})
+ await page.getByLabel('הקטלוג ממקור רשמי המותר לשימוש').check()
+ await page.getByRole('button',{name:'חילוץ קטלוג לבדיקה'}).click()
+ await expect(page.getByText(/נמצאו 1 שורות/)).toBeVisible()
+ expect(saved).toBeUndefined()
+ await page.getByRole('button',{name:'אישור קליטה לתור'}).click()
+ await expect.poll(()=>saved?.facts?.code).toBe('SKU-1')
+ expect(saved.facts.source).toContain('official.csv')
+ expect(saved.facts.dimensions).toBe('')
+ expect(ai).toBe(0)
 })

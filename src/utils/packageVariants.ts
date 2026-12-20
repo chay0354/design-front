@@ -1,7 +1,7 @@
 import type { ColorScale } from '../data/colorScales'
 import type { ThemePackage } from '../data/themePackages'
 import type { CatalogGender, CatalogTheme, PackageAgeGroupId } from '../data/packageCatalog'
-import { BOY_THEME_CATALOG, getAgeGroup, getAgeGroupIdForAge, findCatalogThemeByName, findCatalogTheme, THEME_CATALOG } from '../data/packageCatalog'
+import { BOY_THEME_CATALOG, getAgeGroup, catalogAgeForSelection, findCatalogThemeByName, findCatalogTheme, THEME_CATALOG } from '../data/packageCatalog'
 import { THEME_COLOR_SCALE_MAP, themeCatalogKey } from '../data/themeColorScales'
 
 export const BASE_PACKAGE_IDS = ['animals', 'adventures', 'sea-ships', 'transport'] as const
@@ -11,7 +11,7 @@ export type PackageGender = (typeof PACKAGE_GENDERS)[number]
 
 export const CATALOG_GENDER_IDS = ['boy', 'girl', 'unisex'] as const
 
-const CATALOG_AGE_IDS = ['0-2', '3-5', '6-10'] as const
+const CATALOG_AGE_IDS = ['0-2', '3-5', '6-10', '11-17'] as const
 
 export const THEME_TO_BASE_ID: Record<string, string> = {
   חיות: 'animals',
@@ -340,7 +340,7 @@ export function resolveMatchingPackage(
   themeName?: string,
   colorPreference?: string,
 ): ThemePackage | undefined {
-  const ageId = getAgeGroupIdForAge(age)
+  const ageId = catalogAgeForSelection(gender,age,themeName)
   const scale = colorPreference
     ? scales.find((entry) =>
         entry.questionnaireKeywords.some((keyword) => colorPreference.includes(keyword)),

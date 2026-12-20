@@ -1,18 +1,21 @@
 import { FilePicker } from './FilePicker'
-import { Plus, SlidersHorizontal, Search, ImageOff } from 'lucide-react'
+import { Plus, SlidersHorizontal, Search } from 'lucide-react'
 import { useData } from '../contexts/DataContext'
 import { Scout } from './Scout'
+import { StudioPhoto } from './StudioPhoto'
+import { productText, localMatches, proposedItems } from './search'
 import { useRef, useState } from 'react'
 import { Check, X, Heart } from 'lucide-react'
 import { inspectLinks, useProductLibrary, type InspectedProduct } from '../components/admin/ProductIntake'
 import { productKey } from '../utils/productKey'
 import type { StudioItem } from '../pages/StudioPage'
 import { SECTIONS } from '../data/themeProducts'
-import { amounts, categories, states, type Product, type Review, type Status, type Workspace } from './model'
+import { amounts, categories, states, factFields, classify, type Product, type Review, type Status, type Workspace } from './model'
 
 export type Add = (item: Partial<StudioItem>) => Promise<StudioItem>
 export function Intake({
   minRating,
+  rules,
   pool,
   add,
   doc,
@@ -21,6 +24,7 @@ export function Intake({
   patch,
 }: {
   minRating: number
+  rules?:Record<string,{rating:number,purchases:number,width:number}>
   pool: Product[]
   add: Add
   patch: (id: string, v: Partial<StudioItem>) => Promise<void>
@@ -31,13 +35,21 @@ export function Intake({
   const used = useProductLibrary()
   const { uploadImage } = useData()
   const [panel, setPanel] = useState('')
-  const [ranked, rank] = useState<string[]>([])
+  const [ranked, rank] = useState<string[] | null>(null)
   const [status, filter] = useState<Status>(library ? 'approved' : 'pending')
   const [query, search] = useState('')
   const [supplier, shop] = useState('')
   const [cat, category] = useState('')
   const [price, max] = useState('')
   const [width, size] = useState('')
+  const [minWidth,setMinWidth]=useState('')
+  const [purchases,setPurchases]=useState('')
+  const [bulk,setBulk]=useState(false)
+  const [checked,setChecked]=useState<string[]>([])
+  const [tag,setTag]=useState('')
+  const [currency,setCurrency]=useState('ILS')
+  const [suggestions,setSuggestions]=useState(false)
+
   const [rating, stars] = useState(library || !minRating ? '' : String(minRating))
   const [input, type] = useState('')
   const [busy, setBusy] = useState(false)
@@ -46,28 +58,27 @@ export function Intake({
   const [id, select] = useState('')
   const [offset, move] = useState(0)
   const start = useRef(0)
-  const matches = (ranked.length ? ranked.flatMap((id) => pool.filter((p) => p.id === id)) : pool).filter(
+  const matches = (ranked !== null ? ranked.flatMap((id) => pool.filter((p) => p.id === id)) : suggestions ? proposedItems(pool) : pool).filter(
     (p) =>
       p.status === status &&
-      (!cat || p.category === cat) &&
+      (!cat || p.category === cat || p.extraCategories?.split(',').map(x=>x.trim()).includes(cat)) &&
       (!supplier || p.supplier === supplier) &&
-      (!price || (amounts(p) ?? Infinity) <= +price) &&
+      (!price || ((p.facts?.currency || (/₪|ILS/.test(p.price)?'ILS':/USD|\$/.test(p.price)?'USD':/EUR|€/.test(p.price)?'EUR':''))===currency && (amounts(p) ?? Infinity) + (p.facts?.shippingCost?.trim() ? Number(p.facts.shippingCost) : Infinity) <= +price)) &&
+      (!minWidth || Number(p.width)>=+minWidth) &&
+      (!purchases || Number(p.facts?.purchases)>=+purchases) &&
       (!width || (+p.width > 0 && +p.width <= +width)) &&
       (!rating || +p.rating >= +rating) &&
-      [p.title, p.tags, p.supplier, p.note, p.variant, p.category]
-        .join(' ')
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+      (!query.trim() || productText(p).toLowerCase().includes(query.trim().toLowerCase()) || localMatches(query,[p]).length>0),
   )
   const p = matches.find((x) => x.id === id) ?? matches[0]
   function edit(v: Partial<Review>) {
     if (!p) return
-    const { status, category, tags, variant, size, width, rating, shipping, section, guide } = p
+    const baseline = doc.reviews[p.id] ?? classify(p)
     change({
       ...doc,
       reviews: {
         ...doc.reviews,
-        [p.id]: { status, category, tags, variant, size, width, rating, shipping, section, guide, ...v },
+        [p.id]: { ...baseline, ...v },
       },
     })
     if (v.status) select('')
@@ -104,11 +115,12 @@ export function Intake({
       for (const r of preview) {
         await add({
           kind: 'product',
-          title: r.suggestedName || r.title || r.url,
+          title: r.title || r.url,
           image: r.image,
           url: r.url,
           productKey: r.key || productKey(r.url),
           supplier: r.supplier,
+          facts: r.facts,
           price: [r.price, r.currency].filter(Boolean).join(' '),
           note: [r.dimensions, r.variants?.join(', '), r.available === false ? 'אזל מהמלאי' : '']
             .filter(Boolean)
@@ -126,7 +138,7 @@ export function Intake({
       setBusy(false)
     }
   }
-  const saved = JSON.stringify([query, supplier, cat, price, width, rating])
+  const saved = JSON.stringify([query, supplier, cat, price, width, rating,minWidth,purchases,currency])
   return (
     <>
       <div className="db-utility">
@@ -135,7 +147,7 @@ export function Intake({
         <button aria-expanded={panel==='filters'} onClick={()=>setPanel(panel==='filters'?'':'filters')}><SlidersHorizontal size={16}/>מסננים{[query,supplier,cat,price,width,rating].some(Boolean)?' •':''}</button>
       </div>
       <div hidden={panel!=='scout'}><Scout pool={pool} add={add} rank={rank} /></div>
-      {!!ranked.length && <button onClick={() => rank([])}>ביטול סינון חכם</button>}
+      {ranked !== null && <button onClick={() => rank(null)}>ביטול סינון חכם · {ranked.length} התאמות</button>}
       <section hidden={panel!=='links'} className="db-block db-panel">
         <h3>הוספת מוצרים מקישורים או מקובץ CSV</h3>
         <textarea
@@ -191,6 +203,8 @@ export function Intake({
       </div>
       <section className="db-block db-panel" hidden={panel!=='filters'}>
         <h3>חיפוש וסינון · {matches.length} מוצרים</h3>
+      {!library && status==='pending' && <button aria-pressed={suggestions} onClick={()=>{rank(null);setSuggestions(!suggestions)}}>מומלצים לפי אישורים ודחיות</button>}
+
         <div className="db-fields">
           <input placeholder="שם, צבע, סגנון או תגית" value={query} onChange={(e) => search(e.target.value)} />
           <select value={supplier} onChange={(e) => shop(e.target.value)}>
@@ -199,7 +213,7 @@ export function Intake({
               <option key={s}>{s}</option>
             ))}
           </select>
-          <select value={cat} onChange={(e) => category(e.target.value)}>
+          <select value={cat} onChange={(e) => {category(e.target.value);const rule=rules?.[e.target.value];if(rule){stars(rule.rating?String(rule.rating):'');setPurchases(rule.purchases?String(rule.purchases):'');size(rule.width?String(rule.width):'')}}}>
             <option value="">כל הקטגוריות</option>
             {categories.map((c) => (
               <option key={c}>{c}</option>
@@ -211,19 +225,22 @@ export function Intake({
             value={price}
             onChange={(e) => max(e.target.value)}
           />
-          <input placeholder="רוחב מרבי בס״מ" type="number" value={width} onChange={(e) => size(e.target.value)} />
+          <select aria-label="מטבע למחיר כולל" value={currency} onChange={e=>setCurrency(e.target.value)}>{['ILS','USD','EUR'].map(c=><option key={c}>{c}</option>)}</select>
+          <input type="number" placeholder="רוחב מזערי בס״מ" value={minWidth} onChange={e=>setMinWidth(e.target.value)}/>
+          <input type="number" placeholder="מספר רכישות מזערי" value={purchases} onChange={e=>setPurchases(e.target.value)}/>
+          <input placeholder="רוחב מרבי בס״מ"  type="number" value={width} onChange={(e) => size(e.target.value)} />
           <input placeholder="דירוג מזערי" type="number" value={rating} onChange={(e) => stars(e.target.value)} />
         </div>
         <div className="db-row">
           <button
             onClick={() => {
-              rank([])
+              rank(null)
               search('')
               shop('')
               category('')
               size('')
               stars('')
-              max('')
+              max('');setMinWidth('');setPurchases('');setSuggestions(false)
             }}
           >
             ניקוי
@@ -242,7 +259,7 @@ export function Intake({
                   category(v[2])
                   max(v[3])
                   size(v[4])
-                  stars(v[5])
+                  stars(v[5]);setMinWidth(v[6]||'');setPurchases(v[7]||'');setCurrency(v[8]||'ILS')
                 }}
               >
                 {v.filter(Boolean).join(' · ') || 'הכול'}
@@ -251,17 +268,19 @@ export function Intake({
           })}
         </div>
       </section>
+      {library && <div className="db-row"><button aria-pressed={bulk} onClick={()=>{setBulk(!bulk);setChecked([])}}>עריכה קבוצתית</button>{bulk&&<button onClick={()=>setChecked(matches.map(x=>x.id))}>בחירת כל {matches.length}</button>}</div>}
+      {library && bulk && <section className="db-panel db-block"><div className="db-fields"><input placeholder="תגית להוספה" value={tag} onChange={e=>setTag(e.target.value)}/><button disabled={!tag.trim()||!checked.length} onClick={()=>{const reviews={...doc.reviews};for(const id of checked){const p=pool.find(x=>x.id===id);if(p){const old=reviews[id]||classify(p);reviews[id]={...old,tags:[...new Set([...(old.tags||'').split(',').map(x=>x.trim()).filter(Boolean),tag.trim()])].join(', ')}}}change({...doc,reviews});setTag('');setChecked([])}}>הוספה ל־{checked.length} מוצרים</button></div></section>}
       {!p ? (
         <div className="db-empty">
           <h3>{!pool.length?'נתחיל במוצר הראשון':status==='pending'&&!pool.some(x=>x.status==='pending')?'סיימת לעבור על התור':'אין מוצרים בתצוגה הזו'}</h3>
           <p>{!pool.length?'אפשר להדביק קישור לחנות או לייבא קטלוג ספקים.':'אפשר להוסיף מוצרים או לעבור לרשימה אחרת.'}</p>
           {!panel&&<button className="dark" onClick={()=>setPanel('links')}><Plus size={17}/>הוספת מוצרים</button>}
         </div>
-      ) : library && !id ? (
+      ) : library && (!id || bulk) ? (
         <div className="db-grid">
           {matches.map((x) => (
-            <button key={x.id} onClick={() => select(x.id)}>
-              {x.image && <img src={x.image} loading="lazy" alt="" />}
+            <button key={x.id} aria-pressed={bulk?checked.includes(x.id):undefined} onClick={() => bulk?setChecked(old=>old.includes(x.id)?old.filter(y=>y!==x.id):[...old,x.id]):select(x.id)}>
+              <StudioPhoto src={x.image} alt="" />
               {x.title}
               <small>
                 {x.category} · {x.price}
@@ -289,7 +308,7 @@ export function Intake({
               if (Math.abs(dx) > 72) edit({ status: dx > 0 ? 'approved' : 'rejected' })
             }}
           >
-            {p.image ? <img draggable={false} src={p.image} alt={p.title} /> : <span className="db-no-photo"><ImageOff size={26}/>תמונה חסרה</span>}
+            <StudioPhoto src={p.image} alt={p.title}/>
             {Math.abs(offset) > 55 && <strong>{offset > 0 ? 'אישור' : 'דחייה'}</strong>}
           </div>
           <div className="db-info">
@@ -313,6 +332,12 @@ export function Intake({
               <X size={18} />
               דחייה
             </button>
+          </div>
+          <div className="db-facts-summary">
+            <span>{p.width ? p.width+' ס״מ רוחב':'מידות חסרות'}</span>
+            <span>{p.rating?'דירוג '+p.rating:'דירוג חסר'}</span>
+            <span>{p.facts?.purchases?'רכישות '+p.facts.purchases:'רכישות לא אומתו'}</span>
+            <span>{p.facts?.availability==='out'?'אזל מהמלאי':p.facts?.availability==='in'?'במלאי בבדיקה':'מלאי לא אומת'}</span>
           </div>
           <details>
             <summary>עריכת פרטים, תיוג והוראות</summary>
@@ -389,14 +414,18 @@ export function Intake({
                   ['rating', 'דירוג'],
                   ['shipping', 'משלוח'],
                   ['guide', 'הוראות יישום מאומתות'],
+                  ['ageTags','גילאים'],['genderTags','מגדרים'],['colorTags','צבעים'],['styleTags','סגנונות'],['locationTags','מיקום בחדר'],['extraCategories','קטגוריות נוספות, מופרדות בפסיקים'],
                 ] as const
               ).map(([k, label]) => (
                 <label key={k}>
                   {label}
-                  <input value={p[k]} onChange={(e) => edit({ [k]: e.target.value })} />
+                  <input value={p[k]||''} onChange={(e) => edit({ [k]: e.target.value })} />
                 </label>
               ))}
+              {factFields.map(([k,label])=><label key={k}>{label}<input key={p.id+k+(p.facts?.[k]||'')} defaultValue={p.facts?.[k]||''} onBlur={async e=>{const v=e.target.value.trim();if(v!==(p.facts?.[k]||''))try{await patch(p.id,{facts:{[k]:v}})}catch(err){notify(String(err))}}}/></label>)}
             </div>
+            <button onClick={()=>{rank(localMatches([p.category,p.tags,p.colorTags].filter(Boolean).join(' '),pool.filter(x=>x.id!==p.id)).map(x=>x.id));select('');setPanel('')}}>חיפוש מוצרים דומים</button>
+            <button disabled={busy||!p.url} onClick={async()=>{setBusy(true);try{const [r]=await inspectLinks([p.url]);if(r){await patch(p.id,{...(r.image?{image:r.image}:{}),...(r.price?{price:[r.price,r.currency].join(' ')}:{}),facts:Object.fromEntries(Object.entries(r.facts||{}).filter(([,v])=>v))});notify(r.problem||'פרטי המקור נבדקו');}}catch(e){notify(String(e))}finally{setBusy(false)}}}>בדיקת נתוני ספק מחדש</button>
           </details>
           {/^https?:\/\//.test(p.url) && (
             <a href={p.url} target="_blank" rel="noreferrer">

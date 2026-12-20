@@ -1,10 +1,11 @@
 import { defaults, type Preferences } from './StudioSetup'
+import { apiFetch } from '../utils/backend'
 import { useState } from 'react'
 import { ArrowRight, Undo2, Layers, LayoutGrid, PanelsTopLeft, Shuffle, Send } from 'lucide-react'
 import { useData } from '../contexts/DataContext'
 import { PACKAGE_AGE_GROUPS, CATALOG_GENDERS } from '../data/packageCatalog'
 import type { StudioItem } from '../pages/StudioPage'
-import { blank, classify, type Board } from './model'
+import { blank, classify, type Board, type Workspace } from './model'
 import { useWorkspace } from './useWorkspace'
 import { Intake, type Add } from './Intake'
 import { Canvas } from './Canvas'
@@ -30,6 +31,9 @@ export function DesignBuilder({
   const { colorScales } = useData()
   const [tab, open] = useState(firstTab)
   const [id, select] = useState('')
+  const [versions,setVersions]=useState<{at:string;revision:string;workspace:Workspace}[]|null>(null)
+  const [collection,setCollection]=useState(false)
+  const [scales,selectScales]=useState<string[]>([])
   const [busy, wait] = useState(false)
   const [notice, notify] = useState('')
   const warning = error && (
@@ -66,10 +70,10 @@ export function DesignBuilder({
     if (!doc) return
     const invalidate =
       v.scale ||
-      v.base ||
+      v.base || v.roomHeight || v.roomWidth || v.concept !== undefined ||
       v.pieces?.some(
         (p, i) =>
-          p.id !== b.pieces[i]?.id || p.w !== b.pieces[i]?.w || p.x !== b.pieces[i]?.x || p.y !== b.pieces[i]?.y,
+          p.id !== b.pieces[i]?.id || p.qty !== b.pieces[i]?.qty || p.w !== b.pieces[i]?.w || p.x !== b.pieces[i]?.x || p.y !== b.pieces[i]?.y,
       ) ||
       (v.pieces && v.pieces.length !== b.pieces.length)
     const assets = invalidate ? b.assets.map((x) => ({ ...x, approved: false })) : b.assets
@@ -94,6 +98,26 @@ export function DesignBuilder({
     select(next.id)
     open(2)
   }
+  function batch(){
+    if(!doc||b.scale!=='warm-natural'||!b.assets.some(a=>a.kind==='render'&&a.approved))return
+    const collectionId=b.collectionId||b.id
+    const targets=colorScales.filter(s=>scales.includes(s.id)&&s.id!==b.scale&&!doc.boards.some(x=>x.collectionId===collectionId&&x.scale===s.id))
+    const next=targets.map(scale=>{
+      const used=new Set<string>()
+      const pieces=b.pieces.flatMap(p=>{
+        const original=pool.find(x=>x.id===p.id)
+        if(!original)return []
+        const candidate=pool.find(x=>x.category===original.category&&x.status==='approved'&&!used.has(x.id)&&x.colorTags?.split(',').map(v=>v.trim().toLowerCase()).some(v=>v===scale.id||v===scale.name.toLowerCase()))
+        // Keep only explicitly neutral/locked products. Colour-dependent
+        // products without a recorded real variant stay missing for review.
+        const chosen=p.locked||original.colorTags?.split(',').map(v=>v.trim()).includes('ניטרלי')?original:candidate
+        if(!chosen)return []
+        used.add(chosen.id);return [{...p,id:chosen.id}]
+      })
+      return {...blank(),collectionId,name:b.name+' · '+scale.name,age:b.age,gender:b.gender,scale:scale.id,base:b.base,roomWidth:b.roomWidth,roomHeight:b.roomHeight,concept:b.concept,pieces,assets:[],options:[]}
+    })
+    if(next.length){change({...doc,boards:[...next,...doc.boards.map(x=>x.id===b.id?{...x,collectionId}:x)]});select(next[0].id);notify('נוצרו '+next.length+' גרסאות בתור העבודה. פריטים בלי וריאציה מאומתת לא הועתקו.');setCollection(false);selectScales([])}
+  }
   const tabs = [['סינון',Layers],['ספרייה',LayoutGrid],['לוח עיצוב',PanelsTopLeft],['חלופות',Shuffle],['הפקה',Send]] as const
   return (
     <main className="db">
@@ -108,12 +132,14 @@ export function DesignBuilder({
           ביטול
         </button>
       </div>
-      <p role="status">
+      <div className="db-status-line"><p role="status">
         {busy ? 'בעבודה…' : error ? 'הסנכרון נעצר' : saving ? 'שומר שינויים…' : 'מסונכרן'} ·{' '}
         {pool.filter((x) => x.status === 'approved').length} מוצרים מאושרים
-      </p>
+      </p>      <button className="db-history-toggle" disabled={saving||busy||conflict} onClick={()=>versions?setVersions(null):run(async()=>{const result=await apiFetch<{entries:typeof versions}>('/api/admin/studio/history');setVersions(Array.isArray(result.entries)?result.entries:[])})}>היסטוריית גרסאות</button></div>
       {warning}
       {notice && <p role="alert">{notice}</p>}
+
+      {versions&&<section className="db-block db-panel"><h3>גרסאות שמורות בשרת</h3>{versions.length===0&&<p>אין גרסאות קודמות עדיין.</p>}{versions.map(v=><div className="db-row" key={v.revision}><span>{new Date(v.at).toLocaleString('he-IL')} · {v.workspace.boards.length} לוחות</span><button disabled={saving||busy||conflict} onClick={()=>{if(confirm('לשחזר את לוחות העבודה בלבד לגרסה זו? השחזור לא משנה חבילות שנרכשו.')){change({...v.workspace,boards:v.workspace.boards.map(x=>({...x,draft:doc.boards.find(y=>y.id===x.id)?.draft||x.draft}))});setVersions(null)}}}>שחזור</button></div>)}</section>}
       <fieldset disabled={busy || conflict}>
         <nav aria-label="כלי עיצוב">
           {tabs.map(([t, Icon], i) => (
@@ -132,7 +158,7 @@ export function DesignBuilder({
           ))}
         </nav>
         {tab < 2 ? (
-          <Intake minRating={preferences.minRating} key={tab} library={tab === 1} pool={pool} doc={doc} change={change} add={add} patch={patch} />
+          <Intake rules={preferences.rules} minRating={preferences.minRating} key={tab} library={tab === 1} pool={pool} doc={doc} change={change} add={add} patch={patch} />
         ) : (
           <>
             <div className="db-row db-boards">
@@ -145,7 +171,10 @@ export function DesignBuilder({
               </select>
               <button onClick={() => create(false)}>+ לוח חדש</button>
               <button onClick={() => create(true)}>שכפול</button>
+              <button onClick={()=>setCollection(!collection)} aria-expanded={collection}>יצירת קולקציה</button>
             </div>
+            {collection&&<section className="db-panel db-block"><h3>גרסאות צבע מתור העבודה</h3><p>תחילה יש לאשר את גרסת האב החמה. כל לוח חדש כולל רק וריאציות מוצר שתויגו בפועל למשפחת הצבע, ופריטים נעולים או ניטרליים. ההדמיות והטיזרים ממתינים לאישור נפרד.</p>{colorScales.filter(s=>s.id!==b.scale).map(s=><label key={s.id} className="db-check"><input type="checkbox" checked={scales.includes(s.id)} onChange={e=>selectScales(old=>e.target.checked?[...old,s.id]:old.filter(x=>x!==s.id))}/>{s.name}</label>)}<button className="dark" disabled={!scales.length||b.scale!=='warm-natural'||!b.assets.some(a=>a.kind==='render'&&a.approved)} onClick={batch}>יצירת לוחות בתור</button></section>}
+            {b.collectionId&&<p>קולקציה · {doc.boards.filter(x=>x.collectionId===b.collectionId).length} גרסאות · {doc.boards.filter(x=>x.collectionId===b.collectionId&&x.draft).length} טיוטות</p>}
             <details className="db-block">
               <summary>פרטי החדר והצבעים</summary>
               <div className="db-fields">

@@ -611,7 +611,18 @@ function restoreRooms(): { rooms: QuestionnaireRoom[]; stepIndex: number } | nul
       if (!children.every((child) => child && typeof child.name === 'string' && Number.isFinite(child.age))) throw new Error('bad child')
       return normalizeRoom({ ...emptyRoom(), ...room })
     })
-    return { rooms, stepIndex: Math.max(0, saved.stepIndex) }
+    const steps=buildQuestionnaireSteps(rooms)
+    const firstIncomplete=steps.findIndex(step=>{
+      if(step.kind==='rooms')return rooms.some(r=>r.children.some(c=>!c.name.trim()))
+      const r=rooms[step.roomIndex]
+      if(step.kind==='child')return !r.children[step.childIndex]?.gender
+      if(step.kind==='design-gender')return !r.designGender
+      if(step.kind==='design-age')return !r.ageChoice
+      if(step.kind==='theme')return !r.theme
+      if(step.kind==='color')return !r.colorPreference
+      return false
+    })
+    return { rooms, stepIndex: Math.max(0, Math.min(saved.stepIndex, firstIncomplete<0?steps.length-1:firstIncomplete)) }
   } catch {
     clearQuestionnaireProgress()
     return null
@@ -700,7 +711,7 @@ export function QuestionnairePage() {
     }
   }, [])
 
-  const steps = buildQuestionnaireSteps(rooms)
+  const steps = buildQuestionnaireSteps(rooms, wallPreview)
   const safeIndex = Math.min(stepIndex, steps.length - 1)
   const current = steps[safeIndex]
 
@@ -781,7 +792,7 @@ export function QuestionnairePage() {
     })
     clearQuestionnaireProgress()
     completed.current = true
-    const queryParams = new URLSearchParams({ rooms: JSON.stringify(rooms) })
+    const queryParams = new URLSearchParams({ rooms: JSON.stringify(rooms.map(room=>({...room,wallDesignOption:wallPreview?room.wallDesignOption:'paint'}))) })
     window.scrollTo(0, 0)
     navigate(`/preview/recommended?${queryParams.toString()}`)
   }

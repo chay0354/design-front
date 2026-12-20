@@ -1,3 +1,4 @@
+import type { ProductFacts } from '../../studio/model'
 import { useMemo, useState } from 'react'
 import { AlertCircle, Check, ClipboardPaste, Loader2, Search, X } from 'lucide-react'
 import { useData } from '../../contexts/DataContext'
@@ -31,6 +32,7 @@ export interface InspectedProduct {
   /** Colors / sizes the product is offered in, and its dimensions (when the page lists them). */
   variants?: string[]
   dimensions?: string
+  facts?: ProductFacts
   problem: string
   suggestedName: string
   suggestedSection: SectionId | ''

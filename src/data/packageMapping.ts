@@ -21,7 +21,7 @@ export interface ThemeMapping {
 
 export interface ExtraBookmark extends ThemeMapping {
   gender: 'boy' | 'girl' | 'unisex'
-  ageGroup: '0-2' | '3-5' | '6-10'
+  ageGroup: '0-2' | '3-5' | '6-10' | '11-17'
 }
 
 export interface PackageMapping {

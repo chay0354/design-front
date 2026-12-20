@@ -26,7 +26,7 @@ export interface AgeSharedCategory {
 
 export type AgeSharedItems = Record<PackageAgeGroupId, AgeSharedCategory[]>
 
-export const emptyAgeSharedItems = (): AgeSharedItems => ({ '0-2': [], '3-5': [], '6-10': [] })
+export const emptyAgeSharedItems = (): AgeSharedItems => ({ '0-2': [], '3-5': [], '6-10': [], '11-17': [] })
 
 /** The row stored in app_packages for one age group. */
 export function ageSharedRowData(ageId: PackageAgeGroupId, categories: AgeSharedCategory[]) {

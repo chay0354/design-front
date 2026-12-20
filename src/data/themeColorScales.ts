@@ -1,6 +1,6 @@
 import type { ColorScale } from './colorScales'
 import type { CatalogGender, PackageAgeGroupId } from './packageCatalog'
-import { findCatalogThemeByName, getAgeGroupIdForAge } from './packageCatalog'
+import { findCatalogThemeByName, catalogAgeForSelection } from './packageCatalog'
 
 export type ThemeCatalogKey = `${CatalogGender}:${PackageAgeGroupId}:${string}`
 
@@ -95,7 +95,7 @@ export function getThemeColorScaleIdsForChild(
 ): string[] | undefined {
   const theme = findCatalogThemeByName(gender, age, themeName)
   if (!theme) return undefined
-  return getThemeColorScaleIds(gender, getAgeGroupIdForAge(age), theme.id)
+  return getThemeColorScaleIds(gender, catalogAgeForSelection(gender,age,themeName), theme.id)
 }
 
 export function filterColorScalesForTheme(
@@ -121,5 +121,5 @@ export function filterColorScalesForChild(
 ): ColorScale[] {
   const theme = findCatalogThemeByName(gender, age, themeName)
   if (!theme) return allScales
-  return filterColorScalesForTheme(allScales, gender, getAgeGroupIdForAge(age), theme.id)
+  return filterColorScalesForTheme(allScales, gender, catalogAgeForSelection(gender,age,themeName), theme.id)
 }

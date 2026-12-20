@@ -6,6 +6,14 @@ export const categories = ['מנורה', 'שטיח', 'תמונות', 'צבע ק�
 export const limits = [3, 3, 3, 4]
 export const states = { pending: 'לבדיקה', approved: 'אושר', maybe: 'אולי', rejected: 'נדחה' }
 export type Status = keyof typeof states
+export const factFields = [
+  ['code','קוד / מק״ט'], ['height','גובה בס״מ'], ['depth','עומק בס״מ'], ['diameter','קוטר בס״מ'],
+  ['material','חומר'], ['pack','כמות באריזה'], ['coverage','כיסוי לאריזה במ״ר לפי יצרן'], ['productRating','דירוג מוצר'], ['storeRating','דירוג חנות (מתוך 100)'],
+  ['storeYear','שנת פתיחת חנות'], ['purchases','רכישות'], ['reviews','מספר ביקורות'], ['shipping','משלוח לישראל'],
+  ['shippingCost','עלות משלוח במטבע המקור'], ['variantPrice','מחיר וריאציה מאומת'], ['transparency','שקיפות בד'],
+  ['source','מקור / שם קטלוג'], ['checkedAt','תאריך בדיקה']
+] as const
+export type ProductFacts = Partial<Record<typeof factFields[number][0] | 'width' | 'dimensions' | 'variants' | 'availability' | 'currency' | 'originalTitle', string>>
 export type Review = {
   status: Status
   category: string
@@ -17,11 +25,17 @@ export type Review = {
   shipping: string
   section: SectionId
   guide: string
+  ageTags?: string
+  genderTags?: string
+  locationTags?: string
+  colorTags?: string
+  styleTags?: string
+  extraCategories?: string
 }
 export type Product = StudioItem & Review
 export type Piece = { id: string; x: number; y: number; w: number; locked: boolean; qty: number }
-export type Choice = { id: string; approved: boolean }
-export type Asset = { kind: string; url: string; approved: boolean; at: string }
+export type Choice = { id: string; approved: boolean; quantity?:number }
+export type Asset = { kind: string; url: string; approved: boolean; at: string; angle?: number }
 export type Board = {
   id: string
   name: string
@@ -34,6 +48,12 @@ export type Board = {
   assets: Asset[]
   base: string
   roomWidth: number
+  roomHeight?: number
+  collectionId?: string
+  scaleMode?: boolean
+  angleTarget?: number
+  wallWidth?: number
+  wallHeight?: number
   draft?: string
 }
 export type Workspace = { version: 1; boards: Board[]; reviews: Record<string, Review>; searches: string[] }
@@ -67,12 +87,14 @@ export function classify(p: StudioItem): Review {
   return {
     status: 'pending',
     category: categories[index < 0 ? 8 : index],
-    tags: '',
-    variant: '',
-    size: '',
-    width: '',
-    rating: '',
-    shipping: '',
+    tags: [p.facts?.material, p.facts?.code].filter(Boolean).join(', '),
+    variant: p.facts?.variants || '',
+    size: p.facts?.dimensions || '',
+    width: p.facts?.width || '',
+    rating: p.facts?.productRating || '',
+    shipping: p.facts?.shipping || '',
+    ageTags: [...new Set(p.themeKeys.map(k=>k.split(':')[1]).filter(Boolean))].join(', '),
+    genderTags: [...new Set(p.themeKeys.map(k=>k.split(':')[0]).filter(Boolean))].join(', '),
     section: index === 4 || index === 7 ? 'furniture' : index < 0 ? 'magic' : 'base',
     guide: '',
   }
@@ -97,7 +119,7 @@ export function alternatives(b: Board, products: Product[]) {
   const ids = new Set(b.pieces.map((p) => p.id))
   const out: Choice[] = []
   limits.forEach((max, i) => {
-    const pool = products.filter((p) => p.category === categories[i] && p.status === 'approved')
+    const pool = rankProducts(products,b).filter((p) => p.category === categories[i] && p.status === 'approved' && p.facts?.availability!=='out')
     const picked = pool.find((p) => ids.has(p.id))
     if (!picked) return
     const rest = pool.filter((p) => !ids.has(p.id))
@@ -107,7 +129,7 @@ export function alternatives(b: Board, products: Product[]) {
         Number(b.options.some((x) => x.id === a.id && x.approved)),
     )
     for (const p of rest.slice(0, max - 1))
-      out.push(b.options.find((x) => x.id === p.id) ?? { id: p.id, approved: false })
+      out.push(b.options.find((x) => x.id === p.id) ?? { id: p.id, approved: false, ...(i===2?{quantity:[2,3,6].filter(n=>n!==b.pieces.find(x=>x.id===picked.id)?.qty)[rest.indexOf(p)]}: {}) })
   })
   return out
 }

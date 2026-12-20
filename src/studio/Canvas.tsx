@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { StudioPhoto } from './StudioPhoto'
 import { Lock, LockOpen, Trash2 } from 'lucide-react'
 import { piece, suggest, type Board, type Product, type Piece } from './model'
 
@@ -10,22 +11,42 @@ export function Canvas({ b, pool, update }: { b: Board; pool: Product[]; update:
   const available = pool.filter((x) => x.status === 'approved' && !b.pieces.some((p) => p.id === x.id))
   const patch = (v: Partial<Piece>) => update({ pieces: b.pieces.map((p) => (p.id === id ? { ...p, ...v } : p)) })
   const [q, search] = useState('')
+  const [drawer,setDrawer]=useState(false)
+  const [suggestion,propose]=useState<Piece[]>([])
+  const roomHeight=b.roomHeight||240
+  const height=(p:Piece)=>{
+    const product=pool.find(x=>x.id===p.id)
+    return b.scaleMode&&product&&Number(product.width)>0&&Number(product.facts?.height)>0?Math.min(100,(Number(product.facts?.height)/roomHeight)*100):Math.min(100,p.w*(b.scaleMode?b.roomWidth/roomHeight:1))
+  }
+  function add(id:string,x?:number,y?:number){
+    if(!available.some(p=>p.id===id))return
+    let next=piece(id,b.pieces.length)
+    const item=available.find(p=>p.id===id)!
+    if(b.scaleMode&&Number(item.width)>0&&b.roomWidth>=Number(item.width))next={...next,w:100*Number(item.width)/b.roomWidth}
+    next={...next,x:Math.min(100-next.w,x??next.x),y:Math.min(100-height(next),y??next.y)}
+    update({pieces:[...b.pieces,next]});select(id);setDrawer(false)
+  }
+
   return (
     <div className="db-layout">
       <div>
         <div className="db-row">
-          <button onClick={() => update({ pieces: suggest(pool, b) })}>השלמת חדר אוטומטית</button>
+          <button onClick={()=>propose(suggest(pool,b).filter(x=>!b.pieces.some(p=>p.id===x.id)))}>השלמת חדר אוטומטית</button>
+          <button className="db-mobile-drawer" onClick={()=>setDrawer(!drawer)} aria-expanded={drawer}>ספריית מוצרים {available.length}</button>
+          <button aria-pressed={!!b.scaleMode} onClick={()=>{const next=!b.scaleMode;update({scaleMode:next,pieces:next?b.pieces.map(p=>{const item=pool.find(x=>x.id===p.id);const w=!p.locked&&item&&Number(item.width)>0&&b.roomWidth>=Number(item.width)?100*Number(item.width)/b.roomWidth:p.w;return {...p,w,x:Math.min(p.x,100-w),y:Math.min(p.y,Math.max(0,100-(w*b.roomWidth/roomHeight)))}}):b.pieces})}}>{b.scaleMode?'קנה מידה אמיתי (מידות מאומתות)':'מצב חופשי'}</button>
           <label>
             רוחב קיר בס״מ{' '}
             <input
               type="number"
               min={1}
               value={b.roomWidth}
-              onChange={(e) => update({ roomWidth: Number(e.target.value) })}
+              onChange={(e) => update({ roomWidth: Math.max(50,Math.min(3000,Number(e.target.value)||50)) })}
             />
           </label>
         </div>
-        <div className="db-canvas" dir="ltr">
+        <label className="db-wall-height">גובה קיר בס״מ<input type="number" min={50} max={1000} value={roomHeight} onChange={e=>update({roomHeight:Math.max(50,Math.min(1000,+e.target.value||240))})}/></label>
+        {!!suggestion.length&&<section className="db-block db-panel"><h3>פריטים מוצעים לאישור</h3>{suggestion.map(p=><div key={p.id} className="db-row"><span>{pool.find(x=>x.id===p.id)?.title}</span><button onClick={()=>{add(p.id);propose(old=>old.filter(x=>x.id!==p.id))}}>אישור</button><button onClick={()=>propose(old=>old.filter(x=>x.id!==p.id))}>דחייה</button></div>)}<button onClick={()=>{update({pieces:[...b.pieces,...suggestion.filter(p=>available.some(x=>x.id===p.id))]});propose([])}}>אישור כל ההצעה</button></section>}
+        <div className="db-canvas" dir="ltr" style={{aspectRatio:b.scaleMode?b.roomWidth+'/'+roomHeight:'1'}} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const id=e.dataTransfer.getData('text/plain');if(available.some(p=>p.id===id)){const r=e.currentTarget.getBoundingClientRect();add(id,Math.max(0,(e.clientX-r.left)/r.width*100),Math.max(0,(e.clientY-r.top)/r.height*100))}}}>
           {!b.pieces.length && <p dir="rtl">בחרו מוצר מהספרייה כדי להתחיל לעצב</p>}
           {b.pieces.map((p) => {
             const product = pool.find((x) => x.id === p.id)
@@ -34,7 +55,7 @@ export function Canvas({ b, pool, update }: { b: Board; pool: Product[]; update:
                 key={p.id}
                 aria-label={product?.title || 'מוצר חסר'}
                 aria-pressed={id === p.id}
-                style={{ width: p.w + '%', left: p.x + '%', top: p.y + '%' }}
+                style={{ width: p.w + '%',height:height(p)+'%', left: p.x + '%', top: p.y + '%' }}
                 onClick={() => select(p.id)}
                 onPointerDown={(e) => {
                   select(p.id)
@@ -48,7 +69,7 @@ export function Canvas({ b, pool, update }: { b: Board; pool: Product[]; update:
                     el = e.currentTarget,
                     r = el.parentElement!.getBoundingClientRect()
                   el.style.left = Math.max(0, Math.min(100 - p.w, d.left + ((e.clientX - d.x) * 100) / r.width)) + '%'
-                  el.style.top = Math.max(0, Math.min(100 - p.w, d.top + ((e.clientY - d.y) * 100) / r.height)) + '%'
+                  el.style.top = Math.max(0, Math.min(100 - height(p), d.top + ((e.clientY - d.y) * 100) / r.height)) + '%'
                 }}
                 onPointerCancel={(e) => {
                   drag.current = undefined
@@ -65,7 +86,7 @@ export function Canvas({ b, pool, update }: { b: Board; pool: Product[]; update:
                 }}
               >
                 {product?.image ? (
-                  <img draggable={false} src={product.image} alt={product.title} />
+                  <StudioPhoto src={product.image} alt={product.title}/>
                 ) : (
                   product?.title || 'מוצר חסר'
                 )}
@@ -107,6 +128,7 @@ export function Canvas({ b, pool, update }: { b: Board; pool: Product[]; update:
                     type="range"
                     min="3"
                     max="100"
+                    disabled={b.scaleMode}
                     value={current.w}
                     onChange={(e) => {
                       const w = +e.target.value
@@ -161,8 +183,8 @@ export function Canvas({ b, pool, update }: { b: Board; pool: Product[]; update:
           </div>
         )}
       </div>
-      <aside>
-        <h3>ספריית מוצרים</h3>
+      <aside className={drawer?'db-drawer open':'db-drawer'}>
+        <div className="db-row"><h3>ספריית מוצרים</h3><button className="db-mobile-drawer" onClick={()=>setDrawer(false)}>סגירה</button></div>
         <input placeholder="חיפוש לפי שם או תגית" value={q} onChange={(e) => search(e.target.value)} />
         <div className="db-grid">
           {available
@@ -170,12 +192,9 @@ export function Canvas({ b, pool, update }: { b: Board; pool: Product[]; update:
             .map((p) => (
               <button
                 key={p.id}
-                onClick={() => {
-                  update({ pieces: [...b.pieces, piece(p.id, b.pieces.length)] })
-                  select(p.id)
-                }}
+                draggable onDragStart={e=>e.dataTransfer.setData('text/plain',p.id)} onClick={()=>add(p.id)}
               >
-                {p.image && <img loading="lazy" src={p.image} alt="" />}+ {p.title}
+                <StudioPhoto src={p.image} alt="" />+ {p.title}
               </button>
             ))}
         </div>

@@ -1,5 +1,7 @@
 import { useAuth } from '../contexts/AuthContext'
 import { StudioSetup, defaults, destinations, type Preferences } from '../studio/StudioSetup'
+import { StudioPhoto } from '../studio/StudioPhoto'
+import type { ProductFacts } from '../studio/model'
 import { DesignBuilder } from '../studio/DesignBuilder'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -52,6 +54,7 @@ export interface StudioItem {
   folderId: string
   themeKeys: string[]
   createdAt: string
+  facts?: ProductFacts
 }
 interface Folder {
   id: string
@@ -190,7 +193,7 @@ export function StudioPage() {
 
   const addItem = async (item: Partial<StudioItem>) => {
     const { item: saved } = await apiFetch<{ item: StudioItem }>('/api/admin/studio/items', { body: item })
-    setItems((cur) => [saved, ...cur])
+    setItems((cur) => [saved, ...cur.filter(i => i.id !== saved.id)])
     return saved
   }
   const updateItem = async (id: string, patch: Partial<StudioItem>) => {
@@ -238,7 +241,7 @@ export function StudioPage() {
       pool: items.filter((i) => i.themeKeys.includes(ref.key)).length,
       chosen: masterCount(getThemeProducts(ref.gender, ref.ageId, ref.theme.id).products),
       renders: Object.values(media.renders).filter((r) => r.hero).length + Object.keys(media.drafts ?? {}).length,
-      hero: Object.values(media.renders).find((r) => r.hero)?.hero || items.find((i) => i.themeKeys.includes(ref.key) && i.image)?.image || '',
+      hero: Object.values(media.renders).find((r) => r.hero)?.hero || '',
     }
   }
   const working = themes
@@ -281,7 +284,7 @@ export function StudioPage() {
             {!loading && !error && params.has('setup') && <StudioSetup settings={preferences} onSave={configure} embedded={false} />}
             <button className="studio-cover grid w-full text-right" onClick={() => go('builder')}>
               <span className="studio-cover-copy"><strong dir="ltr">Design Builder</strong><span>בחירת מוצרים, עיצוב חדר והכנת חבילה</span><em>כניסה לסביבת העיצוב <ArrowRight size={15} aria-hidden className="rotate-180"/></em></span>
-              <img src={working.find(t=>t.hero)?.hero || '/assets/hero-room.jpg'} alt="" />
+              <StudioPhoto src="/assets/hero-room.jpg" alt="" />
             </button>
             <div className="studio-links grid grid-cols-2">
               {(
@@ -315,7 +318,7 @@ export function StudioPage() {
                 {query.trim() && !working.length && <p className="p-4 text-sm">לא נמצאו חבילות בעבודה שמתאימות לחיפוש.</p>}
                 {(working.length || query.trim() ? working : themes.slice(0, 6).map((ref) => ({ ref, ...stats(ref) }))).map((t) => (
                   <button key={t.ref.key} type="button" onClick={() => go('package', t.ref.key)} className="studio-package-row">
-                    <span className="studio-package-image">{!t.hero ? <LayoutGrid strokeWidth={1.2} size={22}/> : <img referrerPolicy="no-referrer" src={t.hero} alt="" className="h-full w-full object-cover" />}</span>
+                    <span className="studio-package-image">{!t.hero ? <LayoutGrid strokeWidth={1.2} size={22}/> : <StudioPhoto src={t.hero} alt="" className="h-full w-full object-cover" />}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-base font-normal">{t.ref.theme.name}</span>
                       <span className="block text-xs text-[#7E7469]">
@@ -503,36 +506,40 @@ function SaveProduct({
   const [section, setSection] = useState<SectionId>('magic')
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const request=useRef(0)
 
   const inspect = async (link: string) => {
     if (!/^https?:\/\//.test(link)) return
+    const seq=++request.current
     setLoading(true)
     try {
       const [found] = await inspectLinks([link])
+      if(seq!==request.current)return
       setInfo(found ?? null)
       if (found) {
-        setTitle((t) => t || found.suggestedName || found.title)
+        setTitle((t) => t || (found.title&&!found.problem?found.suggestedName||found.title:found.title) || '')
         if (found.dimensions) setNote((n) => n || found.dimensions || '')
         if (found.suggestedSection) setSection(found.suggestedSection)
       }
     } catch {
-      setInfo(null)
+      if(seq===request.current)setInfo(null)
     } finally {
-      setLoading(false)
+      if(seq===request.current)setLoading(false)
     }
   }
   useEffect(() => {
     if (initialUrl) void inspect(initialUrl)
   }, [initialUrl])
 
-  const key = url ? productKey(url) : ''
-  const existing = key ? items.find((i) => i.productKey === key) : undefined
+  const key = info?.url === url.trim() ? info.key : url ? productKey(url) : ''
+  const existing = key ? items.find((i) => i.productKey === key || productKey(i.url) === key) : undefined
 
   const save = async (toList: boolean) => {
+    if (!/^https?:\/\//i.test(url.trim())) return
     setSaving(true)
     try {
       await onSaved(
-        { kind: 'product', url: url.trim(), image: info?.image ?? '', title: title.trim() || info?.title || url, note, price: info?.price ? `${info.price} ${info.currency}`.trim() : '', supplier: info?.supplier ?? '', productKey: key, folderId, themeKeys },
+        { kind: 'product', url: url.trim(), image: info?.image ?? '', title: title.trim() || info?.title || url, note, price: info?.price ? `${info.price} ${info.currency}`.trim() : '', supplier: info?.supplier ?? '', facts: info?.facts, productKey: key, folderId, themeKeys },
         toList && themeKeys.length === 1 ? { themeKey: themeKeys[0], section } : null,
       )
     } finally {
@@ -545,7 +552,7 @@ function SaveProduct({
       <div className={card}>
         <label className="mb-1 block text-xs text-[#6B6158]">לינק למוצר</label>
         <div className="flex gap-2">
-          <input className={field} dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} onBlur={(e) => void inspect(e.target.value.trim())} placeholder="https://…" />
+          <input className={field} dir="ltr" value={url} onChange={(e) => { request.current++;setLoading(false);setUrl(e.target.value); setInfo(null);setTitle('') }} onBlur={(e) => { const link = urlFrom(e.target.value); if (link) { setUrl(link); void inspect(link) } }} placeholder="https://…" />
           <button
             type="button"
             className={secondary}
@@ -581,7 +588,7 @@ function SaveProduct({
             </div>
           </div>
         )}
-        {existing && <p className="mt-2 text-xs text-[#4F6377]">המוצר כבר שמור בסטודיו ({existing.title}) — אפשר לשמור שוב לחבילה נוספת.</p>}
+        {existing && <p className="mt-2 text-xs text-[#4F6377]">המוצר כבר שמור בסטודיו ({existing.title}) — שמירה תעדכן את שיוך המוצר הקיים ללא כפילות.</p>}
       </div>
       <div className={`${card} space-y-3`}>
         <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="שם המוצר" />
@@ -611,11 +618,11 @@ function SaveProduct({
           </div>
         </div>
       )}
-      <button type="button" className={primary} disabled={saving || !url.trim()} onClick={() => void save(false)}>
+      <button type="button" className={primary} disabled={saving || loading || !/^https?:\/\//i.test(url.trim())} onClick={() => void save(false)}>
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} שמירה {themeKeys.length ? 'למאגר החבילה' : 'בסטודיו'}
       </button>
       {themeKeys.length === 1 && (
-        <button type="button" className={`${secondary} w-full py-3.5`} disabled={saving || !url.trim()} onClick={() => void save(true)}>
+        <button type="button" className={`${secondary} w-full py-3.5`} disabled={saving || loading || !/^https?:\/\//i.test(url.trim())} onClick={() => void save(true)}>
           שמירה והוספה ישר לרשימת המוצרים
         </button>
       )}

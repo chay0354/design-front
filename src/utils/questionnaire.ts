@@ -2,6 +2,7 @@ import { getColorScaleForPreference } from '../data/colorScales'
 import {
   getAgeGroup,
   getAgeGroupIdForAge,
+  catalogAgeForSelection,
   getQuestionnaireThemesForChild,
   themeHasName,
   PACKAGE_AGE_GROUPS,
@@ -55,7 +56,7 @@ export function emptyRoom(): QuestionnaireRoom {
     ageChoice: null,
     theme: '',
     colorPreference: '',
-    wallDesignOption: '',
+    wallDesignOption: 'paint',
   }
 }
 
@@ -99,7 +100,7 @@ export function normalizeRoom(room: QuestionnaireRoom): QuestionnaireRoom {
 }
 
 /** Child details first, then each room chooses a design gender and, when shared, an age. */
-export function buildQuestionnaireSteps(rooms: QuestionnaireRoom[]): QuestionnaireStep[] {
+export function buildQuestionnaireSteps(rooms: QuestionnaireRoom[], includeWall = false): QuestionnaireStep[] {
   const steps: QuestionnaireStep[] = [{ kind: 'rooms' }]
   rooms.forEach((room, roomIndex) => {
     room.children.forEach((_, childIndex) => {
@@ -111,7 +112,7 @@ export function buildQuestionnaireSteps(rooms: QuestionnaireRoom[]): Questionnai
     if (room.children.length > 1 && !isCrossAgeRoom(room)) steps.push({ kind: 'design-age', roomIndex })
     steps.push({ kind: 'theme', roomIndex })
     steps.push({ kind: 'color', roomIndex })
-    steps.push({ kind: 'wall', roomIndex })
+    if(includeWall) steps.push({ kind: 'wall', roomIndex })
   })
   return steps
 }
@@ -188,7 +189,7 @@ export function roomOrderMeta(room: QuestionnaireRoom) {
   return {
     designGender: profile.gender,
     designAge: profile.age,
-    ageGroup: room.ageChoice?.type === 'bridge' ? room.ageChoice.ageGroupId : getAgeGroupIdForAge(profile.age),
+    ageGroup: room.ageChoice?.type === 'bridge' ? room.ageChoice.ageGroupId : catalogAgeForSelection(profile.gender,profile.age,room.theme),
     ageTrack: (room.ageChoice?.type === 'bridge' ? 'cross-age' : 'child') as 'child' | 'cross-age',
   }
 }

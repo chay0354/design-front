@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import { categories } from './model'
 import { apiFetch } from '../utils/backend'
 
 export const destinations = ['home','review','library','board','options','production']
-export const defaults = { landing:'home', width:350, suppliers:'', minRating:0 }
+export const defaults = { landing:'home', width:350, suppliers:'', minRating:0, rules:{} as Record<string,{rating:number,purchases:number,width:number}> }
 export type Preferences = typeof defaults
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{outcome:string}> }
 
@@ -10,6 +11,7 @@ export function StudioSetup({ embedded, settings, onSave }: {
   embedded:boolean; settings:Preferences; onSave:(p:Preferences)=>void
 }) {
   const [draft, edit] = useState(settings)
+  const [category,setCategory]=useState(categories[0])
   const [prompt, offer] = useState<InstallEvent>()
   const [busy, wait] = useState(false)
   const [note, notify] = useState('')
@@ -58,6 +60,10 @@ export function StudioSetup({ embedded, settings, onSave }: {
         <label className="block">ספקים מועדפים, מופרדים בפסיקים<input className={field} maxLength={600} value={draft.suppliers} onChange={e=>edit({...draft,suppliers:e.target.value})}/></label>
         <label className="block">דירוג מינימלי לסינון (0 מבטל)<input className={field} type="number" min="0" max="5" step="0.1" required value={draft.minRating} onChange={e=>edit({...draft,minRating:+e.target.value})}/></label>
         <label className="block">רוחב קיר ללוח חדש בס״מ<input className={field} type="number" min="50" max="3000" required value={draft.width||''} onChange={e=>edit({...draft,width:+e.target.value})}/></label>
+        <div className="space-y-2"><h4>ספי ברירת מחדל לפי קטגוריה</h4>
+          <select aria-label="קטגוריית סינון" className={field} value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select>
+          {(['rating','purchases','width'] as const).map((key,i)=><label className="block" key={key}>{['דירוג מזערי','רכישות מזעריות','רוחב מרבי בס״מ'][i]}<input className={field} type="number" min="0" max={key==='rating'?5:1000000} step={key==='rating'?0.1:1} value={draft.rules?.[category]?.[key]||0} onChange={e=>edit({...draft,rules:{...draft.rules,[category]:{...(draft.rules?.[category]??{rating:0,purchases:0,width:0}),[key]:+e.target.value}}})}/></label>)}
+        </div>
         <button disabled={busy} className={button}>{busy?'שומר…':'שמירת הגדרות הסטודיו'}</button>
       </form>
     </details>}

@@ -6,8 +6,7 @@ import { apiFetch } from '../utils/backend'
 import { emptyThemeProducts, newItemId } from '../data/themeProducts'
 import { emptyThemeMedia } from '../data/themeMedia'
 import { themeCatalogKey } from '../data/themeColorScales'
-import { newCustomThemeId } from '../data/customThemes'
-import { alternatives, limits, categories, type Product, type Board } from './model'
+import { alternatives, limits, categories, amounts, type Product, type Board } from './model'
 
 export function Options({ b, pool, update }: Props) {
   return (
@@ -19,10 +18,10 @@ export function Options({ b, pool, update }: Props) {
         </button>
       </div>
       {limits.map((limit, i) => {
-        const group = pool.filter((p) => p.category === categories[i] && p.status === 'approved')
+        const group = pool.filter((p) => p.category === categories[i] && p.status === 'approved' && p.facts?.availability!=='out')
         const primary = group.find((p) => b.pieces.some((x) => x.id === p.id))
         const selected = b.options.filter((x) => group.some((p) => p.id === x.id))
-        const free = group.filter((p) => !b.pieces.some((x) => x.id === p.id) && !selected.some((x) => x.id === p.id))
+        const free = group.filter((p) => !b.pieces.some((x) => x.id === p.id) && !selected.some((x) => x.id === p.id) && (!+p.width||+p.width<=b.roomWidth))
         return (
           <section key={i} className="db-block">
             <h3>
@@ -36,6 +35,7 @@ export function Options({ b, pool, update }: Props) {
                   {primary.image && <img src={primary.image} alt="" />}
                   {primary.title}
                   <small>בחירת המעצב</small>
+                  {i===2&&<small>כמות תמונות ראשית: {b.pieces.find(x=>x.id===primary.id)?.qty}. לשינוי עברו ללוח.</small>}
                 </div>
                 {selected.map((x) => {
                   const p = group.find((y) => x.id === y.id)!
@@ -43,6 +43,7 @@ export function Options({ b, pool, update }: Props) {
                     <div key={p.id}>
                       {p.image && <img src={p.image} alt="" />}
                       {p.title}
+                      {i===2&&<label>כמות בקומפוזיציה<select value={x.quantity||2} onChange={e=>update({options:b.options.map(o=>o.id===x.id?{...o,quantity:+e.target.value,approved:false}:o)})}>{[2,3,6].map(n=><option key={n}>{n}</option>)}</select></label>}
                       <div className="db-row">
                         <button
                           aria-pressed={x.approved}
@@ -56,7 +57,7 @@ export function Options({ b, pool, update }: Props) {
                           onClick={() =>
                             update({
                               options: b.options.flatMap((o) =>
-                                o !== x ? [o] : free.length ? [{ id: free[0].id, approved: false }] : [],
+                                o !== x ? [o] : free.length ? [{ id: free[0].id, approved: false, quantity:o.quantity }] : [],
                               ),
                             })
                           }
@@ -103,6 +104,7 @@ export function Production({
   const { uploadImage, colorScales, saveThemeProducts, saveThemeMedia, customThemes, saveCustomThemes } = useData()
   const [prompt, instruct] = useState('')
   const [kind, choose] = useState('render')
+  const [angle,setAngle]=useState(1)
   const scale = colorScales.find((s) => s.id === b.scale)
   const picked = b.pieces.flatMap((x) => {
     const p = pool.find((y) => y.id === x.id)
@@ -114,17 +116,35 @@ export function Production({
     picked.length === b.pieces.length &&
     picked.length > 0 &&
     picked.every((p) => p.status === 'approved' && /^https?:\/\//.test(p.url))
-  const valid = approved && hero && teaser && scale && b.name.trim() && !b.draft
+  const approvedAngles = new Set(b.assets.filter(a=>a.kind==='angle'&&a.approved).map((a,i)=>a.angle||i+1)).size
+  const missing = [
+    !approved && 'מוצרים מאושרים עם קישורים',
+    picked.some(p=>!p.image) && 'תמונות מקור לכל מוצר',
+    picked.some(p=>amounts(p)===null) && 'מחירים מאומתים',
+    picked.some(p=>!(p.size||p.width||p.facts?.dimensions)) && 'מידות מאומתות',
+    picked.some(p=>!p.guide.trim()) && 'הוראות יישום מאומתות',
+    picked.some(p=>p.facts?.availability==='out') && 'מוצרים שאזלו מהמלאי',
+    !hero && 'הדמיה מאושרת',
+    approvedAngles < 3 && 'שלוש זוויות מאושרות',
+    !teaser && 'טיזר מאושר',
+    (()=>{const primary=picked.find(p=>p.category==='תמונות');const pictureOptions=b.options.filter(o=>o.approved&&pool.some(p=>p.id===o.id&&p.category==='תמונות'));return primary && ![2,3,6].every(n=>[primary.quantity,...pictureOptions.map(o=>o.quantity)].includes(n))})() && 'קומפוזיציות של 2 / 3 / 6 תמונות',
+    !b.name.trim() && 'שם חדר',
+    !b.concept.trim() && 'תיאור העיצוב',
+    ...limits.map((limit,i)=>{const category=categories[i];const count=Number(picked.some(p=>p.category===category))+b.options.filter(o=>o.approved&&pool.some(p=>p.id===o.id&&p.category===category&&p.status==='approved')).length;return count<limit?category+' '+count+'/'+limit:false})
+  ].filter(Boolean)
+  const valid = !missing.length && !!scale && !b.draft
+  const costs= picked.reduce<Record<string,number>>((acc,p)=>{const value=amounts(p);const currency=p.facts?.currency||(/₪|ILS/.test(p.price)?'ILS':/USD|\$/.test(p.price)?'USD':/EUR|€/.test(p.price)?'EUR':'');if(value!==null&&currency)acc[currency]=(acc[currency]||0)+value*p.quantity;return acc},{})
+  
   const source = kind === 'render' ? b.base : hero
   const append = (url: string) =>
     update({
       assets: [
-        { kind: kind === 'fix' ? 'render' : kind, url, approved: false, at: new Date().toISOString() },
+        { kind: kind === 'fix' ? 'render' : kind, url, approved: false, at: new Date().toISOString(), ...(kind==='angle'?{angle}:{}) },
         ...b.assets,
       ],
     })
   async function generate() {
-    if (!source || !window.confirm('לשלוח בקשה למנוע ההדמיה? הפעולה עשויה לחייב את חשבון הסטודיו.')) return
+    if (!source || (kind!=='teaser' && !window.confirm('לשלוח בקשה למנוע ההדמיה? הפעולה עשויה לחייב את חשבון הסטודיו.'))) return
     const refs = []
     for (const p of picked.filter((p) => p.image)) {
       if (p.image.startsWith('/') || p.image.includes('/package-images/')) refs.push(p.image)
@@ -136,23 +156,23 @@ export function Production({
     }
     const result = await apiFetch<{ url: string }>('/api/admin/ai/generate', {
       body: {
-        mode: kind === 'teaser' ? 'teaser' : 'touchup',
+        mode: kind==='teaser'?'studio-teaser':kind==='render'?'studio-render':kind==='angle'?'studio-angle':'touchup',
         sourceUrl: source,
         themeName: b.name,
         themeNote: b.concept,
         scale,
-        refs: { extra: refs },
+        refs: { extra: refs, studio:true, labels:picked.map(p=>[p.title,p.variant,p.size,'quantity '+p.quantity].filter(Boolean).join(' · ')) },
         prompt: [
           kind === 'render'
             ? 'Furnish the supplied room with the referenced products. Center window, 2.4m ceiling, natural Roman shade, bed in corner, no doorframe, realistic proportions.'
             : kind === 'angle'
-              ? 'Show this exact approved room from another camera angle, keeping every object fixed.'
+              ? 'Show this exact approved room from '+(['','an angle facing the bed','an angle facing the window','an angle from the opposite corner'][angle])+', keeping every object fixed.'
               : kind === 'teaser'
                 ? 'Square collage using only the approved products.'
                 : 'Only correct the requested detail.',
           prompt,
           ...picked.map((p, i) =>
-            [p.title, p.variant, p.size, p.locked ? 'locked' : '', b.pieces[i].x + '%', b.pieces[i].y + '%'].join(' '),
+            [p.title, 'quantity '+p.quantity, p.variant, p.size, p.locked ? 'locked' : '', b.pieces[i].x + '%', b.pieces[i].y + '%'].join(' '),
           ),
         ].join('\n'),
       },
@@ -165,13 +185,14 @@ export function Production({
     image: p.image,
     price: p.price,
     supplier: p.supplier,
-    dimensions: p.size,
-    notes: [p.variant, p.note, p.guide, p.shipping].filter(Boolean).join(' · '),
+    dimensions: p.size || p.facts?.dimensions || [p.width&&'רוחב '+p.width,p.facts?.height&&'גובה '+p.facts.height,p.facts?.depth&&'עומק '+p.facts.depth].filter(Boolean).join(' · '),
+    notes: [p.variant, p.facts?.code, p.note, p.guide, p.shipping].filter(Boolean).join(' · '),
   })
   async function draft() {
     if (!valid || !hero || !teaser || !window.confirm('ליצור חבילה חדשה ומוסתרת לבדיקה במערכת הניהול?')) return
-    const id = newCustomThemeId(),
+    const id = 'studio'+b.id.replace(/-/g,'').slice(0,30),
       key = themeCatalogKey(b.gender, b.age, id)
+    if(customThemes.some(t=>t.id===id && !t.hidden)) throw new Error('הלוח כבר פורסם באתר. יש ליצור לוח חדש לשינויים.')
     const products = emptyThemeProducts(),
       media = emptyThemeMedia()
     const seen = new Set<string>()
@@ -186,7 +207,7 @@ export function Production({
                 b.options.some((o) => o.id === x.id && o.approved) &&
                 !picked.some((y) => y.id === x.id),
             )
-            .map(row)
+            .map(x=>({...row(x),quantity:b.options.find(o=>o.id===x.id)?.quantity||p.quantity}))
       seen.add(p.category)
       products.master[p.section].push({ ...row(p), quantity: p.quantity, id: newItemId(), alternatives: variants })
     }
@@ -206,7 +227,7 @@ export function Production({
       body: { themeColorScales: { ...settings.themeColorScales, [key]: [b.scale] } },
     })
     await saveCustomThemes([
-      ...customThemes,
+      ...customThemes.filter(t=>t.id!==id),
       { id, gender: b.gender, ageId: b.age, name: b.name, concept: b.concept, hidden: true },
     ])
     update({ draft: key })
@@ -237,6 +258,7 @@ export function Production({
           </select>
         </label>
       </div>
+      {kind==='angle'&&<label>זווית נדרשת<select value={angle} onChange={e=>setAngle(+e.target.value)}><option value={1}>מבט למיטה</option><option value={2}>מבט לחלון</option><option value={3}>מבט מהפינה הנגדית</option></select></label>}
       {source && <img className="db-source" src={source} alt="מקור" />}
       <textarea
         placeholder="הוראות למנוע ההדמיה, זווית או תיקון נקודתי"
@@ -251,12 +273,12 @@ export function Production({
             !source ||
             !approved ||
             !ready ||
-            picked.filter((p) => p.image).length > 4 ||
+            picked.filter((p) => p.image).length > 12 ||
             picked.some((p) => !p.image)
           }
           onClick={() => run(generate)}
         >
-          יצירה באמצעות AI
+          {kind==='teaser'?'יצירת טיזר מפריטים מאושרים (ללא AI)':'יצירה באמצעות AI'}
         </button>
         <label>
           או העלאת תוצר מוכן
@@ -271,7 +293,7 @@ export function Production({
         </label>
       </div>
       <p>
-        ליצירה אוטומטית יש לבחור עד ארבעה מוצרים מאושרים עם תמונות וקישורים. לתיקון, זוויות וטיזר נדרשת הדמיה מאושרת.
+        ליצירת הדמיה יש לבחור עד 12 מוצרים מאושרים עם תמונות וקישורים. לתיקון, זוויות וטיזר נדרשת הדמיה מאושרת. הטיזר מורכב מתצלומי המוצרים ותקריבים בלבד.
       </p>
       </section>
       <div className="db-grid">
@@ -280,7 +302,7 @@ export function Production({
             <a href={a.url} target="_blank" rel="noreferrer">
               <img src={a.url} alt="תצוגת התוצר" />
             </a>
-            <small>{a.kind === 'render' ? 'הדמיה' : a.kind === 'angle' ? 'זווית' : 'טיזר'}</small>
+            <small>{a.kind === 'render' ? 'הדמיה' : a.kind === 'angle' ? 'זווית '+(a.angle||'נוספת') : 'טיזר'}</small>
             <button
               aria-pressed={a.approved}
               onClick={() =>
@@ -288,7 +310,7 @@ export function Production({
                   assets: b.assets.map((x) =>
                     x === a
                       ? { ...x, approved: !x.approved }
-                      : x.kind === a.kind && a.kind !== 'angle'
+                      : (a.kind==='render'&&x.kind!=='render') || (x.kind === a.kind && (a.kind !== 'angle'||(x.angle&&x.angle===a.angle)))
                         ? { ...x, approved: false }
                         : x,
                   ),
@@ -314,6 +336,10 @@ export function Production({
             )}
           </div>
         ))}
+        {Object.entries(costs).map(([currency,sum])=><p key={currency}>סכום מוצרים ידועים: {sum.toFixed(2)} {currency} (לפני משלוח)</p>)}
+        {picked.filter(p=>p.category==='צבע קיר'&&Number(p.facts?.coverage)>0&&b.roomHeight).map(p=><p key={p.id}>{p.title}: {Math.ceil((b.roomWidth*(b.roomHeight||240)/10000)/Number(p.facts?.coverage))} אריזות לפי כיסוי לאריזה שהוזן ({p.facts?.coverage} מ״ר). יש לאשר מספר שכבות ופתחים מול היצרן.</p>)}
+        <p>שטח קיר: {b.roomWidth>0&&b.roomHeight?((b.roomWidth*b.roomHeight)/10000).toFixed(2)+' מ״ר':'הזינו רוחב וגובה בלוח'}. לכמות חומר יש להסתמך על כיסוי יצרן מאומת.</p>
+        <p>התקנות וחשמל יבוצעו בידי בעל מקצוע מתאים, חשמל בידי בעל רישיון בלבד.</p>
         <button onClick={() => window.print()}>הדפסה / שמירה כ־PDF</button>
       </section>
       {b.draft ? (
@@ -323,9 +349,7 @@ export function Production({
       ) : (
         <>
           <p>
-            {!approved && 'נדרשים מוצרים מאושרים עם קישור. '}
-            {!hero && 'חסרה הדמיה מאושרת. '}
-            {!teaser && 'חסר טיזר מאושר. '}
+            {missing.length ? 'חסר לפני העברה לטיוטה: ' + missing.join(' · ') : 'כל בדיקות המוכנות הושלמו.'}
           </p>
           <button disabled={!ready || !valid || busy} className="dark" onClick={() => run(draft)}>
             יצירת טיוטת חבילה חדשה

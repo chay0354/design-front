@@ -78,7 +78,7 @@ export function PackageDetailPage() {
   }, [exactOrderId, user?.id])
   const snapshotLoading = Boolean(exactOrderId && orderData?.id !== exactOrderId)
   const validOrder = orderData?.id === exactOrderId && orderData?.packageId === packageId
-  const snapshot = orderItemId && validOrder ? (orderData?.snapshot ?? null) : null
+  const snapshot = validOrder ? (orderData?.snapshot ?? null) : null
   const orderWall = validOrder ? orderData?.wall || '' : ''
   const pkg = snapshot && currentPkg ? { ...currentPkg, ...snapshot, id: currentPkg.id } : currentPkg
 
@@ -126,12 +126,12 @@ export function PackageDetailPage() {
   const teaserUrls = new Set([...Object.values(media?.teasers || {}), bundled?.teaser])
   const isRoomImage = (url: string) => Boolean(url) && !teaserUrls.has(url) && !/\/teaser-|\/other-/.test(url) && !isVideoUrl(url)
   const roomHero = path
-    ? [exact?.hero, bundled?.hero].find((url): url is string => !!url && isRoomImage(url)) || ''
+    ? [snapshot?.heroImage, exact?.hero, bundled?.hero].find((url): url is string => !!url && isRoomImage(url)) || ''
     : isRoomImage(content.heroImage)
       ? content.heroImage
       : ''
   const video = details?.video || (path ? undefined : pkg.roomVideo) || (exact?.hero && isVideoUrl(exact.hero) ? exact.hero : undefined)
-  const rawStills = details?.stills ?? (path ? exact?.gallery || bundled?.gallery || [] : content.galleryImages)
+  const rawStills = snapshot?.galleryImages?.length ? snapshot.galleryImages : details?.stills ?? (path ? exact?.gallery || bundled?.gallery || [] : content.galleryImages)
   const gallery = rawStills.filter((url) => isRoomImage(url) && url !== roomHero).slice(0, 3)
   const closeups = (details?.closeups ?? (path ? [] : pkg.closeUpImages || [])).filter(isRoomImage)
 
@@ -299,6 +299,8 @@ export function PackageDetailPage() {
             legacyKey={`petite-purchased-items:${user.id}:${pkg.id}:${entry?.name ?? childName}`}
             packageId={pkg.id}
             categories={content.shoppingCategories}
+            hero={roomHero}
+            palette={paletteColors.map(c=>[c.label,c.code,c.hex].filter(Boolean).join(' · '))}
           />
 
           {conciergeUrl && (
@@ -399,12 +401,15 @@ function RoomBasket({
   legacyKey,
   packageId,
   categories,
+  hero, palette,
 }: {
   userId: string
   roomKey: string
   legacyKey: string
   packageId: string
   categories: ThemePackage['shoppingCategories']
+  hero?:string
+  palette?:string[]
 }) {
   const cacheKey = `petite-room-basket:${userId}:${roomKey}`
   // Same row ids as the basket saved before the redesign, so saved choices carry over.
@@ -421,6 +426,7 @@ function RoomBasket({
       return {}
     }
   })
+  const [printWork,setPrintWork]=useState(false)
   const [extra, setExtra] = useState(() => {
     try {
       return Number(localStorage.getItem(`petite-budget:${userId}:${roomKey}`) || 0) || 0
@@ -488,7 +494,7 @@ function RoomBasket({
                   />
                 ))}
             </div>
-            {rows.length > 3 && (
+            {(rows.length > 3 || rows.some(r=>r.item.alternatives?.length || r.item.complementary)) && (
               <details className="full-list">
                 <summary className="cta">לרשימת הקניות המלאה ←</summary>
                 {byCategory.map((group) => (
@@ -524,7 +530,7 @@ function RoomBasket({
                                     value={row.choice.alternative ?? -1}
                                     onChange={(event) => {
                                       const value = Number(event.target.value)
-                                      change(row.id, { alternative: value < 0 ? undefined : value })
+                                      change(row.id, { alternative: value < 0 ? undefined : value, qty: undefined,status:undefined })
                                     }}
                                   >
                                     <option value={-1}>{row.item.name}</option>
@@ -536,6 +542,7 @@ function RoomBasket({
                                   </select>
                                 </label>
                               )}
+                              <label className="alt-choice"><span>כמות:</span><input type="number" min={1} max={100} aria-label={'כמות '+item.name} value={row.qty} onChange={event=>change(row.id,{qty:Math.max(1,Math.min(100,+event.target.value||1))})}/></label>
                               <span className="row-links">
                                 {item.link && (
                                   <a href={trackedLink(item, packageId)} target="_blank" rel="noopener noreferrer" aria-label={`לצפייה באתר: ${item.name}`}>
@@ -579,6 +586,9 @@ function RoomBasket({
         </small>
       </section>
 
+      <section className="implementation"><div className="ey">WORK PLAN</div><h2>מסמך לבעל מקצוע</h2><p>רשימת המשימות מתעדכנת בהתאם לבחירות שלכם. ההתקשרות מול בעל המקצוע עצמאית.</p><button className="cta" type="button" onClick={()=>setPrintWork(!printWork)}>{printWork?'סגירה':'פתיחת מסמך ביצוע ←'}</button>
+      {printWork&&<div className="pd-work-document"><h3>תכנית ביצוע לחדר · Petite Dreams</h3>{hero&&<img src={hero} alt="הדמיה מאושרת"/>}<p>{palette?.join(' | ')}</p><ul>{active.map(row=><li key={row.id}><strong>{row.qty} × {row.selected.name}</strong><p>{[row.selected.dimensions,row.selected.notes,row.selected.supplier].filter(Boolean).join(' · ')||'יש לאמת את המידות והוראות היצרן מול הספק.'}</p>{row.selected.link&&<a href={row.selected.link} target="_blank" rel="noreferrer">קישור למוצר</a>}</li>)}</ul><p>מבקשים הצעת מחיר לביצוע העבודות לפי התכנית המצורפת. נא לכלול פירוט חומרים וזמן עבודה; לאמת מידות בשטח לפני ביצוע. עבודות חשמל יבוצעו בידי בעל רישיון בלבד.</p><button className="cta" type="button" onClick={()=>{document.body.classList.add('pd-print-work');try{window.print()}finally{document.body.classList.remove('pd-print-work')}}}>הדפסה / שמירה כ־PDF</button></div>}
+      </section>
       <section className="budget" data-budget>
         <div>
           <div className="ey">YOUR DESIGN BUDGET</div>

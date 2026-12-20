@@ -1,4 +1,4 @@
-export type PackageAgeGroupId = '0-2' | '3-5' | '6-10'
+export type PackageAgeGroupId = '0-2' | '3-5' | '6-10' | '11-17'
 export type CatalogGender = 'boy' | 'girl' | 'unisex'
 
 export interface CatalogTheme {
@@ -24,6 +24,7 @@ export const PACKAGE_AGE_GROUPS: PackageAgeGroup[] = [
   { id: '0-2', label: 'גילאי 0-2', range: [0, 2] },
   { id: '3-5', label: 'גילאי 3-5', range: [3, 5] },
   { id: '6-10', label: 'גילאי 6-10', range: [6, 10] },
+  { id: '11-17', label: 'גילאי 11-17', range: [11, 17] },
 ]
 
 export const CATALOG_GENDERS: { id: CatalogGender; label: string }[] = [
@@ -53,6 +54,7 @@ export const BOY_THEME_CATALOG: Record<PackageAgeGroupId, CatalogTheme[]> = {
     { id: 'science', name: 'מדע וחקר' },
     { id: 'sports', name: 'כדורגל וספורט' },
   ],
+  '11-17': [],
 }
 
 /** Girls' room themes by age — from product hierarchy. */
@@ -75,6 +77,7 @@ export const GIRL_THEME_CATALOG: Record<PackageAgeGroupId, CatalogTheme[]> = {
     { id: 'music-dance-stage', name: 'מוזיקה, ריקוד ובמה' },
     { id: 'sea-surfing-freedom', name: 'ים, גלישה וחופש' },
   ],
+  '11-17': [],
 }
 
 /** Unisex room themes by age — from product hierarchy. */
@@ -97,6 +100,7 @@ export const UNISEX_THEME_CATALOG: Record<PackageAgeGroupId, CatalogTheme[]> = {
     { id: 'music-world', name: 'עולם המוזיקה' },
     { id: 'creation-inspiration', name: 'יצירה והשראה' },
   ],
+  '11-17': [],
 }
 
 export const THEME_CATALOG: Record<CatalogGender, Record<PackageAgeGroupId, CatalogTheme[]>> = {
@@ -124,7 +128,17 @@ export function getAgeGroup(ageId: PackageAgeGroupId): PackageAgeGroup {
 export function getAgeGroupIdForAge(age: number): PackageAgeGroupId {
   if (age <= 2) return '0-2'
   if (age <= 5) return '3-5'
-  return '6-10'
+  if (age <= 10) return '6-10'
+  return '11-17'
+}
+
+/** Existing families keep access to the 6–10 collection until 11–17 themes are explicitly published. */
+export function catalogAgeForSelection(gender:CatalogGender, age:number, themeName?:string):PackageAgeGroupId {
+  const ageId=getAgeGroupIdForAge(age)
+  if(ageId!=='11-17')return ageId
+  const themes=getCatalogThemes(gender,ageId)
+  if(themeName){if(themes.some(t=>themeHasName(t,themeName)))return ageId;if(getCatalogThemes(gender,'6-10').some(t=>themeHasName(t,themeName)))return '6-10'}
+  return themes.some(t=>!t.hidden)?ageId:'6-10'
 }
 
 export function getQuestionnaireThemesForChild(
@@ -132,7 +146,7 @@ export function getQuestionnaireThemesForChild(
   age: number,
 ): CatalogTheme[] {
   // Drafts are not offered to families.
-  return getCatalogThemes(gender, getAgeGroupIdForAge(age)).filter((theme) => !theme.hidden)
+  return getCatalogThemes(gender, catalogAgeForSelection(gender,age)).filter((theme) => !theme.hidden)
 }
 
 export function findCatalogThemeByName(
@@ -140,7 +154,7 @@ export function findCatalogThemeByName(
   age: number,
   themeName: string,
 ): CatalogTheme | undefined {
-  const ageId = getAgeGroupIdForAge(age)
+  const ageId = catalogAgeForSelection(gender,age,themeName)
   return getCatalogThemes(gender, ageId).find((theme) => themeHasName(theme, themeName))
 }
 
