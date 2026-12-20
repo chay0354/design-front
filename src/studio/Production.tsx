@@ -9,7 +9,7 @@ import { apiFetch } from '../utils/backend'
 import { emptyThemeProducts, newItemId } from '../data/themeProducts'
 import { emptyThemeMedia } from '../data/themeMedia'
 import { themeCatalogKey } from '../data/themeColorScales'
-import { alternatives, limits, categories, amounts, publicationIssues, wallModes, type Product, type Board } from './model'
+import { alternatives, limits, categories, amounts, publicationIssues, wallModes, type Asset, type Product, type Board } from './model'
 
 /** Packs from the manufacturer's coverage per pack, for the one wall whose size is known. Partial or
  * perimeter paint needs the real measured area, so no amount is guessed for them. */
@@ -150,19 +150,38 @@ export function Production({
   const costs= picked.reduce<Record<string,number>>((acc,p)=>{const value=amounts(p);const currency=p.facts?.currency||(/₪|ILS/.test(p.price)?'ILS':/USD|\$/.test(p.price)?'USD':/EUR|€/.test(p.price)?'EUR':'');if(value!==null&&currency)acc[currency]=(acc[currency]||0)+value*p.quantity;return acc},{})
   
   const source = kind === 'render' ? b.base : hero
-  const append = (url: string) =>
-    update({
-      assets: [
-        { kind: kind === 'fix' ? 'render' : kind, url, approved: false, at: new Date().toISOString(), ...(kind==='angle'?{angle}:{}) },
-        ...b.assets,
-      ],
-    })
+  const asset = (url: string, extra: Partial<Asset> = {}): Asset => ({ kind: kind === 'fix' ? 'render' : kind, url, approved: false, at: new Date().toISOString(), ...(kind==='angle'?{angle}:{}), ...(kind==='fix'?{fix:true}:{}), ...extra })
+  const append = (url: string, extra: Partial<Asset> = {}) => update({ assets: [asset(url, extra), ...b.assets] })
   async function generate() {
     if (!source || (kind!=='teaser' && !window.confirm('לשלוח בקשה למנוע ההדמיה? הפעולה עשויה לחייב את חשבון הסטודיו.'))) return
     const job=await generationJob(b,pool,scale,kind,source,prompt,angle)
-    const result=await apiFetch<{url:string}>('/api/admin/ai/generate',{body:job.input})
-    append(result.url)
+    const started=performance.now()
+    const result=await apiFetch<{url:string;model?:string}>('/api/admin/ai/generate',{body:job.input})
+    append(result.url,{engine:result.model,seconds:Math.round((performance.now()-started)/1000)})
   }
+  const [engines,setEngines]=useState<{engines:string[];costPerImage:number}|null>(null)
+  const [compareWith,setCompareWith]=useState<string[]>([])
+  /** The same request on several engines, side by side: the engine is chosen by results, not by a fixed supplier. */
+  async function compareEngines() {
+    if (!source || compareWith.length < 2) return
+    const cost = (engines?.costPerImage || 0) * compareWith.length
+    if (!window.confirm('להריץ את אותה בקשה על '+compareWith.length+' מנועים? אומדן $'+cost.toFixed(2)+' USD.')) return
+    const job=await generationJob(b,pool,scale,kind,source,prompt,angle)
+    const made: Asset[] = [], failed: string[] = []
+    for (const engine of compareWith) {
+      const started=performance.now()
+      try {
+        const result=await apiFetch<{url:string;model?:string}>('/api/admin/ai/generate',{body:{...job.input,engine}})
+        made.push(asset(result.url,{engine:result.model||engine,seconds:Math.round((performance.now()-started)/1000)}))
+      } catch (e) { failed.push(engine+': '+String(e)) }
+    }
+    if (made.length) update({ assets: [...made, ...b.assets] })
+    if (failed.length) throw new Error('חלק מהמנועים נכשלו · '+failed.join(' · '))
+  }
+  const aiAssets = b.assets.filter(a => a.kind !== 'teaser' && !a.uploaded)
+  const engineStats = Object.entries(aiAssets.reduce<Record<string,{n:number;seconds:number;approved:number}>>((acc,a)=>{const k=a.engine||'לא נרשם';acc[k]=acc[k]||{n:0,seconds:0,approved:0};acc[k].n++;acc[k].seconds+=a.seconds||0;if(a.approved)acc[k].approved++;return acc},{}))
+  const started = b.createdAt || b.assets.map(a=>a.at).sort()[0]
+  const hours = started ? ((new Date(b.draftAt || Date.now()).getTime() - new Date(started).getTime()) / 36e5) : null
   async function enqueue() {
     if(!source)return
     const status=await apiFetch<QueueStatus>('/api/admin/studio/queue')
@@ -230,7 +249,7 @@ export function Production({
       ...customThemes.filter(t=>t.id!==id),
       { id, gender: b.gender, ageId: b.age, name: b.name, concept: b.concept, hidden: true },
     ])
-    update({ draft: key })
+    update({ draft: key, draftAt: new Date().toISOString() })
   }
   return (
     <>
@@ -287,11 +306,18 @@ export function Production({
             onChange={(e) => {
               const f = e.target.files?.[0]
               e.target.value = ''
-              if (f) run(async () => append(await uploadImage(f)))
+              if (f) run(async () => append(await uploadImage(f), { uploaded: true }))
             }}
           />
         </label>
       </div>
+      <details className="db-block" data-engine-compare onToggle={(e)=>{if((e.target as HTMLDetailsElement).open&&!engines)run(async()=>setEngines(await apiFetch('/api/admin/studio/engines')))}}>
+        <summary>מבחן מנועים — אותה בקשה על כמה מנועים</summary>
+        <p>בוחרים 2–3 מנועים, משווים דיוק מוצרים, עקביות ואיכות סטייל, ומאשרים את התוצר הטוב. הזמן והמנוע נשמרים בדוח הפיילוט.</p>
+        {engines?.engines.map(e=><label key={e} className="db-check"><input type="checkbox" checked={compareWith.includes(e)} onChange={ev=>setCompareWith(old=>ev.target.checked?[...old,e].slice(0,3):old.filter(x=>x!==e))}/><bdi dir="ltr">{e}</bdi></label>)}
+        {engines&&!engines.engines.length&&<p>אין מנועי תמונה זמינים למפתח בשרת.</p>}
+        <button disabled={busy||!source||!approved||!ready||kind==='teaser'||compareWith.length<2||picked.some(p=>!p.image)} onClick={()=>run(compareEngines)}>הרצת ההשוואה</button>
+      </details>
       <div className="db-row"><button disabled={busy||!source||!approved||!ready||picked.length>12||picked.some(p=>!p.image)} onClick={()=>run(enqueue)}>הוספה לתור הפקה ברקע</button><button onClick={()=>setQueueOpen(!queueOpen)} aria-expanded={queueOpen}>תור הפקות שמור</button></div>
       {queueOpen&&<section className="db-block db-panel"><h3>תור הפקות</h3><p>משימות מאושרות נשמרות בשרת ומבוצעות גם כשהאפליקציה סגורה. הרצה יומית, או הרצה מיידית ידנית של המשימה הבאה. התוצרים ממתינים לאישור.</p>
       {queueError&&<p role="alert">{queueError}</p>}
@@ -308,7 +334,7 @@ export function Production({
             <a href={a.url} target="_blank" rel="noreferrer">
               <img src={a.url} alt="תצוגת התוצר" />
             </a>
-            <small>{a.kind === 'render' ? 'הדמיה' : a.kind === 'angle' ? 'זווית '+(a.angle||'נוספת') : 'טיזר'}</small>
+            <small>{a.kind === 'render' ? (a.fix?'תיקון':'הדמיה') : a.kind === 'angle' ? 'זווית '+(a.angle||'נוספת') : 'טיזר'}{a.engine?' · '+a.engine:''}{a.seconds?' · '+a.seconds+' שנ׳':''}</small>
             <button
               aria-pressed={a.approved}
               onClick={() =>
@@ -328,6 +354,15 @@ export function Production({
           </div>
         ))}
       </div>
+      <section className="db-block" data-pilot-report>
+        <h3>דוח פיילוט לחבילה</h3>
+        <p>זמן עבודה: {hours===null?'לא נרשם':hours<1?Math.round(hours*60)+' דקות':hours.toFixed(1)+' שעות'}{b.draftAt?' (עד יצירת הטיוטה)':' (עד עכשיו)'}</p>
+        <p>תוצרי AI: {aiAssets.length} · הדמיות {aiAssets.filter(a=>a.kind==='render'&&!a.fix).length} · תיקונים {aiAssets.filter(a=>a.fix).length} · זוויות {aiAssets.filter(a=>a.kind==='angle').length} · אושרו {aiAssets.filter(a=>a.approved).length}</p>
+        <p>עלות AI משוערת: {engines?'$'+(aiAssets.length*engines.costPerImage).toFixed(2)+' USD (אומדן, לא חיוב בפועל)':'נפתח במבחן המנועים'}</p>
+        <p>עקביות זוויות: {approvedAngles}/3 זוויות מאושרות · דיוק מוצרים: {picked.filter(p=>p.status==='approved'&&p.image&&/^https?:/.test(p.url)).length}/{picked.length} מוצרים עם תמונה וקישור מאומתים</p>
+        {engineStats.map(([engine,v])=><p key={engine}><bdi dir="ltr">{engine}</bdi>: {v.n} תוצרים · ממוצע {v.n&&v.seconds?Math.round(v.seconds/v.n)+' שנ׳':'—'} · {v.approved} אושרו</p>)}
+        <p>פרסום: {b.draft?'טיוטה נוצרה'+(b.draftAt?' ב־'+new Date(b.draftAt).toLocaleString('he-IL'):''):'טרם נוצרה טיוטה'}</p>
+      </section>
       <section className="db-block">
         <h3>רשימת רכישה ומדריך ביצוע</h3>
         <PlacementDiagram plan={buildPlacementPlan(b,pool)}/>

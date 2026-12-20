@@ -37,7 +37,7 @@ export type Review = {
 export type Product = StudioItem & Review
 export type Piece = { id: string; x: number; y: number; w: number; locked: boolean; qty: number; optional?: boolean }
 export type Choice = { id: string; approved: boolean; quantity?:number }
-export type Asset = { kind: string; url: string; approved: boolean; at: string; angle?: number }
+export type Asset = { kind: string; url: string; approved: boolean; at: string; angle?: number; engine?: string; seconds?: number; fix?: boolean; uploaded?: boolean }
 export type Board = {
   id: string
   name: string
@@ -59,6 +59,8 @@ export type Board = {
   draft?: string
   wallMode?: WallMode
   wallFinish?: WallFinish
+  createdAt?: string
+  draftAt?: string
 }
 export type WallMode = 'single' | 'partial' | 'perimeter'
 export type WallFinish = 'paint' | 'paint-stickers' | 'wallpaper'
@@ -84,6 +86,7 @@ export function blank(): Board {
     assets: [],
     base: '',
     roomWidth: 350,
+    createdAt: new Date().toISOString(),
   }
 }
 export function classify(p: StudioItem): Review {

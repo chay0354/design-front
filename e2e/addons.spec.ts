@@ -1227,6 +1227,8 @@ test('admin preview: the package page opens for the admin (no bounce to the admi
   await expect(page.getByText(/תצוגה מקדימה למנהלת/)).toBeVisible()
   await page.getByText('לבחירת הפריטים והמחשת העיצוב').click()
   await expect(page.getByRole('heading', { name: /ראו את החדר שלכם מתעורר לחיים/ })).toBeVisible()
+  // Midrag: the professionals the room needs, derived from the package itself (painted wall → painter).
+  await expect(page.locator('[data-midrag] [data-work-types]')).toContainText('צבעי')
   expect(new URL(page.url()).pathname).toBe('/package/dinosaurs-boy-3-5-warm-natural')
   // Without ?preview=1 the admin still goes to the admin panel.
   await page.goto('/package/dinosaurs-boy-3-5-warm-natural')

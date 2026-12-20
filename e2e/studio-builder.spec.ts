@@ -374,3 +374,48 @@ test('Design Builder: optional accessories, wall decision in the render request 
   expect(saved.boards[0]).toMatchObject({ wallMode: 'perimeter', wallFinish: 'wallpaper', name: 'גן ראטן שקט' })
   expect(saved.boards[0].pieces.filter((p) => p.optional)).toHaveLength(1)
 })
+
+test('Design Builder: AliExpress sourcing to review queue, engine comparison list and pilot report', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await signIn(page, { is_admin: true })
+  const items = [{ id: '1', kind: 'product', title: 'מנורת ראטן', url: 'https://example.com/1', image: '/studio-icon-192.png', supplier: 'shop', price: '25 ILS', note: '', themeKeys: [] }]
+  let added: Record<string, any> | null = null
+  let searched: Record<string, unknown> | null = null
+  await page.route('**/api/admin/**', (r) => r.fulfill({ json: {} }))
+  await page.route('**/api/admin/studio', (r) => r.fulfill({ json: { items, folders: [] } }))
+  await page.route('**/api/admin/studio/builder', (r) => r.fulfill({ json: { revision: '', workspace: null } }))
+  await page.route('**/api/admin/studio/aliexpress-search', (r) => {
+    searched = r.request().postDataJSON()
+    return r.fulfill({ json: { products: [
+      { id: 'a1', title: 'Rattan pendant lamp', url: 'https://example.com/1', image: '', price: '50', currency: 'ILS', rating: '', purchases: 0, shop: '' },
+      { id: 'a2', title: 'Cotton pom pom garland', url: 'https://www.aliexpress.com/item/2.html', image: '/studio-icon-192.png', price: '19.90', currency: 'ILS', rating: '96.1%', purchases: 812, shop: 'Kids Decor' },
+    ] } })
+  })
+  await page.route('**/api/admin/studio/items', (r) => {
+    added = r.request().postDataJSON()
+    return r.fulfill({ json: { item: { id: '2', createdAt: '2026-12-20', ...added, themeKeys: [], folderId: '' } } })
+  })
+  await page.route('**/api/admin/studio/engines', (r) => r.fulfill({ json: { engines: ['gemini-image-a', 'gemini-image-b'], costPerImage: 0.04 } }))
+  await page.goto('/studio?builder=1')
+  await page.getByRole('button', { name: 'חיפוש AI' }).click()
+  await page.getByPlaceholder('לדוגמה, מנורת עץ טבעי לחדר תינוקות').fill('גרלנד פונפונים')
+  await page.getByRole('button', { name: 'חיפוש ב־AliExpress' }).click()
+  // The product already in the library is filtered out; only the new one is offered.
+  const found = page.locator('[data-found-product]')
+  await expect(found).toHaveCount(1)
+  await expect(found).toContainText('812 רכישות')
+  expect(searched!.keywords).toBe('גרלנד פונפונים')
+  await found.getByRole('button', { name: 'הוספה לתור הבדיקה' }).click()
+  await expect.poll(() => added?.supplier).toBe('AliExpress')
+  expect(added!.facts).toMatchObject({ purchases: 812, productRating: '96.1%', source: 'AliExpress API' })
+  await expect(found).toHaveCount(0)
+
+  const nav = page.getByRole('navigation', { name: 'כלי עיצוב' })
+  await nav.getByRole('button', { name: 'הפקה', exact: true }).click()
+  const report = page.locator('[data-pilot-report]')
+  await expect(report).toContainText('תוצרי AI: 0')
+  await expect(report).toContainText('טרם נוצרה טיוטה')
+  await page.locator('[data-engine-compare] summary').click()
+  await expect(page.locator('[data-engine-compare] input[type=checkbox]')).toHaveCount(2)
+  await expect(report).toContainText('$0.00 USD')
+})

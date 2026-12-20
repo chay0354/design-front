@@ -27,6 +27,7 @@ export function Scout({ pool, add, rank }: { pool: Product[]; add: Add; rank: (i
   const [source,setSource]=useState('')
   const [supplier,setSupplier]=useState('')
   const [terms,acceptTerms]=useState(false)
+  const [found,setFound]=useState<{id:string;title:string;image:string;url:string;price:string;currency:string;rating:string;purchases:string;shop:string}[]>([])
   const [busy, wait] = useState(false)
   const [message, notify] = useState('')
   async function request(catalog: boolean) {
@@ -92,6 +93,16 @@ export function Scout({ pool, add, rank }: { pool: Product[]; add: Add; rank: (i
       <datalist id="pd-suppliers"><option value="נירלט"/><option value="Blinds for You"/><option value="AliExpress"/><option value="Pinterest"/></datalist>
       <label className="db-check"><input type="checkbox" checked={terms} onChange={e=>acceptTerms(e.target.checked)}/> הקטלוג ממקור רשמי המותר לשימוש</label>
       <details className="db-block"><summary>חיבור ספק רשמי / תבנית API</summary><p>חיבור ידני לפיד JSON מאושר בלבד, אם הספק תומך ב־CORS. נתוני גישה לא נשמרים; לספק ללא פיד יש להעלות קובץ. החיבור אינו סורק חשבונות או מחלץ נתונים ללא הרשאה.</p><button disabled={!terms||!source.startsWith('https://')||busy} onClick={async()=>{wait(true);notify('');try{const result=await readSupplierFeed(source);show(result.map(r=>({...r,supplier:r.supplier||supplier})));notify('התקבלו '+result.length+' שורות לבדיקת המעצב.')}catch(e){notify('הפיד אינו נגיש מהדפדפן. ניתן לייבא קובץ מורשה. '+String(e))}finally{wait(false)}}}>טעינת פיד JSON מורשה</button><a download="petite-supplier-template.json" href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({version:1,products:[emptyRow()]},null,2))}>הורדת תבנית JSON לספק</a></details>
+      <section className="db-block" data-aliexpress-search>
+        <h4>איתור מוצרים חדשים ב־AliExpress</h4>
+        <p>חיפוש לפי התיאור שלמעלה, רק מוצרים עם משלוח לישראל, לפי מספר רכישות. התוצאות נכנסות לתור הבדיקה רק באישור, עם הנתונים שהספק החזיר בלבד.</p>
+        <button disabled={busy||!brief.trim()} onClick={async()=>{wait(true);notify('');try{const r=await apiFetch<{products:typeof found}>('/api/admin/studio/aliexpress-search',{body:{keywords:brief}});const fresh=(r.products||[]).filter(x=>!pool.some(p=>productKey(p.url)===productKey(x.url)));setFound(fresh);notify('נמצאו '+fresh.length+' מוצרים חדשים שלא בספרייה.')}catch(e){notify(String(e))}finally{wait(false)}}}>חיפוש ב־AliExpress</button>
+        {found.map(x=><div className="db-row" key={x.id} data-found-product>
+          {x.image&&<StudioPhoto src={x.image} alt=""/>}
+          <span dir="auto">{x.title}<small>{[x.price&&x.price+' '+x.currency,x.rating&&'דירוג '+x.rating,x.purchases&&x.purchases+' רכישות'].filter(Boolean).join(' · ')||'נתונים חסרים'}</small></span>
+          <button disabled={busy} onClick={async()=>{wait(true);try{await add({kind:'product',title:x.title,url:x.url,productKey:productKey(x.url),supplier:'AliExpress',image:x.image,price:[x.price,x.currency].filter(Boolean).join(' '),facts:{productRating:x.rating,purchases:x.purchases,currency:x.currency,shipping:'יש משלוח לישראל (לפי AliExpress)',source:'AliExpress API',checkedAt:new Date().toISOString()},note:x.shop});setFound(old=>old.filter(y=>y!==x))}catch(e){notify(String(e))}finally{wait(false)}}}>הוספה לתור הבדיקה</button>
+        </div>)}
+      </section>
       <div className="db-row">
         <button disabled={busy||!brief.trim()} onClick={()=>{const found=localMatches(brief,pool.filter(p=>p.status!=='rejected'));rank(found.map(p=>p.id));notify('נמצאו '+found.length+' התאמות בחיפוש מקומי ללא חיוב.')}}>חיפוש מקומי</button>
         <button disabled={busy || (!brief && !file) || (file && !file.type.startsWith('image/'))} onClick={() => request(false)}>

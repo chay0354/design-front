@@ -165,6 +165,15 @@ export function PackageDetailPage() {
         .map((item) => [item.image, item] as const),
     ).values(),
   )
+  // Which professionals the room actually needs, derived from what is in the package (no invented supplier links).
+  const workText = [wall || '', ...content.shoppingCategories.map((c) => c.category), ...allItems.map((i) => i.name)].join(' ')
+  const workTypes = [
+    { key: 'paint', label: 'צבעי', test: /צבע|צביעה|paint/i },
+    { key: 'wallpaper', label: 'מתקין טפטים', test: /טפט|wallpaper/i },
+    { key: 'hang', label: 'הנדימן לתלייה והרכבה', test: /מדף|תמונ|מראה|מנורת קיר|תלי|shel|frame|mirror/i },
+    { key: 'curtain', label: 'מתקין וילונות', test: /וילון|curtain|blind/i },
+    { key: 'electric', label: 'חשמלאי מוסמך', test: /מנורה|נברשת|גוף תאורה|תאורה|lamp|pendant|chandelier/i },
+  ].filter((w) => w.test.test(workText))
   const guides = (applicationGuides ?? DEFAULT_APPLICATION_GUIDES).filter(
     (guide) => guide.title && guideMatches(guide, { packageId: pkg.id, wall, ages: kids.map((kid) => kid.age) }),
   )
@@ -349,6 +358,11 @@ export function PackageDetailPage() {
             <section className="implementation" data-midrag>
               <h2>צריכים עזרה בביצוע?</h2>
               <p>מצאו בעלי מקצוע לצביעה, התקנות ותלייה באמצעות מידרג לפי תחום ועיר. ההתקשרות עצמאית; עבודות חשמל בידי בעל רישיון בלבד.</p>
+              {workTypes.length > 0 && (
+                <p data-work-types>
+                  לפי מה שיש בחבילה כדאי לחפש: {workTypes.map((w) => w.label).join(' · ')}
+                </p>
+              )}
               <a className="cta" href={midragUrl} target="_blank" rel="noreferrer">
                 למציאת בעלי מקצוע ←
               </a>

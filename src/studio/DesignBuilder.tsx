@@ -95,7 +95,7 @@ export function DesignBuilder({
   function create(copy: boolean) {
     if (!doc) return
     const next = {...blank(), roomWidth:preferences.width}
-    if (copy) Object.assign(next, { ...b, id: next.id, name: b.name + ' · גרסה נוספת', assets: [], draft: undefined })
+    if (copy) Object.assign(next, { ...b, id: next.id, name: b.name + ' · גרסה נוספת', assets: [], draft: undefined, draftAt: undefined, createdAt: next.createdAt })
     change({ ...doc, boards: [next, ...doc.boards] })
     select(next.id)
     open(2)
