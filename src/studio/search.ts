@@ -16,7 +16,7 @@ const vocabulary = [
 const words=(s:string)=>s.toLocaleLowerCase().normalize('NFKC').replace(/[״׳'’]/g,'').split(/[^\p{L}\p{N}-]+/u).filter(w=>w.length>1)
 const variants=(w:string)=>[w,...(w.length>3 && /^[ובלמהשכ]/.test(w)?[w.slice(1)]:[])]
 export function productText(p:Product) {
- return [p.title,p.category,p.tags,p.note,p.supplier,p.variant,p.ageTags,p.genderTags,p.colorTags,p.styleTags,p.locationTags,p.extraCategories,...Object.values(p.facts||{})].filter(Boolean).join(' ')
+ return [p.title,p.category,p.tags,p.note,p.supplier,p.variant,p.ageTags,p.genderTags,p.colorTags,p.styleTags,p.locationTags,p.extraCategories,p.themeTags,p.materialTags,...Object.values(p.facts||{})].filter(Boolean).join(' ')
 }
 export function textScore(query:string,p:Product) {
  const terms=words(query), hay=new Set(words(productText(p)))

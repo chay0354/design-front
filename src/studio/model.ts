@@ -31,9 +31,11 @@ export type Review = {
   colorTags?: string
   styleTags?: string
   extraCategories?: string
+  themeTags?: string
+  materialTags?: string
 }
 export type Product = StudioItem & Review
-export type Piece = { id: string; x: number; y: number; w: number; locked: boolean; qty: number }
+export type Piece = { id: string; x: number; y: number; w: number; locked: boolean; qty: number; optional?: boolean }
 export type Choice = { id: string; approved: boolean; quantity?:number }
 export type Asset = { kind: string; url: string; approved: boolean; at: string; angle?: number }
 export type Board = {
@@ -55,6 +57,18 @@ export type Board = {
   wallWidth?: number
   wallHeight?: number
   draft?: string
+  wallMode?: WallMode
+  wallFinish?: WallFinish
+}
+export type WallMode = 'single' | 'partial' | 'perimeter'
+export type WallFinish = 'paint' | 'paint-stickers' | 'wallpaper'
+export const wallModes: Record<WallMode, string> = { single: 'קיר אחד (ברירת מחדל)', partial: 'צבע חלקי', perimeter: 'צבע היקפי' }
+export const wallFinishes: Record<WallFinish, string> = { paint: 'צבע', 'paint-stickers': 'צבע ומדבקות', wallpaper: 'טפט פשוט' }
+/** The wall decision as an instruction for the render engine (no cornices, ever). */
+export function wallInstruction(b: Pick<Board, 'wallMode' | 'wallFinish'>) {
+  const where = { single: 'Paint one feature wall only; keep the other walls plain.', partial: 'Paint only part of the feature wall (for example the lower part), as a clean straight band.', perimeter: 'Paint all walls of the room in the chosen color.' }[b.wallMode || 'single']
+  const finish = { paint: 'Use paint only.', 'paint-stickers': 'Use paint plus the referenced wall stickers.', wallpaper: 'Use a simple wallpaper on the feature wall instead of paint.' }[b.wallFinish || 'paint']
+  return where + ' ' + finish + ' No cornices, mouldings or complex wall works.'
 }
 export type Workspace = { version: 1; boards: Board[]; reviews: Record<string, Review>; searches: string[] }
 export function blank(): Board {
@@ -88,6 +102,7 @@ export function classify(p: StudioItem): Review {
     status: 'pending',
     category: categories[index < 0 ? 8 : index],
     tags: [p.facts?.material, p.facts?.code].filter(Boolean).join(', '),
+    materialTags: p.facts?.material || '',
     variant: p.facts?.variants || '',
     size: p.facts?.dimensions || '',
     width: p.facts?.width || '',

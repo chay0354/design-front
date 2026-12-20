@@ -91,6 +91,7 @@ export function Canvas({ b, pool, update }: { b: Board; pool: Product[]; update:
                   product?.title || 'מוצר חסר'
                 )}
                 {p.locked && <Lock size={16} />}
+                {p.optional && <small className="db-optional">אופציונלי</small>}
               </button>
             )
           })}
@@ -111,6 +112,9 @@ export function Canvas({ b, pool, update }: { b: Board; pool: Product[]; update:
               <button onClick={() => patch({ locked: !current.locked })}>
                 {current.locked ? <LockOpen size={16} /> : <Lock size={16} />}
                 {current.locked ? 'שחרור' : 'נעילה'}
+              </button>
+              <button aria-pressed={!current.optional} onClick={() => patch({ optional: !current.optional })} data-piece-optional>
+                {current.optional ? 'אקססוריז אופציונלי' : 'פריט חובה'}
               </button>
               <button
                 disabled={current.locked}

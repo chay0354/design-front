@@ -1,11 +1,11 @@
 import { apiFetch } from '../utils/backend'
-import type { Board, Product } from './model'
+import { wallInstruction, type Board, type Product } from './model'
 import type { ColorScale } from '../data/colorScales'
 export type GenerationKind = 'render'|'angle'|'teaser'|'fix'
 export type QueueJob = {id:string;boardId:string;fingerprint:string;kind:'render'|'angle'|'teaser'|'touchup';angle?:number;status:'queued'|'running'|'done'|'failed'|'cancelled';estimatedUsd:number;createdAt:number;finishedAt?:number;url?:string;error?:string;input:{themeName:string;sourceUrl:string}}
 export type QueueStatus = { jobs: QueueJob[]; estimatedUsd: number }
 export function boardFingerprint(b:Board,pool:Product[],source:string) {
-  const data=JSON.stringify([b.id,b.name,b.concept,b.scale,b.roomWidth,b.roomHeight,b.pieces,b.pieces.map(p=>{const x=pool.find(y=>y.id===p.id);return [x?.title,x?.image,x?.url,x?.variant,x?.size,x?.status]}),source])
+  const data=JSON.stringify([b.id,b.name,b.concept,b.scale,b.roomWidth,b.roomHeight,b.wallMode||'single',b.wallFinish||'paint',b.pieces,b.pieces.map(p=>{const x=pool.find(y=>y.id===p.id);return [x?.title,x?.image,x?.url,x?.variant,x?.size,x?.status]}),source])
   let a=2166136261,c=5381
   for(let i=0;i<data.length;i++){a=Math.imul(a^data.charCodeAt(i),16777619);c=Math.imul(c,33)^data.charCodeAt(i)}
   return (a>>>0).toString(36)+'-'+(c>>>0).toString(36)
@@ -28,8 +28,8 @@ export async function generationJob(b:Board,pool:Product[],scale:ColorScale | un
   const body={
     mode:kind==='teaser'?'studio-teaser':kind==='render'?'studio-render':kind==='angle'?'studio-angle':'touchup',
     sourceUrl:source,themeName:b.name,themeNote:b.concept,scale,
-    refs:{extra:refs,studio:true,labels:picked.map(p=>[p.title,p.variant,p.size,'quantity '+p.position.qty].filter(Boolean).join(' · '))},
-    prompt:[kind==='render'?'Furnish the supplied room with the referenced products. Keep centered window, 2.4m ceiling, natural Roman shade, bed in corner and realistic proportions.':kind==='angle'?'Show this exact approved room from '+(['','an angle facing the bed','an angle facing the window','an angle from the opposite corner'][angle])+', keeping every object fixed.':kind==='teaser'?'Square collage using only the approved products.':'Only correct the requested detail.',prompt,...picked.map(p=>[p.title,'quantity '+p.position.qty,p.variant,p.size,p.position.locked?'locked':'',p.position.x+'%',p.position.y+'%'].join(' '))].join('\n').slice(0,2000),
+    refs:{extra:refs,studio:true,labels:picked.map(p=>[p.title,p.variant,p.size,'quantity '+p.position.qty,p.position.optional?'optional':'required'].filter(Boolean).join(' · '))},
+    prompt:[kind==='render'?'Furnish the supplied room with the referenced products. Keep centered window, 2.4m ceiling, natural Roman shade, bed in corner and realistic proportions. '+wallInstruction(b)+' Items marked required must appear; items marked optional accessory may be left out if the space is too tight.':kind==='angle'?'Show this exact approved room from '+(['','an angle facing the bed','an angle facing the window','an angle from the opposite corner'][angle])+', keeping every object fixed.':kind==='teaser'?'Square collage using only the approved products.':'Only correct the requested detail.',prompt,...picked.map(p=>[p.title,'quantity '+p.position.qty,p.variant,p.size,p.position.locked?'locked':'',p.position.optional?'optional accessory':'required',p.position.x+'%',p.position.y+'%'].join(' '))].join('\n').slice(0,2000),
   }
   return {boardId:b.id,fingerprint:boardFingerprint(b,pool,source),input:body,angle:kind==='angle'?angle:undefined}
 }

@@ -9,7 +9,14 @@ import { apiFetch } from '../utils/backend'
 import { emptyThemeProducts, newItemId } from '../data/themeProducts'
 import { emptyThemeMedia } from '../data/themeMedia'
 import { themeCatalogKey } from '../data/themeColorScales'
-import { alternatives, limits, categories, amounts, publicationIssues, type Product, type Board } from './model'
+import { alternatives, limits, categories, amounts, publicationIssues, wallModes, type Product, type Board } from './model'
+
+/** Packs from the manufacturer's coverage per pack, for the one wall whose size is known. Partial or
+ * perimeter paint needs the real measured area, so no amount is guessed for them. */
+export function packsNeeded(b: Board, p: Product) {
+  if (b.wallMode && b.wallMode !== 'single') return null
+  return Math.ceil((b.roomWidth * (b.roomHeight || 240)) / 10000 / Number(p.facts?.coverage))
+}
 
 export function Options({ b, pool, update }: Props) {
   return (
@@ -116,7 +123,7 @@ export function Production({
   const scale = colorScales.find((s) => s.id === b.scale)
   const picked = b.pieces.flatMap((x) => {
     const p = pool.find((y) => y.id === x.id)
-    return p ? [{ ...p, quantity: x.qty, locked: x.locked }] : []
+    return p ? [{ ...p, quantity: x.qty, locked: x.locked, optional: !!x.optional }] : []
   })
   const hero = b.assets.find((a) => a.kind === 'render' && a.approved)?.url
   const teaser = b.assets.find((a) => a.kind === 'teaser' && a.approved)?.url
@@ -178,7 +185,7 @@ export function Production({
     price: p.price,
     supplier: p.supplier,
     dimensions: p.size || p.facts?.dimensions || [p.width&&'רוחב '+p.width,p.facts?.height&&'גובה '+p.facts.height,p.facts?.depth&&'עומק '+p.facts.depth].filter(Boolean).join(' · '),
-    notes: [p.variant, p.facts?.code, p.note, p.guide, p.shipping].filter(Boolean).join(' · '),
+    notes: [b.pieces.find((x) => x.id === p.id)?.optional ? 'אקססוריז אופציונלי' : '', p.variant, p.facts?.code, p.note, p.guide, p.shipping].filter(Boolean).join(' · '),
   })
   async function draft() {
     if (!valid || !hero || !teaser || !window.confirm('ליצור חבילה חדשה ומוסתרת לבדיקה במערכת הניהול?')) return
@@ -327,7 +334,7 @@ export function Production({
         {picked.map((p) => (
           <div className="db-row" key={p.id}>
             <span>
-              {p.quantity} × {p.title} · {p.price || 'מחיר חסר'} {p.variant} {p.size} {p.guide}
+              {p.quantity} × {p.title}{p.optional ? ' (אופציונלי)' : ''} · {p.price || 'מחיר חסר'} {p.variant} {p.size} {p.guide}
             </span>
             {/^https?:\/\//.test(p.url) && (
               <a target="_blank" rel="noreferrer" href={p.url}>
@@ -337,7 +344,7 @@ export function Production({
           </div>
         ))}
         {Object.entries(costs).map(([currency,sum])=><p key={currency}>סכום מוצרים ידועים: {sum.toFixed(2)} {currency} (לפני משלוח)</p>)}
-        {picked.filter(p=>p.category==='צבע קיר'&&Number(p.facts?.coverage)>0&&b.roomHeight).map(p=><p key={p.id}>{p.title}: {Math.ceil((b.roomWidth*(b.roomHeight||240)/10000)/Number(p.facts?.coverage))} אריזות לפי כיסוי לאריזה שהוזן ({p.facts?.coverage} מ״ר). יש לאשר מספר שכבות ופתחים מול היצרן.</p>)}
+        {picked.filter(p=>Number(p.facts?.coverage)>0&&b.roomHeight).map(p=><p key={p.id} data-coverage>{p.title}: {packsNeeded(b,p)===null?wallModes[b.wallMode||'single']+' — יש למדוד את השטח הצבוע בפועל ולחלק בכיסוי לאריזה ('+p.facts?.coverage+' מ״ר).':packsNeeded(b,p)+' אריזות לפי כיסוי לאריזה שהוזן ('+p.facts?.coverage+' מ״ר) לקיר אחד.'} יש לאשר מספר שכבות, פתחים והתאמת דוגמה מול הוראות היצרן.</p>)}
         <p>שטח קיר: {b.roomWidth>0&&b.roomHeight?((b.roomWidth*b.roomHeight)/10000).toFixed(2)+' מ״ר':'הזינו רוחב וגובה בלוח'}. לכמות חומר יש להסתמך על כיסוי יצרן מאומת.</p>
         <p>התקנות וחשמל יבוצעו בידי בעל מקצוע מתאים, חשמל בידי בעל רישיון בלבד.</p>
         <button onClick={() => window.print()}>הדפסה / שמירה כ־PDF</button>

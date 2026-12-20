@@ -327,3 +327,50 @@ test('catalog CSV approval, data provenance, no AI call and missing fields not i
  expect(saved.facts.dimensions).toBe('')
  expect(ai).toBe(0)
 })
+
+test('Design Builder: optional accessories, wall decision in the render request and name suggestions', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await signIn(page, { is_admin: true })
+  const items = ['מנורת ראטן', 'שטיח עגול'].map((title, i) => ({
+    title, id: String(i), kind: 'product', image: '/studio-icon-192.png', url: 'https://example.com/' + i, price: '25 ILS', supplier: 'shop', note: '', themeKeys: [],
+  }))
+  let state: { revision: string; workspace: unknown } = { revision: '', workspace: null }
+  let namesBody: Record<string, unknown> | null = null
+  await page.route('**/api/admin/**', (r) => r.fulfill({ json: {} }))
+  await page.route('**/api/admin/studio', (r) => r.fulfill({ json: { items, folders: [] } }))
+  await page.route('**/api/admin/studio/builder', (r) => {
+    if (r.request().method() === 'PUT') state = { ...r.request().postDataJSON(), revision: crypto.randomUUID() }
+    return r.fulfill({ json: state })
+  })
+  await page.route('**/api/admin/studio/names', (r) => {
+    namesBody = r.request().postDataJSON()
+    return r.fulfill({ json: { names: [{ he: 'גן ראטן שקט', en: 'Quiet Rattan Garden', description: 'חדר רך בגווני עץ.' }] } })
+  })
+  page.on('dialog', (d) => d.accept())
+  await page.goto('/studio?builder=1')
+  const root = page.locator('.db')
+  const click = (name: string) => root.getByRole('button', { name, exact: true }).click()
+  await click('אישור')
+  await click('אישור')
+  await click('לוח עיצוב')
+  await click('השלמת חדר אוטומטית')
+  await click('אישור כל ההצעה')
+  const pieces = root.locator('.db-canvas button')
+  await expect(pieces).toHaveCount(2)
+  await pieces.first().click()
+  await click('פריט חובה')
+  await expect(root.locator('[data-piece-optional]')).toHaveText('אקססוריז אופציונלי')
+  await expect(root.locator('.db-canvas .db-optional')).toHaveCount(1)
+  await root.getByText('פרטי החדר והצבעים').click()
+  await root.getByLabel('צביעת קירות').selectOption('perimeter')
+  await root.getByLabel('גימור הקיר').selectOption('wallpaper')
+  await root.getByLabel('קונספט').fill('ראטן ועץ טבעי לתינוק')
+  await click('הצעות לשם ולתיאור')
+  await root.getByRole('button', { name: 'בחירה' }).click()
+  await expect(root.getByLabel('שם החדר')).toHaveValue('גן ראטן שקט')
+  expect(namesBody!.items).toEqual(expect.arrayContaining(['מנורת ראטן']))
+  await expect(root.getByRole('status')).toContainText('מסונכרן')
+  const saved = state.workspace as { boards: { wallMode: string; wallFinish: string; name: string; pieces: { optional?: boolean }[] }[] }
+  expect(saved.boards[0]).toMatchObject({ wallMode: 'perimeter', wallFinish: 'wallpaper', name: 'גן ראטן שקט' })
+  expect(saved.boards[0].pieces.filter((p) => p.optional)).toHaveLength(1)
+})

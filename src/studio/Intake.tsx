@@ -445,7 +445,7 @@ export function Intake({
                   ['rating', 'דירוג'],
                   ['shipping', 'משלוח'],
                   ['guide', 'הוראות יישום מאומתות'],
-                  ['ageTags','גילאים'],['genderTags','מגדרים'],['colorTags','צבעים'],['styleTags','סגנונות'],['locationTags','מיקום בחדר'],['extraCategories','קטגוריות נוספות, מופרדות בפסיקים'],
+                  ['ageTags','גילאים'],['genderTags','מגדרים'],['themeTags','נושאים'],['materialTags','חומרים'],['colorTags','צבעים'],['styleTags','סגנונות'],['locationTags','מיקום בחדר'],['extraCategories','קטגוריות נוספות, מופרדות בפסיקים'],
                 ] as const
               ).map(([k, label]) => (
                 <label key={k}>

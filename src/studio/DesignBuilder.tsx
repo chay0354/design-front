@@ -6,7 +6,7 @@ import { ArrowRight, Undo2, Layers, LayoutGrid, PanelsTopLeft, Shuffle, Send } f
 import { useData } from '../contexts/DataContext'
 import { PACKAGE_AGE_GROUPS, CATALOG_GENDERS } from '../data/packageCatalog'
 import type { StudioItem } from '../pages/StudioPage'
-import { blank, classify, type Board, type Workspace } from './model'
+import { blank, classify, wallModes, wallFinishes, type Board, type WallMode, type WallFinish, type Workspace } from './model'
 import { useWorkspace } from './useWorkspace'
 import { Intake, type Add } from './Intake'
 import { Canvas } from './Canvas'
@@ -37,6 +37,7 @@ export function DesignBuilder({
   const [scales,selectScales]=useState<string[]>([])
   const [busy, wait] = useState(false)
   const [notice, notify] = useState('')
+  const [names, setNames] = useState<{ he: string; en: string; description: string }[]>([])
   const warning = error && (
     <div role="alert">
       {error}{' '}
@@ -71,7 +72,7 @@ export function DesignBuilder({
     if (!doc) return
     const invalidate =
       v.scale ||
-      v.base || v.roomHeight || v.roomWidth || v.concept !== undefined ||
+      v.base || v.roomHeight || v.roomWidth || v.concept !== undefined || v.wallMode || v.wallFinish ||
       v.pieces?.some(
         (p, i) =>
           p.id !== b.pieces[i]?.id || p.qty !== b.pieces[i]?.qty || p.w !== b.pieces[i]?.w || p.x !== b.pieces[i]?.x || p.y !== b.pieces[i]?.y,
@@ -115,7 +116,7 @@ export function DesignBuilder({
         if(!chosen)return []
         used.add(chosen.id);return [{...p,id:chosen.id}]
       })
-      return {...blank(),collectionId,name:b.name+' · '+scale.name,age:b.age,gender:b.gender,scale:scale.id,base:b.base,roomWidth:b.roomWidth,roomHeight:b.roomHeight,concept:b.concept,pieces,assets:[],options:[]}
+      return {...blank(),collectionId,name:b.name+' · '+scale.name,age:b.age,gender:b.gender,scale:scale.id,base:b.base,roomWidth:b.roomWidth,roomHeight:b.roomHeight,wallMode:b.wallMode,wallFinish:b.wallFinish,concept:b.concept,pieces,assets:[],options:[]}
     })
     if(next.length){change({...doc,boards:[...next,...doc.boards.map(x=>x.id===b.id?{...x,collectionId}:x)]});select(next[0].id);notify('נוצרו '+next.length+' גרסאות בתור העבודה. פריטים בלי וריאציה מאומתת לא הועתקו.');setCollection(false);selectScales([])}
   }
@@ -220,6 +221,26 @@ export function DesignBuilder({
                   </select>
                 </label>
                 <label>
+                  צביעת קירות
+                  <select value={b.wallMode || 'single'} onChange={(e) => update({ wallMode: e.target.value as WallMode })}>
+                    {(Object.keys(wallModes) as WallMode[]).map((k) => (
+                      <option key={k} value={k}>
+                        {wallModes[k]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  גימור הקיר
+                  <select value={b.wallFinish || 'paint'} onChange={(e) => update({ wallFinish: e.target.value as WallFinish })}>
+                    {(Object.keys(wallFinishes) as WallFinish[]).map((k) => (
+                      <option key={k} value={k}>
+                        {wallFinishes[k]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
                   משפחת צבעים
                   <select value={b.scale} onChange={(e) => update({ scale: e.target.value })}>
                     {colorScales.map((x) => (
@@ -231,6 +252,49 @@ export function DesignBuilder({
                 </label>
               </div>
             </details>
+            <section className="db-block" data-name-suggestions>
+              <div className="db-row">
+                <button
+                  disabled={busy || (!b.concept.trim() && !b.pieces.length)}
+                  onClick={() =>
+                    run(async () => {
+                      if (!confirm('לבקש הצעות לשם ולתיאור ממנוע ה־AI? ייתכן חיוב לפי שימוש.')) return
+                      const scale = colorScales.find((s) => s.id === b.scale)
+                      const result = await apiFetch<{ names: typeof names }>('/api/admin/studio/names', {
+                        body: {
+                          concept: b.concept,
+                          age: b.age,
+                          audience: b.gender,
+                          colors: scale?.name || '',
+                          taken: doc.boards.filter((x) => x.id !== b.id).map((x) => x.name),
+                          items: b.pieces.map((x) => pool.find((p) => p.id === x.id)?.title || '').filter(Boolean),
+                        },
+                      })
+                      setNames(result.names || [])
+                      if (!result.names?.length) notify('לא התקבלו הצעות חדשות. אפשר לנסות שוב או לכתוב שם ידנית.')
+                    })
+                  }
+                >
+                  הצעות לשם ולתיאור
+                </button>
+              </div>
+              {names.map((n) => (
+                <div className="db-row" key={n.he}>
+                  <span>
+                    <strong>{n.he}</strong> <bdi dir="ltr">{n.en}</bdi>
+                    <small>{n.description}</small>
+                  </span>
+                  <button
+                    onClick={() => {
+                      update({ name: n.he, concept: b.concept.trim() ? b.concept : n.description })
+                      setNames([])
+                    }}
+                  >
+                    בחירה
+                  </button>
+                </div>
+              ))}
+            </section>
             {b.draft && <p>הלוח הועבר לטיוטה. שינויים נוספים כאן נשארים בסטודיו.</p>}
             {tab === 2 ? (
               <Canvas key={b.id} b={b} pool={pool} update={update} />
