@@ -693,8 +693,8 @@ test('checkout: the order cannot be completed until both "ידוע לי כי" co
   await page.getByRole('button', { name: /המשך לסיכום/ }).click()
 
   const pay = page.getByRole('button', { name: /לתשלום ואישור ההזמנה/ })
-  // Consult service on: the first confirmation mentions it.
-  await expect(page.locator('[data-consent="design-model"]')).toContainText('ייעוץ אישי זמין לרכישה בנפרד באזור האישי')
+  // The first confirmation keeps the original approved wording.
+  await expect(page.locator('[data-consent="design-model"]')).toContainText('ליישום עצמאי ללא ליווי אישי')
   await expect(page.getByText(/ידוע לי כי.*החבילה מוגנת בזכויות יוצרים/)).toBeVisible()
   await expect(pay).toBeDisabled()
   const boxes = page.getByRole('checkbox')
@@ -708,7 +708,7 @@ test('checkout: the order cannot be completed until both "ידוע לי כי" co
   expect(order).toMatchObject({ acceptedTerms: true, fullName: 'הגר ברגיל' })
   // The exact wording the customer approved is sent with the order.
   const consents = (order as unknown as { acceptedConsents: string[] }).acceptedConsents
-  expect(consents[0]).toContain('ייעוץ אישי זמין לרכישה בנפרד')
+  expect(consents[0]).toContain('ליישום עצמאי ללא ליווי אישי')
   expect(consents[1]).toContain('מוגנת בזכויות יוצרים')
   await expect(page.getByRole('heading', { name: 'עכשיו הקסם באמת מתחיל.' })).toBeVisible()
 })

@@ -11,7 +11,7 @@ import { useSiteTexts } from '../data/siteTexts'
 import { Atom, Bird, Bone, Car, Cloud, Compass, Crown, Flower2, Gamepad2, Leaf, MoonStar, Mountain, Music, Palette, PawPrint, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Tent, Fish, Star, FerrisWheel, TreePine, Trophy, Waves, type LucideIcon } from 'lucide-react'
 import { Header } from '../components/Header'
 import { useData } from '../contexts/DataContext'
-import { getQuestionnaireOptionsForScales } from '../data/colorScales'
+import { PALETTE_DISPLAY, colorScaleDescription, getQuestionnaireOptionsForScales } from '../data/colorScales'
 import { filterColorScalesForChild } from '../data/themeColorScales'
 import {
   buildQuestionnaireSteps,
@@ -38,6 +38,7 @@ import '../styles/v11/s02.css'
 import '../styles/v11/s03.css'
 import '../styles/v11/s04.css'
 import '../styles/v11/s05.css'
+import '../styles/palette-v7.css'
 import '../styles/v11/overrides.css'
 
 /* The handoff's own line icons for the four themes it shows; the other themes use the closest line icon. */
@@ -505,32 +506,56 @@ function ColorPicker({
   nav: ReactNode
 }) {
   const { colorScales } = useData()
-  const options = getQuestionnaireOptionsForScales(filterColorScalesForChild(colorScales, gender, age, theme))
+  const available = filterColorScalesForChild(colorScales, gender, age, theme)
+  const options = getQuestionnaireOptionsForScales(available)
+    .map((option) => ({ ...option, display: PALETTE_DISPLAY[option.scaleId], scale: available.find((scale) => scale.id === option.scaleId)! }))
+    .sort((a, b) => (a.display?.order ?? 99) - (b.display?.order ?? 99))
+  const current = options.find((option) => option.name === value) ?? options[0]
+  const swatches = current
+    ? current.display?.swatches ?? current.swatches.slice(0, 6).map((swatch) => ({ he: swatch.name, en: '', hex: swatch.hex }))
+    : []
   return (
     <>
       <StepHead
         stage={5}
+        label="COLOR PALETTE"
         title={
           <>
-            בחרו את סקאלת הגוונים
-            <br />
-            {roomPhrase(room, 'le')}
+            <span className="title-star" aria-hidden="true">✦</span> בחרו את סקאלת הגוונים <span className="title-star" aria-hidden="true">✦</span>
+            <span className="title-room">{roomPhrase(room, 'le')}</span>
           </>
         }
-        intro="איזו אווירה תרצו ליצור בחדר?"
       />
-      {options.map((option) => (
-        <label className="palette" key={option.scaleId} data-scale={option.scaleId}>
-          <input name="palette" type="radio" value={option.name} checked={value === option.name} onChange={() => onChange(option.name)} />
-          <span className="swatches">
-            {option.colors.slice(0, 5).map((hex, index) => (
-              <span key={`${hex}-${index}`} style={{ background: hex }} />
+      {current && (
+        <div className="palette-show" data-palette-show={current.scaleId}>
+          <h2 className="palette-he">{current.display?.he ?? scaleTitle(current.name)}</h2>
+          {current.display?.en && <div className="palette-en">{current.display.en}</div>}
+          <p className="palette-text">{colorScaleDescription(current.scale) || current.benefit}</p>
+          <div className="palette-swatches">
+            {swatches.map((swatch, index) => (
+              <div className="palette-swatch" key={`${swatch.hex}-${index}`}>
+                <i style={{ background: swatch.hex }} />
+                <strong>{swatch.he}</strong>
+                {swatch.en && <span>{swatch.en}</span>}
+              </div>
             ))}
-          </span>
-          <span className="pd-h2 name">{scaleTitle(option.name)}</span>
-          {option.benefit && <span className="pd-support">{option.benefit}</span>}
-        </label>
-      ))}
+          </div>
+        </div>
+      )}
+      <div className="palette-tabs" role="radiogroup" aria-label="סקאלת הגוונים">
+        {options.map((option) => (
+          <label className="palette-tab" key={option.scaleId} data-scale={option.scaleId}>
+            <span className="strip">
+              {(option.display?.strip ?? option.colors.slice(0, 5)).map((hex, index) => (
+                <span key={`${hex}-${index}`} style={{ background: hex }} />
+              ))}
+            </span>
+            <input name="palette" type="radio" value={option.name} checked={value === option.name} onChange={() => onChange(option.name)} />
+            <strong>{option.display?.he ?? scaleTitle(option.name)}</strong>
+            {option.display?.en && <span className="en">{option.display.en}</span>}
+          </label>
+        ))}
+      </div>
       {nav}
     </>
   )

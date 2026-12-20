@@ -381,11 +381,6 @@ export function AccountPage() {
                           <Swatches colors={card.colors} />
                           {card.scale && <div className="muted">{card.scale}</div>}
                         </div>
-                        {card.note && (
-                          <button className="link" type="button" onClick={() => navigate('/account/grow')}>
-                            {card.note} ←
-                          </button>
-                        )}
                         <button className="cta" type="button" onClick={card.open}>
                           לחבילת העיצוב ←
                         </button>
@@ -493,7 +488,7 @@ export function AccountPage() {
                   <h3>גדלים יחד איתכם</h3>
                   {rooms.length > 0 && (
                     <div className="benefit growth">
-                      <img alt="השראה לחדר ילדים" className="growth-image" src="/assets/v11/toolkit-room.jpg" />
+                      <img alt="השראה לחדר ילדים" className="growth-image" src="/assets/v7/club-grown-room.webp" />
                       <strong>המקום שלי כשאגדל</strong>
                       <p>הילדים גדלים, האהבות משתנות. כשיגיע הזמן, נהיה כאן כדי להתאים את עיצוב החדר לאהבות החדשות שלהם.</p>
                       <p className="offer">{EXTRA_ROOM_DISCOUNT_PERCENT}% הנחה על עיצוב חדש לחדר קיים.</p>
@@ -503,7 +498,7 @@ export function AccountPage() {
                     </div>
                   )}
                   <div className="benefit growth additional">
-                    <img alt="השראה לחדר נוסף" className="growth-image" src="/assets/v11/club-another-room.jpg" />
+                    <img alt="השראה לחדר נוסף" className="growth-image" src="/assets/v7/club-open-door.webp" />
                     <strong>מקום לעוד אחד</strong>
                     <p>כשהמשפחה גדלה, אנחנו כאן גם בשביל החדר הבא.</p>
                     <button className="link benefit-action" type="button" onClick={() => navigate('/questionnaire')}>

@@ -44,10 +44,8 @@ export function useConsultConfig(): ConsultPublicConfig | null {
 }
 
 /** The first purchase confirmation, as worded for the current state of the consult service. */
-export function designModelConsent(consultEnabled: boolean) {
-  return consultEnabled
-    ? 'ידוע לי כי החבילה מיועדת ליישום עצמאי וכוללת הדמיות, הנחיות וקישורים לרכישה. למעוניינים בהכוונה נוספת, ייעוץ אישי זמין לרכישה בנפרד באזור האישי. הפריטים אינם כלולים במחיר והאחריות למוצרים ולהזמנות היא של הספקים.'
-    : 'ידוע לי כי החבילה מיועדת ליישום עצמאי וכוללת הדמיות, הנחיות וקישורים לרכישה. הפריטים אינם כלולים במחיר והאחריות למוצרים ולהזמנות היא של הספקים.'
+export function designModelConsent(_consultEnabled: boolean) {
+  return 'ידוע לי כי החבילה כוללת הדמיות, הנחיות וקישורים לרכישה, ליישום עצמאי ללא ליווי אישי. הפריטים אינם כלולים במחיר, והשירות בנוגע למוצרים ולהזמנות ניתן ישירות על ידי הספקים.'
 }
 
 export const TERMS_CONSENT =

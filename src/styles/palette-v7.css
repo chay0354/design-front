@@ -1,0 +1,24 @@
+/* Palette step per the approved V7 screen (PD_01 page 5). */
+.v11-s05 .pd-h1 .title-star{color:#A88A5C;font-size:.6em;vertical-align:middle}
+.v11-s05 .pd-h1 .title-room{display:block;font-size:.8em;font-weight:400;margin-top:4px}
+.v11-s05 .palette-show{text-align:center;margin:6px 0 18px}
+.v11-s05 .palette-he{font-size:30px;font-weight:500;color:#7A5F44;line-height:1.25;margin:0}
+.v11-s05 .palette-en{font-family:Georgia,'Libre Baskerville',serif;color:#8C7556;font-size:19px;direction:ltr;margin-top:2px}
+.v11-s05 .palette-text{font-size:15px;line-height:1.7;color:#4D4842;margin:12px auto 0;max-width:420px}
+.v11-s05 .palette-swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px;margin:22px auto 0;max-width:420px}
+.v11-s05 .palette-swatch{display:flex;flex-direction:column;align-items:center;gap:2px}
+.v11-s05 .palette-swatch i{display:block;width:76px;height:76px;border-radius:50%;margin-bottom:6px}
+.v11-s05 .palette-swatch strong{font-size:16px;font-weight:500;color:#3B3834}
+.v11-s05 .palette-swatch span{font-family:Georgia,serif;font-size:14px;color:#4D4842;direction:ltr}
+.v11-s05 .palette-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 20px}
+.v11-s05 .palette-tab{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid transparent;cursor:pointer;text-align:center}
+.v11-s05 .palette-tab:has(input:checked){background:#EFEBE5;border-color:#DAD4CB}
+.v11-s05 .palette-tab:has(input:focus-visible){outline:2px solid #7A5F44;outline-offset:2px}
+.v11-s05 .palette-tab .strip{display:flex;width:56px;height:9px;border-radius:5px;overflow:hidden}
+.v11-s05 .palette-tab .strip span{flex:1}
+.v11-s05 .palette-tab input{appearance:none;-webkit-appearance:none;width:18px;height:18px;border:1px solid #8C7556;border-radius:50%;margin:0;display:grid;place-content:center;background:#fff}
+.v11-s05 .palette-tab input:checked::before{content:'';width:8px;height:8px;border-radius:50%;background:#7A5F44}
+.v11-s05 .palette-tab strong{font-size:14px;font-weight:400;line-height:1.3;color:#3B3834}
+.v11-s05 .palette-tab:has(input:checked) strong{color:#7A5F44;font-weight:500}
+.v11-s05 .palette-tab .en{font-family:Georgia,serif;font-size:12px;color:#4D4842;direction:ltr;line-height:1.3}
+@media (max-width:360px){.v11-s05 .palette-swatch i{width:62px;height:62px}.v11-s05 .palette-tab strong{font-size:13px}}

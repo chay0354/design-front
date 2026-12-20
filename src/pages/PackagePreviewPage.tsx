@@ -7,6 +7,8 @@ import { getAgeGroup, getAgeGroupIdForAge, type CatalogGender } from '../data/pa
 import type { ThemePackage } from '../data/themePackages'
 import { apiFetch } from '../utils/backend'
 import { BrandHebrew, CollectionName, Ils, TextSignature, Swatches } from '../components/v11/V11'
+import { previewRoomImage, resolveDesignPackageImagesForSelection } from '../data/designPackageImages'
+import { sizedImage } from '../utils/sizedImage'
 import { useRoomTeaser, resolveRoomTeaser, type RoomTeaser } from '../components/v11/teaser'
 import { savePreviewLock, type PreviewLock } from '../utils/previewLock'
 import '../styles/v11/s06.css'
@@ -47,7 +49,7 @@ function RoomMatch({ card, first }: { card: RoomCard; first: boolean }) {
       <p style={{ fontSize: 18 }}>הצצה קטנה לקסם שמחכה {waiting}.</p>
       <TextSignature />
       {teaser.image ? (
-        <img alt={teaser.themeName} className="hero" src={teaser.image} />
+        <img alt={teaser.themeName} className="hero" fetchPriority={first ? 'high' : 'auto'} src={sizedImage(teaser.image, 900, 75)} />
       ) : (
         <div className="hero theme-card">
           <span>{teaser.themeName}</span>
@@ -66,12 +68,16 @@ function RoomMatch({ card, first }: { card: RoomCard; first: boolean }) {
 }
 
 function LockedReveal({ card }: { card: RoomCard }) {
-  // The blurred picture is the teaser the family already sees, so nothing from the package leaks.
+  // The room render itself, heavily blurred and loaded as a tiny copy, so it shows fast and reveals nothing.
+  const { getColorScaleForPreference } = useData()
   const liveTeaser = useRoomTeaser({ ...card, wall: card.wall })
   const teaser = card.frozenTeaser ?? liveTeaser
+  const scaleId = getColorScaleForPreference(card.colorPreference).id
+  const render = previewRoomImage(resolveDesignPackageImagesForSelection(card.gender, card.age, card.theme || teaser.themeName, scaleId, card.wall))
+  const image = render || teaser.image
   return (
-    <div className="reveal" data-locked-reveal>
-      {teaser.image && <img alt="" src={teaser.image} />}
+    <div className="reveal" data-locked-reveal data-reveal-source={render ? 'render' : 'teaser'}>
+      {image && <img alt="" decoding="async" src={sizedImage(image, 96, 40)} />}
       <div className="overlay">
         <svg fill="none" height="42" stroke="white" strokeWidth="1.5" viewBox="0 0 38 42" width="38" aria-hidden="true">
           <rect height="23" rx="2" width="28" x="5" y="17" />
@@ -270,21 +276,21 @@ export function PackagePreviewPage() {
                 <h3>עיצוב שמתחדש איתכם</h3>
                 <p>כשהילדים גדלים, גם הצרכים שלהם משתנים. השראה ואפשרויות לשדרוג העיצוב בהתאם לגיל ולשלבי ההתפתחות של הילדים.</p>
               </div>
-              <img alt="" src="/assets/v11/club-grow.jpg" />
+              <img alt="" src="/assets/v7/club-grown-room.webp" />
             </div>
             <div className="clubrow" style={{ flexDirection: 'row-reverse' }}>
               <div className="copy">
                 <h3>עוד חדר, עוד הטבה</h3>
                 <p>רוצים לעצב חדר נוסף בבית? חברי המועדון נהנים מהטבות מיוחדות ברכישת חבילות נוספות.</p>
               </div>
-              <img alt="" src="/assets/v11/club-room.jpg" />
+              <img alt="" src="/assets/v7/club-open-door.webp" />
             </div>
             <div className="clubrow" style={{ flexDirection: 'row' }}>
               <div className="copy">
                 <h3>השראה שמתחדשת כל הזמן</h3>
                 <p>תכנים מתחדשים, טיפים מקצועיים ורעיונות נוספים לעיצוב חדרי הילדים, גם מעבר לחבילה שרכשתם.</p>
               </div>
-              <img alt="" src="/assets/v11/club-inspire.jpg" />
+              <img alt="" src="/assets/v7/club-magazine.webp" />
             </div>
           </section>
           <section className="friends">

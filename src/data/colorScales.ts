@@ -15,12 +15,13 @@ export interface ColorScale {
 }
 
 const SCALE_DESCRIPTIONS: Record<string, string> = {
-  'warm-natural': 'גוונים חמימים וטבעיים שיוצרים תחושה רכה, עוטפת ונעימה',
+  // V8 approved rotating texts (palette step).
+  'warm-natural': 'גווני אדמה ופשתן יוצרים תחושה חמימה, טבעית ועוטפת, ומשתלבים יפה עם עץ וחומרים טבעיים.',
   'calming-blues': 'גוונים מרגיעים שמשרים שלווה ומתאימים לשעות של משחק ומנוחה',
-  'fresh-greens': 'גוונים רעננים בהשראת הטבע, למראה חי, צלול ומאוזן',
-  'elegant-grays': 'למראה נקי ואלגנטי שיוצר שקט בעין ונותן במה לאישיות של הילד',
+  'fresh-greens': 'גוונים בהשראת הטבע, המעניקים לחדר תחושה רעננה, שקטה והרמונית.',
+  'elegant-grays': 'גוונים רכים ומאוזנים של שמנת, חול וטאופ, למראה רגוע, נקי ועל-זמני.',
   'happy-colorful': 'שילוב צבעוני ושמח שמעורר דמיון, אנרגיה ויצירתיות',
-  'soft-pinks': 'גוונים עדינים ורכים ליצירת חדר חלומי, חמים ומלא קסם',
+  'soft-pinks': 'גווני ורוד מעודנים בשילוב פשתן, היוצרים תחושה רכה, חמימה והרמונית.',
   'sunny-yellows': 'גוונים שמשיים ומאירים שמכניסים לחדר אור, שמחה וחום',
 }
 
@@ -193,4 +194,28 @@ export function getQuestionnaireOptionsForScales(scales: ColorScale[]) {
       colors: scale.colors.map((swatch) => swatch.hex),
     }
   })
+}
+
+/** The palette step's display (V7 approved screen): Hebrew + English name, order, and named swatches. */
+export const PALETTE_DISPLAY: Record<string, { he: string; en: string; order: number; strip?: string[]; swatches?: { he: string; en: string; hex: string }[] }> = {
+  'warm-natural': {
+    he: 'חמים טבעיים',
+    en: 'Natural Warm',
+    order: 0,
+    strip: ['#F7E8D9', '#EED7C0', '#DABB97', '#C49F78', '#D2D2B7'],
+    swatches: [
+      { he: 'מרווה', en: 'Sage', hex: '#A9B086' },
+      { he: 'חול', en: 'Sand', hex: '#D9C7AF' },
+      { he: 'פשתן', en: 'Linen', hex: '#F2E3D0' },
+      { he: 'אקליפטוס', en: 'Eucalyptus', hex: '#D9D9C1' },
+      { he: 'קפה כהה', en: 'Espresso', hex: '#7A5F44' },
+      { he: 'קפה', en: 'Coffee', hex: '#C39C73' },
+    ],
+  },
+  'elegant-grays': { he: 'שקטים ניטרליים', en: 'Calm Neutrals', order: 1, strip: ['#F0E8E0', '#E7DBD0', '#D6C9BB', '#C2B5A8', '#AF9F91'] },
+  'fresh-greens': { he: 'טבע ירוק', en: 'Green Nature', order: 2, strip: ['#E5E4D3', '#D9D9C3', '#CACBAC', '#B6BA94', '#9BA27B'] },
+  'soft-pinks': { he: 'ורודים עדינים', en: 'Soft Pinks', order: 3, strip: ['#F7E4E5', '#F2D9DB', '#E9C9C8', '#E0B9B9', '#D0A09E'] },
+  'calming-blues': { he: 'כחולים מרגיעים', en: 'Calming Blues', order: 4 },
+  'happy-colorful': { he: 'צבעוניים שמחים', en: 'Happy Colors', order: 5 },
+  'sunny-yellows': { he: 'צהובים שמשיים', en: 'Sunny Yellows', order: 6 },
 }
