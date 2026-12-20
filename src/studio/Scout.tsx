@@ -1,3 +1,4 @@
+import { FilePicker } from './FilePicker'
 import { useState } from 'react'
 import { apiFetch } from '../utils/backend'
 import { productKey } from '../utils/productKey'
@@ -54,16 +55,15 @@ export function Scout({ pool, add, rank }: { pool: Product[]; add: Add; rank: (i
     }
   }
   return (
-    <details className="db-block">
-      <summary>Design Scout · השראה וייבוא קטלוגים</summary>
+    <section className="db-block db-panel">
+      <h3>חיפוש לפי השראה וייבוא קטלוגים</h3>
       <p>חיפוש בין 150 המוצרים האחרונים שלא נדחו, לפי תיאור או תמונת השראה. לייבוא קטלוג ניתן לבחור PDF או תמונה.</p>
       <textarea
         value={brief}
         onChange={(e) => describe(e.target.value)}
         placeholder="לדוגמה, מנורת עץ טבעי לחדר תינוקות"
       />
-      <input
-        type="file"
+      <FilePicker caption="בחירת תמונה או PDF"
         accept="image/jpeg,image/webp,image/png,application/pdf"
         onChange={(e) => choose(e.target.files?.[0])}
       />
@@ -121,6 +121,6 @@ export function Scout({ pool, add, rank }: { pool: Product[]; add: Add; rank: (i
           </section>
         )
       })}
-    </details>
+    </section>
   )
 }

@@ -1,6 +1,6 @@
 import { defaults, type Preferences } from './StudioSetup'
 import { useState } from 'react'
-import { ArrowRight, Undo2 } from 'lucide-react'
+import { ArrowRight, Undo2, Layers, LayoutGrid, PanelsTopLeft, Shuffle, Send } from 'lucide-react'
 import { useData } from '../contexts/DataContext'
 import { PACKAGE_AGE_GROUPS, CATALOG_GENDERS } from '../data/packageCatalog'
 import type { StudioItem } from '../pages/StudioPage'
@@ -95,20 +95,20 @@ export function DesignBuilder({
     select(next.id)
     open(2)
   }
+  const tabs = [['סינון',Layers],['ספרייה',LayoutGrid],['לוח עיצוב',PanelsTopLeft],['חלופות',Shuffle],['הפקה',Send]] as const
   return (
     <main className="db">
-      <div className="db-row">
+      <div className="db-top">
         <button disabled={busy || saving} onClick={close}>
           <ArrowRight size={18} />
           סטודיו
         </button>
-        <small dir="ltr">PETITE DREAMS</small>
+        <h2 dir="ltr">Design Builder</h2>
         <button disabled={!canUndo || busy} onClick={undo}>
           <Undo2 size={16} />
           ביטול
         </button>
       </div>
-      <h2 dir="ltr">Design Builder</h2>
       <p role="status">
         {busy ? 'בעבודה…' : error ? 'הסנכרון נעצר' : saving ? 'שומר שינויים…' : 'מסונכרן'} ·{' '}
         {pool.filter((x) => x.status === 'approved').length} מוצרים מאושרים
@@ -116,16 +116,18 @@ export function DesignBuilder({
       {warning}
       {notice && <p role="alert">{notice}</p>}
       <fieldset disabled={busy || conflict}>
-        <nav>
-          {['סינון', 'ספרייה', 'לוח עיצוב', 'חלופות', 'הפקה'].map((t, i) => (
+        <nav aria-label="כלי עיצוב">
+          {tabs.map(([t, Icon], i) => (
             <button
               key={t}
               aria-pressed={i === tab}
               onClick={() => {
+                window.scrollTo(0,0)
                 open(i)
                 notify('')
               }}
             >
+              <Icon aria-hidden size={20} strokeWidth={1.5}/>
               {t}
             </button>
           ))}
@@ -134,7 +136,7 @@ export function DesignBuilder({
           <Intake minRating={preferences.minRating} key={tab} library={tab === 1} pool={pool} doc={doc} change={change} add={add} patch={patch} />
         ) : (
           <>
-            <div className="db-row">
+            <div className="db-row db-boards">
               <select aria-label="בחירת לוח" value={b.id} onChange={(e) => select(e.target.value)}>
                 {doc.boards.map((x) => (
                   <option key={x.id} value={x.id}>
@@ -143,10 +145,10 @@ export function DesignBuilder({
                 ))}
               </select>
               <button onClick={() => create(false)}>+ לוח חדש</button>
-              <button onClick={() => create(true)}>שכפול לגרסה</button>
+              <button onClick={() => create(true)}>שכפול</button>
             </div>
             <details className="db-block">
-              <summary>{b.name} · פרטי החדר והצבעים</summary>
+              <summary>פרטי החדר והצבעים</summary>
               <div className="db-fields">
                 <label>
                   שם החדר

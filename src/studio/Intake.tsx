@@ -1,3 +1,5 @@
+import { FilePicker } from './FilePicker'
+import { Plus, SlidersHorizontal, Search, ImageOff } from 'lucide-react'
 import { useData } from '../contexts/DataContext'
 import { Scout } from './Scout'
 import { useRef, useState } from 'react'
@@ -28,6 +30,7 @@ export function Intake({
 }) {
   const used = useProductLibrary()
   const { uploadImage } = useData()
+  const [panel, setPanel] = useState('')
   const [ranked, rank] = useState<string[]>([])
   const [status, filter] = useState<Status>(library ? 'approved' : 'pending')
   const [query, search] = useState('')
@@ -115,6 +118,7 @@ export function Intake({
       }
       type('')
       notify('המוצרים נוספו לתור הבדיקה')
+      setPanel('')
       filter('pending')
     } catch (e) {
       notify(String(e))
@@ -125,17 +129,21 @@ export function Intake({
   const saved = JSON.stringify([query, supplier, cat, price, width, rating])
   return (
     <>
-      <Scout pool={pool} add={add} rank={rank} />
+      <div className="db-utility">
+        <button aria-expanded={panel==='links'} onClick={()=>setPanel(panel==='links'?'':'links')}><Plus size={17}/>הוספה</button>
+        <button aria-expanded={panel==='scout'} onClick={()=>setPanel(panel==='scout'?'':'scout')}><Search size={16}/>חיפוש AI</button>
+        <button aria-expanded={panel==='filters'} onClick={()=>setPanel(panel==='filters'?'':'filters')}><SlidersHorizontal size={16}/>מסננים{[query,supplier,cat,price,width,rating].some(Boolean)?' •':''}</button>
+      </div>
+      <div hidden={panel!=='scout'}><Scout pool={pool} add={add} rank={rank} /></div>
       {!!ranked.length && <button onClick={() => rank([])}>ביטול סינון חכם</button>}
-      <details className="db-block" open={!pool.length || undefined}>
-        <summary>קליטת מוצרים מקישורים או מקטלוג CSV</summary>
+      <section hidden={panel!=='links'} className="db-block db-panel">
+        <h3>הוספת מוצרים מקישורים או מקובץ CSV</h3>
         <textarea
           value={input}
           onChange={(e) => type(e.target.value)}
           placeholder="הדביקו הודעת שיתוף או קישורים לספקים"
         />
-        <input
-          type="file"
+        <FilePicker caption="בחירת קובץ CSV או טקסט"
           accept=".csv,.txt"
           onChange={async (e) => {
             const file = e.target.files?.[0]
@@ -163,25 +171,26 @@ export function Intake({
             אישור קליטה לתור
           </button>
         )}
-      </details>
+      </section>
       {!!rating && <button onClick={()=>stars('')}>דירוג {rating} ומעלה · ביטול הסינון</button>}
       {message && <p role="alert">{message}</p>}
-      <div className="db-row">
+      <div className="db-states">
         {(Object.keys(states) as Status[]).map((s) => (
           <button
             key={s}
             aria-pressed={s === status}
             onClick={() => {
+              setPanel('')
               filter(s)
               select('')
             }}
           >
-            {states[s]} · {pool.filter((p) => p.status === s).length}
+            {states[s]} <span>{pool.filter((p) => p.status === s).length}</span>
           </button>
         ))}
       </div>
-      <details className="db-block">
-        <summary>חיפוש וסינון · {matches.length} מוצרים</summary>
+      <section className="db-block db-panel" hidden={panel!=='filters'}>
+        <h3>חיפוש וסינון · {matches.length} מוצרים</h3>
         <div className="db-fields">
           <input placeholder="שם, צבע, סגנון או תגית" value={query} onChange={(e) => search(e.target.value)} />
           <select value={supplier} onChange={(e) => shop(e.target.value)}>
@@ -208,6 +217,7 @@ export function Intake({
         <div className="db-row">
           <button
             onClick={() => {
+              rank([])
               search('')
               shop('')
               category('')
@@ -240,9 +250,13 @@ export function Intake({
             )
           })}
         </div>
-      </details>
+      </section>
       {!p ? (
-        <p className="db-empty">אין מוצרים בתצוגה הזאת. אפשר לשנות סינון או לקלוט קישורים חדשים.</p>
+        <div className="db-empty">
+          <h3>{!pool.length?'נתחיל במוצר הראשון':status==='pending'&&!pool.some(x=>x.status==='pending')?'סיימת לעבור על התור':'אין מוצרים בתצוגה הזו'}</h3>
+          <p>{!pool.length?'אפשר להדביק קישור לחנות או לייבא קטלוג ספקים.':'אפשר להוסיף מוצרים או לעבור לרשימה אחרת.'}</p>
+          {!panel&&<button className="dark" onClick={()=>setPanel('links')}><Plus size={17}/>הוספת מוצרים</button>}
+        </div>
       ) : library && !id ? (
         <div className="db-grid">
           {matches.map((x) => (
@@ -275,14 +289,15 @@ export function Intake({
               if (Math.abs(dx) > 72) edit({ status: dx > 0 ? 'approved' : 'rejected' })
             }}
           >
-            {p.image ? <img draggable={false} src={p.image} alt={p.title} /> : <span>תמונה חסרה</span>}
+            {p.image ? <img draggable={false} src={p.image} alt={p.title} /> : <span className="db-no-photo"><ImageOff size={26}/>תמונה חסרה</span>}
             {Math.abs(offset) > 55 && <strong>{offset > 0 ? 'אישור' : 'דחייה'}</strong>}
           </div>
-          <div className="db-row">
-            <h3>{p.title}</h3>
-            <span>{p.price || 'מחיר חסר'}</span>
+          <div className="db-info">
+          <div className="db-row db-title">
+            <h3 dir="auto">{p.title}</h3>
+            <span dir="auto">{p.price || 'מחיר חסר'}</span>
           </div>
-          <p>
+          <p className="db-meta">
             {p.category} · {p.supplier || 'ספק חסר'} · {p.note || p.size || 'מידות חסרות'}
           </p>
           <div className="db-row actions">
@@ -304,8 +319,7 @@ export function Intake({
             <div className="db-fields">
               <label>
                 העלאה או החלפת תמונה
-                <input
-                  type="file"
+                <FilePicker caption="בחירת תמונה"
                   accept="image/*"
                   disabled={busy}
                   onChange={async (e) => {
@@ -390,6 +404,7 @@ export function Intake({
             </a>
           )}
           <p>{used.get(productKey(p.url))?.usedIn.join(' · ')}</p>
+          </div>
         </article>
       )}
     </>

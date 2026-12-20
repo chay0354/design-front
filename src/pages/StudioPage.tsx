@@ -264,8 +264,8 @@ export function StudioPage() {
   )
 
   return (
-    <div dir="rtl" className="min-h-screen bg-[#F7F4EF] text-[#3B302A]">
-      <div className={view === 'builder' ? 'mx-auto max-w-7xl px-4 pb-24 pt-6' : 'mx-auto max-w-xl px-4 pb-24 pt-6'}>
+    <div dir="rtl" className="pd-studio">
+      <div className={view === 'builder' ? 'mx-auto max-w-7xl px-4 pt-2 sm:pt-5' : 'mx-auto max-w-xl px-4 pb-24 pt-6'}>
         {toast && <div className="fixed inset-x-4 top-4 z-50 mx-auto max-w-sm rounded-2xl bg-[#3B302A] px-4 py-3 text-center text-sm text-white shadow-lg">{toast}</div>}
         {error && <p className="mb-3 rounded-2xl bg-[#FCF2F1] px-4 py-3 text-sm text-[#A05A5A]">{error}</p>}
 
@@ -273,20 +273,17 @@ export function StudioPage() {
         {view === 'builder' && !loading && <DesignBuilder preferences={preferences} firstTab={firstTab} items={items} refresh={load} add={addItem} patch={updateItem} close={() => go('home')} />}
         {view === 'home' && (
           <>
-            <header className="mb-6 text-center">
-                <h1 className="font-serif text-4xl text-[#8A6A52]">Petite Dreams</h1>
-                <p className="mt-1 text-xs tracking-[0.3em] text-[#6B6158]">DESIGN STUDIO</p>
-            </header>
+            <img src="/assets/logo-header.png?v=6" alt="Petite Dreams" className="studio-brand"/>
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-2xl font-semibold">הסטודיו שלי</h2>
+              <h2 className="text-2xl font-light">הסטודיו שלי</h2>
               <button type="button" className="px-2 py-3 text-sm underline underline-offset-4" onClick={() => void logout('local')}>התנתקות</button>
             </div>
-            {!loading && !error && <StudioSetup settings={preferences} onSave={configure} embedded={false} />}
-            <button className="mb-4 block w-full bg-[#463e35] p-5 text-right text-white" onClick={() => go('builder')}>
-              <span className="block text-xs tracking-[.24em]">DESIGN BUILDER</span>
-              <span className="mt-2 block text-lg font-light">סינון מוצרים, עיצוב חדר ויצירת חבילה ←</span>
+            {!loading && !error && params.has('setup') && <StudioSetup settings={preferences} onSave={configure} embedded={false} />}
+            <button className="studio-cover" onClick={() => go('builder')}>
+              <span><strong dir="ltr">Design Builder</strong>בחירת מוצרים, עיצוב חדר והכנת חבילה<em>כניסה לסביבת העיצוב ←</em></span>
+              <img src={working.find(t=>t.hero)?.hero || '/assets/hero-room.jpg'} alt="" />
             </button>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="studio-links">
               {(
                 [
                   ['product', 'שמירת מוצר', Link2],
@@ -295,13 +292,17 @@ export function StudioPage() {
                   ['board', 'תיקיות והשראה', LayoutGrid],
                 ] as const
               ).map(([target, text, Icon]) => (
-                <button key={target} type="button" onClick={() => go(target)} className="flex flex-col items-center gap-3 rounded-3xl bg-[#EFE6DA] px-3 py-6 text-[15px] text-[#3B302A] active:scale-[0.98]">
+                <button key={target} type="button" onClick={() => go(target)}>
                   <Icon className="h-7 w-7 text-[#8A6A52]" strokeWidth={1.5} />
                   {text}
                 </button>
               ))}
             </div>
-            <div className="mt-6 flex items-center gap-2 rounded-2xl bg-white px-3 py-2">
+            {!loading && !error && !params.has('setup') && <details className="mt-4 text-sm">
+              <summary className="cursor-pointer py-2">התקנה על מסך הבית</summary>
+              <StudioSetup settings={preferences} onSave={configure} embedded={false} />
+            </details>}
+            <div className="mt-4 flex items-center gap-2 border border-[#ddd5ca] bg-white px-3 py-2">
               <Search className="h-4 w-4 text-[#7E7469]" />
               <input className="w-full bg-transparent py-1.5 text-sm focus:outline-none" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="חיפוש חבילה" />
             </div>
@@ -310,9 +311,10 @@ export function StudioPage() {
               <Loader2 className="mx-auto h-5 w-5 animate-spin text-[#8A6A52]" />
             ) : (
               <div className="divide-y divide-[#EFE6DA] rounded-3xl bg-white">
-                {(working.length ? working : themes.slice(0, 6).map((ref) => ({ ref, ...stats(ref) }))).map((t) => (
+                {query.trim() && !working.length && <p className="p-4 text-sm">לא נמצאו חבילות בעבודה שמתאימות לחיפוש.</p>}
+                {(working.length || query.trim() ? working : themes.slice(0, 6).map((ref) => ({ ref, ...stats(ref) }))).map((t) => (
                   <button key={t.ref.key} type="button" onClick={() => go('package', t.ref.key)} className="flex w-full items-center gap-4 p-4 text-right">
-                    <span className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-[#F3EEE8]">{t.hero && <img referrerPolicy="no-referrer" src={t.hero} alt="" className="h-full w-full object-cover" />}</span>
+                    <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden bg-[#F3EEE8]">{!t.hero ? <LayoutGrid strokeWidth={1.2} size={22}/> : <img referrerPolicy="no-referrer" src={t.hero} alt="" className="h-full w-full object-cover" />}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-lg font-semibold">{t.ref.theme.name}</span>
                       <span className="block text-xs text-[#7E7469]">

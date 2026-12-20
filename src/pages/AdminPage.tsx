@@ -1101,10 +1101,10 @@ export function AdminPage() {
     <div className="min-h-screen bg-[#FDFCFB]">
       <Header />
 
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="mb-8">
+      <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-10 lg:px-8">
+        <div className="mb-4 sm:mb-8">
           <h1 className="mb-1 text-3xl font-light text-[#4A4A4A]">לוח ניהול</h1>
-          <p className="text-[#6B6B6B]">
+          <p className="hidden text-[#6B6B6B] sm:block">
             ניהול מכירות, משפיעניות, שוברים, חבילות, צבעים, קישורים ותמונות. שינויים בחבילות נשמרים כטיוטה עד שמפרסמים.
           </p>
           {seeding && (
@@ -1114,8 +1114,17 @@ export function AdminPage() {
           )}
         </div>
 
-        {/* On a phone the tabs wrap into rows, so every tab (and the open one) is always visible. */}
-        <div className="mb-6 flex flex-wrap gap-1.5 border-b border-[#E8DED2] pb-2 sm:flex-nowrap sm:gap-1 sm:overflow-x-auto sm:pb-0">
+        <label className="mb-5 block text-sm sm:hidden">בחירת אזור ניהול
+          <select className="mt-2 block w-full border border-[#d9d0c5] bg-white p-3 text-base" value={tab} onChange={e=>{
+            const next=e.target.value as AdminTab
+            setTab(next)
+            setPackageDraft(null)
+            if(next!=='orders')setOrdersFilter({})
+          }}>
+            {TABS.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        </label>
+        <div className="mb-6 hidden flex-wrap gap-1.5 border-b border-[#E8DED2] sm:flex pb-2 sm:flex-nowrap sm:gap-1 sm:overflow-x-auto sm:pb-0">
           {TABS.map((item) => (
             <button
               key={item.id}

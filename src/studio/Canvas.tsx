@@ -74,6 +74,15 @@ export function Canvas({ b, pool, update }: { b: Board; pool: Product[]; update:
             )
           })}
         </div>
+        {current && !item && (
+          <div className="db-row">
+            <p>המוצר כבר לא בספרייה. אפשר להסיר אותו מהלוח.</p>
+            <button onClick={()=>{
+              update({pieces:b.pieces.filter(p=>p.id!==id),options:b.options.filter(o=>o.id!==id)})
+              select('')
+            }}>הסרת מוצר חסר</button>
+          </div>
+        )}
         {current && item && (
           <div className="db-tools">
             <div className="db-row">

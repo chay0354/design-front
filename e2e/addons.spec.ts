@@ -2698,6 +2698,7 @@ test('on a phone, something too wide on a page never makes the page scroll sidew
   await page.setViewportSize({ width: 360, height: 740 })
   await page.route('**/api/**', (route) => route.fulfill({ json: {} }))
   await page.goto('/')
+  await expect(page.locator('main').first()).toBeVisible()
   await page.evaluate(() => {
     const wide = document.createElement('div')
     wide.style.cssText = 'display:flex;flex-wrap:nowrap'

@@ -200,3 +200,36 @@ test('Design Builder signs in once, restores after closing, refreshes and signs 
   await reopened.reload()
   await expect(reopened.getByLabel('סיסמה')).toBeVisible()
 })
+
+test('Design Builder keeps phone actions visible and can remove an orphaned board item', async ({page})=>{
+  await signIn(page,{is_admin:true})
+  await page.setViewportSize({width:360,height:740})
+  const items=[{id:'1',title:'מנורת שולחן',price:'100 ₪',image:'/assets/hero-room.jpg',url:'https://example.com/1',themeKeys:[],supplier:'חנות',kind:'product',note:'עץ'}]
+  const board={name:'חדר',id:'room',pieces:[{id:'missing',x:5,y:5,w:30,locked:true,qty:1}],options:[],assets:[],roomWidth:350,concept:'',age:'0-2',gender:'unisex',scale:'warm-natural'}
+  let state={revision:'a',workspace:{version:1,boards:[board],reviews:{},searches:[]}}
+  await page.route('**/api/admin/studio',r=>r.fulfill({json:{items,folders:[]}}))
+  await page.route('**/api/admin/studio/builder',r=>{
+    if(r.request().method()==='PUT')state={...r.request().postDataJSON(),revision:'b'}
+    return r.fulfill({json:state})
+  })
+  await page.goto('/studio')
+  await page.getByPlaceholder('חיפוש חבילה').fill('no-such-package')
+  await expect(page.getByText(/לא נמצאו חבילות בעבודה/)).toBeVisible()
+  await page.locator('.studio-cover').click()
+  const nav=page.getByRole('navigation',{name:'כלי עיצוב'})
+  await expect(nav).toBeInViewport()
+  const actions=page.locator('.db-card .actions')
+  await expect(actions).toBeInViewport()
+  expect((await actions.boundingBox())!.y+(await actions.boundingBox())!.height).toBeLessThan((await nav.boundingBox())!.y)
+  await page.getByRole('button',{name:'לוח עיצוב',exact:true}).click()
+  await page.getByRole('button',{name:'מוצר חסר'}).click()
+  await page.getByRole('button',{name:'הסרת מוצר חסר'}).click()
+  await expect.poll(()=>state.workspace.boards[0].pieces.length).toBe(0)
+  for(const width of [320,390,1280]){
+    await page.setViewportSize({width,height:844})
+    for(const button of await nav.getByRole('button').all()){
+      await button.click()
+      expect(await page.locator('.db').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+    }
+  }
+})

@@ -1,3 +1,4 @@
+import { FilePicker } from './FilePicker'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useData } from '../contexts/DataContext'
@@ -11,7 +12,7 @@ import { alternatives, limits, categories, type Product, type Board } from './mo
 export function Options({ b, pool, update }: Props) {
   return (
     <>
-      <div className="db-row">
+      <div className="db-row db-suggest">
         <h3>חלופות לבחירת המעצב</h3>
         <button className="dark" onClick={() => update({ options: alternatives(b, pool) })}>
           הצעת חלופות מהספרייה
@@ -25,14 +26,14 @@ export function Options({ b, pool, update }: Props) {
         return (
           <section key={i} className="db-block">
             <h3>
-              {categories[i]} · {primary ? selected.length + 1 : 0} / {limit}
+              {categories[i]} · <bdi dir="ltr">{primary ? selected.length + 1 : 0} / {limit}</bdi>
             </h3>
             {!primary ? (
               <p>יש להוסיף מוצר ראשי ללוח העיצוב</p>
             ) : (
               <div className="db-grid">
                 <div>
-                  <img src={primary.image} alt="" />
+                  {primary.image && <img src={primary.image} alt="" />}
                   {primary.title}
                   <small>בחירת המעצב</small>
                 </div>
@@ -40,7 +41,7 @@ export function Options({ b, pool, update }: Props) {
                   const p = group.find((y) => x.id === y.id)!
                   return (
                     <div key={p.id}>
-                      <img src={p.image} alt="" />
+                      {p.image && <img src={p.image} alt="" />}
                       {p.title}
                       <div className="db-row">
                         <button
@@ -212,12 +213,12 @@ export function Production({
   }
   return (
     <>
+      <section className="db-production">
       <h3>הדמיה וטיזר</h3>
       <div className="db-fields">
         <label>
           תמונת החדר המקורית
-          <input
-            type="file"
+          <FilePicker caption="בחירת תמונה"
             accept="image/*"
             onChange={(e) => {
               const f = e.target.files?.[0]
@@ -259,8 +260,7 @@ export function Production({
         </button>
         <label>
           או העלאת תוצר מוכן
-          <input
-            type="file"
+          <FilePicker caption="בחירת תמונה"
             accept="image/*"
             onChange={(e) => {
               const f = e.target.files?.[0]
@@ -273,6 +273,7 @@ export function Production({
       <p>
         ליצירה אוטומטית יש לבחור עד ארבעה מוצרים מאושרים עם תמונות וקישורים. לתיקון, זוויות וטיזר נדרשת הדמיה מאושרת.
       </p>
+      </section>
       <div className="db-grid">
         {b.assets.map((a) => (
           <div key={a.at}>
