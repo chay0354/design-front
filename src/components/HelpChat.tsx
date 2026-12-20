@@ -1,13 +1,22 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Loader2, MessageSquareText, RotateCcw, Send, X } from 'lucide-react'
+import { MessageSquareText, RotateCcw, Send, X } from 'lucide-react'
 import { apiFetch, ApiError } from '../utils/backend'
 
 type Message = { role: 'user' | 'assistant'; text: string }
 
 const STORE = 'petite-help-chat'
-const GREETING: Message = { role: 'assistant', text: 'שלום! אני כאן כדי לעזור עם כל שאלה על Petite Dreams. איך אפשר לעזור?' }
-const SUGGESTIONS = ['איך זה עובד?', 'כמה עולה חבילה?', 'איפה החבילה שלי?', 'איך קונים שובר מתנה?']
+const GREETING: Message = { role: 'assistant', text: 'שלום! אני כאן כדי לעזור לכם בכל שאלה על חבילות העיצוב, המתנות והאזור האישי.' }
+const EMAIL = 'studio@petite-dreams.com'
+/** Opening suggestions by page type (Petite Assistant handoff V2). */
+function suggestionsFor(pathname: string): string[] {
+  if (/^\/gift/.test(pathname)) return ['איך קונים שובר?', 'איך מממשים שובר?', 'מה כוללת המתנה?', 'השובר לא הגיע']
+  if (/^\/(questionnaire|preview|package-preview)/.test(pathname)) return ['מה כוללת החבילה?', 'האם ההדמיה של החדר שלי?', 'איך בוחרים גוונים?', 'השאלון לא מתקדם']
+  if (/^\/package\//.test(pathname)) return ['מאיפה מתחילים?', 'איפה קוד הצבע?', 'פריט אזל מהמלאי', 'הקישור לא עובד']
+  if (/^\/account/.test(pathname)) return ['איפה החבילה שלי?', 'איך פותחים את רשימת הקניות?', 'איך מוסיפים חדר?', 'יש לי תקלה']
+  if (pathname === '/') return ['איך זה עובד?', 'כמה עולה חבילה?', 'מה מקבלים?', 'אפשר להשאיר את הריהוט הקיים?']
+  return ['איך זה עובד?', 'כמה עולה חבילה?', 'איפה החבילה שלי?', 'איך קונים שובר מתנה?']
+}
 const HIDDEN = /^\/(admin|studio|collage)/
 
 function load(): Message[] {
@@ -26,6 +35,12 @@ function rich(text: string): ReactNode {
     const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part)
     if (link) {
       const [, label, href] = link
+      if (href === `mailto:${EMAIL}`)
+        return (
+          <a key={i} href={href} data-help-email className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 bg-[#82674F] px-4 text-[15px] text-white no-underline hover:bg-[#735a44]">
+            {label} <span aria-hidden="true">←</span>
+          </a>
+        )
       if (href.startsWith('/')) return <Link key={i} to={href} className="underline underline-offset-2">{label}</Link>
       if (/^https:\/\/(www\.)?petite-dreams\.com/.test(href)) return <a key={i} href={href} className="underline underline-offset-2">{label}</a>
       return <Fragment key={i}>{label}</Fragment>
@@ -35,6 +50,15 @@ function rich(text: string): ReactNode {
     if (bold) return <strong key={i} className="font-medium">{bold[1]}</strong>
     return <Fragment key={i}>{part}</Fragment>
   })
+}
+
+function Sparkles(props: { 'aria-hidden'?: 'true' }) {
+  return (
+    <svg width="26" height="18" viewBox="0 0 26 18" fill="#82674F" {...props}>
+      <path d="M13 0l1.6 5.4L20 7l-5.4 1.6L13 14l-1.6-5.4L6 7l5.4-1.6z" />
+      <path d="M4 8l.8 2.2L7 11l-2.2.8L4 14l-.8-2.2L1 11l2.2-.8zM22 8l.8 2.2L25 11l-2.2.8L22 14l-.8-2.2L19 11l2.2-.8z" />
+    </svg>
+  )
 }
 
 /** The site's customer-service bot: a round button at the corner, a chat window when opened. */
@@ -104,9 +128,9 @@ export function HelpChat() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="שירות לקוחות — פתיחת צ'אט"
+          aria-label="Petite Assistant — פתיחת צ'אט"
           data-help-open
-          className="fixed right-4 bottom-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#E8D5C0] text-[#6B4F33] shadow-[0_6px_20px_rgba(60,56,52,0.18)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B6A3E]"
+          className="fixed right-4 bottom-4 z-40 flex h-14 w-14 items-center justify-center rounded-full border border-[#DCCFBF] bg-[#EEE6DC] text-[#82674F] shadow-[0_6px_20px_rgba(60,56,52,0.16)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B6A3E]"
           style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
         >
           <MessageSquareText className="h-6 w-6" strokeWidth={1.6} />
@@ -115,12 +139,17 @@ export function HelpChat() {
       {open && (
         <section
           role="dialog"
-          aria-label="שירות לקוחות"
+          aria-label="Petite Assistant"
           data-help-panel
-          className="fixed inset-0 z-[65] flex h-[100dvh] w-full flex-col overflow-hidden bg-[#F2F1EF] text-[15px] text-[#3C3834] sm:inset-auto sm:right-4 sm:bottom-4 sm:h-[min(600px,calc(100dvh-32px))] sm:w-[380px] sm:rounded-2xl sm:shadow-[0_12px_40px_rgba(60,56,52,0.22)]"
+          className="fixed inset-0 z-[65] flex h-[100dvh] w-full flex-col overflow-hidden bg-[#F9F7F3] text-[15px] text-[#42372F] sm:inset-auto sm:right-4 sm:bottom-4 sm:h-[min(600px,calc(100dvh-32px))] sm:w-[380px] sm:rounded-2xl sm:shadow-[0_12px_40px_rgba(60,56,52,0.22)]"
         >
-          <header className="m-3 flex items-center justify-between rounded-2xl bg-[#E8D5C0] px-4 py-3 text-[#4A3826] shadow-[0_4px_14px_rgba(139,106,62,0.18)]">
-            <h2 className="text-[16px] font-medium">שירות לקוחות</h2>
+          <header className="flex items-center justify-between border-b border-[#E2D8CC] bg-[#EEE6DC] px-4 py-3 text-[#42372F]">
+            <div>
+              <h2 className="flex items-center gap-1.5 font-serif text-[22px] leading-tight font-normal" dir="ltr">
+                Petite Assistant <Sparkles aria-hidden="true" />
+              </h2>
+              <p className="text-[14px] text-[#6F6255]">איך אפשר לעזור?</p>
+            </div>
             <div className="flex items-center gap-1">
               <button type="button" onClick={reset} aria-label="שיחה חדשה" title="שיחה חדשה" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/40">
                 <RotateCcw className="h-4 w-4" />
@@ -131,13 +160,14 @@ export function HelpChat() {
             </div>
           </header>
 
-          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-3" aria-live="polite">
+          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pt-4 pb-3" aria-live="polite">
             {messages.map((m, i) => (
-              <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+              <div key={i} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+                {m.role === 'assistant' && i > 0 && <span className="mb-1 px-1 font-serif text-[13px] text-[#82674F]" dir="ltr">Petite Assistant</span>}
                 <div
                   data-help-message={m.role}
-                  className={`max-w-[85%] rounded-2xl px-4 py-2.5 leading-6 whitespace-pre-line ${
-                    m.role === 'user' ? 'bg-[#E8D5C0] text-[#3C3834]' : 'bg-white text-[#3C3834] shadow-[0_2px_8px_rgba(60,56,52,0.06)]'
+                  className={`max-w-[88%] rounded-xl px-4 py-3 leading-7 whitespace-pre-line ${
+                    m.role === 'user' ? 'bg-[#EEE6DC] text-[#42372F]' : 'w-[88%] border border-[#E6DDD2] bg-white text-[#42372F]'
                   }`}
                 >
                   {m.role === 'assistant' ? rich(m.text) : m.text}
@@ -145,9 +175,9 @@ export function HelpChat() {
               </div>
             ))}
             {messages.length === 1 && !busy && (
-              <div className="flex flex-wrap gap-2 pt-1" data-help-suggestions>
-                {SUGGESTIONS.map((s) => (
-                  <button key={s} type="button" onClick={() => void send(s)} className="min-h-[44px] rounded-full border border-[#E8D5C0] bg-white px-4 text-[14px] text-[#8B6A3E] hover:bg-[#FBF7F2]">
+              <div className="grid grid-cols-2 gap-2 pt-1" data-help-suggestions>
+                {suggestionsFor(pathname).map((s) => (
+                  <button key={s} type="button" onClick={() => void send(s)} className="min-h-[44px] rounded-lg border border-[#DCCFBF] bg-white px-3 py-2 text-[14px] leading-5 text-[#5C4A3A] hover:bg-[#F3EEE7]">
                     {s}
                   </button>
                 ))}
@@ -155,8 +185,10 @@ export function HelpChat() {
             )}
             {busy && (
               <div className="flex justify-start" data-help-typing>
-                <div className="flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-[#7E7469]">
-                  <Loader2 className="h-4 w-4 animate-spin" /> כותבים תשובה…
+                <div className="flex items-center gap-1.5 rounded-xl border border-[#E6DDD2] bg-white px-4 py-3.5" aria-label="כותבים תשובה">
+                  {[0, 1, 2].map((d) => (
+                    <span key={d} className="h-2 w-2 rounded-full bg-[#B9A895] motion-safe:animate-pulse" style={{ animationDelay: `${d * 200}ms` }} />
+                  ))}
                 </div>
               </div>
             )}
@@ -168,7 +200,7 @@ export function HelpChat() {
           </div>
 
           <form
-            className="m-3 mt-0 flex items-end gap-2 rounded-full bg-white px-2 py-1.5 shadow-[0_2px_10px_rgba(60,56,52,0.08)]"
+            className="m-3 mt-0 flex items-end gap-2 rounded-xl border border-[#DCCFBF] bg-white px-2 py-1.5"
             style={{ marginBottom: 'max(12px, env(safe-area-inset-bottom))' }}
             onSubmit={(e) => {
               e.preventDefault()
@@ -187,15 +219,15 @@ export function HelpChat() {
                   void send(input)
                 }
               }}
-              placeholder="הקלידו כאן…"
-              aria-label="הודעה לשירות הלקוחות"
+              placeholder="מה תרצו לדעת?"
+              aria-label="הודעה ל-Petite Assistant"
               className="max-h-28 min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 text-[16px] leading-6 outline-none placeholder:text-[#A39A90]"
             />
             <button
               type="submit"
               disabled={busy || !input.trim()}
               aria-label="שליחה"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#8B6A3E] text-white disabled:opacity-40"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#82674F] text-white disabled:opacity-40"
             >
               <Send className="h-4 w-4 -scale-x-100" />
             </button>
