@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { MeetElla } from '../components/MeetElla'
+import { GIFT_DESIGN_MODEL_CONSENT, TERMS_CONSENT } from '../utils/consultConfig'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, Copy, Gift, Mail, MessageCircle, Minus, Plus, Send, User } from 'lucide-react'
 import { BRAND } from '../components/brand'
@@ -13,7 +15,7 @@ import {
 } from '../components/VoucherCard'
 import { useAuth } from '../contexts/AuthContext'
 import { apiFetch, ApiError } from '../utils/backend'
-import { SHOW_PACKAGE_PRICE } from '../utils/questionnaire'
+import { EXTRA_ROOM_DISCOUNT_PERCENT, SHOW_PACKAGE_PRICE } from '../utils/questionnaire'
 import { EditableText } from '../components/EditableText'
 
 const DRAFT_KEY = 'pd_gift_draft'
@@ -229,6 +231,7 @@ export function GiftVoucherPage() {
   } | null>(null)
   const [step, setStep] = useState<'form' | 'summary'>('form')
   const [acceptTerms, setAcceptTerms] = useState(false)
+  const [acceptGiftModel, setAcceptGiftModel] = useState(false)
 
   useEffect(() => {
     document.title = 'שובר מתנה | PETITE DREAMS'
@@ -273,8 +276,8 @@ export function GiftVoucherPage() {
   }
 
   const handlePay = async () => {
-    if (!acceptTerms) {
-      setError('יש לאשר את תנאי השימוש')
+    if (!acceptTerms || !acceptGiftModel) {
+      setError('יש לסמן את שני האישורים כדי להשלים את ההזמנה')
       return
     }
     setSubmitting(true)
@@ -285,7 +288,7 @@ export function GiftVoucherPage() {
         orderNumber: number
         delivery?: DeliveryStatus
       }>('/api/vouchers', {
-        body: draft,
+        body: { ...draft, acceptedTerms: true, acceptedConsents: [GIFT_DESIGN_MODEL_CONSENT, TERMS_CONSENT] },
       })
       saveDraft(null)
       setResult(data)
@@ -306,6 +309,9 @@ export function GiftVoucherPage() {
           orderNumber={result.orderNumber}
           delivery={result.delivery}
         />
+        <div className="mx-auto max-w-md px-4 pb-8">
+          <MeetElla variant="mini" />
+        </div>
         <Footer />
       </div>
     )
@@ -359,32 +365,45 @@ export function GiftVoucherPage() {
               <VoucherCard {...draft} />
             </aside>
 
-            <label className="flex cursor-pointer items-start gap-3 text-[13px] leading-6 text-[#3B342E]">
-              <input
-                type="checkbox"
-                checked={acceptTerms}
-                onChange={(e) => setAcceptTerms(e.target.checked)}
-                className="mt-1 h-4 w-4 accent-[#8A917D]"
-              />
-              <span>
-                אני מסכים/ה ל
-                <Link to="/terms" className="underline">
-                  תנאי השימוש
-                </Link>{' '}
-                ול
-                <Link to="/privacy" className="underline">
-                  מדיניות הפרטיות
-                </Link>
-                . השובר נוצר ונשלח רק אחרי אישור התשלום, והחשבונית תונפק על שמי.
-              </span>
-            </label>
+            <MeetElla variant="mini" />
+
+            <div className="space-y-3" data-gift-consents>
+              <label className="flex cursor-pointer items-start gap-3 text-[13px] leading-6 text-[#3B342E]">
+                <input
+                  type="checkbox"
+                  checked={acceptGiftModel}
+                  onChange={(e) => setAcceptGiftModel(e.target.checked)}
+                  className="mt-1 h-4 w-4 accent-[#8A917D]"
+                />
+                <span data-consent="gift-model">{GIFT_DESIGN_MODEL_CONSENT}</span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-3 text-[13px] leading-6 text-[#3B342E]">
+                <input
+                  type="checkbox"
+                  checked={acceptTerms}
+                  onChange={(e) => setAcceptTerms(e.target.checked)}
+                  className="mt-1 h-4 w-4 accent-[#8A917D]"
+                />
+                <span data-consent="terms">
+                  קראתי ואני מסכים/ה ל
+                  <Link to="/terms" className="underline">
+                    תקנון ותנאי השימוש
+                  </Link>{' '}
+                  ול
+                  <Link to="/privacy" className="underline">
+                    מדיניות הפרטיות
+                  </Link>
+                  .
+                </span>
+              </label>
+            </div>
 
             {error && <p className="text-sm text-[#A05A5A]">{error}</p>}
 
             <button
               type="button"
               onClick={handlePay}
-              disabled={submitting}
+              disabled={submitting || !acceptTerms || !acceptGiftModel}
               className="flex w-full items-center justify-center py-3.5 text-[16px] text-white hover:opacity-90 disabled:opacity-60"
               style={{ backgroundColor: BRAND.brown }}
             >
@@ -438,13 +457,17 @@ export function GiftVoucherPage() {
           className="mx-auto mt-6 block h-auto w-full max-w-[420px] drop-shadow-[0_10px_16px_rgba(60,45,30,0.16)]"
         />
 
+        <div className="mt-8">
+          <MeetElla variant="mini" />
+        </div>
+
         <div data-gift-discount className="mt-8 flex items-center gap-4 bg-[#F1EEEA] px-5 py-3.5">
           <Gift className="h-8 w-8 shrink-0 text-[#6F5B4B]" strokeWidth={1.1} aria-hidden="true" />
           <span className="h-9 w-px shrink-0 bg-[#C9BDB0]" aria-hidden="true" />
           <p className="text-[15px] leading-6" style={{ color: BRAND.ink }}>
             <EditableText k="gift.7">{'מוסיפים חדר נוסף'}</EditableText>
             <br />
-            ונהנים מ־20% הנחה
+            ונהנים מ־{EXTRA_ROOM_DISCOUNT_PERCENT}% הנחה
           </p>
         </div>
 

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
+import { MeetElla } from '../components/MeetElla'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Header } from '../components/Header'
 import { useAuth } from '../contexts/AuthContext'
@@ -182,7 +183,7 @@ export function PackagePreviewPage() {
         const lockedCards=cards.map((card,i)=> {
           const server=previews?.[i]
           if(!server||server.id!==card.package.id)return card
-          return {...card,frozenTeaser:{...card.frozenTeaser,image:server.teaser,colors:server.colors.length?server.colors.slice(0,5):card.frozenTeaser.colors,themeNameEn:server.englishName||card.frozenTeaser.themeNameEn}}
+          return {...card,frozenTeaser:{...card.frozenTeaser,image:server.teaser,colors:server.colors.length?server.colors.slice(0,6):card.frozenTeaser.colors,themeNameEn:server.englishName||card.frozenTeaser.themeNameEn}}
         })
         const lock: PreviewLock = { id: crypto.randomUUID(), token, expiresAt: Date.now() + 7 * 86400000,
           selections: lockedCards.map(card => ({ pkg: { ...card.package, heroImage: '', galleryImages: [], shoppingCategories: [] }, teaser: card.frozenTeaser })) }
@@ -271,6 +272,7 @@ export function PackagePreviewPage() {
             <BrandHebrew>מועדון החברים שלנו</BrandHebrew>
             <p className="club-tagline">ההשראה ממשיכה גם אחרי שהחדר מוכן.</p>
             <p className="club-included">חברות לכל החיים, הכלולה ברכישת חבילת העיצוב, ללא דמי מנוי.</p>
+            <MeetElla variant="card" />
             <div className="clubrow" style={{ flexDirection: 'row' }}>
               <div className="copy">
                 <h3>עיצוב שמתחדש איתכם</h3>

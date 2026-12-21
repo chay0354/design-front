@@ -154,7 +154,11 @@ export const INSTALLMENT_COUNT = 6
 export const SHOW_PACKAGE_PRICE = true
 
 /** Discount on every extra room in the same order — must match the server (design-back src/lib/pricing.js). */
-export const EXTRA_ROOM_DISCOUNT_PERCENT = 20
+export const EXTRA_ROOM_DISCOUNT_PERCENT = 15
+/** A new design for a room the family already has (My next room). */
+export const UPGRADE_DISCOUNT_PERCENT = 10
+/** A real additional room bought later by a returning customer. */
+export const RETURNING_ROOM_DISCOUNT_PERCENT = 5
 
 export function roomPackagePrice(basePrice: number, roomIndex: number): number {
   return roomIndex === 0 ? basePrice : Math.round(basePrice * (1 - EXTRA_ROOM_DISCOUNT_PERCENT / 100))

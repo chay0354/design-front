@@ -12,7 +12,7 @@ import '../styles/v11/overrides.css'
 import { currentThemeName, themeEnglishName } from '../data/packageCatalog'
 import { normalizeWall, regroupCategories } from '../data/themeProducts'
 import { supabase } from '../lib/supabase'
-import { displayColorScaleName } from '../data/colorScales'
+import { PALETTE_DISPLAY, displayColorScaleName } from '../data/colorScales'
 import { visibleShoppingCategories, type ThemePackage, type ThemeShoppingItem } from '../data/themePackages'
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -144,6 +144,8 @@ export function PackageDetailPage() {
   const paletteColors = details?.palette?.length
     ? details.palette.map((hex) => ({ key: hex, hex, label: '', code: '' }))
     : snapshot?.frozenAt && pkg.colorPalette?.length ? pkg.colorPalette.map(hex=>({key:hex,hex,label:'',code:''}))
+    : PALETTE_DISPLAY[colorScale.id]?.swatches?.length
+      ? PALETTE_DISPLAY[colorScale.id].swatches!.map((swatch) => ({ key: swatch.hex, hex: swatch.hex, label: swatch.he, code: '' }))
     : colorScale.colors.length > 0
       ? colorScale.colors.map((color) => ({ key: `${color.roleLabel}-${color.name}`, hex: color.hex, label: color.name, code: color.code }))
       : pkg.colorPalette.map((hex) => ({ key: hex, hex, label: '', code: '' }))
@@ -234,7 +236,7 @@ export function PackageDetailPage() {
             <h2>קונספט העיצוב</h2>
             <p className="concept">{details?.concept || themeConcept({ themeName: entry?.theme || '', packageId: pkg.id }, pkg.description)}</p>
             <div className="swatches" aria-label="פלטת גוונים">
-              {paletteColors.slice(0, 5).map((color) => (
+              {paletteColors.slice(0, 6).map((color) => (
                 <i key={color.key} title={[color.label, color.code].filter(Boolean).join(' · ')} style={{ background: color.hex }} />
               ))}
             </div>

@@ -3,12 +3,15 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { ClubMagazine } from '../components/ClubMagazine'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { Archive, ChevronLeft, ChevronRight, Play } from 'lucide-react'
+import { Archive, ChevronLeft, ChevronRight, Lock, MoreHorizontal, Play, X } from 'lucide-react'
+import { apiFetch } from '../utils/backend'
+import { MeetElla } from '../components/MeetElla'
+import { useSiteTexts } from '../data/siteTexts'
 import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
-import { displayColorScaleName } from '../data/colorScales'
+import { displayColorScaleName, displayPaletteHexes } from '../data/colorScales'
 import type { ThemePackage } from '../data/themePackages'
 import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, useGuideVideos, videoEmbed } from '../utils/guideVideos'
 import { getChildPackageEntries, getPackageStatusForChild, hasPurchased, type ChildInfo } from '../utils/auth'
@@ -21,7 +24,7 @@ import {
   kidAgeToday,
   type AccountRoom,
 } from '../utils/rooms'
-import { EXTRA_ROOM_DISCOUNT_PERCENT, formatRoomNames } from '../utils/questionnaire'
+import { RETURNING_ROOM_DISCOUNT_PERCENT, UPGRADE_DISCOUNT_PERCENT, formatRoomNames } from '../utils/questionnaire'
 import { isVideoUrl, MediaView } from '../utils/media'
 import { BrandHebrew, CollectionName, Swatches, TextSignature } from '../components/v11/V11'
 import '../styles/v11/s11.css'
@@ -245,7 +248,19 @@ function ArchiveView({
 
 export function AccountPage() {
   const navigate = useNavigate()
-  const { user, loading } = useAuth()
+  const { user, loading, refreshProfile } = useAuth()
+  const { saved: siteTexts } = useSiteTexts()
+  const [menuFor, setMenuFor] = useState<string | null>(null)
+  const [confirmArchive, setConfirmArchive] = useState<{ title: string; roomId: string; orderItemId: string } | null>(null)
+  const [archiving, setArchiving] = useState(false)
+  const [archiveError, setArchiveError] = useState('')
+  const [hiddenTeasers, setHiddenTeasers] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('pd-hidden-next-chapter') || '[]') as string[]
+    } catch {
+      return []
+    }
+  })
   const { packages, getPackageById, getPackageContent, getColorScaleForPreference } = useData()
   const [showArchive, setShowArchive] = useState(false)
   const [showLessons, setShowLessons] = useState(false)
@@ -286,7 +301,8 @@ export function AccountPage() {
   const colorsFor = (pkg: ThemePackage, child?: ChildInfo) => {
     const snapshot=child?.orderItemId?byId[child.orderItemId]:undefined
     if(snapshot?.frozenAt&&snapshot.colorPalette?.length)return snapshot.colorPalette
-    const fromScale = getColorScaleForPreference(child?.colorPreference || '').colors.map((c) => c.hex)
+    const scale = getColorScaleForPreference(child?.colorPreference || '')
+    const fromScale = displayPaletteHexes(scale.id, scale.colors.map((c) => c.hex))
     return fromScale.length > 0 ? fromScale : pkg.colorPalette
   }
   const imageFor = (pkg: ThemePackage, child?: ChildInfo) => {
@@ -325,8 +341,9 @@ export function AccountPage() {
       collection: packageThemeName(room),
       scale: displayColorScaleName(room.entry.colorPreference || ''),
       image: imageFor(room.pkg,room.entry),
-      colors: colorsFor(room.pkg, room.entry).slice(0, 5),
+      colors: colorsFor(room.pkg, room.entry).slice(0, 6),
       open: () => navigate(packagePath(room)),
+      archiveTarget: room.roomId && room.entry.orderItemId ? { roomId: room.roomId, orderItemId: room.entry.orderItemId } : null,
     })),
     ...orphanPackages.map((pkg) => ({
       note: '',
@@ -336,10 +353,46 @@ export function AccountPage() {
       collection: pkg.theme || pkg.name,
       scale: '',
       image: imageFor(pkg),
-      colors: colorsFor(pkg).slice(0, 5),
+      colors: colorsFor(pkg).slice(0, 6),
       open: () => navigate(`/package/${pkg.id}`),
+      archiveTarget: null as { roomId: string; orderItemId: string } | null,
     })),
   ]
+  // A room whose design moved to the archive and has no current design: invite to its next chapter.
+  const activeRoomKeys = new Set(rooms.map((room) => room.key))
+  const teasers: { key: string; names: string; image: string }[] = []
+  for (const { child, pkg } of [...archivedEntries].sort((a, b) => (b.child.archivedAt || '').localeCompare(a.child.archivedAt || ''))) {
+    const key = child.roomId || child.name
+    if (activeRoomKeys.has(key) || hiddenTeasers.includes(key) || teasers.some((t) => t.key === key)) continue
+    teasers.push({ key, names: formatRoomNames(roomKids(child)), image: imageFor(pkg, child) })
+  }
+  const hideTeaser = (key: string) => {
+    const next = [...hiddenTeasers, key]
+    setHiddenTeasers(next)
+    try {
+      localStorage.setItem('pd-hidden-next-chapter', JSON.stringify(next))
+    } catch {
+      // stays hidden until reload
+    }
+  }
+  const archiveNow = async () => {
+    if (!confirmArchive) return
+    setArchiving(true)
+    setArchiveError('')
+    try {
+      await apiFetch(`/api/rooms/${encodeURIComponent(confirmArchive.roomId)}/archive`, {
+        body: { orderItemId: confirmArchive.orderItemId },
+      })
+      await refreshProfile()
+      setConfirmArchive(null)
+    } catch {
+      setArchiveError('לא הצלחנו להעביר לארכיון כרגע. נסו שוב בעוד רגע.')
+    } finally {
+      setArchiving(false)
+    }
+  }
+  const suppliersUrl = (siteTexts['club.suppliersUrl'] || '').trim()
+  const roomCount = cards.length + teasers.length
 
   return (
     <div className="min-h-screen bg-[#F8F6F2]">
@@ -370,8 +423,8 @@ export function AccountPage() {
                 <div className="rooms-head">
                   <div className="eyebrow">MY ROOMS</div>
                 </div>
-                {hasAnything ? (
-                  <div className={`rooms ${cards.length > 1 ? 'multi' : ''}`} id="rooms">
+                {hasAnything || teasers.length > 0 ? (
+                  <div className={`rooms ${roomCount > 1 ? 'multi' : ''}`} id="rooms">
                     {cards.map((card) => (
                       <article className="room" key={card.key} data-room-card>
                         <h2>{card.title}</h2>
@@ -383,6 +436,53 @@ export function AccountPage() {
                         </div>
                         <button className="cta" type="button" onClick={card.open}>
                           לחבילת העיצוב ←
+                        </button>
+                        {card.archiveTarget && (
+                          <div className="room-more">
+                            <button
+                              type="button"
+                              className="more-dots"
+                              aria-label={`אפשרויות נוספות: ${card.title}`}
+                              aria-expanded={menuFor === card.key}
+                              onClick={() => setMenuFor((open) => (open === card.key ? null : card.key))}
+                            >
+                              <MoreHorizontal className="h-5 w-5" />
+                            </button>
+                            {menuFor === card.key && (
+                              <div className="more-menu" role="menu">
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMenuFor(null)
+                                    setArchiveError('')
+                                    setConfirmArchive({ title: card.title, ...card.archiveTarget! })
+                                  }}
+                                >
+                                  העברת העיצוב לארכיון
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </article>
+                    ))}
+                    {teasers.map((teaser) => (
+                      <article className="room next-chapter" key={`next-${teaser.key}`} data-next-chapter>
+                        <h2>החדר של {teaser.names}</h2>
+                        <div className="next-media">
+                          {teaser.image && !isVideoUrl(teaser.image) && <img alt="" src={teaser.image} />}
+                          <button type="button" className="next-close" aria-label="הסתרת ההצעה" onClick={() => hideTeaser(teaser.key)}>
+                            <X className="h-5 w-5" />
+                          </button>
+                          <Lock className="next-lock" strokeWidth={1.4} />
+                        </div>
+                        <div className="eyebrow next-eyebrow">THE NEXT CHAPTER</div>
+                        <h3>החדר הבא של {teaser.names}</h3>
+                        <p>סקרנים לגלות איך הוא יכול להיראות?</p>
+                        <p className="next-offer">הטבת שדרוג בלעדית לחברי Petite Club</p>
+                        <button className="cta" type="button" onClick={() => navigate('/account/grow')}>
+                          לגלות את העיצוב הבא ←
                         </button>
                       </article>
                     ))}
@@ -396,12 +496,44 @@ export function AccountPage() {
                     </button>
                   </div>
                 )}
-                <div className="archive">
+                <div className="archive rooms-links">
+                  {rooms.length > 0 && (
+                    <button className="link" type="button" onClick={() => navigate('/account/rooms')}>
+                      ניהול חדרי הילדים ←
+                    </button>
+                  )}
                   <button className="link" type="button" id="archive" disabled={archivedEntries.length === 0} style={{ textDecoration: archivedEntries.length ? undefined : 'none' }} onClick={() => setShowArchive(true)}>
                     ארכיון החדרים שלי{archivedEntries.length ? ` (${archivedEntries.length})` : ''} ←
                   </button>
-                  {archivedEntries.length === 0 && <p>אין עדיין חבילות עיצוב קודמות.</p>}
                 </div>
+                {archivedEntries.length === 0 && <p className="archive-empty">אין עדיין חבילות עיצוב קודמות.</p>}
+                {confirmArchive && (
+                  <div className="archive-confirm-backdrop" role="presentation" onClick={() => !archiving && setConfirmArchive(null)}>
+                    <div
+                      className="archive-confirm"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-labelledby="archive-confirm-title"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <button type="button" className="confirm-close" aria-label="ביטול" disabled={archiving} onClick={() => setConfirmArchive(null)}>
+                        <X className="h-5 w-5" />
+                      </button>
+                      <h3 id="archive-confirm-title">להעביר את העיצוב לארכיון?</h3>
+                      <p>
+                        העיצוב של {confirmArchive.title.replace(/^החדר של /, '')} יעבור לארכיון החדרים שלכם. החבילה והרכישה נשמרות במלואן,
+                        ותמיד אפשר לחזור אליהן מהארכיון.
+                      </p>
+                      {archiveError && <p className="confirm-error" role="alert">{archiveError}</p>}
+                      <button className="cta" type="button" disabled={archiving} onClick={archiveNow}>
+                        {archiving ? 'מעבירים לארכיון…' : 'העברה לארכיון'}
+                      </button>
+                      <button className="link" type="button" disabled={archiving} onClick={() => setConfirmArchive(null)}>
+                        ביטול
+                      </button>
+                    </div>
+                  </div>
+                )}
               </section>
 
               <section className="toolkit" id="toolbox">
@@ -430,7 +562,8 @@ export function AccountPage() {
                 <div className="serif clubtitle">Petite Club</div>
                 <BrandHebrew>מועדון החברים שלנו</BrandHebrew>
                 <h2>ההשראה ממשיכה גם אחרי שהחדר מוכן.</h2>
-                <p>ידע מקצועי, השראות מתחדשות והטבות בלעדיות, בהתאמה לגיל הילדים ולחבילות העיצוב שלכם.</p>
+                <p>ידע מקצועי, השראות מתחדשות, המלצות והטבות בלעדיות, בהתאמה לחבילות העיצוב שרכשתם, לגיל העדכני של ילדיכם ולצורכיהם המשתנים לאורך השנים.</p>
+                <MeetElla variant="full" />
                 <div className="club-editorial">
                   <article className="article master-row">
                     <img alt="" src="/assets/v11/club-masterclass.jpg" />
@@ -483,50 +616,63 @@ export function AccountPage() {
                 </div>
                 {showLessons && <RoomBasics />}
                 {magazine && <ClubMagazine key={magazine} archive={magazine === 'archive'} onClose={() => setMagazine(null)} />}
-                <div className="club-benefits">
-                  <div className="eyebrow">GROWING TOGETHER</div>
-                  <h3>גדלים יחד איתכם</h3>
-                  {rooms.length > 0 && (
-                    <div className="benefit growth">
-                      <img alt="השראה לחדר ילדים" className="growth-image" src="/assets/v7/club-grown-room.webp" />
-                      <strong>המקום שלי כשאגדל</strong>
-                      <p>הילדים גדלים, האהבות משתנות. כשיגיע הזמן, נהיה כאן כדי להתאים את עיצוב החדר לאהבות החדשות שלהם.</p>
-                      <p className="offer">{EXTRA_ROOM_DISCOUNT_PERCENT}% הנחה על עיצוב חדש לחדר קיים.</p>
-                      <button className="link benefit-action" type="button" onClick={() => navigate('/account/grow')}>
-                        למקום שלי כשאגדל ←
+              </section>
+
+              <section className="supplier-benefits" data-supplier-benefits>
+                <h2>הטבות אצל ספקים נבחרים</h2>
+                <p>הטבות לחברי המועדון ברכישת פריטים וחומרים.</p>
+                {suppliersUrl ? (
+                  <a className="outline-btn" href={suppliersUrl} target="_blank" rel="noopener noreferrer">
+                    להטבות הספקים ←
+                  </a>
+                ) : (
+                  <p className="soon">ההטבות יפורסמו כאן בקרוב.</p>
+                )}
+              </section>
+
+              <section className="family">
+                <div className="serif family-title">My Family</div>
+                <h2 className="family-hebrew">ניהול חדרי הילדים</h2>
+                <p>המשפחה גדלה או שסידור החדרים השתנה?</p>
+                <button className="outline" type="button" onClick={() => navigate(rooms.length ? '/account/rooms' : '/questionnaire')}>
+                  לניהול החדרים ועדכון החלוקה ←
+                </button>
+
+                <div className="growing">
+                  <div className="serif growing-title">Growing Together</div>
+                  <h2 className="growing-hebrew">גדלים יחד</h2>
+                  {(rooms.length > 0 || teasers.length > 0) && (
+                    <article className="grow-card" data-grow-next>
+                      <img alt="השראה לחדר הבא" src="/assets/v7/club-grown-room.webp" />
+                      <div className="copy">
+                        <h3>החדר הבא שלי</h3>
+                        <p>לאהבות החדשות של היום. מרענון הסטיילינג ועד עיצוב מחדש.</p>
+                        <p className="offer">{UPGRADE_DISCOUNT_PERCENT}% הנחה לחברי המועדון.</p>
+                        <button className="link" type="button" onClick={() => navigate('/account/grow')}>
+                          לגלות את העיצוב הבא ←
+                        </button>
+                      </div>
+                    </article>
+                  )}
+                  <article className="grow-card door" data-grow-another>
+                    <img alt="השראה לחדר נוסף" src="/assets/v7/club-open-door.webp" />
+                    <div className="copy">
+                      <h3>חדר נוסף, עולם חדש</h3>
+                      <p>לעיצוב חדר נוסף לצד החדרים הקיימים.</p>
+                      {hasAnything && <p className="offer">{RETURNING_ROOM_DISCOUNT_PERCENT}% הנחה ברכישת חבילת עיצוב נוספת.</p>}
+                      <button className="link" type="button" onClick={() => navigate('/questionnaire?new=1')}>
+                        לעיצוב חדר ילדים נוסף ←
                       </button>
                     </div>
-                  )}
-                  <div className="benefit growth additional">
-                    <img alt="השראה לחדר נוסף" className="growth-image" src="/assets/v7/club-open-door.webp" />
-                    <strong>מקום לעוד אחד</strong>
-                    <p>כשהמשפחה גדלה, אנחנו כאן גם בשביל החדר הבא.</p>
-                    <button className="link benefit-action" type="button" onClick={() => navigate('/questionnaire')}>
-                      לעיצוב חדר נוסף ←
-                    </button>
-                  </div>
-                </div>
-                <div className="friends">
-                  <div className="serif">Petite Friends</div>
-                  <BrandHebrew>תוכנית ההמלצות</BrandHebrew>
-                  <h3>דברים יפים נועדו לשיתוף</h3>
-                  <p>כחברי Petite Club, תיהנו גם מתוכנית ההמלצות שלנו, עם הטבות מיוחדות לכם ולחברים שלכם.</p>
+                  </article>
                 </div>
               </section>
 
-              <section className="stone family">
-                <div className="serif family-title">My Family</div>
-                <h2 className="family-hebrew">המשפחה שלי</h2>
-                <p>המשפחה גדלה או שהצרכים השתנו? כאן תוכלו לעדכן את פרטי הילדים ואת חלוקת החדרים.</p>
-                <button className="outline" type="button" onClick={() => navigate(rooms.length ? '/account/rooms' : '/questionnaire')}>
-                  עדכון המשפחה והחדרים שלי ←
-                </button>
-                <button className="link" type="button" onClick={() => navigate('/account/grow')}>
-                  לעיצוב חדר נוסף או לשדרוג חדר קיים ←
-                </button>
-                <p className="family-note">
-                  ההטבות שלכם כחברי <span className="serif">Petite Club</span> יוצגו בהתאם לפעולה שתבחרו.
-                </p>
+              <section className="stone friends">
+                <div className="serif">Petite Friends</div>
+                <BrandHebrew>תוכנית ההמלצות</BrandHebrew>
+                <h3>דברים יפים נועדו לשיתוף</h3>
+                <p>כחברי Petite Club, תיהנו גם מתוכנית ההמלצות שלנו, עם הטבות מיוחדות לכם ולחברים שלכם.</p>
               </section>
             </>
           )}

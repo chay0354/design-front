@@ -113,7 +113,7 @@ export function Footer() {
   const config = readFooterConfig(saved)
   return (
     <footer className="bg-[#ECE8E2] px-5 pt-10 pb-10 text-center">
-      <img src="/assets/logo-full.png" alt="Petite dreams — Great design for little ones" className="mx-auto h-auto w-56" />
+      <img src="/assets/logo-designed-to-grow.png" alt="Petite dreams — Designed to Grow" className="mx-auto h-auto w-56" />
       <nav aria-label="קישורים" className="mt-8 flex flex-col items-center gap-4 text-[15px]" style={{ color: BRAND.ink }}>
         {config.links.map((l) => (
           <FooterAnchor key={l.label + l.url} link={l} />

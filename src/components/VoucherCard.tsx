@@ -65,7 +65,7 @@ export function VoucherCard({
       style={{ color: ink }}
     >
       <div className="border border-[#B9A895] px-5 pt-6 pb-6 text-center">
-        <img src="/assets/logo-full.png?v=6" alt="Petite Dreams" className="mx-auto h-11 w-auto" />
+        <img src="/assets/logo-designed-to-grow.png" alt="Petite Dreams" className="mx-auto h-11 w-auto" />
         <img src="/assets/gift/ribbon.png" alt="" aria-hidden="true" className="mx-[-1.25rem] mt-3 block w-[calc(100%+2.5rem)] max-w-none" />
         <p className="mt-5 text-[1.75rem] leading-tight font-normal">שובר מתנה</p>
         <p className="mt-1 text-[13px] text-[#7E7469]">מתנה קטנה, חלומות גדולים.</p>

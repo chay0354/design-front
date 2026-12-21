@@ -11,7 +11,7 @@ import { useSiteTexts } from '../data/siteTexts'
 import { Atom, Bird, Bone, Car, Cloud, Compass, Crown, Flower2, Gamepad2, Leaf, MoonStar, Mountain, Music, Palette, PawPrint, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Tent, Fish, Star, FerrisWheel, TreePine, Trophy, Waves, type LucideIcon } from 'lucide-react'
 import { Header } from '../components/Header'
 import { useData } from '../contexts/DataContext'
-import { PALETTE_DISPLAY, SWATCH_ENGLISH, colorScaleDescription, getQuestionnaireOptionsForScales } from '../data/colorScales'
+import { PALETTE_DISPLAY, SWATCH_ENGLISH, displayPaletteHexes, colorScaleDescription, getQuestionnaireOptionsForScales } from '../data/colorScales'
 import { filterColorScalesForChild } from '../data/themeColorScales'
 import {
   buildQuestionnaireSteps,
@@ -546,7 +546,7 @@ function ColorPicker({
         {options.map((option) => (
           <label className="palette-tab" key={option.scaleId} data-scale={option.scaleId}>
             <span className="strip">
-              {(option.display?.strip ?? option.colors.slice(0, 5)).map((hex, index) => (
+              {(option.display?.strip ?? displayPaletteHexes(option.scaleId, option.colors)).map((hex, index) => (
                 <span key={`${hex}-${index}`} style={{ background: hex }} />
               ))}
             </span>
@@ -674,8 +674,10 @@ export function QuestionnairePage() {
   const [searchParams] = useSearchParams()
   // Admin › טקסטים באתר opens the wall step directly, with a sample room, to replace its images.
   const wallPreview = searchParams.get('editWall') === '1'
+  // "חדר נוסף, עולם חדש" (account): a fresh questionnaire for another room, starting from the child's name.
+  const freshStart = searchParams.get('new') === '1'
   const [stepIndex, setStepIndex] = useState(() =>
-    wallPreview ? 5 : searchParams.get('roomId') ? 0 : restoreRooms()?.stepIndex ?? 0,
+    wallPreview ? 5 : searchParams.get('roomId') || freshStart ? 0 : restoreRooms()?.stepIndex ?? 0,
   )
 
   // "New design for these rooms": start from each room's children (ages updated since purchase).
@@ -700,7 +702,7 @@ export function QuestionnairePage() {
       })
     })
   // A tab that was reloaded (by the visitor or by the phone) continues from the saved answers.
-  const [resumed] = useState(() => (redesignRoomIds.length || wallPreview ? null : restoreRooms()))
+  const [resumed] = useState(() => (redesignRoomIds.length || wallPreview || freshStart ? null : restoreRooms()))
   const [rooms, setRooms] = useState<QuestionnaireRoom[]>(() =>
     wallPreview
       ? [normalizeRoom({ ...emptyRoom(), children: [{ name: 'נועה', gender: 'girl', age: 5 }], designGender: 'girl' })]

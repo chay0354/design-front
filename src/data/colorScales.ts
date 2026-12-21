@@ -23,6 +23,7 @@ const SCALE_DESCRIPTIONS: Record<string, string> = {
   'happy-colorful': 'שילוב צבעוני ושמח שמעורר דמיון, אנרגיה ויצירתיות',
   'soft-pinks': 'גווני ורוד מעודנים בשילוב פשתן, היוצרים תחושה רכה, חמימה והרמונית.',
   'sunny-yellows': 'גוונים שמשיים ומאירים שמכניסים לחדר אור, שמחה וחום',
+  'calm-neutrals': 'גוונים רכים ומאוזנים של שמנת, חול וטאופ, למראה רגוע, נקי ועל-זמני.',
 }
 
 /** The admin-edited description, or the default one for the built-in scales. */
@@ -202,7 +203,6 @@ export const PALETTE_DISPLAY: Record<string, { he: string; en: string; order: nu
     he: 'חמים טבעיים',
     en: 'Natural Warm',
     order: 0,
-    strip: ['#F7E8D9', '#EED7C0', '#DABB97', '#C49F78', '#D2D2B7'],
     swatches: [
       { he: 'מרווה', en: 'Sage', hex: '#A9B086' },
       { he: 'חול', en: 'Sand', hex: '#D9C7AF' },
@@ -212,12 +212,60 @@ export const PALETTE_DISPLAY: Record<string, { he: string; en: string; order: nu
       { he: 'קפה', en: 'Coffee', hex: '#C39C73' },
     ],
   },
-  'fresh-greens': { he: 'טבע ירוק', en: 'Green Nature', order: 1, strip: ['#E5E4D3', '#D9D9C3', '#CACBAC', '#B6BA94', '#9BA27B'] },
-  'soft-pinks': { he: 'ורודים עדינים', en: 'Soft Pinks', order: 2, strip: ['#F7E4E5', '#F2D9DB', '#E9C9C8', '#E0B9B9', '#D0A09E'] },
+  'fresh-greens': {
+    he: 'טבע ירוק',
+    en: 'Green Nature',
+    order: 1,
+    swatches: [
+      { he: 'זית בהיר', en: 'Light Olive', hex: '#C0C29D' },
+      { he: 'אקליפטוס', en: 'Eucalyptus', hex: '#D3D3B9' },
+      { he: 'פשתן ירקרק', en: 'Green Linen', hex: '#E2E1CD' },
+      { he: 'שמנת', en: 'Cream', hex: '#F2EEE3' },
+      { he: 'זית', en: 'Olive', hex: '#879061' },
+      { he: 'מרווה', en: 'Sage', hex: '#A8AE80' },
+    ],
+  },
+  'soft-pinks': {
+    he: 'ורודים עדינים',
+    en: 'Soft Pinks',
+    order: 2,
+    swatches: [
+      { he: 'ורוד פודרה', en: 'Powder Pink', hex: '#E6C0BF' },
+      { he: 'סומק', en: 'Blush', hex: '#F1D4D6' },
+      { he: 'ורוד בהיר', en: 'Pale Pink', hex: '#F7E1E3' },
+      { he: 'פשתן ורדרד', en: 'Pink Linen', hex: '#F3E9E0' },
+      { he: 'ורוד מעושן', en: 'Dusty Rose', hex: '#C88E8C' },
+      { he: 'ורוד עתיק', en: 'Vintage Rose', hex: '#DBADAD' },
+    ],
+  },
+  // Approved for the catalogue (QA V3); shown once a "calm-neutrals" scale exists in the admin.
+  'calm-neutrals': {
+    he: 'שקטים ניטרליים',
+    en: 'Calm Neutrals',
+    order: 1.5,
+    swatches: [
+      { he: 'חול בהיר', en: 'Soft Sand', hex: '#D0C0B0' },
+      { he: 'אבן', en: 'Stone', hex: '#E4D6C9' },
+      { he: 'שמנת', en: 'Cream', hex: '#EFE6DD' },
+      { he: 'לבן חם', en: 'Warm White', hex: '#F7F2EC' },
+      { he: 'פטרייה', en: 'Mushroom', hex: '#A08D7C' },
+      { he: 'טאופ', en: 'Taupe', hex: '#B7A798' },
+    ],
+  },
   'calming-blues': { he: 'כחולים מרגיעים', en: 'Calming Blues', order: 3 },
   'elegant-grays': { he: 'אפורים אלגנטיים', en: 'Elegant Grays', order: 4 },
   'happy-colorful': { he: 'צבעוניים שמחים', en: 'Happy Colors', order: 5 },
   'sunny-yellows': { he: 'צהובים שמשיים', en: 'Sunny Yellows', order: 6 },
+}
+
+/**
+ * The colours a scale shows everywhere (questionnaire, preview, summary, package, account):
+ * the approved six display swatches when the scale has them, otherwise the scale's own colours.
+ * A purchase that already froze its palette keeps it.
+ */
+export function displayPaletteHexes(scaleId: string | undefined, fallback: string[]): string[] {
+  const approved = scaleId ? PALETTE_DISPLAY[scaleId]?.swatches : undefined
+  return approved?.length ? approved.map((swatch) => swatch.hex) : fallback.slice(0, 6)
 }
 
 /** English names for the swatch names used in the scales (shown under the Hebrew name on the palette step). */

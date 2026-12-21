@@ -43,10 +43,13 @@ export function useConsultConfig(): ConsultPublicConfig | null {
   )
 }
 
-/** The first purchase confirmation, as worded for the current state of the consult service. */
+/** The first purchase confirmation (QA V3: short wording, shown only at the bottom of the order summary). */
 export function designModelConsent(_consultEnabled: boolean) {
-  return 'ידוע לי כי החבילה כוללת הדמיות, הנחיות וקישורים לרכישה, ליישום עצמאי ללא ליווי אישי. הפריטים אינם כלולים במחיר, והשירות בנוגע למוצרים ולהזמנות ניתן ישירות על ידי הספקים.'
+  return 'ידוע לי כי חבילת העיצוב מיועדת ליישום עצמאי, וכי הפריטים והחומרים נרכשים בנפרד.'
 }
 
-export const TERMS_CONSENT =
-  'ידוע לי כי החבילה מוגנת בזכויות יוצרים ומיועדת לשימוש אישי בלבד, ללא העברה, הפצה או שימוש מסחרי. אני מסכים/ה לתנאי השימוש ולמדיניות הפרטיות.'
+/** The first confirmation when buying a gift voucher. */
+export const GIFT_DESIGN_MODEL_CONSENT =
+  'ידוע לי כי המתנה כוללת חבילת עיצוב דיגיטלית ליישום עצמאי וחברות ב-Petite Club, וכי הפריטים והחומרים נרכשים בנפרד.'
+
+export const TERMS_CONSENT = 'קראתי ואני מסכים/ה לתקנון ותנאי השימוש ולמדיניות הפרטיות.'

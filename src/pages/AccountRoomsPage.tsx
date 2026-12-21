@@ -18,6 +18,7 @@ import { PageLoading } from '../components/PageLoading'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
 import { apiFetch } from '../utils/backend'
+import { UPGRADE_DISCOUNT_PERCENT } from '../utils/questionnaire'
 import {
   ageRangeLabel,
   getAccountRooms,
@@ -495,8 +496,8 @@ export function AccountRoomsPage() {
                         <span className="text-lg font-medium leading-6 text-[#3B302A]">בחירת חבילת עיצוב חדשה</span>
                         <span className="my-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#F5EDE4] px-2 py-2">
                           <span className="leading-tight">
-                            <span className="block text-lg font-semibold text-[#3B302A]">20% הנחה</span>
-                            <span className="block text-[11px] text-[#5F554C]">על כל חדר חדש</span>
+                            <span className="block text-lg font-semibold text-[#3B302A]">{UPGRADE_DISCOUNT_PERCENT}% הנחה</span>
+                            <span className="block text-[11px] text-[#5F554C]">לחברי המועדון</span>
                           </span>
                           <Tag className="h-6 w-6 shrink-0 text-[#A08068]" strokeWidth={1.4} />
                         </span>

@@ -5,6 +5,7 @@ import { apiFetch, ApiError } from '../utils/backend'
 import { getActiveReferral, getPendingVoucher, peekQuestionnaireSessionId, setPendingVoucher, trackQuestionnaire } from '../utils/tracking'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { TERMS_CONSENT, designModelConsent, useConsultConfig } from '../utils/consultConfig'
+import { MeetElla } from '../components/MeetElla'
 import { CollectionName, Ils, TextSignature } from '../components/v11/V11'
 import { useRoomTeaser, type RoomTeaser } from '../components/v11/teaser'
 import { readPreviewLock } from '../utils/previewLock'
@@ -24,6 +25,8 @@ import {
   INSTALLMENT_COUNT,
   ROOM_PACKAGE_PRICE,
   EXTRA_ROOM_DISCOUNT_PERCENT,
+  RETURNING_ROOM_DISCOUNT_PERCENT,
+  UPGRADE_DISCOUNT_PERCENT,
   installmentAmount,
   roomDesignProfile,
   roomOrderMeta,
@@ -47,9 +50,13 @@ function formatExpiry(value: string) {
 /** Shekel amount with a thousands separator, as in the design (₪1,716). */
 const ils = (value: number | string) => `₪${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 
+/** An Israeli mobile number (05X-XXXXXXX, also written with +972); the server checks it again. */
 function validPhone(value: string) {
-  const digits = value.replace(/\D/g, '')
-  return digits.length >= 9 && digits.length <= 12
+  const compact = value.replace(/[\s\-().]/g, '')
+  if (!/^\+?\d+$/.test(compact)) return false
+  let digits = compact.replace(/^\+/, '')
+  if (digits.startsWith('972')) digits = `0${digits.slice(3).replace(/^0/, '')}`
+  return /^05\d{8}$/.test(digits)
 }
 
 interface CheckoutQuote {
@@ -301,7 +308,9 @@ export function CheckoutPage() {
     const siblingDiscount = discountOf('sibling')
     if (siblingDiscount > 0) discountRows.push({ label: `הנחת חדר נוסף (${EXTRA_ROOM_DISCOUNT_PERCENT}%)`, value: `−${ils(siblingDiscount)}` })
     const upgradeDiscount = discountOf('upgrade')
-    if (upgradeDiscount > 0) discountRows.push({ label: `עיצוב מחדש לחדר קיים (${EXTRA_ROOM_DISCOUNT_PERCENT}%)`, value: `−${ils(upgradeDiscount)}` })
+    if (upgradeDiscount > 0) discountRows.push({ label: `עיצוב מחדש לחדר קיים (${UPGRADE_DISCOUNT_PERCENT}%)`, value: `−${ils(upgradeDiscount)}` })
+    const returningDiscount = discountOf('returning')
+    if (returningDiscount > 0) discountRows.push({ label: `הטבת חדר נוסף (${RETURNING_ROOM_DISCOUNT_PERCENT}%)`, value: `−${ils(returningDiscount)}` })
     if (quote.couponApplied && quote.coupon) {
       discountRows.push({ label: `הנחת קופון (${quote.coupon.discountPercent}%)`, value: `−${ils(quote.couponSavings)}` })
     }
@@ -335,7 +344,7 @@ export function CheckoutPage() {
       return
     }
     if (!validPhone(phone)) {
-      setContactError('יש להזין מספר טלפון תקין')
+      setContactError('יש להזין מספר טלפון נייד ישראלי תקין (לדוגמה 050-1234567)')
       return
     }
     setContactError('')
@@ -429,6 +438,7 @@ export function CheckoutPage() {
       <p className="brown">ללא דמי מנוי.</p>
     </section>
   )
+  const ella = <MeetElla variant="mini" />
 
   if (completed) {
     const first = orderLines[0]
@@ -461,6 +471,7 @@ export function CheckoutPage() {
                 <br />
                 שלכם, ללא הגבלת זמן.
               </p>
+              <MeetElla variant="mini" />
               <button className="primary" type="button" onClick={() => navigate('/account')}>
                 לאזור האישי ולחשיפת העיצוב ←
               </button>
@@ -544,6 +555,7 @@ export function CheckoutPage() {
                 <TextSignature />
               </div>
               {membership}
+              {ella}
               {!paidInFull && (
                 <div className="plans">
                   <label className="plan">
@@ -686,6 +698,7 @@ export function CheckoutPage() {
                 <OrderCollection key={`${line.name}-${index}`} line={line} price={<LinePrice line={quote?.lines[index]} fallback={index === 0 ? ROOM_PACKAGE_PRICE : siblingOrders[index - 1]?.price ?? ROOM_PACKAGE_PRICE} />} showPrice={orderLines.length > 1} />
               ))}
               {membership}
+              {ella}
               <section className="pay" data-pay-summary>
                 <h3>סיכום לתשלום</h3>
                 {installmentsText ? (
@@ -718,9 +731,8 @@ export function CheckoutPage() {
                 </label>
                 <label>
                   <input className="agree" type="checkbox" checked={acceptTerms} onChange={(event) => setAcceptTerms(event.target.checked)} />
-                  <span>
-                    ידוע לי כי החבילה מוגנת בזכויות יוצרים ומיועדת לשימוש אישי בלבד, ללא העברה, הפצה או שימוש מסחרי. אני מסכים/ה ל
-                    <Link to="/terms">תנאי השימוש</Link> ול<Link to="/privacy">מדיניות הפרטיות</Link>.
+                  <span data-consent="terms">
+                    קראתי ואני מסכים/ה ל<Link to="/terms">תקנון ותנאי השימוש</Link> ול<Link to="/privacy">מדיניות הפרטיות</Link>.
                   </span>
                 </label>
               </section>

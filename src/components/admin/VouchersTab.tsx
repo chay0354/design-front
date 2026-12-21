@@ -201,7 +201,7 @@ export function SettingsPanel() {
             <h3 className="mb-3 text-lg font-normal text-[#4A4A4A]">מחירים</h3>
             <div className="grid gap-3 sm:grid-cols-3">
               <label>
-                <span className={labelClass}>מחיר חבילה לחדר (חדר נוסף: 20% הנחה)</span>
+                <span className={labelClass}>מחיר חבילה לחדר (חדר נוסף באותה הזמנה: 15% הנחה)</span>
                 <input className={inputClass} type="number" min="1" value={draft.roomPrice} onChange={(e) => setDraft({ ...draft, roomPrice: Number(e.target.value) })} />
               </label>
               {Object.keys(draft.giftVoucherPrices).sort().map((count) => (

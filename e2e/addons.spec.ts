@@ -177,10 +177,13 @@ test('buying a gift voucher shows the voucher and WhatsApp share', async ({ page
   // Order summary before paying
   await expect(page.getByRole('heading', { name: 'שובר מתנה' })).toBeVisible()
   await expect(page.getByText('קיבלתם 3 חבילות עיצוב לחדרי הילדים').first()).toBeVisible()
-  await page.getByRole('button', { name: 'לתשלום' }).click()
-  await expect(page.getByText('יש לאשר את תנאי השימוש')).toBeVisible()
+  // Both short confirmations (the gift wording first), unchecked, required before paying.
+  await expect(page.locator('[data-consent="gift-model"]')).toContainText('המתנה כוללת חבילת עיצוב דיגיטלית ליישום עצמאי וחברות ב-Petite Club')
+  await expect(page.getByRole('button', { name: 'לתשלום' })).toBeDisabled()
   expect(body).toBeNull()
-  await page.getByRole('checkbox').check()
+  await page.getByRole('checkbox').nth(0).check()
+  await expect(page.getByRole('button', { name: 'לתשלום' })).toBeDisabled()
+  await page.getByRole('checkbox').nth(1).check()
   await page.getByRole('button', { name: 'לתשלום' }).click()
 
   await expect(page.getByRole('heading', { name: 'השובר מוכן!' })).toBeVisible()
@@ -499,7 +502,7 @@ async function openRoomRedesign(page: Page, ages: [number, number]) {
   await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
   await page.goto(`/questionnaire?roomId=${roomId}`)
   await expect(page.getByText(/עיצוב חדש לחדר של נועה ואייר/)).toBeVisible()
-  await expect(page.locator('[data-sibling-banner]')).toContainText('20%')
+  await expect(page.locator('[data-sibling-banner]')).toContainText('15%')
   await expect(page.locator('[data-sibling-banner]')).toContainText('הנחה על כל חדר נוסף')
   await expect(page.locator('[data-progress="1/5"]')).toBeVisible()
   // rooms, then each child
@@ -595,10 +598,33 @@ test('personal area groups several children into one room card', async ({ page }
   await expect(page.getByRole('heading', { name: 'האזור האישי שלי' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'החדר של אייר וטל' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'החדר של ארד' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /עדכון המשפחה והחדרים שלי/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: /למקום שלי כשאגדל/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: /לעיצוב חדר נוסף/ }).first()).toBeVisible()
-  await expect(page.getByText('20% הנחה על עיצוב חדש לחדר קיים.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /לניהול החדרים ועדכון החלוקה/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /לגלות את העיצוב הבא/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /לעיצוב חדר ילדים נוסף/ }).first()).toBeVisible()
+  await expect(page.getByText('10% הנחה לחברי המועדון.')).toBeVisible()
+  await expect(page.getByText('5% הנחה ברכישת חבילת עיצוב נוספת.')).toBeVisible()
+  await expect(page.locator('[data-meet-ella="full"]')).toBeVisible()
+
+  // ⋯ under each room → "העברת העיצוב לארכיון" → confirm (X cancels, nothing is sent).
+  let archived: { url: string; body: unknown } | null = null
+  await page.route('**/api/rooms/*/archive', (route) => {
+    archived = { url: route.request().url(), body: route.request().postDataJSON() }
+    return route.fulfill({ json: { ok: true } })
+  })
+  await page.getByRole('button', { name: 'אפשרויות נוספות: החדר של ארד' }).click()
+  await page.getByRole('menuitem', { name: 'העברת העיצוב לארכיון' }).click()
+  const dialog = page.getByRole('dialog', { name: 'להעביר את העיצוב לארכיון?' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'ביטול' }).first().click()
+  await expect(dialog).toBeHidden()
+  expect(archived).toBeNull()
+  await page.getByRole('button', { name: 'אפשרויות נוספות: החדר של ארד' }).click()
+  await page.getByRole('menuitem', { name: 'העברת העיצוב לארכיון' }).click()
+  await dialog.getByRole('button', { name: 'העברה לארכיון' }).click()
+  await expect.poll(() => archived).not.toBeNull()
+  expect(archived!.url).toContain(`/api/rooms/${roomB}/archive`)
+  expect(archived!.body).toEqual({ orderItemId: 'item-solo' })
+  await expect(dialog).toBeHidden()
   await expect(page.getByRole('heading', { name: 'ארגז כלים לביצוע מושלם' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'יסודות החדר' })).toBeVisible()
 
@@ -612,11 +638,11 @@ test('personal area groups several children into one room card', async ({ page }
   await page.getByRole('link', { name: /חזרה לאזור האישי/ }).first().click()
   await expect(page).toHaveURL(/\/account$/)
 
-  await page.getByRole('button', { name: /למקום שלי כשאגדל/ }).click()
+  await page.getByRole('button', { name: /לגלות את העיצוב הבא/ }).click()
   await expect(page).toHaveURL(/\/account\/grow$/)
   await expect(page.getByRole('heading', { name: 'המקום שלי כשאגדל' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'החדר של אייר וטל' })).toBeVisible()
-  await expect(page.getByText('20% הנחה').first()).toBeVisible()
+  await expect(page.getByText('10% הנחה').first()).toBeVisible()
   await expect(page.getByRole('button', { name: /לבחירת נושאים מותאמי גיל/ }).first()).toBeVisible()
 
   await page.route('**/api/rooms/allocation', (route) => route.fulfill({ json: { ok: true } }))
@@ -628,7 +654,7 @@ test('personal area groups several children into one room card', async ({ page }
   await expect(page.getByRole('heading', { name: 'בחירת חבילת העיצוב' })).toBeVisible()
   await expect(page.getByText('איך תרצו לעצב את החדר של אייר וטל?')).toBeVisible()
   await expect(page.getByText('איך תרצו לעצב את החדר של ארד?')).toBeVisible()
-  await expect(page.getByText('20% הנחה').first()).toBeVisible()
+  await expect(page.getByText('10% הנחה').first()).toBeVisible()
   await page.getByRole('radio', { name: /בחירת חבילת עיצוב חדשה/ }).first().click()
   await page.getByRole('radio', { name: /להשאיר את/ }).nth(1).click()
   await page.getByRole('button', { name: /עדכן את הבחירות שלי/ }).click()
@@ -693,9 +719,11 @@ test('checkout: the order cannot be completed until both "ידוע לי כי" co
   await page.getByRole('button', { name: /המשך לסיכום/ }).click()
 
   const pay = page.getByRole('button', { name: /לתשלום ואישור ההזמנה/ })
-  // The first confirmation keeps the original approved wording.
-  await expect(page.locator('[data-consent="design-model"]')).toContainText('ליישום עצמאי ללא ליווי אישי')
-  await expect(page.getByText(/ידוע לי כי.*החבילה מוגנת בזכויות יוצרים/)).toBeVisible()
+  // QA V3: two short confirmations, no "ללא ליווי אישי".
+  await expect(page.locator('[data-consent="design-model"]')).toHaveText('ידוע לי כי חבילת העיצוב מיועדת ליישום עצמאי, וכי הפריטים והחומרים נרכשים בנפרד.')
+  await expect(page.locator('[data-consent="terms"]')).toHaveText('קראתי ואני מסכים/ה לתקנון ותנאי השימוש ולמדיניות הפרטיות.')
+  await expect(page.getByText(/ללא ליווי אישי/)).toHaveCount(0)
+  await expect(page.locator('[data-meet-ella="mini"]')).toBeVisible()
   await expect(pay).toBeDisabled()
   const boxes = page.getByRole('checkbox')
   const count = await boxes.count()
@@ -708,8 +736,10 @@ test('checkout: the order cannot be completed until both "ידוע לי כי" co
   expect(order).toMatchObject({ acceptedTerms: true, fullName: 'הגר ברגיל' })
   // The exact wording the customer approved is sent with the order.
   const consents = (order as unknown as { acceptedConsents: string[] }).acceptedConsents
-  expect(consents[0]).toContain('ליישום עצמאי ללא ליווי אישי')
-  expect(consents[1]).toContain('מוגנת בזכויות יוצרים')
+  expect(consents).toEqual([
+    'ידוע לי כי חבילת העיצוב מיועדת ליישום עצמאי, וכי הפריטים והחומרים נרכשים בנפרד.',
+    'קראתי ואני מסכים/ה לתקנון ותנאי השימוש ולמדיניות הפרטיות.',
+  ])
   await expect(page.getByRole('heading', { name: 'עכשיו הקסם באמת מתחיל.' })).toBeVisible()
 })
 
@@ -2069,7 +2099,7 @@ test('round 6: questionnaire gender icons differ and the sibling banner is two l
   await page.addInitScript(() => localStorage.setItem('pd_cookie_consent', 'accepted'))
   await page.goto('/questionnaire')
   const banner = page.locator('[data-sibling-banner]')
-  await expect(banner).toContainText('20%')
+  await expect(banner).toContainText('15%')
   await expect(banner.locator('b')).toHaveText('הנחה על כל חדר נוסף')
   await expect(banner.locator('small')).toHaveText('בהזמנה זו')
   // Two lines (the offer, then "בהזמנה זו"), inside the phone width.

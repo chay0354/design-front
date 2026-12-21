@@ -50,6 +50,7 @@ const statusLabel = { paid: 'שולם', cancelled: 'בוטל', refunded: 'הוח
 const discountLabel: Record<string, string> = {
   sibling: 'הנחת חדר נוסף',
   upgrade: 'הנחת עיצוב מחדש',
+  returning: 'הטבת חדר נוסף (לקוח חוזר)',
   coupon: 'קופון',
   voucher: 'שובר מתנה',
 }

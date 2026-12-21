@@ -277,7 +277,7 @@ export function StudioPage() {
         {view === 'home' && (
           <>
             <div className="studio-masthead">
-              <img src="/assets/logo-header.png?v=6" alt="Petite Dreams" className="studio-brand" width={128}/>
+              <img src="/assets/logo-designed-to-grow.png" alt="Petite Dreams" className="studio-brand" width={128}/>
               <button type="button" className="studio-logout" onClick={() => void logout('local')}>התנתקות</button>
             </div>
             <h2 className="studio-home-title">הסטודיו שלי</h2>

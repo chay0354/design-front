@@ -1,5 +1,5 @@
 import { useData } from '../../contexts/DataContext'
-import { colorScaleDescription, displayColorScaleName } from '../../data/colorScales'
+import { colorScaleDescription, displayColorScaleName, displayPaletteHexes } from '../../data/colorScales'
 import { resolveDesignPackageImagesForSelection } from '../../data/designPackageImages'
 import { currentThemeName, getAgeGroupIdForAge, themeEnglishName, themeIdForName, type CatalogGender } from '../../data/packageCatalog'
 import { renderKey } from '../../data/themeMedia'
@@ -36,7 +36,7 @@ export function resolveRoomTeaser(input: TeaserInput, { getColorScaleForPreferen
     themeNameEn: details?.englishName || input.package.englishName || themeEnglishName(themeName),
     scaleName: displayColorScaleName(input.colorPreference) || colorScale.name,
     description: colorScaleDescription(colorScale),
-    colors: colorScale.colors.slice(0, 5).map((color) => color.hex),
+    colors: displayPaletteHexes(colorScale.id, colorScale.colors.map((color) => color.hex)),
   }
 }
 

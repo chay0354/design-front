@@ -41,7 +41,7 @@ function StudioGate() {
   const input='mt-1 block w-full border border-[#d8cfc5] bg-white p-3 text-base'
   return <main dir="rtl" className="grid min-h-dvh place-items-center bg-[#f7f4ef] px-6 py-10 text-[#423b32]">
     <section className="w-full max-w-sm">
-      <h1><img src="/assets/logo-header.png?v=6" className="mx-auto mb-5 w-40 mix-blend-multiply" alt="Petite Dreams" /></h1>
+      <h1><img src="/assets/logo-designed-to-grow.png" className="mx-auto mb-5 w-40 mix-blend-multiply" alt="Petite Dreams" /></h1>
       <p className="mb-9 mt-2 text-center text-xs tracking-[.3em]">DESIGN STUDIO</p>
       {user ? <>
         <p className="mb-5 text-center">הכניסה לסטודיו מוגבלת למנהלי האתר.</p>

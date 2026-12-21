@@ -6,6 +6,7 @@ import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
+import { UPGRADE_DISCOUNT_PERCENT } from '../utils/questionnaire'
 import {
   getAccountRooms,
   kidsPronoun,
@@ -79,7 +80,7 @@ export function AccountGrowPage() {
                       .join(' · ')}
                   </p>
                   <span className="mt-3 rounded-full bg-[#F7E9DC] px-6 py-1.5 text-lg font-medium text-[#3B302A]">
-                    20% הנחה
+                    {UPGRADE_DISCOUNT_PERCENT}% הנחה
                   </span>
                   <p className="mt-1 whitespace-nowrap text-[12px] text-[#5F554C] sm:text-[13px]">
                     להתאמת החדר למי ש{kidsPronoun(room.kids, { boy: 'הוא', girl: 'היא', many: 'הם' })} היום
