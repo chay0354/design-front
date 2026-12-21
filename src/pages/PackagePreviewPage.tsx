@@ -278,14 +278,14 @@ export function PackagePreviewPage() {
                 <h3>עיצוב שמתחדש איתכם</h3>
                 <p>כשהילדים גדלים, גם הצרכים שלהם משתנים. השראה ואפשרויות לשדרוג העיצוב בהתאם לגיל ולשלבי ההתפתחות של הילדים.</p>
               </div>
-              <img alt="" src="/assets/v7/club-grown-room.webp" />
+              <img alt="" src="/assets/qa3/grow-next-room.webp" />
             </div>
             <div className="clubrow" style={{ flexDirection: 'row-reverse' }}>
               <div className="copy">
                 <h3>עוד חדר, עוד הטבה</h3>
                 <p>רוצים לעצב חדר נוסף בבית? חברי המועדון נהנים מהטבות מיוחדות ברכישת חבילות נוספות.</p>
               </div>
-              <img alt="" src="/assets/v7/club-open-door.webp" />
+              <img alt="" src="/assets/qa3/grow-open-door.webp" />
             </div>
             <div className="clubrow" style={{ flexDirection: 'row' }}>
               <div className="copy">

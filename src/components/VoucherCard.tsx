@@ -81,7 +81,24 @@ export function VoucherCard({
         </p>
         {giverName.trim() && <p className="mt-2.5 text-[15px] whitespace-pre-line">{giverName.trim()}</p>}
 
-        <p className="mt-5 text-[13px] text-[#544D47]">{packagesForRooms(packagesCount)}</p>
+        <p className="mx-auto mt-5 inline-block border-y border-[#D9CDBF] px-4 py-1 text-[12px] tracking-[0.12em] text-[#7A5F44]">קיבלתם במתנה</p>
+        <p className="mt-2 text-[14px] text-[#3C3834]" data-voucher-packages>{packagesForRooms(packagesCount)}</p>
+        <p className="mt-3 text-[#7A5F44]" aria-hidden="true">+</p>
+        <p className="mt-1 font-serif text-[1.35rem] leading-tight text-[#7A5F44]" dir="ltr">Petite Club</p>
+        <p className="mt-1 text-[12.5px] text-[#544D47]">חברות במועדון ללא דמי מנוי וללא צורך בחידוש.</p>
+        <p className="mx-auto mt-1.5 max-w-[260px] text-[12px] leading-5 text-[#6F665D]">
+          גם אחרי שהחדר מוכן, מחכים לכם באזור האישי ידע מקצועי, טיפים, השראות מתחדשות והטבות בלעדיות, בהתאמה לגילם ולצורכיהם המשתנים של ילדיכם לאורך השנים.
+        </p>
+        <p className="mt-3 text-[#7A5F44]" aria-hidden="true">+</p>
+        <div className="mt-1 flex items-center justify-center gap-3" data-voucher-ella>
+          <span className="text-right text-[13px] leading-5 text-[#3C3834]">מעצבת הפנים<br />הדיגיטלית שלכם</span>
+          <span className="h-9 w-px bg-[#A08670]" aria-hidden="true" />
+          <span className="flex flex-col items-center" dir="ltr">
+            <span className="text-[9px] tracking-[0.3em] text-[#6F665D]">MEET</span>
+            <span className="font-serif text-[1.5rem] leading-none text-[#7A5F44]">Ella</span>
+          </span>
+        </div>
+        <p className="mt-1.5 text-[12px] text-[#6F665D]">ליווי אישי לאורך יישום העיצוב בבית. כלולה במועדון, ללא תשלום נוסף.</p>
 
         <div className="mx-auto mt-4 bg-[#EFE7DC] px-3 py-2.5">
           <p className="text-[12px] text-[#7E7469]">קוד מימוש</p>

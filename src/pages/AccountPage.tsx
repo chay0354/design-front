@@ -32,24 +32,30 @@ import '../styles/v11/overrides.css'
 
 const CARD = 'rounded-[26px] border border-[#EFE6DC] bg-white shadow-[0_6px_24px_rgba(120,95,70,0.07)]'
 
-const TOOLKIT_IMAGES = ['/assets/v11/toolkit-room.jpg', '/assets/v11/toolkit-corners.jpg', '/assets/v11/toolkit-room.jpg']
+const TOOLKIT_IMAGES = ['/assets/qa3/toolkit-checklist.webp', '/assets/qa3/toolkit-styled-corners.webp', '/assets/qa3/toolkit-focal-wall.webp']
+// The approved image for each built-in guide (PD_04 Visual Asset Map V3).
+const TOOLKIT_BY_GUIDE: Record<string, string> = {
+  checklist: '/assets/qa3/toolkit-checklist.webp',
+  corners: '/assets/qa3/toolkit-styled-corners.webp',
+  'center-wall': '/assets/qa3/toolkit-focal-wall.webp',
+}
 
 const DEFAULT_LESSONS = [
   {
     id: 'corner',
-    image: '/assets/masterclass-corner.png',
+    image: '/assets/qa3/lesson-bed.webp',
     title: 'הפינה המושלמת',
     description: 'איך לבחור מיטה ושידה שלא תופסות את כל החדר.',
   },
   {
     id: 'cabinet',
-    image: '/assets/masterclass-storage.png',
+    image: '/assets/qa3/club-storage.webp',
     title: 'אחסון חכם',
     description: 'איך לתכנן ארונות ומדפים שנשארים מסודרים גם כשהילד גדל.',
   },
   {
     id: 'play',
-    image: '/assets/masterclass-play.png',
+    image: '/assets/qa3/lesson-play-study.webp',
     title: 'משחקים או למידה?',
     description: 'פינה אחת שאפשר לשחק בה וגם להכין בה שיעורים.',
   },
@@ -324,7 +330,7 @@ export function AccountPage() {
     )
     .map((entry, index) => ({
     ...entry,
-    image: entry.image || TOOLKIT_IMAGES[index % TOOLKIT_IMAGES.length],
+    image: TOOLKIT_BY_GUIDE[entry.id] || entry.image || TOOLKIT_IMAGES[index % TOOLKIT_IMAGES.length],
     hasBody: Boolean(entry.body?.trim()),
   }))
   // A child who outgrew the design: invite to the next stage.
@@ -566,7 +572,7 @@ export function AccountPage() {
                 <MeetElla variant="full" />
                 <div className="club-editorial">
                   <article className="article master-row">
-                    <img alt="" src="/assets/v11/club-masterclass.jpg" />
+                    <img alt="" src="/assets/qa3/club-storage.webp" />
                     <div className="copy">
                       <div className="eyebrow">FURNITURE MASTERCLASS</div>
                       <h3>יסודות החדר</h3>
@@ -585,7 +591,7 @@ export function AccountPage() {
                     </div>
                   </article>
                   <article className="article" style={{ flexDirection: 'row' }} data-club-edit>
-                    <img alt="" src="/assets/v11/club-edit.jpg" />
+                    <img alt="" src="/assets/qa3/club-petite-edit.webp" />
                     <div className="copy">
                       <div className="eyebrow">THE PETITE EDIT</div>
                       <h3>מגזין העיצוב שלנו</h3>
@@ -643,7 +649,7 @@ export function AccountPage() {
                   <h2 className="growing-hebrew">גדלים יחד</h2>
                   {(rooms.length > 0 || teasers.length > 0) && (
                     <article className="grow-card" data-grow-next>
-                      <img alt="השראה לחדר הבא" src="/assets/v7/club-grown-room.webp" />
+                      <img alt="השראה לחדר הבא" src="/assets/qa3/grow-next-room.webp" />
                       <div className="copy">
                         <h3>החדר הבא שלי</h3>
                         <p>לאהבות החדשות של היום. מרענון הסטיילינג ועד עיצוב מחדש.</p>
@@ -655,7 +661,7 @@ export function AccountPage() {
                     </article>
                   )}
                   <article className="grow-card door" data-grow-another>
-                    <img alt="השראה לחדר נוסף" src="/assets/v7/club-open-door.webp" />
+                    <img alt="השראה לחדר נוסף" src="/assets/qa3/grow-open-door.webp" />
                     <div className="copy">
                       <h3>חדר נוסף, עולם חדש</h3>
                       <p>לעיצוב חדר נוסף לצד החדרים הקיימים.</p>

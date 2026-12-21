@@ -141,7 +141,7 @@ test('buying a gift voucher shows the voucher and WhatsApp share', async ({ page
           recipientPhone: '0501234567',
           giverName: 'סבא וסבתא',
           personalMessage: '',
-          deliveryMethod: 'whatsapp',
+          deliveryMethod: 'self',
           status: 'sent',
           redeemUrl: 'https://www.petite-dreams.com/gift/redeem/PD-7KQ4M9XA',
           shareUrl: 'https://www.petite-dreams.com/api/g/PD-7KQ4M9XA',
@@ -153,42 +153,56 @@ test('buying a gift voucher shows the voucher and WhatsApp share', async ({ page
   await page.route('**/api/vouchers/*/qr.png', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.alloc(0) }))
 
   await page.goto('/gift')
-  await page.getByRole('button', { name: 'יותר' }).click()
-  await page.getByRole('button', { name: 'יותר' }).click()
-  await expect(page.getByText('כמה חבילות עיצוב תרצו להעניק במתנה?')).toBeVisible()
-  await expect(page.getByText('3', { exact: true }).first()).toBeVisible()
+  // Gift Checkout V15: 540 ₪ per package, 15% off each extra one.
+  await page.route('**/api/vouchers/prices', (route) =>
+    route.fulfill({ json: { maxPackages: 5, prices: { 1: 540, 2: 999, 3: 1458, 4: 1917, 5: 2376 } } }),
+  )
+  await page.reload()
+  await expect(page.getByText('כמה חבילות עיצוב תרצו להעניק?')).toBeVisible()
+  await page.getByRole('button', { name: 'הוספת כמות' }).click()
+  await page.getByRole('button', { name: 'הוספת כמות' }).click()
+  await expect(page.locator('[data-gift-count]')).toHaveText('3')
+  await expect(page.locator('[data-gift-total]')).toContainText('1,458')
+  await expect(page.getByText('הנחת חדרים נוספים (15%)')).toBeVisible()
+  await expect(page.locator('[data-meet-ella="gift"]')).toBeVisible()
 
-  await page.getByPlaceholder('שם או שמות מקבלי המתנה').fill('ליאב, ניר ואלון')
-  await page.getByPlaceholder(/שם מעניקי המתנה/).fill('סבא וסבתא')
-  // Email delivery needs a valid recipient email.
+  await page.getByLabel('שם או שמות מקבלי המתנה').fill('ליאב, ניר ואלון')
+  await page.getByLabel('שם מעניקי המתנה').fill('סבא וסבתא')
+  // Direct delivery needs a valid recipient email.
   await page.getByRole('button', { name: 'המשך לתשלום' }).click()
-  await expect(page.getByText('יש למלא כתובת מייל תקינה של מקבל המתנה')).toBeVisible()
+  await expect(page.getByText('יש למלא כתובת מייל תקינה של מקבלי המתנה')).toBeVisible()
 
-  await page.getByRole('radio', { name: 'אשתף בעצמי בוואטסאפ' }).click()
-  await page.getByPlaceholder(/טלפון מקבלי המתנה/).fill('050-1234567')
+  await page.getByRole('radio', { name: 'שלחו אליי ואעביר בעצמי' }).check()
   // The preview card reads like a greeting card: "ל<names>," → the blessing → the giver's name.
   const card = page.locator('[data-gift-preview] [data-voucher-card]')
   await expect(card).toContainText('לליאב, ניר ואלון,')
   await expect(card).toContainText('סבא וסבתא')
+  await expect(card).toContainText('קיבלתם במתנה')
   await expect(card).toContainText('3 חבילות עיצוב לחדרי ילדים')
   await expect(card).not.toContainText('באהבה')
+  await expect(card).not.toContainText('₪')
   await page.getByRole('button', { name: 'המשך לתשלום' }).click()
 
-  // Order summary before paying
-  await expect(page.getByRole('heading', { name: 'שובר מתנה' })).toBeVisible()
-  await expect(page.getByText('קיבלתם 3 חבילות עיצוב לחדרי הילדים').first()).toBeVisible()
-  // Both short confirmations (the gift wording first), unchecked, required before paying.
+  // 02 | Payment details
+  await expect(page.getByRole('heading', { name: 'פרטי התשלום' })).toBeVisible()
+  await expect(page.getByText('₪ 243')).toBeVisible()
+  await page.getByRole('button', { name: /המשך לסיכום ההזמנה/ }).click()
+
+  // 03 | Order summary: both short confirmations (the gift wording first), unchecked, required before paying.
+  await expect(page.getByRole('heading', { name: 'סיכום ואישור ההזמנה' })).toBeVisible()
+  await expect(page.getByText('שליחה לרוכש, להעברה עצמית')).toBeVisible()
   await expect(page.locator('[data-consent="gift-model"]')).toContainText('המתנה כוללת חבילת עיצוב דיגיטלית ליישום עצמאי וחברות ב-Petite Club')
-  await expect(page.getByRole('button', { name: 'לתשלום' })).toBeDisabled()
+  const pay = page.getByRole('button', { name: 'לתשלום ואישור ההזמנה' })
+  await expect(pay).toBeDisabled()
   expect(body).toBeNull()
   await page.getByRole('checkbox').nth(0).check()
-  await expect(page.getByRole('button', { name: 'לתשלום' })).toBeDisabled()
+  await expect(pay).toBeDisabled()
   await page.getByRole('checkbox').nth(1).check()
-  await page.getByRole('button', { name: 'לתשלום' }).click()
+  await pay.click()
 
-  await expect(page.getByRole('heading', { name: 'השובר מוכן!' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'המתנה שלכם בדרך!' })).toBeVisible()
   await expect(page.getByText('PD-7KQ4M9XA').first()).toBeVisible()
-  expect(body).toMatchObject({ packagesCount: 3, deliveryMethod: 'whatsapp', giverName: 'סבא וסבתא' })
+  expect(body).toMatchObject({ packagesCount: 3, deliveryMethod: 'self', giverName: 'סבא וסבתא', acceptedTerms: true, paymentOption: 'installments' })
   const wa = page.getByRole('link', { name: 'שיתוף בוואטסאפ' })
   await expect(wa).toHaveAttribute('href', /^https:\/\/wa\.me\/972501234567\?text=/)
 })

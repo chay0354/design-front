@@ -1,22 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
-import { MeetElla } from '../components/MeetElla'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { GIFT_DESIGN_MODEL_CONSENT, TERMS_CONSENT } from '../utils/consultConfig'
 import { Link, useNavigate } from 'react-router-dom'
-import { Check, Copy, Gift, Mail, MessageCircle, Minus, Plus, Send, User } from 'lucide-react'
-import { BRAND } from '../components/brand'
+import { Check, Copy, MessageCircle } from 'lucide-react'
 import { Header } from '../components/Header'
 import { Footer } from '../components/Footer'
 import { BrushTitle } from '../components/BrushTitle'
-import {
-  DEFAULT_GIFT_BLESSING,
-  VoucherCard,
-  packagesPhrase,
-  receivedPackagesLine,
-} from '../components/VoucherCard'
+import { DEFAULT_GIFT_BLESSING, VoucherCard, packagesForRooms, packagesPhrase } from '../components/VoucherCard'
 import { useAuth } from '../contexts/AuthContext'
 import { apiFetch, ApiError } from '../utils/backend'
-import { EXTRA_ROOM_DISCOUNT_PERCENT, SHOW_PACKAGE_PRICE } from '../utils/questionnaire'
+import { EXTRA_ROOM_DISCOUNT_PERCENT } from '../utils/questionnaire'
 import { EditableText } from '../components/EditableText'
+import '../styles/gift-v15.css'
 
 const DRAFT_KEY = 'pd_gift_draft'
 
@@ -30,6 +24,7 @@ interface GiftDraft {
   giverName: string
   personalMessage: string
   deliveryMethod: Delivery
+  buyerEmail?: string
 }
 
 export interface PurchasedVoucher {
@@ -81,9 +76,6 @@ function saveDraft(draft: GiftDraft | null) {
     // ignore
   }
 }
-
-const inputClass =
-  'w-full rounded-[3px] border border-[#D3C8BC] bg-white/90 py-3 pe-4 ps-11 text-[15px] text-[#3C3834] placeholder:text-[#9A8F84] focus:border-[#A99B8A] focus:outline-none'
 
 function whatsappHref(voucher: PurchasedVoucher) {
   const phone = voucher.recipientPhone.replace(/\D/g, '').replace(/^0/, '972')
@@ -216,6 +208,81 @@ export function VoucherConfirmation({
   )
 }
 
+const ROOM_UNIT_PRICE = 540
+
+const ils = (value: number) =>
+  `₪ ${value.toLocaleString('he-IL', { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 })}`
+
+function Signature() {
+  return (
+    <div className="signature" aria-hidden="true">
+      <span />
+      <svg viewBox="0 0 24 24" fill="#866B44">
+        <path d="M12 0c.6 6.3 5.7 11.4 12 12-6.3.6-11.4 5.7-12 12-.6-6.3-5.7-11.4-12-12C6.3 11.4 11.4 6.3 12 0z" />
+      </svg>
+      <span />
+    </div>
+  )
+}
+
+/** Meet Ella as she appears in the gift (Ella Gift Meet V11). */
+function GiftElla() {
+  return (
+    <>
+      <div className="pd-gift-ella-plus" aria-hidden="true">
+        +
+      </div>
+      <div className="pd-gift-ella" data-meet-ella="gift">
+        <div className="ella-head">
+          <div className="mark">
+            <div className="meet" dir="ltr">
+              MEET
+            </div>
+            <div className="name" dir="ltr">
+              Ella
+            </div>
+          </div>
+          <h3>
+            מעצבת הפנים
+            <br />
+            הדיגיטלית שלכם
+          </h3>
+        </div>
+        <p className="desc">ליווי אישי לאורך יישום העיצוב בבית.</p>
+        <p className="ella-included">כלולה במועדון, ללא תשלום נוסף.</p>
+      </div>
+    </>
+  )
+}
+
+function Steps({ current }: { current: 1 | 2 | 3 }) {
+  const labels = ['פרטי המתנה', 'פרטי תשלום', 'סיכום ואישור']
+  return (
+    <nav className="checkout-steps" aria-label="שלבי רכישה">
+      {labels.map((label, index) => (
+        <span key={label} className={index < current ? 'done' : ''} aria-current={index + 1 === current ? 'step' : undefined}>
+          {label}
+        </span>
+      ))}
+    </nav>
+  )
+}
+
+function Intro({ eyebrow, title, sub }: { eyebrow: string; title: string; sub: string }) {
+  return (
+    <div className="checkout-intro">
+      <div className="checkout-ey">{eyebrow}</div>
+      <h1>{title}</h1>
+      <p>{sub}</p>
+      <Signature />
+    </div>
+  )
+}
+
+const ELLA_SHORT = 'כולל Meet Ella, מעצבת הפנים הדיגיטלית שמלווה את מקבלי המתנה ביישום העיצוב בבית.'
+const CLUB_SHORT = 'כולל חברות ב־Petite Club למקבלי המתנה, ללא דמי מנוי וללא צורך בחידוש.'
+
+/** Gift Checkout V15: gift details → payment → order summary → success. */
 export function GiftVoucherPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -224,14 +291,12 @@ export function GiftVoucherPage() {
   const [maxPackages, setMaxPackages] = useState(5)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [result, setResult] = useState<{
-    voucher: PurchasedVoucher
-    orderNumber: number
-    delivery?: DeliveryStatus
-  } | null>(null)
-  const [step, setStep] = useState<'form' | 'summary'>('form')
+  const [result, setResult] = useState<{ voucher: PurchasedVoucher; orderNumber: number; delivery?: DeliveryStatus } | null>(null)
+  const [step, setStep] = useState<'gift' | 'payment' | 'order'>('gift')
+  const [plan, setPlan] = useState<'six' | 'one'>('six')
   const [acceptTerms, setAcceptTerms] = useState(false)
   const [acceptGiftModel, setAcceptGiftModel] = useState(false)
+  const [card, setCard] = useState({ number: '', expiry: '', cvv: '' })
 
   useEffect(() => {
     document.title = 'שובר מתנה | PETITE DREAMS'
@@ -248,16 +313,33 @@ export function GiftVoucherPage() {
   }, [draft])
 
   const update = (partial: Partial<GiftDraft>) => setDraft((current) => ({ ...current, ...partial }))
-  const price = prices[String(draft.packagesCount)]
+  const n = draft.packagesCount
+  const unit = prices['1'] || ROOM_UNIT_PRICE
+  const total = prices[String(n)] || unit + (n - 1) * Math.round(unit * (1 - EXTRA_ROOM_DISCOUNT_PERCENT / 100))
+  const subtotal = n * unit
+  const discount = Math.max(0, subtotal - total)
+  const monthly = Math.round((total / 6) * 100) / 100
+  const discountLabel = n === 2 ? `הנחת חדר נוסף (${EXTRA_ROOM_DISCOUNT_PERCENT}%)` : `הנחת חדרים נוספים (${EXTRA_ROOM_DISCOUNT_PERCENT}%)`
+  const direct = draft.deliveryMethod !== 'self'
+  const buyerEmail = (draft.buyerEmail ?? '').trim() || user?.email || ''
+  const deliveryEmail = direct ? draft.recipientEmail.trim() : buyerEmail
+  const emailOk = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
 
   const validation = useMemo(() => {
     if (!draft.recipientNames.trim()) return 'יש למלא את שמות מקבלי המתנה'
-    if (!draft.giverName.trim()) return 'יש למלא את שם מעניק המתנה'
-    if (draft.deliveryMethod === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.recipientEmail.trim())) {
-      return 'יש למלא כתובת מייל תקינה של מקבל המתנה'
-    }
+    if (direct && !emailOk(draft.recipientEmail)) return 'יש למלא כתובת מייל תקינה של מקבלי המתנה'
+    if (!draft.giverName.trim()) return 'יש למלא את שם מעניקי המתנה'
+    if (buyerEmail && !emailOk(buyerEmail)) return 'יש למלא כתובת מייל תקינה של הרוכש'
     return ''
-  }, [draft])
+  }, [draft, direct, buyerEmail])
+
+  const go = (next: typeof step) => {
+    setAcceptGiftModel(false)
+    setAcceptTerms(false)
+    setError('')
+    setStep(next)
+    window.scrollTo(0, 0)
+  }
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -270,9 +352,7 @@ export function GiftVoucherPage() {
       navigate('/login')
       return
     }
-    setError('')
-    setStep('summary')
-    window.scrollTo(0, 0)
+    go('payment')
   }
 
   const handlePay = async () => {
@@ -283,367 +363,497 @@ export function GiftVoucherPage() {
     setSubmitting(true)
     setError('')
     try {
-      const data = await apiFetch<{
-        voucher: PurchasedVoucher
-        orderNumber: number
-        delivery?: DeliveryStatus
-      }>('/api/vouchers', {
-        body: { ...draft, acceptedTerms: true, acceptedConsents: [GIFT_DESIGN_MODEL_CONSENT, TERMS_CONSENT] },
+      const data = await apiFetch<{ voucher: PurchasedVoucher; orderNumber: number; delivery?: DeliveryStatus }>('/api/vouchers', {
+        body: {
+          ...draft,
+          buyerEmail,
+          paymentOption: plan === 'six' ? 'installments' : 'full',
+          acceptedTerms: true,
+          acceptedConsents: [GIFT_DESIGN_MODEL_CONSENT, TERMS_CONSENT],
+        },
       })
       saveDraft(null)
       setResult(data)
       window.scrollTo(0, 0)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'התשלום נכשל. נסי שוב.')
+      setError(err instanceof ApiError ? err.message : 'התשלום נכשל. נסו שוב.')
     } finally {
       setSubmitting(false)
     }
   }
 
-  if (result) {
-    return (
-      <div className="min-h-screen bg-[#E3DED6]">
-        <Header />
-        <VoucherConfirmation
-          voucher={result.voucher}
-          orderNumber={result.orderNumber}
-          delivery={result.delivery}
-        />
-        <div className="mx-auto max-w-md px-4 pb-8">
-          <MeetElla variant="mini" />
-        </div>
-        <Footer />
-      </div>
-    )
-  }
-
-  const deliveryLabel: Record<Delivery, string> = {
-    email: `במייל אל ${draft.recipientEmail}`,
-    whatsapp: 'שיתוף בוואטסאפ על ידך',
-    self: 'למייל שלך, להעברה עצמית',
-  }
-
-  if (step === 'summary') {
-    return (
-      <div className="min-h-screen bg-[#E3DED6]">
-        <Header />
-        <main className="mx-auto max-w-md px-4 py-8">
-          <EditableText k="gift.1" as="h1" className="text-center text-[22px] font-medium text-[#2F2A26]">{"סיכום הזמנה"}</EditableText>
-          <div className="mt-6 space-y-4">
-            <section className="rounded-[18px] border border-[#EEE6DC] bg-white p-4">
-              <div className="flex items-baseline justify-between gap-3">
-                <EditableText k="gift.2" as="h2" className="text-[16px] font-medium text-[#2F2A26]">{"שובר מתנה"}</EditableText>
-                {SHOW_PACKAGE_PRICE && price ? <span className="text-[16px] text-[#2F2A26]">₪{price}</span> : null}
-              </div>
-              <p className="mt-1 text-[14px] leading-6 text-[#5F574F]">
-                {receivedPackagesLine(draft.recipientNames, draft.packagesCount)}
-              </p>
-              <dl className="mt-3 space-y-1 text-[14px] text-[#5F574F]">
-                <div className="flex gap-2">
-                  <dt>למי:</dt>
-                  <dd>{draft.recipientNames}</dd>
-                </div>
-                <div className="flex gap-2">
-                  <dt>ממי:</dt>
-                  <dd>{draft.giverName}</dd>
-                </div>
-                <div className="flex gap-2">
-                  <dt>מסירה:</dt>
-                  <dd>{deliveryLabel[draft.deliveryMethod]}</dd>
-                </div>
-              </dl>
-              {SHOW_PACKAGE_PRICE && price ? (
-                <div className="mt-3 flex justify-between border-t border-[#F0E9E0] pt-3 text-[15px] text-[#2F2A26]">
-                  <EditableText k="gift.3" as="span">{"סה״כ לתשלום"}</EditableText>
-                  <span>₪{price}</span>
-                </div>
-              ) : null}
-            </section>
-
-            <aside>
-              <EditableText k="gift.4" as="p" className="mb-3 text-center text-[13px] text-[#6F665D]">{"כך ייראה השובר"}</EditableText>
-              <VoucherCard {...draft} />
-            </aside>
-
-            <MeetElla variant="mini" />
-
-            <div className="space-y-3" data-gift-consents>
-              <label className="flex cursor-pointer items-start gap-3 text-[13px] leading-6 text-[#3B342E]">
-                <input
-                  type="checkbox"
-                  checked={acceptGiftModel}
-                  onChange={(e) => setAcceptGiftModel(e.target.checked)}
-                  className="mt-1 h-4 w-4 accent-[#8A917D]"
-                />
-                <span data-consent="gift-model">{GIFT_DESIGN_MODEL_CONSENT}</span>
-              </label>
-              <label className="flex cursor-pointer items-start gap-3 text-[13px] leading-6 text-[#3B342E]">
-                <input
-                  type="checkbox"
-                  checked={acceptTerms}
-                  onChange={(e) => setAcceptTerms(e.target.checked)}
-                  className="mt-1 h-4 w-4 accent-[#8A917D]"
-                />
-                <span data-consent="terms">
-                  קראתי ואני מסכים/ה ל
-                  <Link to="/terms" className="underline">
-                    תקנון ותנאי השימוש
-                  </Link>{' '}
-                  ול
-                  <Link to="/privacy" className="underline">
-                    מדיניות הפרטיות
-                  </Link>
-                  .
-                </span>
-              </label>
-            </div>
-
-            {error && <p className="text-sm text-[#A05A5A]">{error}</p>}
-
-            <button
-              type="button"
-              onClick={handlePay}
-              disabled={submitting || !acceptTerms || !acceptGiftModel}
-              className="flex w-full items-center justify-center py-3.5 text-[16px] text-white hover:opacity-90 disabled:opacity-60"
-              style={{ backgroundColor: BRAND.brown }}
-            >
-              {submitting ? 'מעבדים את ההזמנה…' : 'לתשלום ואישור ההזמנה'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setStep('form')
-                setError('')
-              }}
-              className="mx-auto flex text-[14px] text-[#5F574F] hover:text-[#2F2A26]"
-            >
-              חזרה לעריכת השובר
-            </button>
-          </div>
-        </main>
-        <Footer />
-      </div>
-    )
-  }
-
-  const deliveryOptions: { value: Delivery; label: string; icon: typeof Mail }[] = [
-    { value: 'email', label: 'שליחה במייל למקבלי המתנה', icon: Mail },
-    { value: 'whatsapp', label: 'אשתף בעצמי בוואטסאפ', icon: MessageCircle },
-    { value: 'self', label: 'שלחו אליי ואעביר בעצמי', icon: Send },
-  ]
-
-  return (
-    <div className="min-h-screen bg-[#E3DED6]" style={{ color: BRAND.body }}>
+  const page = (children: ReactNode) => (
+    <div className="min-h-screen bg-[#F8F6F2]">
       <Header />
-      <main className="mx-auto max-w-md px-5 pt-8 pb-14 sm:max-w-lg sm:pt-12">
-        <div className="text-center">
-          <LinedLabel>
-            <EditableText k="gift.label">{'שובר מתנה'}</EditableText>
-          </LinedLabel>
-          <h1 className="mt-3 text-[1.9rem] leading-tight font-normal sm:text-[2.3rem]" style={{ color: BRAND.ink }}>
-            <EditableText k="gift.title">{'מתנה קטנה, חלומות גדולים.'}</EditableText>
-          </h1>
-          <EditableText k="gift.5" as="p" className="mx-auto mt-3 max-w-sm text-[15px] leading-7">
-            {'העניקו לילדים מרחב משלהם לגדול, לחלום וליצור זיכרונות יפים.'}
-          </EditableText>
-        </div>
-
-        {/* The horizontal gift card: off-white card, linen ribbon, a soft real shadow on the stone background. */}
-        <img
-          src="/assets/gift/gift-card.webp"
-          alt="כרטיס מתנה של Petite Dreams"
-          width={1200}
-          height={630}
-          className="mx-auto mt-6 block h-auto w-full max-w-[420px] drop-shadow-[0_10px_16px_rgba(60,45,30,0.16)]"
-        />
-
-        <div className="mt-8">
-          <MeetElla variant="mini" />
-        </div>
-
-        <div data-gift-discount className="mt-8 flex items-center gap-4 bg-[#F1EEEA] px-5 py-3.5">
-          <Gift className="h-8 w-8 shrink-0 text-[#6F5B4B]" strokeWidth={1.1} aria-hidden="true" />
-          <span className="h-9 w-px shrink-0 bg-[#C9BDB0]" aria-hidden="true" />
-          <p className="text-[15px] leading-6" style={{ color: BRAND.ink }}>
-            <EditableText k="gift.7">{'מוסיפים חדר נוסף'}</EditableText>
-            <br />
-            ונהנים מ־{EXTRA_ROOM_DISCOUNT_PERCENT}% הנחה
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="mt-10 space-y-10">
-          <section>
-            <div className="flex items-center justify-between gap-4">
-              <EditableText k="gift.6" as="h2" className="min-w-0 flex-1 text-[17px] leading-6" >
-                {'כמה חבילות עיצוב תרצו להעניק במתנה?'}
-              </EditableText>
-              <div className="flex shrink-0 items-center gap-2.5" dir="ltr">
-                <button
-                  type="button"
-                  aria-label="פחות חבילות"
-                  onClick={() => update({ packagesCount: Math.max(1, draft.packagesCount - 1) })}
-                  disabled={draft.packagesCount <= 1}
-                  className="flex h-9 w-9 items-center justify-center border border-[#BFB2A4] bg-white/70 text-[#5A544E] disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <Minus className="h-3.5 w-3.5" strokeWidth={1.6} />
-                </button>
-                <span className="min-w-6 text-center text-xl" style={{ color: BRAND.ink }}>
-                  {draft.packagesCount}
-                </span>
-                <button
-                  type="button"
-                  aria-label="יותר חבילות"
-                  onClick={() => update({ packagesCount: Math.min(maxPackages, draft.packagesCount + 1) })}
-                  disabled={draft.packagesCount >= maxPackages}
-                  className="flex h-9 w-9 items-center justify-center border border-[#BFB2A4] bg-white/70 text-[#5A544E] disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <Plus className="h-3.5 w-3.5" strokeWidth={1.6} />
-                </button>
-              </div>
-            </div>
-            <p className="mt-2.5 text-[14px] text-[#6F6860]" data-gift-total>
-              {packagesPhrase(draft.packagesCount)}
-              {SHOW_PACKAGE_PRICE && price ? ` · ₪${price}` : ''}
-            </p>
-          </section>
-
-          <section className="space-y-3">
-            <EditableText k="gift.8" as="h2" className="text-[17px]" >{'למי המתנה?'}</EditableText>
-            <FieldWithIcon icon={User}>
-              <input
-                className={inputClass}
-                placeholder="שם או שמות מקבלי המתנה"
-                value={draft.recipientNames}
-                onChange={(e) => update({ recipientNames: e.target.value })}
-                maxLength={200}
-              />
-            </FieldWithIcon>
-            <FieldWithIcon icon={Mail}>
-              <input
-                className={`${inputClass} text-right placeholder:text-right`}
-                style={{ paddingRight: '2.75rem', paddingLeft: '1rem' }}
-                type="email"
-                dir="ltr"
-                placeholder={draft.deliveryMethod === 'email' ? 'כתובת המייל של מקבלי המתנה' : 'כתובת המייל של מקבלי המתנה (לא חובה)'}
-                value={draft.recipientEmail}
-                onChange={(e) => update({ recipientEmail: e.target.value })}
-              />
-            </FieldWithIcon>
-            {draft.deliveryMethod === 'whatsapp' && (
-              <input
-                className={`${inputClass} ps-4`}
-                type="tel"
-                dir="ltr"
-                placeholder="טלפון מקבלי המתנה לוואטסאפ (לא חובה)"
-                value={draft.recipientPhone}
-                onChange={(e) => update({ recipientPhone: e.target.value })}
-              />
-            )}
-          </section>
-
-          <section className="space-y-3">
-            <EditableText k="gift.9" as="h2" className="text-[17px]" >{'ממי המתנה?'}</EditableText>
-            <input
-              className={`${inputClass} ps-4`}
-              placeholder="שם מעניקי המתנה, למשל: סבא וסבתא"
-              value={draft.giverName}
-              onChange={(e) => update({ giverName: e.target.value })}
-              maxLength={120}
-            />
-            <div className="pt-2">
-              <label htmlFor="gift-blessing" className="mb-2 block text-[17px]">
-                ברכה אישית
-              </label>
-              <textarea
-                id="gift-blessing"
-                className={`${inputClass} min-h-28 ps-4 leading-7`}
-                value={draft.personalMessage}
-                onChange={(e) => update({ personalMessage: e.target.value })}
-                maxLength={600}
-              />
-              <EditableText k="gift.10" as="p" className="mt-1.5 text-[13px] text-[#7E7469]">
-                {'אפשר לערוך את הברכה או להשאיר אותה כפי שהיא.'}
-              </EditableText>
-            </div>
-          </section>
-
-          <section>
-            <EditableText k="gift.11" as="h2" className="mb-3 text-[17px]" >{'איך למסור את המתנה?'}</EditableText>
-            <div className="border border-[#D3C8BC] bg-white/70" role="radiogroup">
-              {deliveryOptions.map((option, index) => {
-                const Icon = option.icon
-                const selected = draft.deliveryMethod === option.value
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => update({ deliveryMethod: option.value })}
-                    className={`flex w-full items-center gap-3 px-4 py-3 text-right text-[15px] ${index > 0 ? 'border-t border-[#E3DBD2]' : ''} ${
-                      selected ? 'bg-[#ECE5DC]' : ''
-                    }`}
-                  >
-                    <Icon className="h-[18px] w-[18px] shrink-0 text-[#6F5B4B]" strokeWidth={1.3} />
-                    <span className="flex-1" style={{ color: BRAND.ink }}>
-                      {option.label}
-                    </span>
-                    <span className={`flex h-4 w-4 items-center justify-center rounded-full border ${selected ? 'border-[#6F5B4B]' : 'border-[#BFB2A4]'}`}>
-                      {selected && <span className="h-2 w-2 rounded-full bg-[#6F5B4B]" />}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-
-          <div>
-            {error && <p className="mb-3 text-sm text-[#A05A5A]">{error}</p>}
-            <button
-              type="submit"
-              className="flex w-full items-center justify-center gap-2.5 py-3.5 text-[17px] text-white transition-opacity hover:opacity-90"
-              style={{ backgroundColor: BRAND.brown }}
-            >
-              <Gift className="h-5 w-5" strokeWidth={1.3} />
-              {user ? 'המשך לתשלום' : 'התחברות והמשך לתשלום'}
-            </button>
-            <EditableText k="gift.12" as="p" className="mt-3 text-center text-[12.5px] leading-6 text-[#6F6860]">
-              {'התשלום מתבצע במערכת התשלום של האתר. השובר יופק ויישלח בהתאם לאופן המסירה שנבחר, לאחר אישור התשלום בלבד. החשבונית תונפק על שם הרוכש.'}
-            </EditableText>
-          </div>
-        </form>
-
-        <section className="mt-12" data-gift-preview>
-          <LinedLabel>
-            <EditableText k="gift.13">{'תצוגה מקדימה'}</EditableText>
-          </LinedLabel>
-          <div className="mt-5">
-            <VoucherCard {...draft} />
-          </div>
-          <p className="mt-3 text-center text-[12px] text-[#7E7469]">קוד השובר וה־QR מוצגים להמחשה. הפעילים יופקו לאחר אישור התשלום.</p>
-        </section>
+      <main className="gift-v15" data-screen="gift-v15">
+        <div className="checkout">{children}</div>
       </main>
       <Footer />
     </div>
   )
-}
 
-/** A small heading with thin lines on both sides ("שובר מתנה", "תצוגה מקדימה"). */
-function LinedLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="flex items-center justify-center gap-4 text-[17px]" style={{ color: BRAND.ink }}>
-      <span className="h-px w-16 bg-[#B9AE9F] sm:w-24" aria-hidden="true" />
-      {children}
-      <span className="h-px w-16 bg-[#B9AE9F] sm:w-24" aria-hidden="true" />
-    </p>
-  )
-}
+  if (result) {
+    const v = result.voucher
+    const sentDirect = v.deliveryMethod === 'email'
+    const recipient = v.recipientNames || 'מקבלי המתנה'
+    return page(
+      <div className="checkout-screen checkout-success" data-step="success">
+        <div className="checkout-success-top">
+          <div className="checkout-ey">YOUR GIFT IS ON ITS WAY</div>
+          <h1>המתנה שלכם בדרך!</h1>
+          <p className="checkout-success-sub">רכישת שובר המתנה הושלמה בהצלחה.</p>
+          <Signature />
+          <div className="checkout-success-photo">
+            <img className="checkout-gift-photo" src="/assets/gift/gift-card-v8.webp" alt="כרטיס המתנה של Petite Dreams" />
+            <p className="pd-ella-short">{ELLA_SHORT}</p>
+          </div>
+          <h2>{packagesForRooms(v.packagesCount)}</h2>
+          <p className="checkout-small">{CLUB_SHORT}</p>
+        </div>
+        <div className="checkout-success-info">
+          <h2>{sentDirect ? 'שובר המתנה יישלח למקבלים' : 'שובר המתנה יישלח אליכם'}</h2>
+          <p>{sentDirect ? `השובר יישלח למייל של ${recipient}:` : 'השובר יישלח לכתובת המייל שבחרתם:'}</p>
+          <p className="checkout-mail">{sentDirect ? v.recipientEmail : buyerEmail}</p>
+          <p className="checkout-success-note">
+            {sentDirect
+              ? 'הברכה האישית וכל הפרטים למימוש יחכו להם במייל.'
+              : 'תוכלו להעביר את השובר למקבלי המתנה בעצמכם, בזמן שמתאים לכם.'}
+          </p>
+          {result.delivery?.emailed === false && (
+            <p className="checkout-hint" role="status">
+              שליחת המייל לא הצליחה כרגע. אפשר לשלוח שוב מעמוד השובר.
+            </p>
+          )}
+          <hr />
+          <p className="checkout-small">אישור הרכישה והחשבונית יישלחו לכתובת המייל של הרוכש:</p>
+          <p className="checkout-mail">{buyerEmail}</p>
+          <p className="checkout-order-id">
+            מספר הזמנה: <bdi dir="ltr">#{result.orderNumber}</bdi>
+          </p>
+          {!sentDirect && (
+            <div className="gift-self-actions" data-gift-self>
+              <VoucherCard {...v} code={v.code} />
+              <div className="mt-5">
+                <VoucherShareActions voucher={v} />
+              </div>
+            </div>
+          )}
+          <Link to={`/gift/voucher/${v.id}`} className="checkout-link gift-voucher-link">
+            השובר שלי
+          </Link>
+          <Link to="/" className="checkout-primary checkout-home">
+            חזרה לדף הבית ←
+          </Link>
+        </div>
+      </div>,
+    )
+  }
 
-function FieldWithIcon({ icon: Icon, children }: { icon: typeof Mail; children: React.ReactNode }) {
+  if (step === 'payment') {
+    return page(
+      <div className="checkout-screen" data-step="payment">
+        <Steps current={2} />
+        <Intro eyebrow="02 | PAYMENT DETAILS" title="פרטי התשלום" sub="בחרו את אופן התשלום הנוח לכם." />
+        <div className="checkout-membership">
+          <h2>{packagesForRooms(n)}</h2>
+          <p>כולל חברות במועדון</p>
+          <div className="checkout-brand" dir="ltr">
+            Petite Club
+          </div>
+          <p>למקבלי המתנה, ללא דמי מנוי וללא צורך בחידוש.</p>
+          <p className="pd-ella-short">{ELLA_SHORT}</p>
+        </div>
+        <div className="checkout-plans" role="radiogroup" aria-label="אופן התשלום">
+          <label className="checkout-plan">
+            <input type="radio" name="giftPayPlan" checked={plan === 'six'} onChange={() => setPlan('six')} />
+            <div className="checkout-amount">{ils(monthly)}</div>
+            <p>
+              לחודש לשישה חודשים <u>בלבד</u>
+            </p>
+            <p className="checkout-small">
+              סה״כ <bdi>{ils(total)}</bdi>
+            </p>
+          </label>
+          <label className="checkout-plan checkout-once">
+            <input type="radio" name="giftPayPlan" checked={plan === 'one'} onChange={() => setPlan('one')} />
+            <span>
+              <bdi>{ils(total)}</bdi> בתשלום אחד
+            </span>
+          </label>
+        </div>
+        <div className="checkout-discount">
+          <strong>{EXTRA_ROOM_DISCOUNT_PERCENT}% הנחה על כל חדר נוסף באותה הזמנה</strong>
+          {discount > 0 && (
+            <p className="checkout-discount-amount">
+              <span>{n === 2 ? 'הנחת חדר נוסף' : 'הנחת חדרים נוספים'}</span>
+              <bdi dir="ltr">− {ils(discount)}</bdi>
+            </p>
+          )}
+        </div>
+        <div className="checkout-cardfields">
+          <h3>פרטי כרטיס אשראי</h3>
+          <input
+            className="checkout-input"
+            aria-label="מספר כרטיס אשראי"
+            placeholder="מספר כרטיס אשראי"
+            inputMode="numeric"
+            autoComplete="cc-number"
+            value={card.number}
+            onChange={(e) => setCard({ ...card, number: e.target.value })}
+          />
+          <div className="checkout-pair">
+            <input
+              className="checkout-input"
+              aria-label="תוקף הכרטיס"
+              placeholder="תוקף הכרטיס"
+              autoComplete="cc-exp"
+              value={card.expiry}
+              onChange={(e) => setCard({ ...card, expiry: e.target.value })}
+            />
+            <input
+              className="checkout-input"
+              aria-label="CVV"
+              placeholder="CVV"
+              inputMode="numeric"
+              autoComplete="cc-csc"
+              value={card.cvv}
+              onChange={(e) => setCard({ ...card, cvv: e.target.value })}
+            />
+          </div>
+        </div>
+        <div className="checkout-nav">
+          <button type="button" className="checkout-secondary" onClick={() => go('gift')}>
+            חזרה
+          </button>
+          <button type="button" className="checkout-primary" onClick={() => go('order')}>
+            המשך לסיכום ההזמנה ←
+          </button>
+        </div>
+      </div>,
+    )
+  }
+
+  if (step === 'order') {
+    return page(
+      <div className="checkout-screen" data-step="order">
+        <Steps current={3} />
+        <Intro eyebrow="03 | YOUR ORDER" title="סיכום ואישור ההזמנה" sub="עוד רגע, המתנה שלכם יוצאת לדרך." />
+        <div className="checkout-product">
+          <div className="checkout-thumb">
+            <img className="checkout-gift-photo" src="/assets/gift/gift-card-v8.webp" alt="כרטיס המתנה של Petite Dreams" />
+          </div>
+          <div className="checkout-product-copy">
+            <div className="checkout-brand" dir="ltr">
+              Gift Card
+            </div>
+            <h2>{packagesForRooms(n)}</h2>
+            <p className="checkout-small">{CLUB_SHORT}</p>
+            <p className="pd-ella-short">{ELLA_SHORT}</p>
+          </div>
+        </div>
+        <div className="checkout-gift-info">
+          <div className="checkout-info-head">
+            <h3>פרטי המתנה</h3>
+            <button className="checkout-link" type="button" onClick={() => go('gift')}>
+              לעריכת הפרטים
+            </button>
+          </div>
+          <dl>
+            <div>
+              <dt>למי</dt>
+              <dd>{draft.recipientNames}</dd>
+            </div>
+            <div>
+              <dt>ממי</dt>
+              <dd>{draft.giverName}</dd>
+            </div>
+            <div>
+              <dt>אופן המסירה</dt>
+              <dd>{direct ? 'שליחה ישירה למקבלי המתנה' : 'שליחה לרוכש, להעברה עצמית'}</dd>
+            </div>
+            <div>
+              <dt>המייל למשלוח השובר</dt>
+              <dd className="checkout-mail">{deliveryEmail}</dd>
+            </div>
+            <div>
+              <dt>המייל של הרוכש</dt>
+              <dd className="checkout-mail">{buyerEmail}</dd>
+            </div>
+          </dl>
+          {draft.personalMessage.trim() && (
+            <div className="checkout-message">
+              <h4>הברכה האישית</h4>
+              <p>{draft.personalMessage.trim()}</p>
+            </div>
+          )}
+        </div>
+        <div className="checkout-pay">
+          <h3>סיכום לתשלום</h3>
+          <div className="checkout-line">
+            <span>{packagesPhrase(n)}</span>
+            <bdi dir="ltr">{ils(subtotal)}</bdi>
+          </div>
+          {discount > 0 && (
+            <div className="checkout-line checkout-discount-line">
+              <span>{discountLabel}</span>
+              <bdi dir="ltr">− {ils(discount)}</bdi>
+            </div>
+          )}
+          <div className="checkout-line checkout-total">
+            <span>סה״כ לתשלום</span>
+            <strong>{ils(total)}</strong>
+          </div>
+          <div className="checkout-line checkout-plan-summary">
+            <span>{plan === 'six' ? '6 תשלומים של' : 'בתשלום אחד'}</span>
+            <strong>{ils(plan === 'six' ? monthly : total)}</strong>
+          </div>
+          <p className="checkout-small checkout-club-line">חברות ב־Petite Club כלולה במחיר המתנה, ללא דמי מנוי וללא צורך בחידוש.</p>
+        </div>
+        <p className="checkout-email-note">
+          אישור הרכישה והחשבונית יישלחו למייל של הרוכש.
+          <br />
+          שובר המתנה יישלח בהתאם לאופן המסירה שבחרתם.
+        </p>
+        <div className="checkout-consent" data-gift-consents>
+          <h3>רגע לפני השלמת הרכישה</h3>
+          <p className="checkout-small">
+            למידע נוסף ניתן לעיין בעמוד <Link to="/faq">לפני שרוכשים</Link>.
+          </p>
+          <label>
+            <input type="checkbox" checked={acceptGiftModel} onChange={(e) => setAcceptGiftModel(e.target.checked)} />
+            <span data-consent="gift-model">{GIFT_DESIGN_MODEL_CONSENT}</span>
+          </label>
+          <label>
+            <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} />
+            <span data-consent="terms">
+              קראתי ואני מסכים/ה ל<Link to="/terms">תקנון ותנאי השימוש</Link> ול<Link to="/privacy">מדיניות הפרטיות</Link>.
+            </span>
+          </label>
+        </div>
+        {error && (
+          <p className="checkout-hint gift-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button
+          className="checkout-primary checkout-confirm"
+          type="button"
+          onClick={handlePay}
+          disabled={submitting || !acceptTerms || !acceptGiftModel}
+        >
+          {submitting ? 'מעבדים את ההזמנה…' : 'לתשלום ואישור ההזמנה'}
+        </button>
+        <button type="button" className="checkout-back" onClick={() => go('payment')}>
+          חזרה לפרטי התשלום
+        </button>
+      </div>,
+    )
+  }
+
   return (
-    <span className="relative block">
-      {children}
-      <Icon className="pointer-events-none absolute top-1/2 right-3.5 h-[18px] w-[18px] -translate-y-1/2 text-[#6F6860]" strokeWidth={1.3} />
-    </span>
+    <div className="min-h-screen bg-[#F8F6F2]">
+      <Header />
+      <main className="gift-v15" data-screen="gift-v15">
+        <section className="gift-intro">
+          <p className="ey">Gift Card</p>
+          <h1>
+            <EditableText k="gift.title">{'מתנה קטנה, חלומות גדולים.'}</EditableText>
+          </h1>
+          <EditableText k="gift.5" as="p">
+            {'העניקו לילדים מרחב משלהם לגדול, לחלום וליצור זיכרונות יפים.'}
+          </EditableText>
+          <Signature />
+          <img className="gift-hero-photo" src="/assets/gift/gift-card-v8.webp" alt="כרטיס מתנה Petite Dreams בגוון שמנת עם סרט פשתן" />
+          <div className="unit-price">
+            <p className="unit-label">לחבילת עיצוב אחת</p>
+            <span className="price">
+              <bdi dir="ltr">{ils(Math.round((unit / 6) * 100) / 100)}</bdi>
+            </span>
+            <p>
+              לחודש לשישה חודשים <u>בלבד</u>
+              <br />
+              או {unit.toLocaleString('he-IL')} ₪ בתשלום אחד
+            </p>
+          </div>
+          <div className="quantity">
+            <h2>כמה חבילות עיצוב תרצו להעניק?</h2>
+            <div className="counter">
+              <button type="button" aria-label="הפחתת כמות" disabled={n <= 1} onClick={() => update({ packagesCount: Math.max(1, n - 1) })}>
+                −
+              </button>
+              <output aria-live="polite" data-gift-count>
+                {n}
+              </output>
+              <button
+                type="button"
+                aria-label="הוספת כמות"
+                disabled={n >= maxPackages}
+                onClick={() => update({ packagesCount: Math.min(maxPackages, n + 1) })}
+              >
+                +
+              </button>
+            </div>
+            <div className="offer" data-gift-discount>
+              <strong dir="ltr">{EXTRA_ROOM_DISCOUNT_PERCENT}%</strong>
+              <span>
+                הנחה על כל חדר נוסף
+                <br />
+                באותה הזמנה
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section className="gift-benefits-panel">
+          <h2>מה כוללת המתנה?</h2>
+          <div className="benefit">
+            <h3>חבילת עיצוב מלאה לחדר ילדים</h3>
+            <p>עיצוב שנבחר בהתאמה לילדים, הדמיות, רשימת קניות עם קישורים ישירים ומדריכים ליישום העיצוב בבית, בקצב שלכם.</p>
+          </div>
+          <div className="benefit-plus" aria-hidden="true">
+            +
+          </div>
+          <div className="benefit club-benefit">
+            <h3 className="club-brand" dir="ltr">
+              Petite Club
+            </h3>
+            <p className="club-membership">
+              <strong>חברות במועדון</strong> שממשיך ללוות את המשפחה גם כשהילדים גדלים והצרכים משתנים.
+            </p>
+            <p className="club-included">החברות כלולה במתנה, ללא דמי מנוי וללא צורך בחידוש.</p>
+            <p className="club-copy">
+              באזור האישי ייהנו מקבלי המתנה מתכנים מקצועיים, טיפים, השראות מתחדשות, המלצות והטבות בלעדיות, בהתאמה לחבילות העיצוב, לגיל
+              הילדים ולצרכיהם המשתנים לאורך השנים.
+            </p>
+          </div>
+          <GiftElla />
+          <p className="support item-disclosure">הפריטים והחומרים לעיצוב החדר נרכשים בנפרד.</p>
+        </section>
+
+        <section>
+          <form onSubmit={handleSubmit} noValidate>
+            <div className="formgroup">
+              <p className="ey">To</p>
+              <h2>למי המתנה?</h2>
+              <div className="field">
+                <label htmlFor="gift-recipient">שם או שמות מקבלי המתנה</label>
+                <input
+                  id="gift-recipient"
+                  placeholder="שם מקבלי המתנה"
+                  value={draft.recipientNames}
+                  maxLength={200}
+                  onChange={(e) => update({ recipientNames: e.target.value })}
+                />
+              </div>
+              {direct && (
+                <div className="field">
+                  <label htmlFor="gift-recipient-email">כתובת המייל של מקבלי המתנה</label>
+                  <input
+                    id="gift-recipient-email"
+                    type="email"
+                    dir="ltr"
+                    placeholder="כתובת מייל"
+                    value={draft.recipientEmail}
+                    onChange={(e) => update({ recipientEmail: e.target.value })}
+                  />
+                </div>
+              )}
+            </div>
+            <div className="formgroup">
+              <p className="ey">From</p>
+              <h2>ממי המתנה?</h2>
+              <div className="field">
+                <label htmlFor="gift-sender">שם מעניקי המתנה</label>
+                <input
+                  id="gift-sender"
+                  placeholder="השם שיופיע על הברכה"
+                  value={draft.giverName}
+                  maxLength={120}
+                  onChange={(e) => update({ giverName: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="gift-buyer-email">כתובת המייל של הרוכש</label>
+                <input
+                  id="gift-buyer-email"
+                  type="email"
+                  dir="ltr"
+                  placeholder="כתובת מייל"
+                  value={draft.buyerEmail ?? user?.email ?? ''}
+                  onChange={(e) => update({ buyerEmail: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="formgroup">
+              <p className="ey">Personal Message</p>
+              <h2>ברכה אישית</h2>
+              <textarea
+                aria-label="ברכה אישית"
+                maxLength={500}
+                value={draft.personalMessage}
+                onChange={(e) => update({ personalMessage: e.target.value })}
+              />
+            </div>
+            <div className="formgroup">
+              <p className="ey">Delivery</p>
+              <h2>איך תרצו למסור את המתנה?</h2>
+              <label className="choice">
+                שלחו ישירות למקבלי המתנה
+                <input type="radio" name="delivery" checked={direct} onChange={() => update({ deliveryMethod: 'email' })} />
+              </label>
+              <label className="choice">
+                שלחו אליי ואעביר בעצמי
+                <input type="radio" name="delivery" checked={!direct} onChange={() => update({ deliveryMethod: 'self' })} />
+              </label>
+            </div>
+            <div className="order-summary" aria-live="polite">
+              <h2>סיכום ההזמנה</h2>
+              <div className="summary-line">
+                <div className="summary-description">
+                  <span>{packagesPhrase(n)}</span>
+                  {n > 1 && <small>{`${n} × ${unit} ₪`}</small>}
+                </div>
+                <bdi dir="ltr">{ils(subtotal)}</bdi>
+              </div>
+              {discount > 0 && (
+                <div className="summary-line">
+                  <span>{discountLabel}</span>
+                  <bdi dir="ltr">− {ils(discount)}</bdi>
+                </div>
+              )}
+              <p className="summary-club">
+                חברות ב־<span dir="ltr">Petite Club</span> כלולה במחיר
+              </p>
+              <div className="summary-total">
+                <span>סה״כ לתשלום</span>
+                <strong data-gift-total>
+                  <bdi dir="ltr">{ils(total)}</bdi>
+                </strong>
+              </div>
+              <p className="support">או 6 תשלומים של {monthly.toLocaleString('he-IL', { maximumFractionDigits: 2 })} ₪</p>
+            </div>
+            {error && (
+              <p className="gift-error" role="alert">
+                {error}
+              </p>
+            )}
+            <button className="primary" type="submit">
+              {user ? 'המשך לתשלום' : 'התחברות והמשך לתשלום'}
+            </button>
+            <EditableText k="gift.12" as="p" className="support gift-payment-note">
+              {'התשלום מתבצע במערכת התשלום של האתר. השובר יופק ויישלח בהתאם לאופן המסירה שנבחר, לאחר אישור התשלום בלבד. החשבונית תונפק על שם הרוכש.'}
+            </EditableText>
+          </form>
+        </section>
+
+        <section className="secondary preview" data-gift-preview>
+          <p className="ey">Preview</p>
+          <h2>תצוגה מקדימה</h2>
+          <VoucherCard {...draft} />
+          <p className="support mt-3">קוד השובר וה־QR מוצגים להמחשה. הפעילים יופקו לאחר אישור התשלום.</p>
+        </section>
+      </main>
+      <Footer />
+    </div>
   )
 }

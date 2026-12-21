@@ -1,0 +1,324 @@
+/* Gift Checkout V15 (approved handoff), scoped to .gift-v15. */
+.gift-v15{max-width:560px;margin:auto}
+.gift-v15 section{padding:24px 20px;text-align:center;background:#F8F6F2}
+.gift-v15 h1{font-size:28px;line-height:36px;font-weight:500;margin:2px 0 12px}
+.gift-v15 h2{font-size:18px;line-height:26px;font-weight:500;margin:2px 0 16px}
+.gift-v15 p{margin:0 0 12px}
+.gift-v15 .ey{font:400 12px/18px Heebo,sans-serif;letter-spacing:4px;direction:ltr;color:#7A5F44;text-align:center;margin:0 0 2px}
+.gift-v15 .signature{display:flex;align-items:center;justify-content:center;gap:10px;margin:20px auto}
+.gift-v15 .signature span{width:64px;height:1px;background:#A9AA99}
+.gift-v15 .signature svg{width:14px;height:14px}
+.gift-v15 .hero-card{position:relative;background:linear-gradient(120deg,#fdfbf7,#eee8de);border:1px solid #DAD4CB;aspect-ratio:1.85;display:flex;align-items:center;justify-content:center;padding-right:60px;margin:12px 0 4px}
+.gift-v15 .hero-card:before{content:'';position:absolute;inset:8px;border:1px solid #c8bba8;pointer-events:none}
+.gift-v15 .hero-card img{width:55%;max-width:200px;display:block}
+.gift-v15 .gift-script{font:italic 27px Georgia,serif;color:#7A5F44;margin-top:9px}
+.gift-v15 .vertical-ribbon{position:absolute;right:11%;top:-1px;bottom:-1px;width:23px;background:linear-gradient(90deg,#c7b394,#e9ddc5,#c9b595)}
+.gift-v15 .hero-bow{position:absolute;right:-10px;top:28%;width:115px;height:100px;overflow:hidden}
+.gift-v15 .hero-bow svg{width:220px;max-width:none;position:absolute;left:50%;transform:translateX(-50%)}
+.gift-v15 .secondary{background:#E9E4DE}
+.gift-v15 .counter{display:flex;direction:ltr;justify-content:center;align-items:center;gap:0;width:208px;margin:0 auto 16px}
+.gift-v15 .counter button{width:48px;height:48px;border:1px solid #DAD4CB;background:#FDFDFD;color:#7A5F44;font:400 24px Heebo}
+.gift-v15 .counter output{width:80px;font:300 40px/48px Heebo;color:#7A5F44}
+.gift-v15 .offer{display:flex;align-items:center;justify-content:center;gap:10px;margin:12px auto;color:#4D4842}
+.gift-v15 .offer strong{font:400 28px/36px Heebo;color:#7A5F44;border-left:1px solid #A9AA99;padding-left:10px}
+.gift-v15 .offer span{font-size:13px}
+.gift-v15 .price{font:500 40px/48px Heebo;color:#7A5F44;direction:ltr;display:block}
+.gift-v15 .support{font-size:14px;line-height:22px;color:#4D4842}
+.gift-v15 .field{text-align:right;margin:0 0 12px}
+.gift-v15 .field label{display:block;font-size:14px;margin-bottom:4px}
+.gift-v15 input:not([type=radio]),.gift-v15 textarea{width:100%;min-height:48px;border:1px solid #DAD4CB;border-radius:0;background:#FDFDFD;padding:10px 12px;font:400 16px/24px Heebo;color:#3B3834}
+.gift-v15 textarea{min-height:100px;resize:vertical}
+.gift-v15 input::placeholder,.gift-v15 textarea::placeholder{color:#A19A90}
+.gift-v15 .formgroup{padding:24px 0;border-bottom:1px solid #DAD4CB}
+.gift-v15 .formgroup:first-child{padding-top:0}
+.gift-v15 .choice{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;background:#FDFDFD;border:1px solid #DAD4CB;padding:10px 12px;margin:8px 0;text-align:right}
+.gift-v15 .choice input{accent-color:#7A5F44}
+.gift-v15 .primary{width:100%;min-height:48px;background:#7A5F44;border:0;color:white;font:400 16px Heebo;margin:24px 0 12px}
+.gift-v15 .preview{padding-bottom:36px}
+.gift-v15 .voucher{position:relative;background:#F8F6F2;margin:20px 10px 12px;padding:30px 20px 24px;border:1px solid #DAD4CB;overflow:visible;overflow-wrap:anywhere}
+.gift-v15 .voucher:before{content:'';position:absolute;inset:9px;border:1px solid #b7a78f;pointer-events:none}
+.gift-v15 .voucher img{width:134px;display:block;margin:0 auto 14px}
+.gift-v15 .ribbon{position:relative;margin:0 -34px 14px;line-height:0;z-index:1}
+.gift-v15 .ribbon svg{display:block;width:100%;height:auto}
+.gift-v15 .voucher h2{font-size:26px;line-height:34px;margin:0 0 4px}
+.gift-v15 .voucher .message{white-space:pre-wrap;margin:12px 0 24px}
+.gift-v15 .code{padding:12px;background:#E9E4DE;margin:16px 0}
+.gift-v15 .code b{display:block;direction:ltr;letter-spacing:2px;font-size:20px;font-weight:400}
+.gift-v15 .qr{width:108px;height:108px;border:1px dashed #b7a78f;display:grid;place-content:center;margin:14px auto;color:#81796d;font-size:12px}
+.gift-v15 .url{direction:ltr;letter-spacing:1px;font-size:13px;color:#7A5F44}
+.gift-v15 [hidden]{display:none!important}
+.gift-v15 .gift-hero-photo{display:block;width:100%;height:auto;margin:12px auto 0}
+.gift-v15 .gift-order{padding:28px 20px 22px}
+.gift-v15 .unit-price{padding-bottom:20px}
+.gift-v15 .unit-label{font-size:17px;margin:0 0 2px}
+.gift-v15 .unit-price .price{font:500 48px/57px Heebo,Arial,sans-serif}
+.gift-v15 .unit-price p:last-child{margin:2px 0 0}
+.gift-v15 .gift-benefits{border-top:1px solid #DAD4CB;border-bottom:1px solid #DAD4CB;padding:22px 0 20px;margin:0 0 24px}
+.gift-v15 .gift-benefits h2{margin-bottom:18px}
+.gift-v15 .benefit{padding:0 8px}
+.gift-v15 .benefit h3{font-size:17px;line-height:24px;font-weight:500;margin:0 0 6px}
+.gift-v15 .benefit p{font-size:14px;line-height:22px;margin:0}
+.gift-v15 .club-benefit{margin-top:22px}
+.gift-v15 .benefit .club-brand{font:400 29px/36px Georgia,serif;color:#7A5F44;margin:0 0 4px}
+.gift-v15 .benefit .club-membership{font-weight:500;margin-bottom:6px}
+.gift-v15 .item-disclosure{font-size:12px;margin:18px 0 0;color:#68635B}
+.gift-v15 .quantity h2{margin-bottom:16px}
+.gift-v15 .quantity .offer{margin-bottom:0}
+.gift-v15 .order-summary{padding-top:24px;text-align:right}
+.gift-v15 .order-summary h2{text-align:center}
+.gift-v15 .summary-line,.gift-v15 .summary-total{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.gift-v15 .summary-line{font-size:14px;padding:5px 0}
+.gift-v15 .summary-total{font-size:18px;border-top:1px solid #DAD4CB;margin-top:12px;padding-top:15px}
+.gift-v15 .summary-total strong{font:500 28px/35px Heebo;color:#7A5F44;direction:ltr;unicode-bidi:isolate}
+.gift-v15 .order-summary p{text-align:left;margin:2px 0 0}
+.gift-v15 .voucher{background:#FAF6F1;padding-top:30px}
+.gift-v15 .linen-ribbon{position:relative;z-index:1;margin:0 -27px 13px}
+.gift-v15 .voucher .linen-ribbon img{width:100%;max-width:none;display:block;margin:0}
+.gift-v15 .voucher-club h3{font:400 24px/30px Georgia,serif;color:#7A5F44;margin:10px 0 4px}
+.gift-v15 .voucher-club p{font-size:13px;margin:0 0 16px}
+.gift-v15 .gift-intro{background:#E0D7CE;padding-top:30px;padding-bottom:28px}
+.gift-v15 .gift-intro .signature{margin:16px auto 8px}
+.gift-v15 .gift-intro .gift-hero-photo{
+ display:block;width:calc(100% + 20px);max-width:none;height:auto;
+ margin:8px -10px -26px;
+ -webkit-mask-image:linear-gradient(to right,transparent 0%,black 9%,black 91%,transparent 100%),linear-gradient(to bottom,transparent 0%,black 8%,black 86%,transparent 100%);
+ -webkit-mask-composite:source-in;
+ mask-image:linear-gradient(to right,transparent 0%,black 9%,black 91%,transparent 100%),linear-gradient(to bottom,transparent 0%,black 8%,black 86%,transparent 100%);
+ mask-composite:intersect;
+}
+.gift-v15 .gift-intro .unit-price{padding:3px 0 21px}
+.gift-v15 .gift-intro .unit-label{font-size:16px;margin:0 0 0}
+.gift-v15 .gift-intro .quantity{padding-top:22px;border-top:1px solid #C8BFB4}
+.gift-v15 .gift-intro .quantity .offer{margin-top:10px}
+.gift-v15 .gift-intro .counter{margin-bottom:8px}
+.gift-v15 .gift-benefits-panel{background:#F8F6F2;padding:28px 20px 25px;text-align:center;border-bottom:1px solid #DAD4CB}
+.gift-v15 .gift-benefits-panel>h2{margin:0 0 18px}
+.gift-v15 .gift-benefits-panel .benefit{padding:0 5px}
+.gift-v15 .gift-benefits-panel .benefit h3{font-size:18px}
+.gift-v15 .gift-benefits-panel .benefit p{font-size:15px;line-height:24px}
+.gift-v15 .benefit-plus{font:300 26px/28px Heebo;color:#7A5F44;margin:18px auto 13px}
+.gift-v15 .gift-benefits-panel .club-benefit{margin-top:0}
+.gift-v15 .gift-benefits-panel .benefit .club-brand{font:400 31px/39px Georgia,serif;margin-bottom:5px}
+.gift-v15 .gift-benefits-panel .club-membership{font-weight:500;margin:0 0 16px}
+.gift-v15 .gift-benefits-panel .club-intro{font-weight:500;margin:0 0 6px}
+.gift-v15 .gift-benefits-panel .club-personal{margin-top:8px}
+.gift-v15 .gift-benefits-panel .no-subscription{font-size:13px;margin-top:9px;color:#5A5147}
+.gift-v15 .gift-benefits-panel .item-disclosure{margin-top:18px}
+.gift-v15 .summary-description{display:flex;flex-direction:column;gap:1px;min-width:0}
+.gift-v15 .summary-description small{font-size:12px;color:#68635B;direction:ltr;align-self:flex-start}
+.gift-v15 .summary-line{align-items:flex-start}
+.gift-v15 .summary-line bdi{flex-shrink:0;white-space:nowrap}
+.gift-v15 .order-summary .summary-club{text-align:right;font-size:13px;color:#5A5147;margin:12px 0 0}
+.gift-v15 .linen-ribbon{-webkit-mask-image:linear-gradient(to bottom,transparent,black 12%,black 85%,transparent);mask-image:linear-gradient(to bottom,transparent,black 12%,black 85%,transparent)}
+.gift-v15 .gift-intro .quantity h2{font-weight:500;margin-bottom:14px}
+.gift-v15 .gift-intro .quantity .offer{gap:6px;margin-top:8px}
+.gift-v15 .gift-intro .quantity .offer strong{padding-left:6px;line-height:31px}
+.gift-v15 .gift-intro .quantity .offer span{line-height:18px;text-align:right}
+.gift-v15 .voucher .linen-ribbon{
+ position:relative;
+ margin:0 -11px 12px;
+ z-index:1;
+ overflow:hidden;
+ -webkit-mask-image:linear-gradient(to bottom,transparent 0%,black 10%,black 90%,transparent 100%);
+ mask-image:linear-gradient(to bottom,transparent 0%,black 10%,black 90%,transparent 100%);
+}
+.gift-v15 .voucher .linen-ribbon img{display:block;width:100%;height:auto;margin:0}
+.gift-v15 .voucher:before{z-index:2;pointer-events:none}
+.gift-v15 .gift-intro{background:#E7DED6}
+.gift-v15 .gift-intro>p.ey{font:400 15px/22px Heebo,Arial,sans-serif;letter-spacing:3.6px;margin-bottom:4px}
+.gift-v15 .gift-intro .gift-hero-photo{filter:brightness(1.035) saturate(.93)}
+.gift-v15 .gift-intro .quantity{border-top-color:#CFC4B8}
+.gift-v15 .gift-benefits-panel .club-membership{font-weight:400;font-size:15px;line-height:24px;margin:0 0 7px}
+.gift-v15 .gift-benefits-panel .benefit .club-included{font-weight:500;font-size:15px;line-height:23px;margin:0 0 14px}
+.gift-v15 .gift-benefits-panel .club-copy{font-size:15px;line-height:24px;margin:0}
+.gift-v15 .voucher{background:#FCFAF6}
+.gift-v15 .voucher:before{z-index:0;pointer-events:none}
+.gift-v15 .voucher .linen-ribbon{margin:0 -21px -1px;position:relative;z-index:1;overflow:visible;-webkit-mask-image:none;mask-image:none}
+.gift-v15 .voucher .linen-ribbon img{display:block;width:100%;height:auto;filter:brightness(1.025) saturate(.93)}
+.gift-v15 .voucher #packageText{font-size:16px;font-weight:500;margin-bottom:0}
+.gift-v15 .voucher-plus{font:300 23px/25px Heebo,Arial,sans-serif;color:#7A5F44;margin:8px auto 5px}
+.gift-v15 .voucher .voucher-club h3{font:400 26px/34px Georgia,serif;margin:0 0 5px}
+.gift-v15 .voucher .voucher-membership{font-size:13px;line-height:20px;font-weight:500;margin:0 0 8px}
+.gift-v15 .voucher .voucher-club-copy{font-size:13px;line-height:20px;margin:0 0 16px}
+.gift-v15 .voucher .message{margin-bottom:15px}
+.gift-v15 .voucher #fromText{font-size:14px;margin:0 0 18px}
+.gift-v15 .voucher .voucher-gift-transition{font-size:14px;line-height:22px;margin:25px 0 4px;color:#7A5F44}
+.gift-v15 .voucher #packageText{margin-top:0;line-height:25px}
+.gift-v15 .checkout{background:#F8F6F2;max-width:560px}
+.gift-v15 .checkout .checkout-screen{padding:20px}
+.gift-v15 .checkout .checkout-steps{display:flex;gap:8px;text-align:center;font-size:12px;color:#4D4842;line-height:18px}
+.gift-v15 .checkout .checkout-steps span{flex:1;border-top:3px solid #DAD4CB;padding-top:7px}
+.gift-v15 .checkout .checkout-steps .done{border-color:#7A5F44}
+.gift-v15 .checkout .checkout-intro{text-align:center;margin-top:24px}
+.gift-v15 .checkout .checkout-ey{font-size:12px;line-height:18px;letter-spacing:3px;color:#7A5F44;direction:ltr;font-weight:500}
+.gift-v15 .checkout h1{font-size:28px;line-height:36px;font-weight:500;margin:8px 0 2px}
+.gift-v15 .checkout p{margin:0;line-height:1.55}
+.gift-v15 .checkout .checkout-intro p{font-size:18px}
+.gift-v15 .checkout .signature{margin:16px auto 20px}
+.gift-v15 .checkout .checkout-membership{padding:22px 12px;background:#E9E4DE;text-align:center;margin-bottom:18px}
+.gift-v15 .checkout h2{font-size:19px;line-height:27px;font-weight:500;margin:0 0 3px}
+.gift-v15 .checkout h3{font-size:16px;line-height:24px;font-weight:500;margin:0 0 10px}
+.gift-v15 .checkout .checkout-membership p{font-size:14px}
+.gift-v15 .checkout .checkout-brand{font:400 32px/1.2 Georgia,serif;color:#7A5F44;margin:4px 0 10px}
+.gift-v15 .checkout .checkout-plans{display:grid;gap:10px}
+.gift-v15 .checkout .checkout-plan{position:relative;display:block;text-align:center;background:#FDFDFD;border:1px solid #DAD4CB;padding:14px 30px;cursor:pointer}
+.gift-v15 .checkout .checkout-plan:has(input:checked){background:#F0EDE7;border-color:#7A5F44}
+.gift-v15 .checkout .checkout-plan input{position:absolute;right:12px;top:50%;transform:translateY(-50%);accent-color:#7A5F44;margin:0;width:17px;height:17px;min-height:0}
+.gift-v15 .checkout .checkout-amount{font:500 44px/1.15 Heebo,Arial,sans-serif;color:#7A5F44;direction:ltr}
+.gift-v15 .checkout .checkout-plan u{text-underline-offset:4px}
+.gift-v15 .checkout .checkout-plan .checkout-small{margin-top:5px}
+.gift-v15 .checkout .checkout-once{min-height:55px;display:grid;place-content:center}
+.gift-v15 .checkout .checkout-small{font-size:13px;line-height:20px;color:#4D4842}
+.gift-v15 .checkout .checkout-discount{text-align:center;font-size:14px;color:#7A5F44;margin:13px 0 18px}
+.gift-v15 .checkout .checkout-discount strong{font-weight:600}
+.gift-v15 .checkout .checkout-discount p{font-size:13px;margin:6px 0 0}
+.gift-v15 .checkout .checkout-discount-amount{display:flex;justify-content:center;gap:10px;align-items:center}
+.gift-v15 .checkout .checkout-discount-amount[hidden]{display:none}
+.gift-v15 .checkout .checkout-discount-line small{display:block;font-size:12px;color:#7A5F44;line-height:1.65;margin-top:3px}
+.gift-v15 .checkout .checkout-discount-line strong{font-weight:500}
+.gift-v15 .checkout .checkout-cardfields{border-top:1px solid #DAD4CB;padding-top:18px;margin-top:22px}
+.gift-v15 .checkout .checkout-mock{background:#FDFDFD;border:1px solid #DAD4CB;padding:12px;color:#77716a;font-size:14px;margin-bottom:10px;min-height:46px}
+.gift-v15 .checkout .checkout-pair{display:flex;gap:10px}
+.gift-v15 .checkout .checkout-pair>*{flex:1}
+.gift-v15 .checkout .checkout-nav{display:flex;gap:12px;margin-top:22px}
+.gift-v15 .checkout button,.gift-v15 .checkout .checkout-home{font:500 16px Heebo,Arial,sans-serif;border:1px solid #DAD4CB;background:#FDFDFD;color:#3B3834;min-height:46px;padding:8px;cursor:pointer;border-radius:0}
+.gift-v15 .checkout .checkout-nav .checkout-secondary{flex:1}
+.gift-v15 .checkout .checkout-primary{background:#7A5F44;color:#fff;border-color:#7A5F44;flex:1.7}
+.gift-v15 .checkout .checkout-hint{font-size:12px;line-height:19px;text-align:center;color:#68635B;margin-top:10px}
+.gift-v15 .checkout .checkout-product{display:flex;align-items:center;gap:14px;padding:0 0 20px;border-bottom:1px solid #DAD4CB;margin-bottom:19px}
+.gift-v15 .checkout .checkout-thumb{width:116px;flex:0 0 116px;background:#E7DED6;display:grid;place-items:center;padding:5px 0}
+.gift-v15 .checkout .checkout-gift-photo{display:block;width:100%;height:auto;filter:brightness(1.035) saturate(.93);mask-image:linear-gradient(to right,transparent 0%,black 9%,black 91%,transparent 100%),linear-gradient(to bottom,transparent 0%,black 8%,black 86%,transparent 100%);mask-composite:intersect}
+.gift-v15 .checkout .checkout-product-copy{flex:1;min-width:0;text-align:right}
+.gift-v15 .checkout .checkout-product-copy .checkout-brand{font-size:25px;line-height:30px;margin:0 0 3px;text-align:right}
+.gift-v15 .checkout .checkout-product-copy h2{font-size:15px;line-height:22px}
+.gift-v15 .checkout .checkout-gift-info{padding:0 0 18px}
+.gift-v15 .checkout .checkout-info-head{display:flex;justify-content:space-between;align-items:center;gap:9px;margin:0 0 8px}
+.gift-v15 .checkout .checkout-info-head h3{margin:0}
+.gift-v15 .checkout .checkout-link{border:0;background:none;color:#7A5F44;text-decoration:underline;text-underline-offset:3px;min-height:44px;font-size:13px;padding:0}
+.gift-v15 .checkout .checkout-gift-info dl{margin:0;padding:0}
+.gift-v15 .checkout .checkout-gift-info dl>div{display:flex;justify-content:space-between;gap:12px;margin:0;padding:10px 0;border-bottom:1px solid #E0DAD2;font-size:13px;line-height:20px}
+.gift-v15 .checkout .checkout-gift-info dt{color:#68635B;flex:0 0 39%}
+.gift-v15 .checkout .checkout-gift-info dd{margin:0;text-align:left;overflow-wrap:anywhere;font-weight:400}
+.gift-v15 .checkout .checkout-mail{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+.gift-v15 .checkout .checkout-message{padding:12px 0 3px;overflow-wrap:anywhere}
+.gift-v15 .checkout .checkout-message h4{font-size:13px;margin:0 0 4px;font-weight:500}
+.gift-v15 .checkout .checkout-message p{font-size:14px;white-space:pre-wrap}
+.gift-v15 .checkout .checkout-pay{background:#E9E4DE;padding:16px 18px}
+.gift-v15 .checkout .checkout-pay h3{margin:0 0 12px}
+.gift-v15 .checkout .checkout-line{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;line-height:22px}
+.gift-v15 .checkout .checkout-line bdi,.gift-v15 .checkout .checkout-line strong{white-space:nowrap;direction:ltr;unicode-bidi:isolate}
+.gift-v15 .checkout .checkout-discount-line{margin-top:6px}
+.gift-v15 .checkout .checkout-line.checkout-total{border-top:1px solid #C8C2B9;margin-top:12px;padding-top:11px;font-weight:500}
+.gift-v15 .checkout .checkout-total strong{font:500 24px/31px Heebo;color:#7A5F44}
+.gift-v15 .checkout .checkout-plan-summary{margin-top:9px}
+.gift-v15 .checkout .checkout-plan-summary strong{font-weight:500}
+.gift-v15 .checkout .checkout-club-line{text-align:center;margin-top:15px}
+.gift-v15 .checkout .checkout-email-note{text-align:center;font-size:13px;padding:16px 0 20px;border-bottom:1px solid #DAD4CB}
+.gift-v15 .checkout .checkout-consent{padding:20px 0 8px}
+.gift-v15 .checkout .checkout-consent h3{margin-bottom:5px}
+.gift-v15 .checkout .checkout-consent label{display:flex;align-items:flex-start;gap:12px;margin:16px 0;font-size:14px;line-height:1.65;cursor:pointer;text-align:right}
+.gift-v15 .checkout .checkout-consent input{appearance:none;flex:0 0 20px;width:20px;height:20px;min-height:20px;border:1px solid #7A5F44;background:#FDFDFD;margin:3px 0 0;display:grid;place-content:center;border-radius:0;padding:0}
+.gift-v15 .checkout .checkout-consent input:checked{background:#7A5F44}
+.gift-v15 .checkout .checkout-consent input:checked:after{content:'✓';color:white;font-size:15px}
+.gift-v15 .checkout .checkout-consent a{color:inherit;text-underline-offset:3px}
+.gift-v15 .checkout .checkout-confirm{width:100%;display:flex;justify-content:center;align-items:center;gap:8px}
+.gift-v15 .checkout .checkout-confirm:disabled{background:#DAD4CB;border-color:#DAD4CB;color:#77716a;cursor:default}
+.gift-v15 .checkout .checkout-back{display:block;border:0;background:transparent;width:100%;font-size:14px;margin-top:8px}
+.gift-v15 .checkout #screenSuccess{padding:0}
+.gift-v15 .checkout .checkout-success-top{text-align:center;padding:24px 20px 26px}
+.gift-v15 .checkout .checkout-success-sub{font-size:18px}
+.gift-v15 .checkout .checkout-success-photo{background:#E7DED6;padding:8px 0;margin:0 0 16px}
+.gift-v15 .checkout .checkout-success-top h2{font-size:20px}
+.gift-v15 .checkout .checkout-success-info{background:#E9E4DE;text-align:center;padding:24px 20px 28px}
+.gift-v15 .checkout .checkout-success-info h2{margin-bottom:10px}
+.gift-v15 .checkout .checkout-success-info p{font-size:15px}
+.gift-v15 .checkout .checkout-success-info .checkout-mail{font-size:14px;line-height:22px;font-weight:500;margin:5px 0 10px;color:#7A5F44}
+.gift-v15 .checkout .checkout-success-info .checkout-success-note{font-size:14px}
+.gift-v15 .checkout .checkout-success-info hr{border:0;border-top:1px solid #C8C2B9;margin:19px 0}
+.gift-v15 .checkout .checkout-success-info .checkout-small,.gift-v15 .checkout .checkout-order-id{font-size:13px}
+.gift-v15 .checkout .checkout-home{display:flex;align-items:center;justify-content:center;text-decoration:none;margin:22px 0 8px}
+.gift-v15 .checkout .checkout-success-info .checkout-hint{font-size:12px}
+@media(max-width:350px){.gift-v15 .checkout .checkout-thumb{width:98px;flex-basis:98px}
+.gift-v15 .checkout .checkout-amount{font-size:38px}
+.gift-v15 .checkout .checkout-gift-info dt{flex-basis:36%}}
+.gift-v15 .gift-benefits-panel .benefit .club-membership{font-size:17px;line-height:1.58;font-weight:400;margin:8px 0 10px}
+.gift-v15 .gift-benefits-panel .club-membership strong{display:block;font-size:20px;line-height:1.4;font-weight:500;margin-bottom:3px}
+.gift-v15 .gift-benefits-panel .benefit .club-included{font-size:16px;line-height:1.55;color:#7A5F44;font-weight:500;margin:0 0 22px}
+.gift-v15 .gift-benefits-panel .benefit .club-copy{font-size:15px;line-height:1.65;margin:0}
+.gift-v15 .order-summary .summary-line{font-size:17px;line-height:1.45;padding:7px 0}
+.gift-v15 .order-summary .summary-description small{font-size:14px;line-height:1.4}
+.gift-v15 .order-summary .summary-club{font-size:16px;line-height:1.5}
+.gift-v15 .order-summary .summary-total{font-size:20px;gap:8px;line-height:1.4}
+.gift-v15 .order-summary .summary-total strong{font:500 32px/40px Heebo,Arial,sans-serif}
+.gift-v15 .order-summary #installment{font-size:17px;line-height:1.5;margin-top:3px}
+.gift-v15 #gift .gift-payment-note{font-size:16px;line-height:1.6}
+.gift-v15 #gift .primary{font-size:18px}
+.gift-v15 .checkout .checkout-pay h3{font-size:19px}
+.gift-v15 .checkout .checkout-pay .checkout-line{font-size:17px;line-height:1.5}
+.gift-v15 .checkout .checkout-pay .checkout-total{font-size:19px}
+.gift-v15 .checkout .checkout-total strong{font:500 29px/37px Heebo,Arial,sans-serif}
+.gift-v15 .checkout .checkout-pay .checkout-club-line,.gift-v15 .checkout .checkout-email-note{font-size:15px;line-height:1.6}
+.gift-v15 .checkout .checkout-consent label{font-size:16px;line-height:1.6}
+.gift-v15 .checkout .checkout-consent .checkout-small{font-size:15px;line-height:1.6}
+.gift-v15 .checkout .checkout-plan .checkout-small{font-size:15px;line-height:1.5}
+.gift-v15 .checkout .checkout-discount{font-size:15px}
+.gift-v15 .checkout .checkout-discount p{font-size:15px}
+@media(max-width:350px){.gift-v15 .order-summary .summary-line,.gift-v15 .checkout .checkout-pay .checkout-line{font-size:16px}
+.gift-v15 .order-summary .summary-total{font-size:18px}
+.gift-v15 .order-summary .summary-total strong{font-size:28px}
+.gift-v15 .checkout .checkout-total strong{font-size:26px}}
+.gift-v15 .preview .voucher{padding-top:19px;padding-bottom:18px}
+.gift-v15 .preview .voucher>img{margin-bottom:-5px}
+.gift-v15 .preview .voucher .signature{margin-top:12px;margin-bottom:14px}
+.gift-v15 .preview .voucher .message{margin-top:7px;margin-bottom:9px}
+.gift-v15 .preview .voucher #fromText{margin-bottom:12px}
+.gift-v15 .preview .voucher .voucher-gift-transition{margin-top:13px}
+.gift-v15 .pd-ella-benefit{background:#f8f6f2;padding:20px 16px;margin:16px 0;color:#3b3834;text-align:center}
+.gift-v15 .pd-ella-head{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:14px;margin-bottom:12px}
+.gift-v15 .pd-ella-mark{font-family:Georgia,serif;line-height:1.1;color:#7a5f44;direction:ltr;display:flex;flex-direction:column;text-align:left}
+.gift-v15 .pd-ella-mark span{font-family:Arial,sans-serif;letter-spacing:3px;font-size:12px;font-weight:400}
+.gift-v15 .pd-ella-mark b{font-size:31px;font-weight:400}
+.gift-v15 .pd-ella-title{border-right:1px solid #b4a696;padding-right:12px;font-size:16px;line-height:1.5;text-align:right}
+.gift-v15 .pd-ella-benefit p{margin:8px 0;font-size:14px;line-height:1.65}
+.gift-v15 .pd-ella-included,.gift-v15 .pd-ella-short{font-size:13px;color:#7a5f44}
+.gift-v15 .pd-ella-short{line-height:1.5;margin:9px 0}
+.gift-v15 .pd-gift-ella-plus{font:400 26px/1.2 Georgia,serif;color:#795F46;text-align:center;margin:16px 0 5px}
+.gift-v15 .pd-gift-ella{background:#EAE4DB;padding:16px 15px 12px;margin:7px 0 16px;text-align:center;color:#524C44}
+.gift-v15 .pd-gift-ella .ella-head{display:flex;align-items:center;justify-content:center;gap:14px;margin:0 auto 19px;direction:rtl}
+.gift-v15 .pd-gift-ella .mark{flex:0 0 32%;border-left:1px solid #9A846D;padding-left:13px;text-align:center}
+.gift-v15 .pd-gift-ella .meet{font:300 12px/1.4 Heebo,Arial,sans-serif;letter-spacing:.28em;color:#5A4330}
+.gift-v15 .pd-gift-ella .name{font:400 27px/1.15 Georgia,serif!important;color:#795F46}
+.gift-v15 .pd-gift-ella .ella-head h3{flex:0 0 47%;font:400 16px/1.3 Heebo,Arial,sans-serif!important;text-align:right!important;margin:0!important;color:#3B3834}
+.gift-v15 .pd-gift-ella .desc{font:330 14.5px/1.55 Heebo,Arial,sans-serif!important;text-align:center;margin:5px auto 12px;color:#524C44}
+.gift-v15 .pd-gift-ella .ella-included{font:400 14px/1.45 Heebo,Arial,sans-serif;color:#795F46;margin:7px 0 5px}
+.gift-v15 .club-brand,.gift-v15 .voucher-club h3{font-family:Georgia,serif!important}
+.gift-v15 .pd-ella-short{font:400 13px/1.5 Heebo,Arial,sans-serif;color:#795F46;text-align:center}
+.gift-v15 .pd-gift-ella .mark .meet,.gift-v15 .pd-gift-ella .mark .name{direction:ltr}
+.gift-v15 .checkout .checkout-product{background:#E3D8CF!important;padding:17px 14px 21px!important;border:0!important;gap:10px 12px!important;display:grid!important;grid-template-columns:112px minmax(0,1fr)!important;align-items:center!important;position:relative!important;}
+.gift-v15 .checkout .checkout-product .checkout-product-copy{display:contents!important}
+.gift-v15 .checkout .checkout-product .checkout-brand{grid-column:1/-1!important;grid-row:1!important;text-align:center!important;position:static!important;margin:0 0 2px!important;font:400 29px/1.2 Georgia,serif!important}
+.gift-v15 .checkout .checkout-product .checkout-thumb{grid-row:2/5!important;grid-column:1!important;width:100%!important;min-width:0!important;background:transparent!important;padding:0!important;position:static!important;align-self:center!important}
+.gift-v15 .checkout .checkout-product .checkout-thumb img{display:block!important;width:100%!important;height:auto!important;mix-blend-mode:normal!important;-webkit-mask-image:linear-gradient(to right, transparent,black 10%,black 90%,transparent),linear-gradient(to bottom,transparent,black 10%,black 90%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,black 10%,black 90%,transparent),linear-gradient(to bottom,transparent,black 10%,black 90%,transparent);mask-composite:intersect}
+.gift-v15 .checkout .checkout-product h2{grid-column:2!important;grid-row:2!important;margin:0!important;text-align:right!important}
+.gift-v15 .checkout .checkout-product .checkout-small{grid-column:2!important;grid-row:3!important;margin:0!important;text-align:right!important;color:#403b35!important}
+.gift-v15 .checkout .checkout-product .pd-ella-short{grid-column:2!important;grid-row:4!important;margin:0!important;text-align:right!important;color:#403b35!important}
+@media(max-width:350px){.gift-v15 .checkout .checkout-product{grid-template-columns:88px minmax(0,1fr)!important;padding:15px 10px!important;gap:8px!important}}
+.gift-v15 .checkout .checkout-product{background:#E3D8CF!important;display:flex!important;flex-direction:column!important;gap:0!important;padding:21px 19px 22px!important;text-align:center!important}
+.gift-v15 .checkout .checkout-product .checkout-product-copy{display:contents!important}
+.gift-v15 .checkout .checkout-product .checkout-brand{order:0!important;align-self:stretch!important;margin:0!important}
+.gift-v15 .checkout .checkout-product .checkout-brand::after{content:"";display:block;width:44px;height:1px;background:#9E8D77;margin:11px auto 5px}
+.gift-v15 .checkout .checkout-product .checkout-thumb{order:1!important;width:min(100%,265px)!important;flex:none!important;margin:0 auto 8px!important;align-self:center!important}
+.gift-v15 .checkout .checkout-product .checkout-thumb img{width:100%!important;max-height:none!important;height:auto!important;object-fit:contain!important}
+.gift-v15 .checkout .checkout-product h2{order:2!important;text-align:center!important;margin:0 0 7px!important;font-size:16px!important;line-height:1.45!important}
+.gift-v15 .checkout .checkout-product .checkout-small{order:3!important;text-align:center!important;margin:0 auto 8px!important;max-width:294px!important;line-height:1.55!important}
+.gift-v15 .checkout .checkout-product .pd-ella-short{order:4!important;text-align:center!important;margin:0 auto!important;max-width:294px!important;line-height:1.55!important}
+.gift-v15 .checkout .checkout-product .checkout-thumb img{-webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.28) 6%,#000 11%,#000 89%,rgba(0,0,0,.28) 94%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.30) 3%,#000 9%,#000 82%,rgba(0,0,0,.25) 93%,transparent 100%)!important;mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.28) 6%,#000 11%,#000 89%,rgba(0,0,0,.28) 94%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.30) 3%,#000 9%,#000 82%,rgba(0,0,0,.25) 93%,transparent 100%)!important;-webkit-mask-composite:source-in!important;mask-composite:intersect!important;mix-blend-mode:normal!important}
+/* Site integration */
+.gift-v15{font:400 16px/25px Heebo,Arial,sans-serif;color:#3B3834;direction:rtl;background:#F8F6F2}
+.gift-v15 input[type=checkbox]{width:18px;min-height:18px;height:18px;padding:0;flex-shrink:0;accent-color:#7A5F44}
+.gift-v15 .gift-error{color:#A34842;font-size:14px;margin:12px 0 0;text-align:center}
+.gift-v15 .checkout-input{display:block;width:100%;min-height:48px;margin:0 0 12px}
+.gift-v15 .checkout-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.gift-v15 .gift-self-actions{margin:24px 0 8px}
+.gift-v15 .gift-voucher-link{display:inline-block;margin:12px 0}
+.gift-v15 .checkout-home{display:block;text-align:center;text-decoration:none;margin-top:12px}
