@@ -8,6 +8,19 @@ export interface RoomKid {
   name: string
   age: number
   gender: string
+  /** YYYY-MM-DD; when known, the age is always derived from it (My Family V3). */
+  birthDate?: string
+}
+
+/** Whole years from a YYYY-MM-DD birth date to today, or null when the date is missing or invalid. */
+export function ageFromBirthDate(value?: string, today = new Date()): number | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  const [y, m, d] = value.split('-').map(Number)
+  const born = new Date(y, m - 1, d)
+  if (born.getFullYear() !== y || born.getMonth() !== m - 1 || born.getDate() !== d || born > today) return null
+  let age = today.getFullYear() - y
+  if (today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d)) age -= 1
+  return age
 }
 
 /** One room in the personal area: its children, the package it has now, and the packages it had before. */
@@ -33,6 +46,8 @@ export function roomKids(child: ChildInfo): RoomKid[] {
 }
 
 export function kidAgeToday(kid: RoomKid, purchaseDate: string): number {
+  const fromBirth = ageFromBirthDate(kid.birthDate)
+  if (fromBirth !== null) return fromBirth
   return Math.floor(kid.age + getYearsSincePurchase(purchaseDate))
 }
 

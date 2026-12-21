@@ -1,0 +1,113 @@
+/* My Room Story V4/V17 + Room Reveal V5 — from the approved handoff (06_Room_Package_Ella_Integrated / 05_My_Design_Space_Integrated). */
+.room-story{padding:30px 20px 26px;background:#F8F6F2;border-top:1px solid #DAD4CB;text-align:right;color:#3B3834;max-width:640px;margin:0 auto}
+.room-story .story-intro{text-align:center;margin-bottom:28px}
+.room-story .story-title{font:400 32px/1.2 Georgia,serif;color:#7A5F44;letter-spacing:0;margin:0 0 6px}
+.room-story h3{font:500 18px/1.45 Heebo,Arial,sans-serif;margin:0 0 7px}
+.room-story p{font-size:15px;line-height:1.6;margin:0}
+.room-story .story-chapter-head{text-align:center;border-top:1px solid #DAD4CB;padding-top:20px;margin-bottom:17px}
+.room-story .story-chapter-head p{color:#68635B}
+.room-story .story-chapter-head strong{display:block;color:#3B3834;font-weight:500}
+.room-story .story-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.room-story .story-tile{min-width:0;text-align:center}
+.room-story h4{font:400 24px/1.2 Georgia,serif;margin:0 0 3px;color:#7A5F44}
+.room-story .story-tile>span{display:block;font-size:14px;margin-bottom:9px}
+.room-story .story-photo{display:grid;place-items:center;position:relative;cursor:pointer;background:#E9E4DE;border:1px solid #DAD4CB;aspect-ratio:4/3;overflow:hidden;padding:0}
+.room-story .story-photo:focus-within{outline:2px solid #7A5F44;outline-offset:2px}
+.room-story .story-photo input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2}
+.room-story .story-photo img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+.room-story .story-empty{display:grid;gap:5px;text-align:center;color:#7A5F44;font-size:14px}
+.room-story .story-empty b{font-size:32px;font-weight:400;line-height:1}
+.room-story .story-meta{margin:8px 0 6px;display:grid;gap:2px}
+.room-story input[type=date],.room-story textarea{width:100%;min-width:0;max-width:100%;background:#fff;border:1px solid #DAD4CB;border-radius:0;font:400 16px/1.5 Heebo,Arial,sans-serif;padding:8px;box-sizing:border-box;color:#3B3834}
+.room-story input[type=date]{min-height:42px}
+.room-story textarea{min-height:86px;resize:vertical;text-align:right}
+.room-story .story-erase,.room-story .story-delete{padding:6px;border:0;color:#7A5F44;background:none;text-decoration:underline;font-size:13px;cursor:pointer}
+.room-story .story-link{padding:6px 0;border:0;background:none;color:#7A5F44;font:500 15px Heebo,Arial,sans-serif;cursor:pointer}
+.room-story .story-link:disabled{opacity:.5}
+.room-story .story-photo-details{text-align:right;font-size:12px;color:#7A5F44;margin-top:6px}
+.room-story .story-photo-details summary,.room-story .story-memory summary{cursor:pointer}
+.room-story .story-preview{margin-top:16px}
+.room-story .story-memory{margin-top:17px;color:#7A5F44;font-size:14px}
+.room-story .story-memory summary{list-style:none;text-align:center;text-decoration:underline;text-underline-offset:3px;padding:8px}
+.room-story .story-memory summary::-webkit-details-marker{display:none}
+.room-story .story-memory textarea{margin-top:8px}
+.room-story .story-timeline{margin-top:5px}
+.room-story .story-stage{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;background:#fff;border:1px solid #DAD4CB;margin-top:12px;padding:10px}
+.room-story .story-stage .story-photo{aspect-ratio:1}
+.room-story .story-stage-fields{display:grid;gap:6px}
+.room-story .story-stage-fields textarea{min-height:70px}
+.room-story .story-stage-buttons{display:flex;justify-content:space-between;align-items:center}
+.room-story .story-add,.room-story .story-secondary,.room-story .story-primary{width:100%;min-height:46px;border-radius:0;border:1px solid #7A5F44;background:transparent;color:#7A5F44;font:500 16px/1.4 Heebo,Arial,sans-serif;padding:10px;cursor:pointer}
+.room-story .story-add{margin-top:6px}
+.room-story .story-primary{background:#7A5F44;color:#fff}
+.room-story .story-primary:disabled{opacity:.6}
+.room-story .story-share{margin-top:24px;border-top:1px solid #DAD4CB;padding-top:20px}
+.room-story .story-share h3{font-size:17px}
+.room-story .story-check{display:flex;align-items:flex-start;gap:10px;margin:12px 0 8px;font:400 14px/1.55 Heebo,Arial,sans-serif}
+.room-story .story-check input{flex:0 0 20px;width:20px;height:20px;margin:3px 0;accent-color:#7A5F44}
+.room-story .story-share small,.room-story .story-result,.room-story .story-consent-status{font-size:12px;line-height:1.5;color:#68635B;display:block}
+.room-story .story-consent-status{margin-top:7px}
+.room-story .story-actions{display:grid;gap:9px;margin-top:20px}
+.room-story .story-result{text-align:center;margin-top:4px;font-size:13px}
+.room-story .story-result:empty{display:none}
+.room-story .story-history{margin-top:30px;border-top:1px solid #DAD4CB;padding-top:20px}
+.room-story .story-past{margin-top:12px;background:#E9E4DE;border:1px solid #DAD4CB}
+.room-story .story-past summary{display:flex;align-items:center;gap:12px;padding:12px;cursor:pointer;list-style:none}
+.room-story .story-past summary::-webkit-details-marker{display:none}
+.room-story .story-age{font:400 20px/1 Georgia,serif;color:#7A5F44;width:56px;direction:ltr;text-align:center;border-left:1px solid #BCAB96;padding:12px 0 12px 6px}
+.room-story .story-past strong{font-size:16px;font-weight:500;display:block}
+.room-story .story-past small{display:block;color:#68635B;font-size:12px}
+.room-story .story-arrow{margin-right:auto;font-size:25px;color:#7A5F44}
+.room-story .story-past-items{padding:0 12px 12px}
+/* Saved events on the timeline: a thin line on the right with a dot per event. */
+.room-story .story-timeline-saved{border-right:1px solid #BCAB96;padding-right:16px;margin:0 6px 24px 0}
+.room-story .story-event{position:relative;padding:4px 0 18px}
+.room-story .story-event::before{content:'';position:absolute;right:-21px;top:10px;width:9px;height:9px;border-radius:50%;background:#7A5F44}
+.room-story .story-event time{display:block;font-size:13px;color:#68635B;letter-spacing:.04em}
+.room-story .story-event h4{font-size:28px;margin-top:4px}
+.room-story .story-event-sub{font-weight:500;margin-bottom:10px}
+.room-story .story-event-thumbs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.room-story .story-event-thumbs img,.room-story .story-event-photo{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.room-story .story-event-photo{margin:6px 0}
+.room-story .story-event-actions{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.room-story .story-memory-text{white-space:pre-wrap;font-style:italic}
+.room-story .reveal-hint{text-align:center;color:#7A5F44;font-size:14px;margin-top:10px}
+/* Room Reveal V5: modern polaroid, after left / before right, thin white divider, small round handle. */
+.reveal-polaroid{margin:0;background:#FDFBF8;border:1px solid #DAD4CB;padding:8px 8px 10px}
+.reveal-frame{position:relative;aspect-ratio:16/9;overflow:hidden;touch-action:pan-y;cursor:ew-resize;user-select:none;background:#E9E4DE}
+.reveal-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.reveal-handle{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.08)}
+.reveal-handle span{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid #DAD4CB;display:grid;place-items:center;font-size:15px;color:#3B3834;direction:ltr;letter-spacing:2px}
+.reveal-handle:focus-visible{outline:none}
+.reveal-handle:focus-visible span{outline:2px solid #7A5F44;outline-offset:2px}
+.reveal-polaroid figcaption{text-align:center;padding:10px 0 8px}
+.reveal-polaroid figcaption small{display:block;font-size:14px;color:#68635B}
+.reveal-polaroid figcaption strong{display:block;font-size:21px;font-weight:500;color:#3B3834}
+.reveal-modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#E9E4DE;padding:4px}
+.reveal-modes button{min-height:44px;background:#FDFBF8;border:2px solid transparent;font:400 18px Georgia,serif;color:#7A5F44;cursor:pointer}
+.reveal-modes button[aria-pressed=true]{background:#E9E4DE;border-color:#fff}
+/* Package page entry (V4) and dashboard module (V17). */
+.pd-story-package{display:flex;flex-direction:row;gap:16px;align-items:center;margin:24px 18px;background:#E9E4DE;padding:10px;text-align:right}
+.pd-story-package img{width:35%;max-width:180px;aspect-ratio:1;object-fit:cover}
+.pd-story-package div{flex:1}
+.pd-story-package h2{font:400 25px Georgia,serif;color:#795F46;margin:0 0 4px;white-space:nowrap}
+.pd-story-package p{font-size:14px;margin:0 0 9px}
+.pd-story-package button{padding:8px 0;background:none;border:0;color:#795F46;font:500 14px Heebo,Arial,sans-serif;cursor:pointer}
+@media (min-width:700px){.pd-story-package{max-width:640px;margin:28px auto}}
+.pd-story{background:#F8F6F2;padding:26px 20px 24px;text-align:center}
+.pd-story .story-title{font:400 30px/1.2 Georgia,serif;color:#7A5F44}
+.pd-story h2{font-size:18px;font-weight:400;margin:3px 0 12px}
+.pd-story img{display:block;width:100%;height:auto;margin:10px 0 12px}
+.pd-story p{font-size:15px;line-height:1.55}
+.pd-story .story-question{font-size:17px;font-weight:500;margin:18px 0 10px}
+.story-room-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;direction:rtl}
+.story-room-buttons .outline{min-width:0;min-height:48px;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 8px;font-size:16px;line-height:1.3;background:#FDFBF8;border:1.3px solid #7A5F44;color:#7A5F44;text-align:center;cursor:pointer;overflow-wrap:anywhere}
+.story-room-buttons .outline:only-child,.story-room-buttons .outline:nth-child(odd):last-child{grid-column:1/-1}
+.story-room-buttons .outline:active{background:#7A5F44;color:#fff}
+@media print{
+  body.print-room-story header,body.print-room-story footer,body.print-room-story .v11-s12 main>*:not(.room-story),body.print-room-story [data-help-widget]{display:none!important}
+  body.print-room-story .room-story input,body.print-room-story .room-story textarea,body.print-room-story .room-story button,body.print-room-story .room-story .story-share,body.print-room-story .room-story .story-memory,body.print-room-story .room-story .story-empty,body.print-room-story .room-story .story-chapter-head,body.print-room-story .room-story .story-pair,body.print-room-story .room-story .story-preview{display:none!important}
+  body.print-room-story .room-story .story-past{display:block}
+  body.print-room-story .room-story .story-past-items{display:block!important}
+  body.print-room-story .room-story .story-event{break-inside:avoid}
+}

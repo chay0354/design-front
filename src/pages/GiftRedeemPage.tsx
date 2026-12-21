@@ -80,7 +80,7 @@ export function GiftRedeemPage() {
       <main className="mx-auto max-w-md px-5 pt-8 pb-14 text-center sm:pt-12">
         {status.valid ? (
           <>
-            <p className="text-[1.35rem] font-light tracking-[0.45em] [word-spacing:0.5em] text-[#6E6A55] [direction:ltr] sm:text-[1.6rem]">
+            <p className="text-[14px] font-light tracking-[0.45em] [word-spacing:0.5em] text-[#6E6A55] [direction:ltr]">
               JUST FOR YOU
             </p>
             <BrandDivider />
@@ -109,7 +109,7 @@ export function GiftRedeemPage() {
                 </button>
               </div>
               <p className="mx-auto mt-5 max-w-[340px] text-[14px] leading-7">
-                מממשים את השובר בבחירת חבילת עיצוב לחדר ילדים, ומתחילים לעצב את החלל המושלם עבורכם.
+                בחרו את חבילת העיצוב המתאימה לכם והתחילו ליצור לילדים מרחב משלהם.
               </p>
             </div>
           </>

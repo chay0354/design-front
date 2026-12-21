@@ -28,6 +28,7 @@ import { RETURNING_ROOM_DISCOUNT_PERCENT, UPGRADE_DISCOUNT_PERCENT, formatRoomNa
 import { isVideoUrl, MediaView } from '../utils/media'
 import { BrandHebrew, CollectionName, Swatches, TextSignature } from '../components/v11/V11'
 import '../styles/v11/s11.css'
+import '../styles/room-story.css'
 import '../styles/v11/overrides.css'
 
 const CARD = 'rounded-[26px] border border-[#EFE6DC] bg-white shadow-[0_6px_24px_rgba(120,95,70,0.07)]'
@@ -541,6 +542,24 @@ export function AccountPage() {
                   </div>
                 )}
               </section>
+
+              {rooms.length > 0 && (
+                <section className="pd-story" data-story-dashboard>
+                  <div className="story-title" dir="ltr">My Room Story</div>
+                  <h2>כל הפרטים שעושים את החדר</h2>
+                  <img src="/assets/qa3/story-notebook.webp" alt="מחברת עיצוב ובדי טקסטיל" loading="lazy" />
+                  <p>הגוונים, הפריטים, התוספות והתמונות שלכם, נשמרים במקום אחד, גם כשהחדר משתנה.</p>
+                  <p className="story-question">לאיזה חדר תרצו להיכנס?</p>
+                  <div className="story-room-buttons">
+                    {rooms.map((room) => (
+                      <button key={room.key} type="button" className="outline" onClick={() => navigate(`${packagePath(room)}#my-room-story`)}>
+                        <span>החדר של {room.names}</span>
+                        <span aria-hidden="true">←</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
 
               <section className="toolkit" id="toolbox">
                 <div className="eyebrow">THE DESIGN TOOLKIT</div>

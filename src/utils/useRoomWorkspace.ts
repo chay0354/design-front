@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type SetStateAction } from 'react'
 import { supabase } from '../lib/supabase'
 
 /** Local cache stays available offline. A failed server read must never overwrite server data. */
-export function useRoomWorkspace<T>(userId:string, roomKey:string, kind:'notes'|'basket', cacheKey:string, initial:()=>T) {
+export function useRoomWorkspace<T>(userId:string, roomKey:string, kind:'notes'|'basket'|'story', cacheKey:string, initial:()=>T) {
   const [value,setValue] = useState<T>(initial)
   const [status,setStatus] = useState<'loading'|'saved'|'local'>('loading')
   const current=useRef(value)

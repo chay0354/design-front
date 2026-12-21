@@ -659,16 +659,34 @@ test('personal area groups several children into one room card', async ({ page }
   await expect(page.getByText('10% הנחה').first()).toBeVisible()
   await expect(page.getByRole('button', { name: /לבחירת נושאים מותאמי גיל/ }).first()).toBeVisible()
 
-  await page.route('**/api/rooms/allocation', (route) => route.fulfill({ json: { ok: true } }))
+  let allocation: { rooms: { children: { name: string; age: number; birthDate?: string }[] }[] } | null = null
+  await page.route('**/api/rooms/allocation', (route) => {
+    allocation = route.request().postDataJSON()
+    return route.fulfill({ json: { ok: true } })
+  })
   await page.goto('/account/rooms')
   await expect(page.getByRole('heading', { name: 'עדכון חלוקת החדרים' })).toBeVisible()
   await expect(page.getByText('אייר בת')).toBeVisible()
   await expect(page.getByText('ארד בן')).toBeVisible()
+  // My Family V3: a new child is added with a birth date (required); the age is calculated, never typed.
+  await page.getByRole('button', { name: 'הוספת ילד/ה' }).click()
+  await page.getByLabel('שם הילד/ה').fill('נועה')
+  await page.getByRole('button', { name: 'הוספה לרשימת הילדים' }).click()
+  await expect(page.getByText('יש למלא תאריך לידה תקין')).toBeVisible()
+  const born = new Date()
+  born.setFullYear(born.getFullYear() - 4)
+  born.setDate(born.getDate() - 2)
+  const bornIso = `${born.getFullYear()}-${String(born.getMonth() + 1).padStart(2, '0')}-${String(born.getDate()).padStart(2, '0')}`
+  await page.getByLabel('תאריך לידה *').fill(bornIso)
+  await expect(page.locator('[data-draft-age]')).toHaveText('גיל נוכחי: 4 שנים')
+  await page.getByRole('button', { name: 'הוספה לרשימת הילדים' }).click()
+  await expect(page.locator('[data-age-from-birth]')).toHaveText('גיל 4')
   await page.getByRole('button', { name: /אישור החלוקה והמשך לבחירת עיצוב/ }).click()
   await expect(page.getByRole('heading', { name: 'בחירת חבילת העיצוב' })).toBeVisible()
-  await expect(page.getByText('איך תרצו לעצב את החדר של אייר וטל?')).toBeVisible()
+  await expect(page.getByText(/איך תרצו לעצב את החדר של אייר.*נועה?/)).toBeVisible()
   await expect(page.getByText('איך תרצו לעצב את החדר של ארד?')).toBeVisible()
   await expect(page.getByText('10% הנחה').first()).toBeVisible()
+  expect(JSON.stringify(allocation)).toContain(`"name":"נועה","age":4,"gender":"boy","birthDate":"${bornIso}"`)
   await page.getByRole('radio', { name: /בחירת חבילת עיצוב חדשה/ }).first().click()
   await page.getByRole('radio', { name: /להשאיר את/ }).nth(1).click()
   await page.getByRole('button', { name: /עדכן את הבחירות שלי/ }).click()
@@ -2789,15 +2807,16 @@ test('home: the "how it works" video is a wide cover that opens full screen from
   expect(await page.evaluate(() => window.scrollY)).toBe(y)
 })
 
-test('gift page: the new gift card picture, with no dark background', async ({ page }) => {
+test('gift page: the approved V15 gift card picture', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 860 })
   await page.route('**/api/**', (r) => r.fulfill({ json: {} }))
   await page.route('**/api/vouchers/prices', (r) => r.fulfill({ json: { maxPackages: 5, prices: { 1: 540, 2: 972, 3: 1404, 4: 1836, 5: 2268 } } }))
   await page.goto('/gift')
-  const img = page.locator('img[alt="כרטיס מתנה של Petite Dreams"]')
+  // Gift Checkout V15: the approved Gift Card v8 photo (QA V3 handoff), on the page's own stone background.
+  const img = page.locator('img.gift-hero-photo')
   await img.scrollIntoViewIfNeeded()
-  await expect(img).toHaveAttribute('src', '/assets/gift/gift-card.webp')
-  await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(400)
+  await expect(img).toHaveAttribute('src', '/assets/gift/gift-card-v8.webp')
+  await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(400)
   await page.screenshot({ path: '/tmp/claude-0/-home-user/192f08c0-1a59-51a7-9b6f-8aab1e2d3e9b/scratchpad/gift.png' })
 })
 
@@ -2917,4 +2936,76 @@ test('admin customer teaser preview works explicitly and prevents purchases', as
   await expect(page.getByRole('button',{name:'תצוגת מנהל — ללא רכישה'})).toBeDisabled()
   await page.goto('/preview/recommended?'+params)
   await expect(page).toHaveURL(/\/admin$/)
+})
+
+test('My Room Story: from the personal area into the room, before/after upload, Room Reveal slider, consent per pair', async ({ page }) => {
+  const packageId = 'dinosaurs-boy-3-5-warm-natural'
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [{ name: 'יהלי', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', roomId: '77777777-7777-4777-8777-777777777777', roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy' }] }],
+  })
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+  const uploads: string[] = []
+  const saved: unknown[] = []
+  await page.route('https://mock.supabase.co/rest/v1/room_workspace**', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: [] })
+    saved.push(route.request().postDataJSON())
+    return route.fulfill({ status: 201, json: [] })
+  })
+  await page.route('https://mock.supabase.co/storage/v1/object/**', (route) => {
+    const url = route.request().url()
+    if (url.includes('/object/sign/') && route.request().method() === 'POST') {
+      const { paths } = route.request().postDataJSON() as { paths: string[] }
+      return route.fulfill({ json: paths.map((path) => ({ path, signedURL: `/object/sign/room-story/${path}?token=t`, error: null })) })
+    }
+    if (url.includes('/object/sign/')) return route.fulfill({ status: 200, contentType: 'image/png', body: png })
+    if (route.request().method() === 'POST') {
+      uploads.push(url)
+      return route.fulfill({ json: { Key: 'room-story/x' } })
+    }
+    return route.fulfill({ json: [] })
+  })
+
+  await page.goto('/account')
+  const module = page.locator('[data-story-dashboard]')
+  await expect(module.getByText('כל הפרטים שעושים את החדר')).toBeVisible()
+  await expect(module.getByText('לאיזה חדר תרצו להיכנס?')).toBeVisible()
+  await module.getByRole('button', { name: /החדר של יהלי/ }).click()
+  await expect(page).toHaveURL(/\/package\/.+#my-room-story$/)
+  const story = page.locator('[data-room-story]')
+  await expect(story.getByRole('heading', { name: 'My Room Story' })).toBeVisible()
+  // The package page also has its own entry, right after the gallery.
+  await expect(page.locator('[data-story-entry]').getByRole('button', { name: 'לסיפור של החדר ←' })).toBeVisible()
+
+  // Consent cannot be given before a saved pair; it is never pre-checked.
+  await expect(story.locator('[data-story-consent]')).toBeDisabled()
+  await story.getByLabel('העלאת תמונת לפני').setInputFiles({ name: 'before.png', mimeType: 'image/png', buffer: png })
+  await story.getByLabel('העלאת תמונת אחרי').setInputFiles({ name: 'after.png', mimeType: 'image/png', buffer: png })
+  await expect.poll(() => uploads.length).toBe(2)
+  expect(uploads.every((u) => u.includes('/object/room-story/user-1/') || u.includes('/object/room-story/'))).toBe(true)
+
+  // The live preview: a slider that moves with the keyboard as well as drag.
+  const slider = story.getByRole('slider', { name: 'השוואת לפני ואחרי' })
+  await expect(slider).toHaveAttribute('aria-valuenow', '50')
+  await slider.press('ArrowRight')
+  await expect(slider).toHaveAttribute('aria-valuenow', '54')
+  await expect(story.getByText('אותו חדר. עולם חדש.')).toBeVisible()
+
+  await story.getByRole('button', { name: 'שמירת הזיכרונות' }).click()
+  await expect(story.getByText('הזיכרונות נשמרו בסיפור של החדר.')).toBeVisible()
+  const event = story.locator('[data-story-event="reveal"]')
+  await expect(event.getByRole('heading', { name: 'Room Reveal' })).toBeVisible()
+  // A saved event has no upload buttons; "להצגת השינוי" opens the comparison.
+  await expect(event.locator('input[type=file]')).toHaveCount(0)
+  await event.getByRole('button', { name: 'להצגת השינוי ←' }).click()
+  await expect(event.getByRole('slider')).toBeVisible()
+
+  const consent = story.locator('[data-story-consent]')
+  await expect(consent).toBeEnabled()
+  await expect(consent).not.toBeChecked()
+  await consent.check()
+  await expect(story.getByText(/ההסכמה נשמרה ב־/)).toBeVisible()
+  await expect
+    .poll(() => JSON.stringify(saved.at(-1)))
+    .toMatch(/"kind":"story".*"consents":\[\{"revealId":"[^"]+","photos":\["[^"]+","[^"]+"\],"version":"story-share-v1"/)
 })

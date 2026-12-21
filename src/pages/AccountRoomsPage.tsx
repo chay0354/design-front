@@ -22,6 +22,7 @@ import { UPGRADE_DISCOUNT_PERCENT } from '../utils/questionnaire'
 import {
   ageRangeLabel,
   getAccountRooms,
+  ageFromBirthDate,
   kidAgeToday,
   kidsPronoun,
   packagePreviewImage,
@@ -38,6 +39,7 @@ type AllocChild = {
   name: string
   gender: string
   age: number
+  birthDate?: string
   roomSlot: number
   sourceRoomKey: string
 }
@@ -151,6 +153,7 @@ function buildInitialAllocation(rooms: AccountRoom[]): AllocChild[] {
       name: kid.name,
       gender: kid.gender || '',
       age: kidAgeToday(kid, room.entry.purchaseDate),
+      birthDate: kid.birthDate,
       roomSlot: roomIndex + 1,
       sourceRoomKey: room.key,
     })),
@@ -168,7 +171,7 @@ export function AccountRoomsPage() {
   const [adding, setAdding] = useState(false)
   const [draftName, setDraftName] = useState('')
   const [draftGender, setDraftGender] = useState<'boy' | 'girl'>('boy')
-  const [draftAge, setDraftAge] = useState(1)
+  const [draftBirthDate, setDraftBirthDate] = useState('')
   const [draftRoomSlot, setDraftRoomSlot] = useState(1)
   const [allocation, setAllocation] = useState<AllocChild[] | null>(null)
 
@@ -216,6 +219,11 @@ export function AccountRoomsPage() {
       setError('יש למלא שם לילד/ה')
       return
     }
+    const draftAge = ageFromBirthDate(draftBirthDate)
+    if (draftAge === null || draftAge > 18) {
+      setError('יש למלא תאריך לידה תקין')
+      return
+    }
     setError('')
     ensureAllocation()
     setAllocation((current) => [
@@ -225,13 +233,14 @@ export function AccountRoomsPage() {
         name,
         gender: draftGender,
         age: draftAge,
+        birthDate: draftBirthDate,
         roomSlot: draftRoomSlot,
         sourceRoomKey: rooms[Math.min(draftRoomSlot, rooms.length) - 1]?.key || rooms[0].key,
       },
     ])
     setDraftName('')
     setDraftGender('boy')
-    setDraftAge(1)
+    setDraftBirthDate('')
     setDraftRoomSlot(1)
     setAdding(false)
   }
@@ -249,6 +258,7 @@ export function AccountRoomsPage() {
             name: child.name.trim(),
             age: child.age,
             gender: child.gender,
+            ...(child.birthDate ? { birthDate: child.birthDate } : {}),
           }))
           .filter((child) => child.name),
       })),
@@ -333,17 +343,23 @@ export function AccountRoomsPage() {
                     {child.name}
                     {genderLabel(child.gender) ? ` ${genderLabel(child.gender)}` : ''}
                   </p>
-                  <SelectField
-                    value={child.age}
-                    onChange={(value) => updateChild(child.key, { age: Number(value) })}
-                    className="w-[4.5rem]"
-                  >
-                    {AGES.map((age) => (
-                      <option key={age} value={age}>
-                        {age}
-                      </option>
-                    ))}
-                  </SelectField>
+                  {child.birthDate ? (
+                    <span className="w-[4.5rem] text-center text-sm text-[#5F554C]" data-age-from-birth>
+                      גיל {child.age}
+                    </span>
+                  ) : (
+                    <SelectField
+                      value={child.age}
+                      onChange={(value) => updateChild(child.key, { age: Number(value) })}
+                      className="w-[4.5rem]"
+                    >
+                      {AGES.map((age) => (
+                        <option key={age} value={age}>
+                          {age}
+                        </option>
+                      ))}
+                    </SelectField>
+                  )}
                   <SelectField
                     value={child.roomSlot}
                     onChange={(value) => updateChild(child.key, { roomSlot: Number(value) })}
@@ -395,18 +411,20 @@ export function AccountRoomsPage() {
                 </div>
                 <div className="mb-4 grid grid-cols-2 gap-3">
                   <label className="text-sm text-[#5F554C]">
-                    גיל
-                    <SelectField
-                      value={draftAge}
-                      onChange={(value) => setDraftAge(Number(value))}
-                      className="mt-1.5 block w-full"
-                    >
-                      {AGES.map((age) => (
-                        <option key={age} value={age}>
-                          {age}
-                        </option>
-                      ))}
-                    </SelectField>
+                    תאריך לידה *
+                    <input
+                      type="date"
+                      required
+                      value={draftBirthDate}
+                      max={new Date().toISOString().slice(0, 10)}
+                      onChange={(e) => setDraftBirthDate(e.target.value)}
+                      className="mt-1.5 block w-full rounded-xl border border-[#E8DED2] bg-[#FDFAF7] px-3 py-2.5 text-[16px] text-[#3B302A] outline-none focus:ring-2 focus:ring-[#D9CBB8]"
+                    />
+                    {ageFromBirthDate(draftBirthDate) !== null && (
+                      <span className="mt-1 block text-xs text-[#6F655C]" data-draft-age>
+                        גיל נוכחי: {ageFromBirthDate(draftBirthDate)} שנים
+                      </span>
+                    )}
                   </label>
                   <label className="text-sm text-[#5F554C]">
                     שיוך לחדר

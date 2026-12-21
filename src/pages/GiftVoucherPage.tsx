@@ -95,12 +95,12 @@ export function VoucherShareActions({ voucher }: { voucher: PurchasedVoucher }) 
     }
   }
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
+    <div className="mx-auto flex max-w-[380px] flex-col gap-3">
       <a
         href={whatsappHref(voucher)}
         target="_blank"
         rel="noreferrer"
-        className="inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] px-6 py-3 text-white hover:bg-[#1EBE5A]"
+        className="inline-flex items-center justify-center gap-2 bg-[#7A5C45] px-6 py-3.5 text-[17px] text-white hover:opacity-90"
       >
         <MessageCircle className="h-4 w-4" />
         שיתוף בוואטסאפ
@@ -108,7 +108,7 @@ export function VoucherShareActions({ voucher }: { voucher: PurchasedVoucher }) 
       <button
         type="button"
         onClick={copy}
-        className="inline-flex items-center justify-center gap-2 rounded-full border border-[#E2D8CC] bg-white px-6 py-3 text-[#3C3834] hover:bg-[#F8F4EF]"
+        className="inline-flex items-center justify-center gap-2 border border-[#D8CFC4] bg-white px-6 py-3.5 text-[17px] text-[#3C3834] hover:bg-[#F8F4EF]"
       >
         {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
         {copied ? 'הקישור הועתק' : 'העתקת הקישור'}
@@ -149,7 +149,7 @@ export function VoucherConfirmation({
       return 'השובר נוצר, אבל שליחת המייל לא הצליחה כרגע. אפשר לנסות שוב למטה.'
     }
     if (voucher.deliveryMethod === 'email') {
-      return `שלחנו את השובר במייל אל ${voucher.recipientEmail}, ואישור רכישה אלייך.`
+      return `שובר המתנה נשלח למקבלי המתנה במייל (${voucher.recipientEmail}). אפשר להעביר אותו גם באופן אישי.`
     }
     if (voucher.deliveryMethod === 'whatsapp') {
       return delivery?.buyerEmailed
@@ -157,8 +157,8 @@ export function VoucherConfirmation({
         : 'עכשיו נשאר רק לשתף את השובר בוואטסאפ.'
     }
     return delivery?.buyerEmailed || delivery?.recipientEmailed
-      ? 'שלחנו את השובר אלייך במייל — אפשר להעביר אותו בכל דרך.'
-      : 'השובר מוכן — אפשר להעביר אותו בכל דרך, או לשלוח שוב במייל למטה.'
+      ? 'שלחנו את השובר אליכם במייל. אפשר להעביר אותו בכל דרך.'
+      : 'השובר מוכן. אפשר להעביר אותו בכל דרך, או לשלוח שוב במייל למטה.'
   })()
 
   const resendEmail = async () => {
@@ -166,7 +166,7 @@ export function VoucherConfirmation({
     setResendNote('')
     try {
       await apiFetch(`/api/vouchers/purchased/${voucher.id}/resend-email`, { method: 'POST', body: {} })
-      setResendNote('המייל נשלח מחדש. בדקי גם בספאם.')
+      setResendNote('המייל נשלח מחדש. כדאי לבדוק גם בתיקיית הספאם.')
     } catch (err) {
       setResendNote(err instanceof ApiError ? err.message : 'שליחה מחדש נכשלה.')
     } finally {
@@ -176,8 +176,9 @@ export function VoucherConfirmation({
 
   return (
     <div className="mx-auto max-w-xl px-4 py-10 text-center">
-      <BrushTitle as="h1">השובר מוכן!</BrushTitle>
-      <p className="mt-4 text-sm leading-6 text-[#6F6A64]">
+      <p className="text-[12px] tracking-[0.4em] text-[#7E7469] [direction:ltr]">GIFT READY</p>
+      <BrushTitle as="h1">המתנה שלכם מוכנה!</BrushTitle>
+      <p className="mt-4 text-[15px] leading-7 text-[#5F5A54]">
         {statusText}
         {orderNumber ? ` מספר הזמנה: ${orderNumber}.` : ''}
       </p>
@@ -192,15 +193,17 @@ export function VoucherConfirmation({
           type="button"
           onClick={resendEmail}
           disabled={resending}
-          className="text-sm text-[#A88A72] underline hover:text-[#8A6A52] disabled:opacity-60"
+          className="text-[15px] text-[#7A5C45] underline underline-offset-4 hover:text-[#5E4634] disabled:opacity-60"
         >
           {resending ? 'שולח מייל...' : 'שליחת השובר במייל מחדש'}
         </button>
         {resendNote ? <p className="mt-2 text-xs text-[#6F6A64]">{resendNote}</p> : null}
       </div>
-      <p className="mt-6 text-xs text-[#8A847C]">
-        החשבונית תונפק על שמך. אפשר לחזור לשובר בכל עת מהקישור:{' '}
-        <Link to={`/gift/voucher/${voucher.id}`} className="underline">
+      <p className="mt-6 text-[14px] leading-7 text-[#6F6A64]">
+        החשבונית תונפק על שמכם.
+        <br />
+        אפשר לחזור לשובר בכל עת דרך הקישור:{' '}
+        <Link to={`/gift/voucher/${voucher.id}`} className="text-[#7A5C45] underline underline-offset-4">
           השובר שלי
         </Link>
       </p>

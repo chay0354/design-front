@@ -15,7 +15,7 @@ export interface ChildInfo {
   roomId?: string
   orderItemId?: string
   /** Every child in the room, as entered in the questionnaire. */
-  roomChildren?: { name: string; age: number; gender: string }[]
+  roomChildren?: { name: string; age: number; gender: string; birthDate?: string }[]
   /** Set when a newer package replaced this one for the same room. */
   archivedAt?: string
 }

@@ -20,6 +20,7 @@ import { themeConcept } from '../data/themeConcepts'
 import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
 import { ProductGallery } from '../components/ProductGallery'
+import { RoomStory } from '../components/RoomStory'
 import { MixAndMatch } from '../components/MixAndMatch'
 import { RoomVisualizer } from '../components/RoomVisualizer'
 import { useAuth } from '../contexts/AuthContext'
@@ -36,6 +37,13 @@ export function PackageDetailPage() {
   const { user, loading } = useAuth()
   const { packages, getPackageById, getPackageContent, getColorScaleForPreference, getThemeMediaFor, loading: dataLoading } = useData()
   const [zoom, setZoom] = useState<string | null>(null)
+  // My Room Story opens from the entry card, or straight from the personal area (#my-room-story).
+  const [storyOpen, setStoryOpen] = useState(() => typeof window !== 'undefined' && window.location.hash === '#my-room-story')
+  useEffect(() => {
+    if (!storyOpen) return
+    const t = window.setTimeout(() => document.getElementById('my-room-story')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120)
+    return () => window.clearTimeout(t)
+  }, [storyOpen])
   const applicationGuides = useApplicationGuides()
 
   const orderItemId = searchParams.get('item')
@@ -158,6 +166,8 @@ export function PackageDetailPage() {
   const roomScope = entry?.orderItemId || room?.key || pkg.id
   const oldRoomScope = !orderItemId ? room?.key : undefined
   const firstName = kids[0]?.name?.trim() || ''
+  // The story belongs to the room, not to one package: it carries over when the room gets its next design.
+  const storyKey = `room:${entry ? roomKey(entry) : pkg.id}`
   const allItems = content.shoppingCategories.flatMap((category) => category.items)
   const mixProducts = Array.from(
     new Map(
@@ -229,6 +239,17 @@ export function PackageDetailPage() {
               </div>
             )}
             <CollectionName en={themeNameEn} he={themeName} />
+          </section>
+
+          <section className="pd-story-package" data-story-entry>
+            <img src="/assets/qa3/story-paint-test.webp" alt="בדיקת גוונים וחומרים" loading="lazy" />
+            <div>
+              <h2 dir="ltr">My Room Story</h2>
+              <p>כל הבחירות והפרטים של החדר, במקום אחד.</p>
+              <button type="button" onClick={() => { if (storyOpen) document.getElementById('my-room-story')?.scrollIntoView({ behavior: 'smooth' }); else setStoryOpen(true) }}>
+                לסיפור של החדר ←
+              </button>
+            </div>
           </section>
 
           <section className="stone center">
@@ -372,6 +393,16 @@ export function PackageDetailPage() {
           )}
 
           <RoomNotes key={`notes:${user.id}:${roomScope}`} userId={user.id} roomKey={roomScope} previousRoomKey={oldRoomScope} childName={firstName} />
+
+          <RoomStory
+            key={`story:${user.id}:${storyKey}`}
+            open={storyOpen}
+            userId={user.id}
+            storyKey={storyKey}
+            childName={kids.length ? formatRoomNames(kids) : ''}
+            roomTitle={title}
+            chapter={{ orderItemId: entry?.orderItemId || pkg.id, label: themeName, purchaseDate: entry?.purchaseDate || '' }}
+          />
 
           <section className="end center">
             <a
