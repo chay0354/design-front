@@ -393,6 +393,8 @@ export function AccountPage() {
   const teasers: { key: string; names: string; image: string }[] = []
   for (const { child, pkg } of [...archivedEntries].sort((a, b) => (b.child.archivedAt || '').localeCompare(a.child.archivedAt || ''))) {
     const key = child.roomId || child.name
+    // A room the family removed (or emptied) in My Family is not invited back: no "return the room" offer.
+    if (child.archivedReason) continue
     if (activeRoomKeys.has(key) || hiddenTeasers.includes(key) || teasers.some((t) => t.key === key)) continue
     teasers.push({ key, names: formatRoomNames(roomKids(child)), image: imageFor(pkg, child) })
   }
@@ -511,7 +513,7 @@ export function AccountPage() {
                         <h3>החדר הבא של {teaser.names}</h3>
                         <p>סקרנים לגלות איך הוא יכול להיראות?</p>
                         <p className="next-offer">הטבת שדרוג בלעדית לחברי Petite Club</p>
-                        <button className="cta" type="button" onClick={() => navigate('/account/grow')}>
+                        <button className="cta" type="button" onClick={() => navigate('/account/family?view=add')}>
                           לגלות את העיצוב הבא ←
                         </button>
                       </article>
@@ -528,7 +530,7 @@ export function AccountPage() {
                 )}
                 <div className="archive rooms-links">
                   {rooms.length > 0 && (
-                    <button className="link" type="button" onClick={() => navigate('/account/rooms')}>
+                    <button className="link" type="button" onClick={() => navigate('/account/family')}>
                       ניהול חדרי הילדים ←
                     </button>
                   )}
@@ -682,7 +684,7 @@ export function AccountPage() {
                 <div className="serif family-title">My Family</div>
                 <h2 className="family-hebrew">ניהול חדרי הילדים</h2>
                 <p>המשפחה גדלה או שסידור החדרים השתנה?</p>
-                <button className="outline" type="button" onClick={() => navigate(rooms.length ? '/account/rooms' : '/questionnaire')}>
+                <button className="outline" type="button" onClick={() => navigate(rooms.length ? '/account/family' : '/questionnaire')}>
                   לניהול החדרים ועדכון החלוקה ←
                 </button>
 
@@ -696,7 +698,7 @@ export function AccountPage() {
                         <h3>החדר הבא שלי</h3>
                         <p>לאהבות החדשות של היום. מרענון הסטיילינג ועד עיצוב מחדש.</p>
                         <p className="offer">{UPGRADE_DISCOUNT_PERCENT}% הנחה לחברי המועדון.</p>
-                        <button className="link" type="button" onClick={() => navigate('/account/grow')}>
+                        <button className="link" type="button" onClick={() => navigate('/account/family')}>
                           לגלות את העיצוב הבא ←
                         </button>
                       </div>
@@ -708,7 +710,7 @@ export function AccountPage() {
                       <h3>חדר נוסף, עולם חדש</h3>
                       <p>לעיצוב חדר נוסף לצד החדרים הקיימים.</p>
                       {hasAnything && <p className="offer">{RETURNING_ROOM_DISCOUNT_PERCENT}% הנחה ברכישת חבילת עיצוב נוספת.</p>}
-                      <button className="link" type="button" onClick={() => navigate('/questionnaire?new=1')}>
+                      <button className="link" type="button" onClick={() => navigate(hasAnything ? '/account/family?view=add' : '/questionnaire?new=1')}>
                         לעיצוב חדר ילדים נוסף ←
                       </button>
                     </div>

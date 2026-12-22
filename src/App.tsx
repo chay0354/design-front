@@ -7,8 +7,7 @@ import { DataProvider } from './contexts/DataContext'
 import { AboutPage } from './pages/AboutPage'
 import { FaqPage } from './pages/FaqPage'
 import { AccountPage } from './pages/AccountPage'
-import { AccountGrowPage } from './pages/AccountGrowPage'
-import { AccountRoomsPage } from './pages/AccountRoomsPage'
+import { FamilyPage } from './pages/FamilyPage'
 import { AdminCollagePage } from './pages/AdminCollagePage'
 import { CollageViewPage } from './pages/CollageViewPage'
 import { AdminPage } from './pages/AdminPage'
@@ -122,21 +121,16 @@ export default function App() {
               }
             />
             <Route
-              path="/account/grow"
+              path="/account/family"
               element={
                 <RequireUser>
-                  <AccountGrowPage />
+                  <FamilyPage />
                 </RequireUser>
               }
             />
-            <Route
-              path="/account/rooms"
-              element={
-                <RequireUser>
-                  <AccountRoomsPage />
-                </RequireUser>
-              }
-            />
+            {/* QA 22.12: the old allocation wizard and the grow page lead into My Family (one management place). */}
+            <Route path="/account/grow" element={<Navigate to="/account/family" replace />} />
+            <Route path="/account/rooms" element={<Navigate to="/account/family" replace />} />
             <Route
               path="/admin"
               element={

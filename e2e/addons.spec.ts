@@ -652,44 +652,20 @@ test('personal area groups several children into one room card', async ({ page }
   await page.getByRole('link', { name: /חזרה לאזור האישי/ }).first().click()
   await expect(page).toHaveURL(/\/account$/)
 
+  // QA 22.12: "Growing Together" and the old wizard both lead into My Family (one management place).
   await page.getByRole('button', { name: /לגלות את העיצוב הבא/ }).click()
-  await expect(page).toHaveURL(/\/account\/grow$/)
-  await expect(page.getByRole('heading', { name: 'המקום שלי כשאגדל' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'החדר של אייר וטל' })).toBeVisible()
-  await expect(page.getByText('10% הנחה').first()).toBeVisible()
-  await expect(page.getByRole('button', { name: /לבחירת נושאים מותאמי גיל/ }).first()).toBeVisible()
-
-  let allocation: { rooms: { children: { name: string; age: number; birthDate?: string }[] }[] } | null = null
-  await page.route('**/api/rooms/allocation', (route) => {
-    allocation = route.request().postDataJSON()
-    return route.fulfill({ json: { ok: true } })
-  })
-  await page.goto('/account/rooms')
-  await expect(page.getByRole('heading', { name: 'עדכון חלוקת החדרים' })).toBeVisible()
-  await expect(page.getByText('אייר בת')).toBeVisible()
-  await expect(page.getByText('ארד בן')).toBeVisible()
-  // My Family V3: a new child is added with a birth date (required); the age is calculated, never typed.
-  await page.getByRole('button', { name: 'הוספת ילד/ה' }).click()
-  await page.getByLabel('שם הילד/ה').fill('נועה')
-  await page.getByRole('button', { name: 'הוספה לרשימת הילדים' }).click()
-  await expect(page.getByText('יש למלא תאריך לידה תקין')).toBeVisible()
-  const born = new Date()
-  born.setFullYear(born.getFullYear() - 4)
-  born.setDate(born.getDate() - 2)
-  const bornIso = `${born.getFullYear()}-${String(born.getMonth() + 1).padStart(2, '0')}-${String(born.getDate()).padStart(2, '0')}`
-  await page.getByLabel('תאריך לידה *').fill(bornIso)
-  await expect(page.locator('[data-draft-age]')).toHaveText('גיל נוכחי: 4 שנים')
-  await page.getByRole('button', { name: 'הוספה לרשימת הילדים' }).click()
-  await expect(page.locator('[data-age-from-birth]')).toHaveText('גיל 4')
-  await page.getByRole('button', { name: /אישור החלוקה והמשך לבחירת עיצוב/ }).click()
-  await expect(page.getByRole('heading', { name: 'בחירת חבילת העיצוב' })).toBeVisible()
-  await expect(page.getByText(/איך תרצו לעצב את החדר של אייר.*נועה?/)).toBeVisible()
-  await expect(page.getByText('איך תרצו לעצב את החדר של ארד?')).toBeVisible()
-  await expect(page.getByText('10% הנחה').first()).toBeVisible()
-  expect(JSON.stringify(allocation)).toContain(`"name":"נועה","age":4,"gender":"boy","birthDate":"${bornIso}"`)
-  await page.getByRole('radio', { name: /בחירת חבילת עיצוב חדשה/ }).first().click()
-  await page.getByRole('radio', { name: /להשאיר את/ }).nth(1).click()
-  await page.getByRole('button', { name: /עדכן את הבחירות שלי/ }).click()
+  await expect(page).toHaveURL(/\/account\/family$/)
+  const shared = page.locator(`[data-family-room="${roomA}"]`)
+  await expect(shared.getByRole('heading', { name: 'החדר של אייר וטל' })).toBeVisible()
+  // A shared room: only here may an assignment be removed.
+  await shared.getByRole('button', { name: 'עדכון הרכב החדר' }).click()
+  await expect(page.locator('[data-family-compose]').getByRole('button', { name: 'הסרת שיוך' })).toHaveCount(2)
+  await page.goBack()
+  await page.locator(`[data-family-room="${roomA}"]`).getByRole('button', { name: 'עדכון העיצוב' }).click()
+  await expect(page.locator('[data-family-update]')).toContainText('העיצוב הקיים נשמר עד לאישור השינוי.')
+  await page.getByRole('button', { name: /להתאמת העיצוב הבא/ }).click()
+  await expect(page.locator('[data-family-ready]')).toContainText('הפרטים שלכם כבר שמורים')
+  await page.getByRole('button', { name: /להתאמת העיצוב הבא/ }).click()
   await expect(page).toHaveURL(new RegExp(`/questionnaire\\?roomId=${roomA}`))
   await expect(page.getByText(/עיצוב חדש לחדר של אייר וטל/)).toBeVisible()
 })
@@ -3098,4 +3074,85 @@ test('Mobile 390px: no horizontal overflow on the personal area, room page, note
     problems.push(...(await offenders(path)))
   }
   expect(problems, problems.join('\n')).toEqual([])
+})
+
+test('My Family V13: rooms, composition through the target room, room removal, add a room for a child from a shared room', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const dino = 'dinosaurs-boy-3-5-warm-natural'
+  const r1 = '11111111-1111-4111-8111-111111111111'
+  const r2 = '22222222-2222-4222-8222-222222222222'
+  const bought = new Date(Date.now() - 3 * 365 * 24 * 3600 * 1000).toISOString()
+  await signIn(page, {
+    purchased_packages: [dino],
+    children: [
+      { name: 'ארד', age: 4, packageId: dino, purchaseDate: bought, gender: 'boy', theme: 'דינוזאורים', roomId: r1, roomChildren: [{ name: 'ארד', age: 4, gender: 'boy', birthDate: '2019-05-01' }] },
+      { name: 'אייר', age: 3, packageId: dino, purchaseDate: new Date().toISOString(), gender: 'girl', theme: 'דינוזאורים', roomId: r2, roomChildren: [{ name: 'אייר', age: 3, gender: 'girl', birthDate: '2023-04-01' }] },
+    ],
+  })
+  const posts: { url: string; body: unknown }[] = []
+  await page.route('**/api/rooms/**', (route) => {
+    posts.push({ url: route.request().url(), body: route.request().postDataJSON() })
+    return route.fulfill({ json: { ok: true } })
+  })
+
+  // The old wizard address leads to My Family.
+  await page.goto('/account/rooms')
+  await expect(page).toHaveURL(/\/account\/family/)
+  await expect(page.getByRole('heading', { name: 'ניהול חדרי הילדים' })).toBeVisible()
+  await expect(page.locator('[data-family-next]')).toContainText('10% הנחה על חבילה חדשה לחברי המועדון')
+  const ard = page.locator('[data-family-room="' + r1 + '"]')
+  await expect(ard.getByRole('heading', { name: 'החדר של ארד' })).toBeVisible()
+  await expect(ard).toContainText('נבחרה כשהיה בן')
+  await expect(ard.getByRole('button', { name: 'עדכון העיצוב' })).toBeVisible()
+  await expect(ard.getByRole('button', { name: 'הסרת חדר' })).toBeVisible()
+  await expect(page.locator('[data-family-another]')).toContainText('5% הנחה לחברי המועדון')
+
+  // Composition by the target room: add אייר to ארד's room; her room empties and is asked about.
+  await ard.getByRole('button', { name: 'עדכון הרכב החדר' }).click()
+  const compose = page.locator('[data-family-compose]')
+  await expect(compose.getByText('ילדים בחדר כעת')).toBeVisible()
+  await expect(compose.getByRole('button', { name: 'הסרת שיוך' })).toHaveCount(0)
+  await compose.getByText(/אייר · בת/).click()
+  await expect(compose.locator('[data-family-summary]')).toContainText('החדר של ארד ואייר')
+  await expect(compose.locator('[data-family-summary]')).toContainText('החדר של אייר יתפנה')
+  await expect(compose.locator('[data-family-vacated]')).toContainText('מה תרצו לעשות בחדר שהתפנה?')
+  await compose.locator('[data-family-save]').click()
+  await expect.poll(() => posts.length).toBe(1)
+  expect(posts[0].url).toContain('/api/rooms/' + r1 + '/composition')
+  expect((posts[0].body as { children: { name: string }[] }).children.map((c) => c.name)).toEqual(['ארד', 'אייר'])
+  await expect(page.locator('[data-family-after]')).toBeVisible()
+
+  // A new child needs a birth date; the age is derived from it.
+  await page.goto('/account/family?view=compose&room=' + r2)
+  await page.getByRole('button', { name: /הוספת ילד חדש/ }).click()
+  await page.getByLabel('שם פרטי *').fill('נועה')
+  await expect(page.locator('[data-family-new-child]').getByRole('button', { name: /להמשך/ })).toBeDisabled()
+  await page.getByLabel('תאריך לידה *').fill('2022-10-18')
+  await expect(page.locator('[data-draft-age]')).toContainText('גיל נוכחי: 4')
+  await page.locator('[data-family-new-child]').getByRole('button', { name: /להמשך/ }).click()
+  await expect(page.locator('[data-family-compose]')).toContainText('ילד חדש במשפחה')
+
+  // Removing a room: its child joins another room or stays without a room; nothing is deleted.
+  await page.goto('/account/family?view=remove&room=' + r2)
+  const remove = page.locator('[data-family-remove]')
+  await expect(remove.getByText('לצרף לחדר של ארד')).toBeVisible()
+  await expect(remove.locator('[data-family-summary]')).toContainText('יישמרו בארכיון וב־My Room Story')
+  await remove.getByText('לצרף לחדר של ארד').click()
+  await remove.locator('[data-family-remove-confirm]').click()
+  await expect.poll(() => posts.length).toBe(2)
+  expect(posts[1].url).toContain('/api/rooms/' + r2 + '/remove')
+  expect(posts[1].body).toEqual({ moveTo: r1 })
+
+  // Add a room: one question, a real choice; then the questionnaire already knows the child.
+  await page.goto('/account/family?view=add')
+  const add = page.locator('[data-family-add]')
+  await expect(add.getByRole('heading', { name: 'למי מעצבים את החדר הנוסף?' })).toBeVisible()
+  await expect(add.locator('[data-family-add-continue]')).toBeDisabled()
+  await add.getByText('ילד חדש במשפחה').click()
+  await page.getByLabel('שם פרטי *').fill('נועה')
+  await page.getByLabel('תאריך לידה *').fill('2022-10-18')
+  await page.getByRole('button', { name: /להמשך/ }).click()
+  await add.locator('[data-family-add-continue]').click()
+  await expect(page).toHaveURL(/\/questionnaire\?new=1&kids=/)
+  await expect(page.locator('input[value="נועה"]').first()).toBeVisible()
 })

@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { supabase } from '../lib/supabase'
-import type { ChildInfo, User } from '../utils/auth'
+import type { ChildInfo, FamilyMember, User } from '../utils/auth'
 import { apiFetch } from '../utils/backend'
 
 interface PetiteProfileRow {
@@ -18,6 +18,7 @@ interface PetiteProfileRow {
   is_admin: boolean
   purchased_packages: string[]
   children: ChildInfo[]
+  family?: FamilyMember[]
 }
 
 export interface OrderRoomRequest {
@@ -87,6 +88,7 @@ function mapProfile(row: PetiteProfileRow): User {
     isAdmin: row.is_admin ?? false,
     purchasedPackages: row.purchased_packages ?? [],
     children: Array.isArray(row.children) ? row.children : [],
+    family: Array.isArray(row.family) ? row.family : [],
   }
 }
 

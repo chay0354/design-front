@@ -703,8 +703,24 @@ export function QuestionnairePage() {
     })
   // A tab that was reloaded (by the visitor or by the phone) continues from the saved answers.
   const [resumed] = useState(() => (redesignRoomIds.length || wallPreview || freshStart ? null : restoreRooms()))
+  // My Family › הוספת חדר: the children chosen there (a new child, or children from a shared room) are already known.
+  const familyKids = (() => {
+    if (!freshStart) return [] as RoomChild[]
+    try {
+      const raw = JSON.parse(searchParams.get('kids') || '[]')
+      return (Array.isArray(raw) ? raw : []).slice(0, 6).flatMap((k): RoomChild[] =>
+        k && typeof k.name === 'string' && k.name.trim()
+          ? [{ name: k.name.trim().slice(0, 40), gender: (['boy', 'girl', 'unisex'].includes(k.gender) ? k.gender : '') as RoomChild['gender'], age: Math.max(0, Math.min(18, Number(k.age) || 0)) }]
+          : [],
+      )
+    } catch {
+      return [] as RoomChild[]
+    }
+  })()
   const [rooms, setRooms] = useState<QuestionnaireRoom[]>(() =>
-    wallPreview
+    familyKids.length
+      ? [normalizeRoom({ ...emptyRoom(), children: familyKids })]
+      : wallPreview
       ? [normalizeRoom({ ...emptyRoom(), children: [{ name: 'נועה', gender: 'girl', age: 5 }], designGender: 'girl' })]
       : redesignEntries.length
         ? roomsFromEntries(redesignEntries)

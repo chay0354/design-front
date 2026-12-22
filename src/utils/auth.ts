@@ -18,6 +18,19 @@ export interface ChildInfo {
   roomChildren?: { name: string; age: number; gender: string; birthDate?: string }[]
   /** Set when a newer package replaced this one for the same room. */
   archivedAt?: string
+  /** Set by My Family when the room itself left the active rooms ('room-removed' / 'room-emptied'). */
+  archivedReason?: string
+}
+
+/** My Family: a child with no active room right now (written by the server only). */
+export interface FamilyMember {
+  name: string
+  age: number
+  gender: string
+  birthDate?: string
+  unassignedAt?: string
+  /** Removed from active management; history stays. */
+  removedAt?: string
 }
 
 export interface User {
@@ -27,6 +40,7 @@ export interface User {
   isAdmin: boolean
   purchasedPackages: string[]
   children: ChildInfo[]
+  family?: FamilyMember[]
 }
 
 function matchesPackageId(storedId: string, packageId: string): boolean {
