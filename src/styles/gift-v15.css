@@ -322,3 +322,8 @@
 .gift-v15 .gift-self-actions{margin:24px 0 8px}
 .gift-v15 .gift-voucher-link{display:inline-block;margin:12px 0}
 .gift-v15 .checkout-home{display:block;text-align:center;text-decoration:none;margin-top:12px}
+/* QA 22.12: the same quantity buttons as the questionnaire's room counter - no white fill, the section's own background, thin frame. */
+.gift-v15 .counter button{background:transparent;border:1px solid #CFC4B6;color:#7A5F44;font:400 25px Heebo,Arial,sans-serif;cursor:pointer;width:44px;height:44px}
+.gift-v15 .counter button:hover:not(:disabled){border-color:#7A5F44}
+.gift-v15 .counter button:disabled{opacity:.45;cursor:default}
+.gift-v15 .counter output{font:300 48px/58px Heebo,Arial,sans-serif}

@@ -14,6 +14,8 @@ export interface ThemeShoppingItem {
   notes?: string
   room?: string
   image: string
+  /** A paint item's real color (from the package's color scale), shown as its swatch when there is no photo. */
+  swatchHex?: string
   /** More images after the main one, in display order. */
   images?: string[]
   /** For AI-cleaned images: cleaned image → the original photo (both kept in our storage). */

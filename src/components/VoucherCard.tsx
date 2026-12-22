@@ -91,12 +91,13 @@ export function VoucherCard({
         </p>
         <p className="mt-3 text-[#7A5F44]" aria-hidden="true">+</p>
         <div className="mt-1 flex items-center justify-center gap-3" data-voucher-ella>
-          <span className="text-right text-[13px] leading-5 text-[#3C3834]">מעצבת הפנים<br />הדיגיטלית שלכם</span>
-          <span className="h-9 w-px bg-[#A08670]" aria-hidden="true" />
+          {/* Approved composition (Gift V15, recipient email): MEET Ella on the right, a thin divider, the role on the left. */}
           <span className="flex flex-col items-center" dir="ltr">
             <span className="text-[9px] tracking-[0.3em] text-[#6F665D]">MEET</span>
             <span className="font-serif text-[1.5rem] leading-none text-[#7A5F44]">Ella</span>
           </span>
+          <span className="h-9 w-px bg-[#A08670]" aria-hidden="true" />
+          <span className="text-right text-[13px] leading-5 text-[#3C3834]">מעצבת הפנים<br />הדיגיטלית שלכם</span>
         </div>
         <p className="mt-1.5 text-[12px] text-[#6F665D]">ליווי אישי לאורך יישום העיצוב בבית. כלולה במועדון, ללא תשלום נוסף.</p>
 

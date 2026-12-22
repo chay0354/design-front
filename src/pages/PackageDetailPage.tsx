@@ -10,7 +10,7 @@ import { renderKey } from '../data/themeMedia'
 import '../styles/v11/s12.css'
 import '../styles/v11/overrides.css'
 import { currentThemeName, themeEnglishName } from '../data/packageCatalog'
-import { normalizeWall, regroupCategories } from '../data/themeProducts'
+import { normalizeWall, paintSwatchHex, regroupCategories } from '../data/themeProducts'
 import { supabase } from '../lib/supabase'
 import { PALETTE_DISPLAY, displayColorScaleName } from '../data/colorScales'
 import { visibleShoppingCategories, type ThemePackage, type ThemeShoppingItem } from '../data/themePackages'
@@ -191,6 +191,15 @@ export function PackageDetailPage() {
   // The story belongs to the room, not to one package: it carries over when the room gets its next design.
   const storyKey = `room:${entry ? roomKey(entry) : pkg.id}`
   const allItems = content.shoppingCategories.flatMap((category) => category.items)
+  // A paint item without a photo shows its real color from this package's scale (QA 22.12: "ורוד אבקתי" was a neutral square).
+  const shoppingWithSwatches = content.shoppingCategories.map((category) => ({
+    ...category,
+    items: category.items.map((item) => {
+      if (item.image) return item
+      const hex = paintSwatchHex(item, colorScale)
+      return hex ? { ...item, swatchHex: hex } : item
+    }),
+  }))
   const mixProducts = Array.from(
     new Map(
       allItems
@@ -355,7 +364,7 @@ export function PackageDetailPage() {
             roomKey={roomScope}
             legacyKey={`petite-purchased-items:${user.id}:${pkg.id}:${entry?.name ?? childName}`}
             packageId={pkg.id}
-            categories={content.shoppingCategories}
+            categories={shoppingWithSwatches}
             hero={roomHero}
             placement={details?.placement}
             palette={paletteColors.map(c=>[c.label,c.code,c.hex].filter(Boolean).join(' · '))}
@@ -589,7 +598,11 @@ function RoomBasket({
                               disabled={removed || optional}
                               onChange={(event) => change(row.id, { status: event.target.checked ? 'bought' : undefined })}
                             />
-                            <ProductGallery images={[item.image, ...(item.images ?? [])]} alt={item.name} className="thumb" />
+                            {!item.image && item.swatchHex ? (
+                              <span className="thumb paint-swatch" role="img" aria-label={`דוגמית צבע: ${item.name}`} data-paint-swatch={item.swatchHex} style={{ background: item.swatchHex }} />
+                            ) : (
+                              <ProductGallery images={[item.image, ...(item.images ?? [])]} alt={item.name} className="thumb" />
+                            )}
                             <div className="row-copy">
                               <span className="row-name">
                                 {item.name}
@@ -709,6 +722,8 @@ function ProductTile({ item, qty, pkgId, checked, onToggle }: { item: ThemeShopp
         <ProductGallery images={[item.image, ...item.images]} alt={item.name} />
       ) : item.image ? (
         <img alt={item.name} src={item.image} referrerPolicy="no-referrer" />
+      ) : item.swatchHex ? (
+        <span className="no-image paint-swatch" role="img" aria-label={`דוגמית צבע: ${item.name}`} data-paint-swatch={item.swatchHex} style={{ background: item.swatchHex }} />
       ) : (
         <span className="no-image" />
       )}

@@ -288,7 +288,10 @@ export function AiStudio({
     for (const scale of scales) {
       const paint = paintFor(wallLibrary, choice, scale.id)
       if (paint) {
-        next.wallItems[wallItemKey(scale.id, 'paint')] = { id: 'wall', name: `צבע לקיר המרכזי: ${paint.name}`, link: paint.link, image: paint.image, notes: paint.code ? `קוד גוון: ${paint.code}` : '' }
+        {
+          const hex = scale.colors.find((c) => c.name.trim() === paint.name.trim())?.hex
+          next.wallItems[wallItemKey(scale.id, 'paint')] = { id: 'wall', name: `צבע לקיר המרכזי: ${paint.name}`, link: paint.link, image: paint.image, notes: paint.code ? `קוד גוון: ${paint.code}` : '', ...(hex ? { swatchHex: hex } : {}) }
+        }
       }
       const { pattern, variant } = coveringFor(wallLibrary, choice, scale.id)
       if (pattern && variant) {

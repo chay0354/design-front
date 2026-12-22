@@ -201,7 +201,17 @@ function ArchiveView({
   for (const entry of [...entries].sort((a, b) => b.child.purchaseDate.localeCompare(a.child.purchaseDate))) {
     const key = entry.child.roomId || entry.child.name
     if (!rooms.has(key)) rooms.set(key, [])
-    rooms.get(key)!.push(entry)
+    const list = rooms.get(key)!
+    // A shared room's purchase is stored once per child: show it once (QA 22.12, 04).
+    const same = (other: ChildInfo) =>
+      entry.child.orderItemId ? other.orderItemId === entry.child.orderItemId : other.packageId === entry.child.packageId && other.purchaseDate === entry.child.purchaseDate
+    if (!list.some((e) => same(e.child))) list.push(entry)
+  }
+  const count = [...rooms.values()].reduce((n, list) => n + list.length, 0)
+  // The ages recorded with the purchase itself, never today's age.
+  const agesAtPurchase = (child: ChildInfo) => {
+    const kids = child.roomChildren?.length ? child.roomChildren : [{ name: child.name, age: child.age }]
+    return kids.map((k) => (kids.length > 1 ? `${k.name} ${k.age}` : `גיל ${k.age}`)).join(' · ')
   }
 
   return (
@@ -209,7 +219,7 @@ function ArchiveView({
       <div className="mb-4 flex items-center justify-between">
         <h2 className="flex items-center gap-2 text-2xl font-medium text-[#3B302A]">
           <Archive className="h-5 w-5 text-[#A08670]" strokeWidth={1.5} />
-          ארכיון החבילות
+          ארכיון החבילות{count ? ` (${count})` : ''}
         </h2>
         <button type="button" onClick={onBack} className="flex items-center gap-1 text-sm text-[#8A7A6B] hover:underline">
           חזרה לחדרים שלי
@@ -229,9 +239,16 @@ function ArchiveView({
                   key={`${child.packageId}-${child.purchaseDate}`}
                   className="flex items-center gap-4 rounded-2xl border border-[#EFE6DC] bg-[#FDFAF7] p-3"
                 >
-                  <img src={imageFor(pkg, child)} alt="" className="h-20 w-24 shrink-0 rounded-xl object-cover" />
+                  {imageFor(pkg, child) ? (
+                    <img src={imageFor(pkg, child)} alt="" className="h-20 w-24 shrink-0 rounded-xl object-cover" />
+                  ) : (
+                    <span className="h-20 w-24 shrink-0 rounded-xl bg-[#EFE9E1]" aria-hidden="true" />
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="text-[#3B302A]">{child.theme ? `חבילת ${currentThemeName(child.theme)}` : pkg.name}</p>
+                    <p className="text-xs text-[#7A7068]" data-archive-age>
+                      {agesAtPurchase(child)} בעת הרכישה · {child.purchaseDate ? new Date(child.purchaseDate).getFullYear() : ''}
+                    </p>
                     <p className="text-xs text-[#A39A8F]">
                       נרכשה ב־{formatDate(child.purchaseDate)} · הועברה לארכיון ב־{formatDate(child.archivedAt)}
                     </p>
@@ -281,8 +298,10 @@ export function AccountPage() {
     if(!user?.id||!orderIds)return
     let alive=true
     supabase.from('order_items').select('id,package_id,package_snapshot').eq('user_id',user.id).in('id',orderIds.split(',')).then(({data})=>{
-      if(alive&&Array.isArray(data))setOrderSnapshots({userId:user.id,byId:Object.fromEntries(data.filter(r=>r.package_snapshot?.id===r.package_id).map(r=>[r.id,r.package_snapshot as ThemePackage]))})
-    })
+      if(!alive)return
+      // Mark as loaded even on an error, so cards fall back to the catalog image instead of waiting forever.
+      setOrderSnapshots({userId:user.id,byId:Array.isArray(data)?Object.fromEntries(data.filter(r=>r.package_snapshot?.id===r.package_id).map(r=>[r.id,r.package_snapshot as ThemePackage])):{}})
+    },()=>{if(alive)setOrderSnapshots({userId:user.id,byId:{}})})
     return()=>{alive=false}
   },[user?.id,orderIds])
 
@@ -312,7 +331,11 @@ export function AccountPage() {
     const fromScale = displayPaletteHexes(scale.id, scale.colors.map((c) => c.hex))
     return fromScale.length > 0 ? fromScale : pkg.colorPalette
   }
+  // QA 22.12 (03): a purchased room shows its own purchase image. Until the purchase snapshots arrive, show a quiet placeholder,
+  // never the catalog image first and then a swap (that was the flicker between an old image / teaser and the real one).
+  const snapshotsReady=orderSnapshots.userId===user.id
   const imageFor = (pkg: ThemePackage, child?: ChildInfo) => {
+    if(child?.orderItemId&&!snapshotsReady)return ''
     const snapshot=child?.orderItemId?byId[child.orderItemId]:undefined
     return snapshot?.heroImage&&!isVideoUrl(snapshot.heroImage)?snapshot.heroImage:packagePreviewImage(getPackageContent(pkg.id,{wall:child?.wallDesignOption}))
   }

@@ -3040,3 +3040,62 @@ test('My Room Story: from the personal area into the room, before/after upload, 
   await story.locator('.story-pair').last().getByRole('button', { name: 'הסרת תמונת לפני' }).click()
   expect(dialogs).toHaveLength(1)
 })
+
+test('Mobile 390px: no horizontal overflow on the personal area, room page, notes, shopping list, grow, gift and about', async ({ page }) => {
+  const packageId = 'dinosaurs-boy-3-5-warm-natural'
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [
+      { name: 'יהלי', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', roomId: '77777777-7777-4777-8777-777777777777', roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy' }] },
+    ],
+  })
+  await page.route('https://mock.supabase.co/rest/v1/room_workspace**', (route) => route.fulfill({ json: [] }))
+  const offenders = async (label: string) => {
+    await page.waitForTimeout(400)
+    const found = await page.evaluate(() => {
+      const w = document.documentElement.clientWidth
+      const out: string[] = []
+      if (document.documentElement.scrollWidth > w + 1) out.push(`page scrollWidth ${document.documentElement.scrollWidth} > ${w}`)
+      for (const el of Array.from(document.querySelectorAll('body *'))) {
+        const r = el.getBoundingClientRect()
+        if (!r.width || !r.height) continue
+        const st = getComputedStyle(el)
+        if (st.position === 'fixed' || st.visibility === 'hidden') continue
+        let p: Element | null = el.parentElement, clipped = false
+        while (p && p !== document.body) {
+          const ps = getComputedStyle(p)
+          if (/(hidden|auto|scroll|clip)/.test(ps.overflowX)) { const pr = p.getBoundingClientRect(); if (pr.right <= w + 1 && pr.left >= -1) { clipped = true; break } }
+          p = p.parentElement
+        }
+        if (clipped) continue
+        if (r.right > w + 1 || r.left < -1) out.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 50)} [${Math.round(r.left)}..${Math.round(r.right)}] ${(el.textContent || '').trim().slice(0, 30)}`)
+      }
+      return out.slice(0, 12)
+    })
+    return found.map((f) => `${label}: ${f}`)
+  }
+  const problems: string[] = []
+  await page.goto('/account')
+  await expect(page.getByText('MY ROOMS')).toBeVisible()
+  problems.push(...(await offenders('account')))
+  await page.goto(`/package/${packageId}`)
+  await expect(page.locator('#shopping-area')).toBeVisible()
+  const full = page.locator('details.full-list summary')
+  if (await full.count()) await full.first().click()
+  problems.push(...(await offenders('package')))
+  // Real notes often hold a pasted link or a long name with no spaces.
+  const notes = page.locator('section.notes').first()
+  if (await notes.count()) {
+    const field = notes.locator('input, textarea').first()
+    await field.fill('https://www.example-shop.co.il/products/very-long-product-name-without-any-spaces-1234567890')
+    await field.blur()
+    problems.push(...(await offenders('package notes')))
+  }
+  for (const path of ['/account/grow', '/account/rooms', '/gift', '/about']) {
+    await page.goto(path)
+    await page.waitForLoadState('networkidle')
+    problems.push(...(await offenders(path)))
+  }
+  expect(problems, problems.join('\n')).toEqual([])
+})

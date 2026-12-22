@@ -151,6 +151,7 @@ export function defaultWallItem(scale: ColorScale | undefined, wall: WallType): 
     link: '',
     notes: swatch.code ? `קוד גוון: ${swatch.code}` : '',
     image: '',
+    ...(swatch.hex ? { swatchHex: swatch.hex } : {}),
   }
 }
 
@@ -286,4 +287,16 @@ export function normalizeThemeProducts(value: unknown): ThemeProducts | null {
     }
   }
   return base
+}
+
+/**
+ * The real color of a "צבע לקיר המרכזי: <name>" item, read from the package's own color scale by the paint's name.
+ * Returns undefined when the scale has no such color: never a guess from the name.
+ */
+export function paintSwatchHex(item: { name: string; image?: string; swatchHex?: string }, scale: ColorScale | undefined): string | undefined {
+  if (item.swatchHex) return item.swatchHex
+  const m = /^צבע לקיר[^:]*:\s*(.+)$/.exec(item.name.trim())
+  if (!m || !scale) return undefined
+  const name = m[1].trim()
+  return scale.colors.find((c) => c.name.trim() === name)?.hex || undefined
 }

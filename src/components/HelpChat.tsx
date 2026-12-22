@@ -65,6 +65,21 @@ function Sparkles(props: { 'aria-hidden'?: 'true' }) {
 export function HelpChat() {
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
+  // QA 22.12 (09): on a phone the round button covered text and actions. It steps aside while the page scrolls down
+  // (reading / reaching a button) and comes back as soon as the page scrolls up or returns to the top.
+  const [tucked, setTucked] = useState(false)
+  useEffect(() => {
+    let last = window.scrollY
+    const onScroll = () => {
+      const y = window.scrollY
+      if (window.innerWidth >= 640 || y < 80) setTucked(false)
+      else if (y > last + 6) setTucked(true)
+      else if (y < last - 6) setTucked(false)
+      last = y
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
   const [messages, setMessages] = useState<Message[]>(load)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
@@ -130,7 +145,9 @@ export function HelpChat() {
           onClick={() => setOpen(true)}
           aria-label="Petite Assistant — פתיחת צ'אט"
           data-help-open
-          className="fixed right-4 bottom-4 z-40 flex h-14 w-14 items-center justify-center rounded-full border border-[#DCCFBF] bg-[#EEE6DC] text-[#82674F] shadow-[0_6px_20px_rgba(60,56,52,0.16)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B6A3E]"
+          data-tucked={tucked || undefined}
+          tabIndex={tucked ? -1 : undefined}
+          className={`fixed right-4 bottom-4 z-40 flex h-12 w-12 items-center justify-center rounded-full border border-[#DCCFBF] bg-[#EEE6DC] text-[#82674F] shadow-[0_6px_20px_rgba(60,56,52,0.16)] transition-[transform,opacity] duration-200 hover:scale-105 sm:h-14 sm:w-14 ${tucked ? 'pointer-events-none translate-y-24 opacity-0' : ''} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B6A3E]`}
           style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
         >
           <MessageSquareText className="h-6 w-6" strokeWidth={1.6} />

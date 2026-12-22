@@ -83,3 +83,7 @@
   .v11-s12 .product-row.removed { opacity: .55; }
   .v11-s12 .concierge img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; margin-bottom: 16px; }
 }
+.paint-swatch{border:1px solid #DAD4CB;box-sizing:border-box;display:inline-block;flex-shrink:0}
+/* QA 22.12 (09): long names and pasted links wrap inside their box on a phone instead of pushing the screen sideways. */
+.notes,.shopping,.full-list,.product,.product-row .row-copy,.rooms .room,.teaser,.grow-card,.room-story{overflow-wrap:anywhere;min-width:0}
+.product>a,.product>div,.product-row .row-copy{min-width:0}
