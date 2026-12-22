@@ -87,3 +87,26 @@
 /* QA 22.12 (09): long names and pasted links wrap inside their box on a phone instead of pushing the screen sideways. */
 .notes,.shopping,.full-list,.product,.product-row .row-copy,.rooms .room,.teaser,.grow-card,.room-story{overflow-wrap:anywhere;min-width:0}
 .product>a,.product>div,.product-row .row-copy{min-width:0}
+.purchase-scope-note{font-size:12.5px!important;line-height:1.55!important;color:#6F665D!important;margin:10px auto 0!important;max-width:340px;text-align:center}
+/* Design Archive V3 (QA 22.12) */
+.design-archive{text-align:right;padding:18px 20px 30px!important}
+.design-archive .da-back{background:none;border:0;color:#7A5F44;font-size:14px;display:block;margin-right:auto;padding:4px 0}
+.design-archive .da-title{font:400 38px/1.2 Georgia,serif;color:#7A5F44;text-align:center;margin-top:10px}
+.design-archive .da-sub{font-size:22px;font-weight:500;text-align:center;margin-top:4px}
+.design-archive .da-intro{text-align:center;font-size:15px;margin:6px 0 18px}
+.design-archive .da-group{margin-top:18px}
+.design-archive .da-group-head{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #D8CFC4;padding-bottom:8px}
+.design-archive .da-group-head h3{font-size:22px;font-weight:400}
+.design-archive .da-group-head span{font-size:14px;color:#6F665D}
+.design-archive .da-card{display:flex;gap:14px;align-items:flex-start;padding:16px 0;border-bottom:1px solid #D8CFC4;position:relative}
+.design-archive .da-card img,.design-archive .da-img{width:38%;aspect-ratio:1;object-fit:cover;flex-shrink:0;background:#EFE9E1;display:block}
+.design-archive .da-copy{flex:1;min-width:0}
+.design-archive .da-copy p{font-size:14.5px;margin:2px 0 0;color:#4D4842}
+.design-archive .da-name{font:400 26px/1.2 Georgia,serif!important;color:#7A5F44!important;text-align:right}
+.design-archive .da-swatches{justify-content:flex-start;margin:8px 0 2px}
+.design-archive .da-link{background:none;border:0;color:#7A5F44;font-size:15px;padding:8px 0 0;cursor:pointer}
+.design-archive .da-menu{position:relative;flex-shrink:0}
+.design-archive .da-menu>button{background:none;border:0;color:#7A5F44;width:36px;height:36px;display:flex;align-items:center;justify-content:center}
+.design-archive .da-menu-list{position:absolute;left:0;top:36px;z-index:5;background:#fff;border:1px solid #DAD4CB;min-width:170px;box-shadow:0 6px 18px rgba(60,56,52,.12)}
+.design-archive .da-menu-list button{display:block;width:100%;text-align:right;background:none;border:0;padding:10px 12px;font-size:14px;color:#3B3834}
+.design-archive .da-foot{text-align:center;font-size:14px;margin-top:18px}

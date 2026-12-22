@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { ClubMagazine } from '../components/ClubMagazine'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { Archive, ChevronLeft, ChevronRight, Lock, MoreHorizontal, Play, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Lock, MoreHorizontal, Play, X } from 'lucide-react'
 import { apiFetch } from '../utils/backend'
 import { MeetElla } from '../components/MeetElla'
 import { useSiteTexts } from '../data/siteTexts'
@@ -14,7 +14,7 @@ import { useData } from '../contexts/DataContext'
 import { displayColorScaleName, displayPaletteHexes } from '../data/colorScales'
 import type { ThemePackage } from '../data/themePackages'
 import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, useGuideVideos, videoEmbed } from '../utils/guideVideos'
-import { getChildPackageEntries, getPackageStatusForChild, hasPurchased, type ChildInfo } from '../utils/auth'
+import { getChildPackageEntries, getPackageStatusForChild, getYearsSincePurchase, hasPurchased, type ChildInfo } from '../utils/auth'
 import {
   getAccountRooms,
   packagePath,
@@ -184,19 +184,26 @@ function RoomBasics() {
   )
 }
 
-const formatDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('he-IL') : '')
 
 function ArchiveView({
   entries,
   imageFor,
+  colorsFor,
+  activeRoomIds,
   onOpen,
+  onRestore,
   onBack,
 }: {
   entries: { child: ChildInfo; pkg: ThemePackage }[]
   imageFor: (pkg: ThemePackage, child?: ChildInfo) => string
+  colorsFor: (pkg: ThemePackage, child?: ChildInfo) => string[]
+  activeRoomIds: string[]
   onOpen: (pkg: ThemePackage, child: ChildInfo) => void
+  onRestore: (roomId: string, pick: string) => void
   onBack: () => void
 }) {
+  const [menu, setMenu] = useState('')
+  // Design Archive V3: by room (a shared room is one group, never repeated), newest purchase first.
   const rooms = new Map<string, { child: ChildInfo; pkg: ThemePackage }[]>()
   for (const entry of [...entries].sort((a, b) => b.child.purchaseDate.localeCompare(a.child.purchaseDate))) {
     const key = entry.child.roomId || entry.child.name
@@ -207,65 +214,73 @@ function ArchiveView({
       entry.child.orderItemId ? other.orderItemId === entry.child.orderItemId : other.packageId === entry.child.packageId && other.purchaseDate === entry.child.purchaseDate
     if (!list.some((e) => same(e.child))) list.push(entry)
   }
-  const count = [...rooms.values()].reduce((n, list) => n + list.length, 0)
   // The ages recorded with the purchase itself, never today's age.
   const agesAtPurchase = (child: ChildInfo) => {
     const kids = child.roomChildren?.length ? child.roomChildren : [{ name: child.name, age: child.age }]
-    return kids.map((k) => (kids.length > 1 ? `${k.name} ${k.age}` : `גיל ${k.age}`)).join(' · ')
+    return kids.length > 1 ? kids.map((k) => `${k.name} ${k.age}`).join(' · ') : String(kids[0].age)
   }
+  const count = (n: number) => (n === 1 ? 'חבילה אחת' : `${n} חבילות`)
 
   return (
-    <section className={`${CARD} px-4 py-7 sm:px-7`}>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-2xl font-medium text-[#3B302A]">
-          <Archive className="h-5 w-5 text-[#A08670]" strokeWidth={1.5} />
-          ארכיון החבילות{count ? ` (${count})` : ''}
-        </h2>
-        <button type="button" onClick={onBack} className="flex items-center gap-1 text-sm text-[#8A7A6B] hover:underline">
-          חזרה לחדרים שלי
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-      </div>
-      <p className="mb-6 text-sm text-[#7A7068]">
-        כאן נשמרות חבילות קודמות שהוחלפו בעיצוב חדש לאותו חדר. כל התוכן המקורי נשאר זמין לצפייה.
-      </p>
-      <div className="space-y-8">
-        {[...rooms.entries()].map(([roomKey, roomEntries]) => (
-          <div key={roomKey}>
-            <h3 className="mb-3 text-lg text-[#4A4540]">החדר של {formatRoomNames(roomKids(roomEntries[0].child))}</h3>
-            <div className="space-y-3">
-              {roomEntries.map(({ child, pkg }) => (
-                <article
-                  key={`${child.packageId}-${child.purchaseDate}`}
-                  className="flex items-center gap-4 rounded-2xl border border-[#EFE6DC] bg-[#FDFAF7] p-3"
-                >
-                  {imageFor(pkg, child) ? (
-                    <img src={imageFor(pkg, child)} alt="" className="h-20 w-24 shrink-0 rounded-xl object-cover" />
-                  ) : (
-                    <span className="h-20 w-24 shrink-0 rounded-xl bg-[#EFE9E1]" aria-hidden="true" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[#3B302A]">{child.theme ? `חבילת ${currentThemeName(child.theme)}` : pkg.name}</p>
-                    <p className="text-xs text-[#7A7068]" data-archive-age>
-                      {agesAtPurchase(child)} בעת הרכישה · {child.purchaseDate ? new Date(child.purchaseDate).getFullYear() : ''}
-                    </p>
-                    <p className="text-xs text-[#A39A8F]">
-                      נרכשה ב־{formatDate(child.purchaseDate)} · הועברה לארכיון ב־{formatDate(child.archivedAt)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onOpen(pkg, child)}
-                    className="shrink-0 rounded-full border border-[#E2D8CC] bg-white px-4 py-2 text-sm text-[#5A544E] hover:bg-[#F8F4EF]"
-                  >
-                    לצפייה
-                  </button>
-                </article>
-              ))}
+    <section className="design-archive" data-design-archive>
+      <button type="button" onClick={onBack} className="da-back">
+        חזרה לאזור האישי →
+      </button>
+      <h1 className="da-title" dir="ltr" lang="en">
+        Design Archive
+      </h1>
+      <h2 className="da-sub">ארכיון חבילות העיצוב שלי</h2>
+      <p className="da-intro">העיצובים הקודמים שלכם, זמינים לצפייה בכל עת.</p>
+      {[...rooms.entries()].map(([roomKey, roomEntries]) => {
+        const kids = roomKids(roomEntries[0].child)
+        return (
+          <div key={roomKey} className="da-group" data-archive-room={roomKey}>
+            <div className="da-group-head">
+              <h3>{kids.length > 1 ? 'החדר של' : 'החדרים של'} {formatRoomNames(kids)}</h3>
+              <span>{count(roomEntries.length)}</span>
             </div>
+            {roomEntries.map(({ child, pkg }) => {
+              const id = child.orderItemId || `${child.packageId}-${child.purchaseDate}`
+              const canRestore = Boolean(child.roomId && child.orderItemId && activeRoomIds.includes(child.roomId))
+              const image = imageFor(pkg, child)
+              return (
+                <article key={id} className="da-card" data-archive-card>
+                  {image ? <img src={image} alt="" /> : <span className="da-img" aria-hidden="true" />}
+                  <div className="da-copy">
+                    <p className="da-name" dir="ltr" lang="en">
+                      {pkg.englishName || themeEnglishName(child.theme || pkg.name) || (child.theme ? currentThemeName(child.theme) : pkg.name)}
+                    </p>
+                    <p data-archive-age>גיל בעת הרכישה: {agesAtPurchase(child)}</p>
+                    <p>נרכשה בשנת {new Date(child.purchaseDate).getFullYear()}</p>
+                    <Swatches colors={colorsFor(pkg, child)} className="swatches da-swatches" />
+                    <button type="button" className="da-link" onClick={() => onOpen(pkg, child)}>
+                      לחבילת העיצוב ←
+                    </button>
+                  </div>
+                  <div className="da-menu">
+                    <button type="button" aria-label={`אפשרויות: ${pkg.name}`} aria-expanded={menu === id} onClick={() => setMenu(menu === id ? '' : id)}>
+                      <MoreHorizontal className="h-5 w-5" />
+                    </button>
+                    {menu === id && (
+                      <div role="menu" className="da-menu-list">
+                        <button role="menuitem" type="button" onClick={() => onOpen(pkg, child)}>
+                          צפייה בחבילה
+                        </button>
+                        {canRestore && (
+                          <button role="menuitem" type="button" onClick={() => onRestore(child.roomId!, child.orderItemId!)}>
+                            בחירה בחבילה זו לחדר
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </article>
+              )
+            })}
           </div>
-        ))}
-      </div>
+        )
+      })}
+      <p className="da-foot">החבילות הפעילות נשארות באזור האישי.</p>
     </section>
   )
 }
@@ -388,6 +403,9 @@ export function AccountPage() {
       archiveTarget: null as { roomId: string; orderItemId: string } | null,
     })),
   ]
+  // 03_Family: "החדר הבא שלי" is offered 12 months after the room's active package (earlier only in the context of a
+  // composition change, inside My Family). Updating the design stays available from My Family at any time.
+  const renewalDue = rooms.some((room) => getYearsSincePurchase(room.entry.purchaseDate) >= 1)
   // A room whose design moved to the archive and has no current design: invite to its next chapter.
   const activeRoomKeys = new Set(rooms.map((room) => room.key))
   const teasers: { key: string; names: string; image: string }[] = []
@@ -436,6 +454,9 @@ export function AccountPage() {
               <ArchiveView
                 entries={archivedEntries}
                 imageFor={imageFor}
+                colorsFor={colorsFor}
+                activeRoomIds={rooms.flatMap((r) => (r.roomId ? [r.roomId] : []))}
+                onRestore={(roomId, pick) => navigate(`/account/family?view=confirm&room=${encodeURIComponent(roomId)}&pick=${encodeURIComponent(pick)}`)}
                 onOpen={(pkg, child) =>
                   navigate(`/package/${pkg.id}${child.orderItemId ? `?item=${encodeURIComponent(child.orderItemId)}` : ''}`)
                 }
@@ -691,7 +712,7 @@ export function AccountPage() {
                 <div className="growing">
                   <div className="serif growing-title">Growing Together</div>
                   <h2 className="growing-hebrew">גדלים יחד</h2>
-                  {(rooms.length > 0 || teasers.length > 0) && (
+                  {(renewalDue || teasers.length > 0) && (
                     <article className="grow-card" data-grow-next>
                       <img alt="השראה לחדר הבא" src="/assets/qa3/grow-next-room.webp" />
                       <div className="copy">

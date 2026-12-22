@@ -335,6 +335,10 @@ export function PackagePreviewPage() {
             <button className="cta" type="button" disabled={!activeLock || user?.isAdmin} onClick={handlePurchase}>
               {user?.isAdmin ? 'תצוגת מנהל — ללא רכישה' : roomCards.length > 1 ? 'לרכישת חבילות העיצוב והצטרפות למועדון' : 'לרכישת חבילת העיצוב והצטרפות למועדון'}
             </button>
+            {/* Prepurchase_Checkboxes_Review_v1 (QA 22.12): next to the purchase button in the preview. Pending legal review. */}
+            <p className="purchase-scope-note" data-purchase-scope>
+              הרכישה מתייחסת לחבילת העיצוב המוצגת בהצצה. לאחר קבלתה, מעבר לקונספט עיצובי אחר כרוך ברכישת חבילה נוספת.
+            </p>
           </section>
         </main>
       </div>

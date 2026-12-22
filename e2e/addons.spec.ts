@@ -380,9 +380,15 @@ test('personal area: replaced packages move to the archive', async ({ page }) =>
   await expect(page.getByText('פרחים וגן חלומי')).toHaveCount(0)
 
   await page.getByRole('button', { name: /ארכיון החדרים שלי \(1\)/ }).click()
-  await expect(page.getByRole('heading', { name: 'ארכיון החבילות' })).toBeVisible()
-  await expect(page.getByText('חבילת פרחים וגן חלומי')).toBeVisible()
-  await expect(page.getByText(/הועברה לארכיון ב/)).toBeVisible()
+  // Design Archive V3: collection name, age at purchase, year, swatches, link and ⋯ menu.
+  await expect(page.getByRole('heading', { name: 'ארכיון חבילות העיצוב שלי' })).toBeVisible()
+  const card = page.locator('[data-archive-card]')
+  await expect(card).toHaveCount(1)
+  await expect(card.locator('[data-archive-age]')).toHaveText('גיל בעת הרכישה: 2')
+  await expect(card.getByText('נרכשה בשנת 2025')).toBeVisible()
+  await card.getByRole('button', { name: /אפשרויות/ }).click()
+  await expect(card.getByRole('menuitem', { name: 'בחירה בחבילה זו לחדר' })).toBeVisible()
+  await card.getByRole('button', { name: /אפשרויות/ }).click()
 
   // The archived package opens with the content exactly as it was bought.
   await page.route('https://mock.supabase.co/rest/v1/order_items**', (route) =>
@@ -399,7 +405,7 @@ test('personal area: replaced packages move to the archive', async ({ page }) =>
       },
     }),
   )
-  await page.getByRole('button', { name: 'לצפייה' }).click()
+  await page.getByRole('button', { name: 'לחבילת העיצוב ←' }).click()
   await expect(page).toHaveURL(/\?item=item-old/)
   await expect(page.getByText('כרית מקורית מהרכישה')).toBeVisible()
 })
@@ -578,7 +584,7 @@ test('personal area groups several children into one room card', async ({ page }
         name: 'אייר וטל',
         age: 4,
         packageId: 'flowers-dream-garden-girl-0-2-warm-natural',
-        purchaseDate: '2026-01-10T10:00:00Z',
+        purchaseDate: '2025-01-10T10:00:00Z',
         gender: 'unisex',
         theme: 'פרחים וגן חלומי',
         roomId: roomA,
