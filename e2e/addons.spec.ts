@@ -2958,7 +2958,7 @@ test('My Room Story: from the personal area into the room, before/after upload, 
       const { paths } = route.request().postDataJSON() as { paths: string[] }
       return route.fulfill({ json: paths.map((path) => ({ path, signedURL: `/object/sign/room-story/${path}?token=t`, error: null })) })
     }
-    if (url.includes('/object/sign/')) return route.fulfill({ status: 200, contentType: 'image/png', body: png })
+    if (url.includes('/object/sign/')) return route.fulfill({ status: 200, contentType: 'image/png', body: png, headers: { 'Access-Control-Allow-Origin': '*' } })
     if (route.request().method() === 'POST') {
       uploads.push(url)
       return route.fulfill({ json: { Key: 'room-story/x' } })
@@ -3008,4 +3008,35 @@ test('My Room Story: from the personal area into the room, before/after upload, 
   await expect
     .poll(() => JSON.stringify(saved.at(-1)))
     .toMatch(/"kind":"story".*"consents":\[\{"revealId":"[^"]+","photos":\["[^"]+","[^"]+"\],"version":"story-share-v1"/)
+
+  // QA 22.12: the album downloads as a real PDF file.
+  const download = page.waitForEvent('download')
+  await story.locator('[data-story-pdf]').click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/\.pdf$/)
+  const head = (await import('node:fs')).readFileSync(await file.path()).subarray(0, 5).toString()
+  expect(head).toBe('%PDF-')
+  await expect(story.locator('[data-story-pdf-ready]')).toBeVisible()
+
+  // QA 22.12: an X on each saved photo, with a confirmation; the other photo and the event stay, an upload area returns.
+  const dialogs: string[] = []
+  page.on('dialog', (d) => {
+    dialogs.push(d.message())
+    void d.accept()
+  })
+  await event.getByRole('button', { name: 'סגירת ההשוואה' }).click()
+  await event.getByRole('button', { name: 'הסרת תמונת אחרי' }).click()
+  expect(dialogs[0]).toContain('למחוק את תמונת האחרי')
+  await expect(event.getByLabel('העלאת תמונת אחרי')).toBeVisible()
+  await expect(event.getByRole('img', { name: 'תמונת החדר לפני' })).toBeVisible()
+  await expect(event.getByRole('button', { name: 'להצגת השינוי ←' })).toHaveCount(0)
+  // The consent covered the old pair; it does not carry over to a new photo by itself.
+  await event.getByLabel('העלאת תמונת אחרי').setInputFiles({ name: 'after2.png', mimeType: 'image/png', buffer: png })
+  await expect(event.getByRole('button', { name: 'להצגת השינוי ←' })).toBeVisible()
+  await expect(story.locator('[data-story-consent]')).not.toBeChecked()
+  await expect(story.getByText('התמונות הוחלפו. כדי לשתף את הזוג החדש יש לאשר מחדש.')).toBeVisible()
+  // Unsaved photos: the X removes them without asking.
+  await story.getByLabel('העלאת תמונת לפני').first().setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: png })
+  await story.locator('.story-pair').last().getByRole('button', { name: 'הסרת תמונת לפני' }).click()
+  expect(dialogs).toHaveLength(1)
 })

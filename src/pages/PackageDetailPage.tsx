@@ -39,11 +39,33 @@ export function PackageDetailPage() {
   const [zoom, setZoom] = useState<string | null>(null)
   // My Room Story opens from the entry card, or straight from the personal area (#my-room-story).
   const [storyOpen, setStoryOpen] = useState(() => typeof window !== 'undefined' && window.location.hash === '#my-room-story')
+  // The page may still be loading its data when it opens from a link, so wait for the section before scrolling to it.
   useEffect(() => {
     if (!storyOpen) return
-    const t = window.setTimeout(() => document.getElementById('my-room-story')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120)
-    return () => window.clearTimeout(t)
+    let tries = 0
+    let timer = 0
+    const go = () => {
+      const el = document.getElementById('my-room-story')
+      if (el) {
+        el.scrollIntoView({ behavior: 'auto', block: 'start' })
+        // Pictures above it may still be loading and push it down: settle once more unless the visitor scrolled.
+        const y = window.scrollY
+        timer = window.setTimeout(() => {
+          if (Math.abs(window.scrollY - y) < 4) document.getElementById('my-room-story')?.scrollIntoView({ behavior: 'auto', block: 'start' })
+        }, 900)
+        return
+      }
+      if (tries++ < 60) timer = window.setTimeout(go, 100)
+    }
+    timer = window.setTimeout(go, 50)
+    return () => window.clearTimeout(timer)
   }, [storyOpen])
+  // Coming back to an open story (#my-room-story on the address) also works after a client-side navigation.
+  useEffect(() => {
+    const onHash = () => { if (window.location.hash === '#my-room-story') setStoryOpen(true) }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
   const applicationGuides = useApplicationGuides()
 
   const orderItemId = searchParams.get('item')

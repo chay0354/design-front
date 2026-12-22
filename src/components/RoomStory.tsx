@@ -17,7 +17,7 @@ const STORY_CONSENT_VERSION = 'story-share-v1'
 
 type StoryPhoto = { path: string; date: string; note: string; uploadedAt: string }
 type Chapter = { orderItemId: string; label: string; purchaseDate: string }
-type RevealEvent = { id: string; before: StoryPhoto; after: StoryPhoto; savedAt: string; chapter: Chapter }
+type RevealEvent = { id: string; before: StoryPhoto | null; after: StoryPhoto | null; savedAt: string; chapter: Chapter }
 type MomentEvent = { id: string; photo: StoryPhoto | null; date: string; note: string; savedAt: string; chapter: Chapter }
 type Consent = { revealId: string; photos: string[]; version: string; givenAt: string; revokedAt?: string }
 export type StoryState = {
@@ -147,6 +147,7 @@ function PhotoTile({
   onFile,
   onChange,
   onRemove,
+  saved = false,
 }: {
   label: string
   he: string
@@ -154,41 +155,54 @@ function PhotoTile({
   url?: string
   busy: boolean
   onFile: (file: File) => void
-  onChange: (patch: Partial<StoryPhoto>) => void
+  onChange?: (patch: Partial<StoryPhoto>) => void
   onRemove: () => void
+  /** A photo already saved in the story: no upload over it, and the X asks before deleting. */
+  saved?: boolean
 }) {
+  const remove = () => {
+    if (saved && !window.confirm(`למחוק את תמונת ה${he} מהסיפור? שאר הזיכרונות יישמרו.`)) return
+    onRemove()
+  }
   return (
     <article className="story-tile" data-story-fixed={label.toLowerCase()}>
       <h4 dir="ltr">{label}</h4>
       <span>{he}</span>
-      <label className="story-photo">
-        <input
-          type="file"
-          accept="image/*"
-          aria-label={`העלאת תמונת ${he}`}
-          disabled={busy}
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            if (file) onFile(file)
-            e.target.value = ''
-          }}
-        />
-        {photo && url ? <img alt={`תמונת החדר ${he}`} src={url} /> : null}
-        {!photo && (
-          <span className="story-empty">
-            <b>＋</b>
-            {busy ? 'מעלים…' : 'העלאת תמונה'}
-          </span>
+      <div className="story-photo-wrap">
+        <label className="story-photo">
+          {!(saved && photo) && (
+            <input
+              type="file"
+              accept="image/*"
+              aria-label={`העלאת תמונת ${he}`}
+              disabled={busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) onFile(file)
+                e.target.value = ''
+              }}
+            />
+          )}
+          {photo && url ? <img alt={`תמונת החדר ${he}`} src={url} /> : null}
+          {!photo && (
+            <span className="story-empty">
+              <b>＋</b>
+              {busy ? 'מעלים…' : 'העלאת תמונה'}
+            </span>
+          )}
+        </label>
+        {photo && (
+          <button type="button" className="story-x" aria-label={`הסרת תמונת ${he}`} onClick={remove}>
+            ×
+          </button>
         )}
-      </label>
-      {photo && (
+      </div>
+      {photo && onChange && (
         <details className="story-photo-details">
           <summary>פרטי התמונה</summary>
           <div className="story-meta">
-            <input aria-label={`תאריך ${he}`} type="date" value={photo.date} onChange={(e) => onChange({ date: e.target.value })} />
-            <button className="story-erase" type="button" onClick={onRemove}>
-              הסרת תמונה
-            </button>
+            <input aria-label={`תאריך ${he}`} type="date" lang="he" value={photo.date} onChange={(e) => onChange({ date: e.target.value })} />
+            <small className="story-date-he">{photo.date ? new Date(photo.date).toLocaleDateString('he-IL') : ''}</small>
           </div>
           <textarea
             aria-label={`הערה לתמונת ${he}`}
@@ -228,7 +242,7 @@ export function RoomStory({
     state.draft.before?.path,
     state.draft.after?.path,
     momentDraft?.photo?.path,
-    ...state.reveals.flatMap((r) => [r.before.path, r.after.path]),
+    ...state.reveals.flatMap((r) => [r.before?.path, r.after?.path]),
     ...state.moments.map((m) => m.photo?.path),
   ].filter((p): p is string => Boolean(p))
   const urls = useSignedUrls(allPaths)
@@ -297,8 +311,8 @@ export function RoomStory({
   const deleteReveal = (id: string) => {
     const reveal = state.reveals.find((r) => r.id === id)
     if (!reveal || !window.confirm('למחוק את תמונות הלפני והאחרי מהסיפור?')) return
-    removeObject(reveal.before.path)
-    removeObject(reveal.after.path)
+    removeObject(reveal.before?.path)
+    removeObject(reveal.after?.path)
     setStory((prev) => {
       const base = { ...EMPTY, ...prev }
       return {
@@ -308,6 +322,23 @@ export function RoomStory({
       }
     })
   }
+  // One photo of a saved pair: removing it keeps the event and every other memory; an upload area takes its place.
+  const setRevealPhoto = (id: string, side: 'before' | 'after', photo: StoryPhoto | null) => {
+    const reveal = state.reveals.find((r) => r.id === id)
+    if (!reveal) return
+    if (!photo) removeObject(reveal[side]?.path)
+    setStory((prev) => {
+      const base = { ...EMPTY, ...prev }
+      return { ...base, reveals: base.reveals.map((r) => (r.id === id ? { ...r, [side]: photo } : r)) }
+    })
+    if (showReveal === id) setShowReveal(null)
+  }
+  const removeMomentPhoto = (id: string) => {
+    const moment = state.moments.find((m) => m.id === id)
+    if (!moment?.photo || !window.confirm('למחוק את התמונה מהרגע? הכיתוב יישמר.')) return
+    removeObject(moment.photo.path)
+    setStory((prev) => ({ ...EMPTY, ...prev, moments: (prev?.moments || []).map((m) => (m.id === id ? { ...m, photo: null } : m)) }))
+  }
   const deleteMoment = (id: string) => {
     const moment = state.moments.find((m) => m.id === id)
     if (!moment || !window.confirm('למחוק את הרגע הזה מהסיפור?')) return
@@ -316,27 +347,21 @@ export function RoomStory({
   }
 
   // Consent is per before/after pair, never pre-checked; new photos mean a new pair and a new consent.
-  const latestReveal = [...state.reveals].reverse().find((r) => r.chapter.orderItemId === chapter.orderItemId)
-  const activeConsent = latestReveal ? state.consents.find((c) => c.revealId === latestReveal.id && !c.revokedAt) : undefined
+  const latestReveal = [...state.reveals].reverse().find((r) => r.chapter.orderItemId === chapter.orderItemId && r.before && r.after)
+  const pairPaths = latestReveal ? [latestReveal.before!.path, latestReveal.after!.path] : []
+  const coversPair = (c: Consent) => c.photos.length === 2 && c.photos.every((p, i) => p === pairPaths[i])
+  const activeConsent = latestReveal ? state.consents.find((c) => c.revealId === latestReveal.id && !c.revokedAt && coversPair(c)) : undefined
+  // Photos changed after an earlier consent: it does not carry over to the new photos (and is not withdrawn by itself).
+  const staleConsent = latestReveal && !activeConsent ? state.consents.some((c) => c.revealId === latestReveal.id && !c.revokedAt) : false
   const toggleConsent = (checked: boolean) => {
     if (!latestReveal) return
     const now = new Date().toISOString()
     setStory((prev) => {
       const base = { ...EMPTY, ...prev }
       return checked
-        ? { ...base, consents: [...base.consents, { revealId: latestReveal.id, photos: [latestReveal.before.path, latestReveal.after.path], version: STORY_CONSENT_VERSION, givenAt: now }] }
-        : { ...base, consents: base.consents.map((c) => (c.revealId === latestReveal.id && !c.revokedAt ? { ...c, revokedAt: now } : c)) }
+        ? { ...base, consents: [...base.consents, { revealId: latestReveal.id, photos: pairPaths, version: STORY_CONSENT_VERSION, givenAt: now }] }
+        : { ...base, consents: base.consents.map((c) => (c.revealId === latestReveal.id && !c.revokedAt && coversPair(c) ? { ...c, revokedAt: now } : c)) }
     })
-  }
-
-  const exportPdf = () => {
-    document.body.classList.add('print-room-story')
-    const done = () => {
-      document.body.classList.remove('print-room-story')
-      window.removeEventListener('afterprint', done)
-    }
-    window.addEventListener('afterprint', done)
-    window.print()
   }
 
   // Timeline: old to new, by the real date of each saved moment.
@@ -357,33 +382,109 @@ export function RoomStory({
     previous.set(ch.orderItemId, group)
   }
 
+  const [album, setAlbum] = useState<{ state: 'idle' | 'working' | 'ready' | 'error'; url?: string; name?: string }>({ state: 'idle' })
+  useEffect(() => () => { if (album.url) URL.revokeObjectURL(album.url) }, [album.url])
+  const exportPdf = async () => {
+    setAlbum({ state: 'working' })
+    try {
+      const { buildStoryAlbum } = await import('../utils/storyAlbum')
+      type Block = import('../utils/storyAlbum').AlbumBlock
+      const toBlocks = (list: Item[]): Block[] =>
+        list.flatMap((item): Block[] => {
+          if (item.kind === 'reveal') {
+            const r = item.reveal
+            return [{ kind: 'pair', date: r.savedAt, before: r.before ? urls[r.before.path] : undefined, after: r.after ? urls[r.after.path] : undefined }]
+          }
+          if (item.kind === 'moment') {
+            const m = item.moment
+            if (m.photo && urls[m.photo.path]) return [{ kind: 'photo', date: m.date || m.savedAt, url: urls[m.photo.path], note: m.note }]
+            return m.note ? [{ kind: 'text', date: m.date || m.savedAt, text: m.note }] : []
+          }
+          return [{ kind: 'text', date: item.at, text: item.text }]
+        })
+      const blocks: Block[] = [
+        ...(current.length ? [{ kind: 'heading' as const, text: childName ? `החדר של ${childName} היום` : 'החדר היום', sub: chapter.label }] : []),
+        ...toBlocks(current),
+        ...[...previous.values()].flatMap(({ chapter: ch, items: chItems }) => [
+          { kind: 'heading' as const, text: 'פרק קודם', sub: [ch.label, ch.purchaseDate ? new Date(ch.purchaseDate).getFullYear() : ''].filter(Boolean).join(' · ') },
+          ...toBlocks(chItems),
+        ]),
+      ]
+      const blob = await buildStoryAlbum(roomTitle, blocks)
+      const name = `my-room-story-${new Date().toISOString().slice(0, 10)}.pdf`
+      const url = URL.createObjectURL(blob)
+      setAlbum({ state: 'ready', url, name })
+      // Desktop and Android save it right away; on iPhone the link below opens it (Share → Save to Files).
+      const iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+      if (!iOS) {
+        const a = document.createElement('a')
+        a.href = url
+        a.download = name
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+      }
+    } catch {
+      setAlbum({ state: 'error' })
+    }
+  }
+
   const renderItem = (item: Item) => {
     if (item.kind === 'reveal') {
       const r = item.reveal
-      const before = urls[r.before.path]
-      const after = urls[r.after.path]
+      const before = r.before ? urls[r.before.path] : undefined
+      const after = r.after ? urls[r.after.path] : undefined
+      const complete = Boolean(r.before && r.after && before && after)
       return (
         <article className="story-event" key={r.id} data-story-event="reveal">
           <time>{monthYear(r.savedAt)}</time>
           <h4 dir="ltr">Room Reveal</h4>
           <p className="story-event-sub">הקסם שבשינוי</p>
-          {showReveal === r.id && before && after ? (
+          {showReveal === r.id && complete ? (
             <>
-              <RevealSlider before={before} after={after} roomTitle={roomTitle} />
+              <RevealSlider before={before!} after={after!} roomTitle={roomTitle} />
               <p className="reveal-hint">גררו את הסמן כדי לגלות את השינוי</p>
             </>
           ) : (
-            <div className="story-event-thumbs">
-              {after && <img src={after} alt="אחרי" />}
-              {before && <img src={before} alt="לפני" />}
+            <div className="story-pair story-pair-saved">
+              <PhotoTile
+                saved
+                label="Before"
+                he="לפני"
+                photo={r.before}
+                url={before}
+                busy={busy === `${r.id}:before`}
+                onFile={async (file) => {
+                  const photo = await upload(file, `${r.id}:before`)
+                  if (photo) setRevealPhoto(r.id, 'before', photo)
+                }}
+                onRemove={() => setRevealPhoto(r.id, 'before', null)}
+              />
+              <PhotoTile
+                saved
+                label="After"
+                he="אחרי"
+                photo={r.after}
+                url={after}
+                busy={busy === `${r.id}:after`}
+                onFile={async (file) => {
+                  const photo = await upload(file, `${r.id}:after`)
+                  if (photo) setRevealPhoto(r.id, 'after', photo)
+                }}
+                onRemove={() => setRevealPhoto(r.id, 'after', null)}
+              />
             </div>
           )}
           <div className="story-event-actions">
-            <button type="button" className="story-link" onClick={() => setShowReveal(showReveal === r.id ? null : r.id)}>
-              {showReveal === r.id ? 'סגירת ההשוואה' : 'להצגת השינוי ←'}
-            </button>
+            {complete ? (
+              <button type="button" className="story-link" onClick={() => setShowReveal(showReveal === r.id ? null : r.id)}>
+                {showReveal === r.id ? 'סגירת ההשוואה' : 'להצגת השינוי ←'}
+              </button>
+            ) : (
+              <small className="story-note">ההשוואה תוצג כשיהיו תמונת לפני ותמונת אחרי.</small>
+            )}
             <button type="button" className="story-delete" onClick={() => deleteReveal(r.id)}>
-              מחיקה
+              מחיקת האירוע
             </button>
           </div>
         </article>
@@ -394,7 +495,14 @@ export function RoomStory({
       return (
         <article className="story-event" key={m.id} data-story-event="moment">
           <time>{new Date(m.date || m.savedAt).toLocaleDateString('he-IL')}</time>
-          {m.photo && urls[m.photo.path] && <img className="story-event-photo" src={urls[m.photo.path]} alt="רגע מהחדר" />}
+          {m.photo && urls[m.photo.path] && (
+            <div className="story-photo-wrap">
+              <img className="story-event-photo" src={urls[m.photo.path]} alt="רגע מהחדר" />
+              <button type="button" className="story-x" aria-label="הסרת תמונת הרגע" onClick={() => removeMomentPhoto(m.id)}>
+                ×
+              </button>
+            </div>
+          )}
           {m.note && <p>{m.note}</p>}
           <button type="button" className="story-delete" onClick={() => deleteMoment(m.id)}>
             מחיקה
@@ -488,6 +596,7 @@ export function RoomStory({
       <div className="story-timeline">
         {momentDraft ? (
           <div className="story-stage">
+            <div className="story-photo-wrap">
             <label className="story-photo">
               <input
                 type="file"
@@ -513,8 +622,22 @@ export function RoomStory({
                 </span>
               )}
             </label>
+            {momentDraft.photo && (
+              <button
+                type="button"
+                className="story-x"
+                aria-label="הסרת תמונת הרגע"
+                onClick={() => {
+                  removeObject(momentDraft.photo?.path)
+                  setMomentDraft({ ...momentDraft, photo: null })
+                }}
+              >
+                ×
+              </button>
+            )}
+            </div>
             <div className="story-stage-fields">
-              <input type="date" aria-label="תאריך הרגע" value={momentDraft.date} onChange={(e) => setMomentDraft({ ...momentDraft, date: e.target.value })} />
+              <input type="date" lang="he" aria-label="תאריך הרגע" value={momentDraft.date} onChange={(e) => setMomentDraft({ ...momentDraft, date: e.target.value })} />
               <textarea aria-label="תיאור הרגע" placeholder="מה קרה בחדר? (לא חובה)" value={momentDraft.note} onChange={(e) => setMomentDraft({ ...momentDraft, note: e.target.value })} />
               <div className="story-stage-buttons">
                 <button type="button" className="story-link" onClick={saveMoment} disabled={!momentDraft.photo && !momentDraft.note.trim()}>
@@ -549,6 +672,7 @@ export function RoomStory({
         </label>
         <small>לשיתוף, יש לבחור תמונות של החדר בלבד, ללא ילדים או פרטים מזהים. אפשר לבטל את ההסכמה.</small>
         {!latestReveal && <small className="story-consent-status">ההסכמה זמינה אחרי שמירת זוג תמונות לפני ואחרי.</small>}
+        {staleConsent && <small className="story-consent-status">התמונות הוחלפו. כדי לשתף את הזוג החדש יש לאשר מחדש.</small>}
         {activeConsent && (
           <small className="story-consent-status">ההסכמה נשמרה ב־{new Date(activeConsent.givenAt).toLocaleDateString('he-IL')}. אפשר לבטל בכל עת.</small>
         )}
@@ -558,9 +682,15 @@ export function RoomStory({
         <button type="button" className="story-primary" onClick={save} disabled={Boolean(busy)}>
           שמירת הזיכרונות
         </button>
-        <button type="button" className="story-secondary" onClick={exportPdf}>
-          הורדת אלבום הזיכרונות (PDF)
+        <button type="button" className="story-secondary" onClick={() => void exportPdf()} disabled={album.state === 'working'} data-story-pdf>
+          {album.state === 'working' ? 'מכינים את האלבום…' : 'הורדת אלבום הזיכרונות (PDF)'}
         </button>
+        {album.state === 'ready' && album.url && (
+          <a className="story-pdf-ready" href={album.url} download={album.name} target="_blank" rel="noreferrer" data-story-pdf-ready>
+            האלבום מוכן - לפתיחה ושמירה ←
+          </a>
+        )}
+        {album.state === 'error' && <p className="story-result" role="alert">לא הצלחנו להכין את האלבום. כדאי לנסות שוב.</p>}
         <p className="story-result" role="status">
           {result || (syncStatus === 'local' ? 'נשמר במכשיר. הסנכרון לחשבון יתבצע כשהחיבור יחזור.' : '')}
         </p>

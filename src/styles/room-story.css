@@ -1,5 +1,5 @@
 /* My Room Story V4/V17 + Room Reveal V5 — from the approved handoff (06_Room_Package_Ella_Integrated / 05_My_Design_Space_Integrated). */
-.room-story{padding:30px 20px 26px;background:#F8F6F2;border-top:1px solid #DAD4CB;text-align:right;color:#3B3834;max-width:640px;margin:0 auto}
+.room-story{scroll-margin-top:92px;padding:30px 20px 26px;background:#F8F6F2;border-top:1px solid #DAD4CB;text-align:right;color:#3B3834;max-width:640px;margin:0 auto}
 .room-story .story-intro{text-align:center;margin-bottom:28px}
 .room-story .story-title{font:400 32px/1.2 Georgia,serif;color:#7A5F44;letter-spacing:0;margin:0 0 6px}
 .room-story h3{font:500 18px/1.45 Heebo,Arial,sans-serif;margin:0 0 7px}
@@ -111,3 +111,17 @@
   body.print-room-story .room-story .story-past-items{display:block!important}
   body.print-room-story .room-story .story-event{break-inside:avoid}
 }
+/* QA 22.12: a clear X on every uploaded photo (before / after, saved or not, and moments). */
+.room-story .story-photo-wrap{position:relative;min-width:0}
+.room-story .story-x{position:absolute;top:6px;left:6px;z-index:3;width:30px;height:30px;border-radius:50%;border:1px solid #DAD4CB;background:rgba(253,251,248,.94);color:#3B3834;font:400 20px/1 Heebo,Arial,sans-serif;display:grid;place-items:center;cursor:pointer;padding:0}
+.room-story .story-x:focus-visible{outline:2px solid #7A5F44;outline-offset:2px}
+.room-story .story-pair-saved{margin-top:4px}
+.room-story .story-pair-saved h4{font-size:18px}
+.room-story .story-note{font-size:12px;color:#68635B}
+.room-story .story-date-he{font-size:12px;color:#68635B}
+/* Date fields stay inside their box on iPhone Safari (its native date control is wider than the column otherwise). */
+.room-story input[type=date]{display:block;-webkit-appearance:none;appearance:none;width:100%;max-width:100%;min-width:0;text-align:right;direction:rtl}
+.room-story input[type=date]::-webkit-date-and-time-value{text-align:right}
+.room-story .story-stage{grid-template-columns:96px minmax(0,1fr)}
+.room-story .story-pdf-ready{display:block;text-align:center;color:#7A5F44;font:500 15px Heebo,Arial,sans-serif;text-decoration:underline;text-underline-offset:3px;padding:6px}
+.room-story .story-secondary:disabled{opacity:.6}
