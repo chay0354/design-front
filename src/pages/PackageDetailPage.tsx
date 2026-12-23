@@ -1,4 +1,5 @@
 import { PlacementDiagram } from '../components/PlacementDiagram'
+import { sizedImage } from '../utils/sizedImage'
 import type { PlacementPlan } from '../utils/placement'
 import { trackedLink } from '../utils/affiliate'
 import { isVideoUrl } from '../utils/media'
@@ -258,14 +259,14 @@ export function PackageDetailPage() {
             ) : embed?.kind === 'iframe' ? (
               <iframe className="hero" title="סרטון החדר" src={`${embed.src}${embed.src.includes('?') ? '&' : '?'}autoplay=1&mute=1`} allow="autoplay; fullscreen" allowFullScreen />
             ) : roomHero ? (
-              <img alt="הדמיית החדר" className="hero" src={roomHero} onClick={() => setZoom(roomHero)} />
+              <img alt="הדמיית החדר" className="hero" fetchPriority="high" src={sizedImage(roomHero, 1400, 78)} onClick={() => setZoom(roomHero)} />
             ) : (
               <div className="hero empty-hero">תמונות עיצוב החבילה יתווספו בקרוב</div>
             )}
             {gallery.length > 0 && (
               <div className="gallery">
                 {gallery.map((src, index) => (
-                  <img key={`${src}-${index}`} alt="מבט מתוך החדר" src={src} onClick={() => setZoom(src)} />
+                  <img key={`${src}-${index}`} alt="מבט מתוך החדר" src={sizedImage(src, 800, 75)} onClick={() => setZoom(src)} />
                 ))}
               </div>
             )}
@@ -304,7 +305,7 @@ export function PackageDetailPage() {
                 <div className="corners">
                   {closeups.slice(0, 3).map((url, index) => (
                     <figure key={`${url}-${index}`}>
-                      <img alt="פרט מהחדר" src={url} onClick={() => setZoom(url)} />
+                      <img alt="פרט מהחדר" loading="lazy" src={sizedImage(url, 700, 75)} onClick={() => setZoom(url)} />
                     </figure>
                   ))}
                 </div>
@@ -450,7 +451,7 @@ export function PackageDetailPage() {
         </main>
         {zoom && (
           <div className="zoom" role="dialog" aria-modal="true" aria-label="תמונה מוגדלת" onClick={() => setZoom(null)}>
-            <img alt="" src={zoom} />
+            <img alt="" src={sizedImage(zoom, 2000, 85)} />
             <button type="button" onClick={() => setZoom(null)}>
               סגירה
             </button>

@@ -1,4 +1,5 @@
 import type { ThemePackage } from '../data/themePackages'
+import { sizedImage } from '../utils/sizedImage'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { OrderRoomRequest } from '../contexts/AuthContext'
 import { apiFetch, ApiError } from '../utils/backend'
@@ -776,7 +777,7 @@ interface OrderLineView {
 function OrderTeaser({ line, className }: { line: OrderLineView; className?: string }) {
   const liveTeaser = useRoomTeaser({ gender: line.gender, age: line.age, theme: line.theme, colorPreference: line.colorPreference, wall: line.wall, package: line.pkg })
   const teaser = line.frozenTeaser ?? liveTeaser
-  return teaser.image ? <img alt={`${teaser.themeName} – טיזר הקולקציה`} className={className} src={teaser.image} /> : null
+  return teaser.image ? <img alt={`${teaser.themeName} – טיזר הקולקציה`} className={className} src={sizedImage(teaser.image, 900, 72)} /> : null
 }
 
 function OrderCollection({ line, price, showPrice }: { line: OrderLineView; price: ReactNode; showPrice: boolean }) {
@@ -784,7 +785,7 @@ function OrderCollection({ line, price, showPrice }: { line: OrderLineView; pric
   const teaser = line.frozenTeaser ?? liveTeaser
   return (
     <section className="collection" data-order-line>
-      {teaser.image && <img alt={`${teaser.themeName} – טיזר הקולקציה`} src={teaser.image} />}
+      {teaser.image && <img alt={`${teaser.themeName} – טיזר הקולקציה`} src={sizedImage(teaser.image, 600, 72)} />}
       <div>
         <CollectionName enClassName="collection-name" en={teaser.themeNameEn} he={teaser.themeName} />
         <p>{line.name ? `החדר של ${line.name}` : 'החדר'}</p>

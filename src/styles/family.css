@@ -126,3 +126,4 @@
   .fam-actions{gap:8px}
   .fam-cta,.fam-outline{font-size:15px;padding-inline:6px}
 }
+.fam img[src=""],img[src=""]{visibility:hidden}

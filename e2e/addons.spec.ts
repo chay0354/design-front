@@ -3162,3 +3162,53 @@ test('My Family V13: rooms, composition through the target room, room removal, a
   await expect(page).toHaveURL(/\/questionnaire\?new=1&kids=/)
   await expect(page.locator('input[value="נועה"]').first()).toBeVisible()
 })
+
+test('gift voucher: bought without an account (only the buyer email is needed), no login step', async ({ page }) => {
+  await page.route('**/api/vouchers/prices', (route) =>
+    route.fulfill({ json: { maxPackages: 5, prices: { 1: 540, 2: 999, 3: 1458, 4: 1917, 5: 2376 } } }),
+  )
+  let body: Record<string, unknown> | null = null
+  await page.route('**/api/vouchers', async (route) => {
+    body = route.request().postDataJSON()
+    await route.fulfill({
+      status: 201,
+      json: {
+        orderNumber: 1043,
+        delivery: { emailed: true, buyerEmailed: true, recipientEmailed: true },
+        voucher: {
+          id: '0b6a8c1e-2f3d-4a5b-8c7d-9e0f1a2b3c4d',
+          code: 'PD-GUEST001',
+          packagesCount: 1,
+          recipientNames: 'נועה',
+          recipientEmail: 'noa@example.com',
+          recipientPhone: '',
+          giverName: 'דודה רותי',
+          personalMessage: '',
+          deliveryMethod: 'email',
+          status: 'sent',
+          redeemUrl: 'https://www.petite-dreams.com/gift/redeem/PD-GUEST001',
+          shareUrl: 'https://www.petite-dreams.com/api/g/PD-GUEST001',
+          whatsappText: 'PD-GUEST001',
+        },
+      },
+    })
+  })
+  await page.goto('/gift')
+  await page.getByLabel('שם או שמות מקבלי המתנה').fill('נועה')
+  await page.getByLabel('שם מעניקי המתנה').fill('דודה רותי')
+  await page.locator('#gift-recipient-email, input[type="email"]').first().fill('noa@example.com')
+  // No account: the buyer email is required (that's where the confirmation goes), and there is no login step.
+  await expect(page.getByRole('button', { name: 'התחברות והמשך לתשלום' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'המשך לתשלום' }).click()
+  await expect(page.getByText('יש למלא את כתובת המייל של הרוכש לאישור ההזמנה')).toBeVisible()
+  await page.getByLabel('כתובת המייל של הרוכש').fill('ruti@example.com')
+  await page.getByRole('button', { name: 'המשך לתשלום' }).click()
+  await expect(page).toHaveURL(/\/gift/)
+  await expect(page.getByRole('heading', { name: 'פרטי התשלום' })).toBeVisible()
+  await page.getByRole('button', { name: /המשך לסיכום ההזמנה/ }).click()
+  for (const box of await page.getByRole('checkbox').all()) await box.check()
+  await page.getByRole('button', { name: 'לתשלום ואישור ההזמנה' }).click()
+  await expect.poll(() => body).not.toBeNull()
+  expect(body).toMatchObject({ buyerEmail: 'ruti@example.com', recipientEmail: 'noa@example.com', giverName: 'דודה רותי' })
+  await expect(page.getByRole('heading', { name: 'המתנה שלכם בדרך!' })).toBeVisible()
+})

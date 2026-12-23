@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { sizedImage } from '../utils/sizedImage'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
@@ -120,7 +121,7 @@ function NewChildForm({ onDone, onBack }: { onDone: (kid: Kid) => void; onBack: 
 export function FamilyPage() {
   const navigate = useNavigate()
   const { user, loading, refreshProfile } = useAuth()
-  const { packages, getPackageById, getPackageContent } = useData()
+  const { packages, getPackageById, getPackageContent, loading: dataLoading } = useData()
   const [params, setParams] = useSearchParams()
   const view = params.get('view') || 'main'
   const roomParam = params.get('room') || ''
@@ -138,7 +139,8 @@ export function FamilyPage() {
 
   const unassigned = (user.family || []).filter((m) => !m.removedAt && !rooms.some((r) => r.kids.some((k) => sameKid(k, m))))
   const room = rooms.find((r) => (r.roomId || r.key) === roomParam)
-  const imageOf = (pkg: ThemePackage, entry?: ChildInfo) => packagePreviewImage(getPackageContent(pkg.id, { wall: entry?.wallDesignOption }))
+  const imageOf = (pkg: ThemePackage, entry?: ChildInfo) =>
+    dataLoading ? '' : sizedImage(packagePreviewImage(getPackageContent(pkg.id, { wall: entry?.wallDesignOption })), 900, 72)
   const english = (r: AccountRoom) => r.pkg.englishName || themeEnglishName(packageThemeName(r)) || packageThemeName(r)
   const archiveFor = (r?: AccountRoom) =>
     r?.roomId ? archivedEntries.filter((e) => e.child.roomId === r.roomId).sort((a, b) => b.child.purchaseDate.localeCompare(a.child.purchaseDate)) : []

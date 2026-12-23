@@ -1,4 +1,5 @@
 import { currentThemeName, themeEnglishName } from '../data/packageCatalog'
+import { sizedImage } from '../utils/sizedImage'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { ClubMagazine } from '../components/ClubMagazine'
@@ -300,7 +301,7 @@ export function AccountPage() {
       return []
     }
   })
-  const { packages, getPackageById, getPackageContent, getColorScaleForPreference } = useData()
+  const { packages, getPackageById, getPackageContent, getColorScaleForPreference, loading: dataLoading } = useData()
   const [showArchive, setShowArchive] = useState(false)
   const [showLessons, setShowLessons] = useState(false)
   const [magazine, setMagazine] = useState<'current' | 'archive' | null>(() =>
@@ -351,8 +352,12 @@ export function AccountPage() {
   const snapshotsReady=orderSnapshots.userId===user.id
   const imageFor = (pkg: ThemePackage, child?: ChildInfo) => {
     if(child?.orderItemId&&!snapshotsReady)return ''
+    // Until the admin media arrive, the bundled (older) picture would show first and then be replaced.
+    if(dataLoading)return ''
     const snapshot=child?.orderItemId?byId[child.orderItemId]:undefined
-    return snapshot?.heroImage&&!isVideoUrl(snapshot.heroImage)?snapshot.heroImage:packagePreviewImage(getPackageContent(pkg.id,{wall:child?.wallDesignOption}))
+    const url=snapshot?.heroImage&&!isVideoUrl(snapshot.heroImage)?snapshot.heroImage:packagePreviewImage(getPackageContent(pkg.id,{wall:child?.wallDesignOption}))
+    // Uploaded renders are 2MB PNGs: show a resized copy (the original stays in the purchase record).
+    return isVideoUrl(url)?url:sizedImage(url,900,72)
   }
 
   // Only the guides that fit the rooms the family bought (package, wall, children's ages).

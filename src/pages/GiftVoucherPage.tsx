@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { GIFT_DESIGN_MODEL_CONSENT, TERMS_CONSENT } from '../utils/consultConfig'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Check, Copy, MessageCircle } from 'lucide-react'
 import { Header } from '../components/Header'
 import { Footer } from '../components/Footer'
@@ -287,7 +287,6 @@ const CLUB_SHORT = 'כולל חברות ב־Petite Club למקבלי המתנה,
 
 /** Gift Checkout V15: gift details → payment → order summary → success. */
 export function GiftVoucherPage() {
-  const navigate = useNavigate()
   const { user } = useAuth()
   const [draft, setDraft] = useState<GiftDraft>(loadDraft)
   const [prices, setPrices] = useState<Record<string, number>>({})
@@ -332,6 +331,8 @@ export function GiftVoucherPage() {
     if (!draft.recipientNames.trim()) return 'יש למלא את שמות מקבלי המתנה'
     if (direct && !emailOk(draft.recipientEmail)) return 'יש למלא כתובת מייל תקינה של מקבלי המתנה'
     if (!draft.giverName.trim()) return 'יש למלא את שם מעניקי המתנה'
+    // No account needed to buy a gift: without one, the buyer's email is where the confirmation goes.
+    if (!user && !buyerEmail) return 'יש למלא את כתובת המייל של הרוכש לאישור ההזמנה'
     if (buyerEmail && !emailOk(buyerEmail)) return 'יש למלא כתובת מייל תקינה של הרוכש'
     return ''
   }, [draft, direct, buyerEmail])
@@ -348,11 +349,6 @@ export function GiftVoucherPage() {
     event.preventDefault()
     if (validation) {
       setError(validation)
-      return
-    }
-    if (!user) {
-      sessionStorage.setItem('intended_path', '/gift')
-      navigate('/login')
       return
     }
     go('payment')
@@ -841,7 +837,7 @@ export function GiftVoucherPage() {
               </p>
             )}
             <button className="primary" type="submit">
-              {user ? 'המשך לתשלום' : 'התחברות והמשך לתשלום'}
+              המשך לתשלום
             </button>
             <EditableText k="gift.12" as="p" className="support gift-payment-note">
               {'התשלום מתבצע במערכת התשלום של האתר. השובר יופק ויישלח בהתאם לאופן המסירה שנבחר, לאחר אישור התשלום בלבד. החשבונית תונפק על שם הרוכש.'}
