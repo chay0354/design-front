@@ -53,8 +53,9 @@ export const colorScales: ColorScale[] = [
       { roleLabel: 'גוון דגש', name: 'כחול אבקתי', hex: '#4B7184' },
       { roleLabel: 'גוון תומך 1', name: 'כחול רך', hex: '#90B1C0' },
       { roleLabel: 'גוון תומך 2', name: 'כחול בהיר', hex: '#D0DDE3' },
-      { roleLabel: 'גוון בסיס — קיר', name: 'שמנת רכה', hex: '#F5EDE2' },
+      { roleLabel: 'גוון בסיס — קיר', name: 'כותנה טבעית', hex: '#F5EDE2' },
       { roleLabel: 'גוון תומך 3', name: 'בז׳ חם', hex: '#E6DACD' },
+      { roleLabel: 'גוון תומך 4', name: 'כחול מעושן', hex: '#778C9F' },
     ],
   },
   {
@@ -78,7 +79,8 @@ export const colorScales: ColorScale[] = [
       { roleLabel: 'גוון תומך 1', name: 'אפור בהיר', hex: '#C5C5C3' },
       { roleLabel: 'גוון תומך 2', name: 'אפור אבן', hex: '#A8AAA9' },
       { roleLabel: 'גוון דגש', name: 'אפור כחלחל', hex: '#868C8C' },
-      { roleLabel: 'גוון תומך 3', name: 'שמנת רכה', hex: '#F5EDE2' },
+      { roleLabel: 'גוון תומך 3', name: 'כותנה טבעית', hex: '#F5EDE2' },
+      { roleLabel: 'גוון תומך 4', name: 'אפור חם', hex: '#B5ADA3' },
     ],
   },
   {
@@ -91,6 +93,7 @@ export const colorScales: ColorScale[] = [
       { roleLabel: 'גוון תומך 2', name: 'טרקוטה רכה', hex: '#CC9978' },
       { roleLabel: 'גוון תומך 3', name: 'אפרסק', hex: '#DFB192' },
       { roleLabel: 'גוון בסיס — קיר', name: 'ורוד אבקתי', hex: '#EBD5CF' },
+      { roleLabel: 'גוון תומך 4', name: 'צהוב דבש', hex: '#DCC68E' },
     ],
   },
   {
@@ -115,6 +118,7 @@ export const colorScales: ColorScale[] = [
       { roleLabel: 'גוון תומך 2', name: 'קרם שמש', hex: '#FAF0D4' },
       { roleLabel: 'גוון תומך 3', name: 'חול זהוב', hex: '#D4B878' },
       { roleLabel: 'גוון דגש', name: 'ענבר חם', hex: '#C9956A' },
+      { roleLabel: 'גוון תומך 4', name: 'חרדל מעודן', hex: '#B49A54' },
     ],
   },
 ]
@@ -220,7 +224,7 @@ export const PALETTE_DISPLAY: Record<string, { he: string; en: string; order: nu
       { he: 'זית בהיר', en: 'Light Olive', hex: '#C0C29D' },
       { he: 'אקליפטוס', en: 'Eucalyptus', hex: '#D3D3B9' },
       { he: 'פשתן ירקרק', en: 'Green Linen', hex: '#E2E1CD' },
-      { he: 'שמנת', en: 'Cream', hex: '#F2EEE3' },
+      { he: 'כותנה טבעית', en: 'Natural Cotton', hex: '#F2EEE3' },
       { he: 'זית', en: 'Olive', hex: '#879061' },
       { he: 'מרווה', en: 'Sage', hex: '#A8AE80' },
     ],
@@ -246,7 +250,7 @@ export const PALETTE_DISPLAY: Record<string, { he: string; en: string; order: nu
     swatches: [
       { he: 'חול בהיר', en: 'Soft Sand', hex: '#D0C0B0' },
       { he: 'אבן', en: 'Stone', hex: '#E4D6C9' },
-      { he: 'שמנת', en: 'Cream', hex: '#EFE6DD' },
+      { he: 'כותנה טבעית', en: 'Natural Cotton', hex: '#EFE6DD' },
       { he: 'לבן חם', en: 'Warm White', hex: '#F7F2EC' },
       { he: 'פטרייה', en: 'Mushroom', hex: '#A08D7C' },
       { he: 'טאופ', en: 'Taupe', hex: '#B7A798' },
@@ -271,7 +275,7 @@ export function displayPaletteHexes(scaleId: string | undefined, fallback: strin
 /** English names for the swatch names used in the scales (shown under the Hebrew name on the palette step). */
 export const SWATCH_ENGLISH: Record<string, string> = {
   'שמנת חמה': 'Warm Cream', 'בז׳ בהיר': 'Light Beige', 'טאופ חם': 'Warm Taupe', 'מרווה מאובקת': 'Dusty Sage', 'בז׳ חם': 'Warm Beige',
-  'כחול אבקתי': 'Powder Blue', 'כחול רך': 'Soft Blue', 'כחול בהיר': 'Light Blue', 'שמנת רכה': 'Soft Cream',
+  'כחול אבקתי': 'Powder Blue', 'כחול רך': 'Soft Blue', 'כחול בהיר': 'Light Blue', 'שמנת רכה': 'Soft Cream', 'כותנה טבעית': 'Natural Cotton', 'כחול מעושן': 'Dusty Blue', 'אפור חם': 'Warm Gray', 'צהוב דבש': 'Honey Yellow', 'חרדל מעודן': 'Soft Mustard',
   'חאקי בהיר': 'Light Khaki', 'חלוקי נחל': 'Pebble', 'אפור אקליפטוס': 'Eucalyptus Gray', 'ירוק פיסטוק בהיר': 'Light Pistachio', 'ירוק יער כהה': 'Deep Forest',
   'אפור ענן': 'Cloud Gray', 'אפור בהיר': 'Light Gray', 'אפור אבן': 'Stone Gray', 'אפור כחלחל': 'Blue Gray',
   'מרווה': 'Sage', 'מרווה בהירה': 'Light Sage', 'טרקוטה רכה': 'Soft Terracotta', 'אפרסק': 'Peach', 'ורוד אבקתי': 'Powder Pink',

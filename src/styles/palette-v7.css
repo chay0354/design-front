@@ -22,3 +22,11 @@
 .v11-s05 .palette-tab:has(input:checked) strong{color:#7A5F44;font-weight:500}
 .v11-s05 .palette-tab .en{font-family:Georgia,serif;font-size:12px;color:#4D4842;direction:ltr;line-height:1.3}
 @media (max-width:360px){.v11-s05 .palette-swatch i{width:62px;height:62px}.v11-s05 .palette-tab strong{font-size:13px}}
+/* Palette step, 24.12: always six shades in a 3×2 grid; the swatch area and the description keep one fixed height,
+   so switching palettes never moves the palette choices or the continue button. */
+.v11-s05 .palette-text{min-height:calc(1.7em * 3);display:flex;align-items:flex-start;justify-content:center}
+.v11-s05 .palette-swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,124px);gap:14px 6px}
+.v11-s05 .palette-swatches>.palette-swatch{width:auto;min-width:0;height:124px;overflow:hidden}
+.v11-s05 .palette-swatch strong,.v11-s05 .palette-swatch span{white-space:nowrap;max-width:100%;line-height:1.3}
+@media (max-width:420px){.v11-s05 .palette-swatches{grid-template-rows:repeat(2,112px)}.v11-s05 .palette-swatches>.palette-swatch{height:112px}.v11-s05 .palette-swatch i{width:66px;height:66px}.v11-s05 .palette-swatch strong{font-size:15px}.v11-s05 .palette-swatch span{font-size:13px}}
+@media (max-width:360px){.v11-s05 .palette-swatches{grid-template-rows:repeat(2,104px)}.v11-s05 .palette-swatches>.palette-swatch{height:104px}.v11-s05 .palette-swatch i{width:58px;height:58px}.v11-s05 .palette-swatch strong{font-size:14px}}

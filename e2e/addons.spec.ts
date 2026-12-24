@@ -3212,3 +3212,44 @@ test('gift voucher: bought without an account (only the buyer email is needed), 
   expect(body).toMatchObject({ buyerEmail: 'ruti@example.com', recipientEmail: 'noa@example.com', giverName: 'דודה רותי' })
   await expect(page.getByRole('heading', { name: 'המתנה שלכם בדרך!' })).toBeVisible()
 })
+
+test('palette step: every scale shows six shades (3×2) and a six-colour strip; switching scales moves nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('pd_questionnaire_progress')) return
+    sessionStorage.setItem(
+      'pd_questionnaire_progress',
+      JSON.stringify({
+        rooms: [{ children: [{ name: 'אייר', gender: 'boy', age: 4 }], designGender: 'boy', ageChoice: { type: 'child', childIndex: 0 }, theme: 'דינוזאורים', colorPreference: '', wallDesignOption: 'paint' }],
+        stepIndex: 99,
+        savedAt: Date.now(),
+      }),
+    )
+  })
+  await page.goto('/questionnaire')
+  const tabs = page.locator('.palette-tab')
+  await expect(tabs).toHaveCount(4)
+  let first: { tabs: number; show: number; next: number } | null = null
+  for (let i = 0; i < 4; i += 1) {
+    await tabs.nth(i).click()
+    await expect(page.locator('.palette-swatch')).toHaveCount(6)
+    await expect(tabs.nth(i).locator('.strip span')).toHaveCount(6)
+    const swatches = await page.locator('.palette-swatch i').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+    expect(new Set(swatches).size).toBe(2) // two rows of three
+    const now = await page.evaluate(() => {
+      const r = document.querySelector('.palette-tabs')!.getBoundingClientRect()
+      const show = document.querySelector('.palette-show')!.getBoundingClientRect()
+      // Relative to the palette display (the header may tuck away on scroll): the choices never move inside the screen.
+      const next = document.querySelector('.v11-s05 button.primary, .v11-s05 [data-next], .v11-s05 .nav button:last-child')?.getBoundingClientRect()
+      return { tabs: Math.round(r.top - show.top), show: Math.round(show.height), next: next ? Math.round(next.top - show.top) : -1 }
+    })
+    if (!first) first = now
+    expect(now).toEqual(first)
+  }
+  // Renamed shade (24.12): "כותנה טבעית | Natural Cotton" instead of "שמנת".
+  await tabs.filter({ hasText: 'אפורים' }).click()
+  await expect(page.locator('.palette-swatch').filter({ hasText: 'כותנה טבעית' })).toContainText('Natural Cotton')
+  await expect(page.locator('.palette-swatch').filter({ hasText: 'אפור חם' })).toContainText('Warm Gray')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  if (process.env.PALETTE_SHOT) await page.screenshot({ path: process.env.PALETTE_SHOT, fullPage: true })
+})
