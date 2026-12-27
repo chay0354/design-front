@@ -792,7 +792,8 @@ test('package page: the theme concept, and the visualizer behind the Mix & Match
   await expect(page.getByRole('heading', { name: 'קונספט העיצוב' })).toBeVisible()
   await expect(page.getByText(/הם גדולים, מסקרנים ואיכשהו ילדים פשוט לא מפסיקים לאהוב אותם/)).toBeVisible()
   await page.getByText('לבחירת הפריטים והמחשת העיצוב').click()
-  await expect(page.getByRole('heading', { name: /ראו את החדר שלכם מתעורר לחיים/ })).toBeVisible()
+  await expect(page).toHaveURL(/view=mix/)
+  await expect(page.getByRole('heading', { name: 'העיצוב שלנו. הבחירה שלכם.' })).toBeVisible()
 })
 
 test('admin "חבילות ותוכן": theme mapping, color scales and packages in one place', async ({ page }) => {
@@ -1158,58 +1159,121 @@ test('package page: products in three sections, for the wall the family chose', 
   await expect(page.getByText('מדבקות קיר')).toHaveCount(0)
 })
 
-test('mix & match: upload the original room, pick products, the AI dresses them on the room', async ({ page }) => {
+test('Mix & Match V7: 3/3/3/4 studio choices, save replaces items in the shopping list, photo kept, failure keeps everything, result saved per room', async ({ page }) => {
   const packageId = 'dinosaurs-boy-3-5-calming-blues'
+  await page.setViewportSize({ width: 390, height: 844 })
   await signIn(page, {
     purchased_packages: [packageId],
     children: [{ name: 'יהלי', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', wallDesignOption: 'paint', roomId: '66666666-6666-4666-8666-666666666666', roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy' }] }],
   })
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
   await page.route('https://img.example/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: png }))
-  const item = (id: string, name: string) => ({ id, name, link: `https://shop.example/${id}`, image: `https://img.example/${id}.png` })
+  const item = (id: string, name: string, alternatives: { id: string; name: string }[] = []) => ({
+    id, name, link: `https://shop.example/${id}`, image: `https://img.example/${id}.png`,
+    alternatives: alternatives.map((a) => ({ name: a.name, link: `https://shop.example/${a.id}`, image: `https://img.example/${a.id}.png` })),
+  })
   await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
     route.fulfill({
       json: [
         {
           id: 'theme-products:boy:3-5:dinosaurs',
-          data: { products: { version: 1, master: { base: [item('rug', 'שטיח דינוזאורים'), item('lamp', 'מנורה'), item('shelf', 'מדף')], magic: [], furniture: [] }, layers: {}, wallItems: {} } },
+          data: { products: { version: 1, master: { base: [
+            item('art', 'סט תמונות דינוזאורים', [{ id: 'art2', name: 'איורים מינימליסטיים' }, { id: 'art3', name: 'איורים בוטניים' }]),
+            item('rug', 'שטיח יוטה עגול', [{ id: 'rug2', name: 'שטיח כותנה שמנת' }, { id: 'rug3', name: 'שטיח פסים' }]),
+            item('lamp', 'אהיל ראטן טבעי', [{ id: 'lamp2', name: 'אהיל פשתן' }, { id: 'lamp3', name: 'אהיל קלוע' }]),
+            item('shelf', 'מדף'),
+          ], magic: [], furniture: [] }, layers: {}, wallItems: {} } },
+        },
+        {
+          id: 'theme-media:boy:3-5:dinosaurs',
+          data: { media: { teasers: {}, renders: {}, roomDetails: { 'calming-blues:paint': {
+            wallName: 'בז׳ טבעי', wallCode: 'T-1', wallHex: '#d8cbb6', wallLayout: 'PD-W05',
+            wallShadeOptions: [{ name: 'ירוק מרווה', code: 'T-2', hex: '#a9ab94' }, { name: 'אבן', hex: '#cfc8bd' }, { name: 'חול בהיר', hex: '#e9e1cf' }],
+          } } } },
         },
       ],
     }),
   )
-  const sent: { packageId: string; image: string; products: unknown[] }[] = []
+  const saved: { kind: string; payload: unknown }[] = []
+  await page.route('https://mock.supabase.co/rest/v1/room_workspace**', (route) => {
+    const url = route.request().url()
+    if (route.request().method() === 'GET') {
+      const last = [...saved].reverse().find((row) => url.includes(`kind=eq.${row.kind}`))
+      return route.fulfill({ json: last ? { payload: last.payload } : null })
+    }
+    saved.push(route.request().postDataJSON())
+    return route.fulfill({ status: 201, json: [] })
+  })
+  const sent: Record<string, unknown>[] = []
+  let fail = true
   await page.route('**/api/rooms/mix-match', async (route) => {
     sent.push(route.request().postDataJSON())
-    await new Promise((r) => setTimeout(r, 300))
-    await route.fulfill({ json: { id: 'x', imageUrl: 'https://img.example/mixed-room.png' } })
+    if (fail) { fail = false; return route.fulfill({ status: 502, json: { error: 'לא הצלחנו ליצור את ההדמיה, נסו שוב' } }) }
+    await route.fulfill({ json: { id: '11111111-2222-4333-8444-555555555555', imageUrl: 'https://img.example/mixed-room.png' } })
   })
+  await page.route('**/api/rooms/visualization/**', (route) => route.fulfill({ json: { imageUrl: 'https://img.example/mixed-room.png' } }))
 
   await page.goto(`/package/${packageId}`)
-  await page.getByText('לבחירת הפריטים והמחשת העיצוב').click()
-  const mix = page.locator('[data-mix-match]')
-  await expect(mix.getByRole('heading', { name: /Mix & Match/ })).toBeVisible()
-  // The regular visualization no longer carries a product strip.
-  await expect(page.locator('[data-tryon-products]')).toHaveCount(0)
-  await expect(mix.locator('[data-mix-products] button')).toHaveCount(3)
+  await page.locator('[data-open-mix]').click()
+  const screen = page.locator('[data-mix-screen]')
+  await expect(screen.getByRole('heading', { name: 'העיצוב שלנו. הבחירה שלכם.' })).toBeVisible()
+  // Four categories only, with the approved counts; the studio original is the default.
+  await expect(screen.locator('[data-mix-cat]')).toHaveCount(4)
+  for (const [key, count] of [['art', 3], ['rug', 3], ['lamp', 3], ['shade', 4]] as const) {
+    await expect(screen.locator(`[data-mix-cat="${key}"] input[type=radio]`)).toHaveCount(count)
+    await expect(screen.locator(`[data-mix-cat="${key}"] input[type=radio]`).first()).toBeChecked()
+  }
+  await expect(screen.locator('[data-mix-cat="art"]')).not.toContainText('מדף')
+  await screen.locator('[data-mix-cat="rug"] label', { hasText: 'שטיח פסים' }).click()
+  await screen.locator('[data-mix-cat="shade"] label', { hasText: 'ירוק מרווה' }).click()
+  await expect(screen.locator('[data-mix-cat="rug"] input[type=radio]:checked')).toHaveCount(1)
+  await expect(screen.locator('[data-mix-summary]')).toContainText('סט תמונות דינוזאורים | שטיח פסים | אהיל ראטן טבעי | ירוק מרווה')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
+  if (process.env.MIX_SHOT) await page.screenshot({ path: process.env.MIX_SHOT, fullPage: true })
 
-  await mix.locator('[data-mix-photo]').setInputFiles({ name: 'room.png', mimeType: 'image/png', buffer: png })
-  await expect(mix.locator('[data-mix-image]')).toHaveAttribute('src', /^data:image\/jpeg/)
-  await expect(mix.getByRole('button', { name: 'בחרו מוצרים' })).toBeDisabled()
-  await mix.getByRole('button', { name: 'שטיח דינוזאורים' }).click()
-  await mix.getByRole('button', { name: 'מדף' }).click()
-  await expect(mix.getByRole('button', { name: 'שטיח דינוזאורים' })).toHaveAttribute('aria-pressed', 'true')
-  await mix.getByRole('button', { name: 'הלבישו 2 מוצרים על החדר' }).click()
-  await expect(mix.getByText('מלבישים את המוצרים על החדר שלכם…')).toBeVisible()
-  await expect(mix.locator('[data-mix-image]')).toHaveAttribute('src', 'https://img.example/mixed-room.png')
-  expect(sent).toHaveLength(1)
-  expect(sent[0].packageId).toBe(packageId)
-  expect(sent[0].image).toMatch(/^data:image\/jpeg;base64,/)
-  expect(sent[0].products).toEqual([
-    { imageUrl: 'https://img.example/rug.png', name: 'שטיח דינוזאורים' },
-    { imageUrl: 'https://img.example/shelf.png', name: 'מדף' },
+  // Save choices only: the alternative replaces the original in the shopping list (no duplicate).
+  await screen.locator('[data-save-choices]').click()
+  await expect(screen.getByText('הבחירות נשמרו. רשימת הקניות עודכנה.').first()).toBeVisible()
+  await expect.poll(() => saved.filter((r) => r.kind === 'mix').length).toBeGreaterThan(0)
+  await page.goto(`/package/${packageId}?view=shopping`)
+  await expect(page.getByText('שטיח פסים').first()).toBeVisible()
+  await expect(page.getByText('שטיח יוטה עגול')).toHaveCount(0)
+
+  // Visualization: no photo → no visualization; a cancelled picker keeps nothing; a failure keeps photo and choices.
+  await page.goto(`/package/${packageId}?view=mix`)
+  await expect(screen.locator('[data-mix-cat="rug"] input[type=radio]').nth(2)).toBeChecked()
+  await screen.getByRole('button', { name: 'להמחשת העיצוב בחדר שלי' }).click()
+  await expect(screen.getByRole('button', { name: 'המשך' })).toBeDisabled()
+  await screen.locator('[data-mix-gallery]').setInputFiles([])
+  await expect(screen.locator('[data-mix-photo]')).toHaveCount(0)
+  await screen.locator('[data-mix-gallery]').setInputFiles({ name: 'room.png', mimeType: 'image/png', buffer: png })
+  await expect(screen.locator('[data-mix-photo]')).toHaveAttribute('src', /^data:image\/jpeg/)
+  await expect(screen.getByText('להשאיר את הסידור הקיים')).toBeVisible()
+  await screen.locator('[data-mix-generate]').click()
+  await expect(screen.locator('[data-mix-error]')).toBeVisible()
+  await expect(screen.locator('[data-mix-photo]')).toBeVisible()
+  await screen.locator('[data-mix-generate]').click()
+  await expect(screen.locator('[data-mix-result]')).toHaveAttribute('src', 'https://img.example/mixed-room.png')
+  expect(sent[1].products).toEqual([
+    { imageUrl: 'https://img.example/art.png', name: 'סט תמונות דינוזאורים' },
+    { imageUrl: 'https://img.example/rug3.png', name: 'שטיח פסים' },
+    { imageUrl: 'https://img.example/lamp.png', name: 'אהיל ראטן טבעי' },
   ])
-  await mix.getByRole('button', { name: 'חזרה לתמונה המקורית' }).click()
-  await expect(mix.locator('[data-mix-image]')).toHaveAttribute('src', /^data:image\/jpeg/)
+  expect(sent[1].wallColor).toEqual({ name: 'ירוק מרווה', hex: '#a9ab94' })
+  expect(sent[1].layoutNote).toBe('')
+  await screen.locator('[data-mix-save-result]').click()
+  await expect(screen.getByText('ההדמיה והבחירות נשמרו. רשימת הקניות עודכנה.').first()).toBeVisible()
+  // Update: back to the choices, the photo is kept for an updated visualization without uploading again.
+  await screen.locator('[data-mix-update]').click()
+  await screen.getByRole('button', { name: 'להמחשת העיצוב בחדר שלי' }).click()
+  await expect(screen.locator('[data-mix-photo]')).toBeVisible()
+  // A changed layout goes through Ella's question; nothing is generated without the family's words.
+  await screen.locator('[data-mix-change-layout]').check()
+  await expect(screen.locator('[data-mix-ella]')).toBeVisible()
+  await expect(screen.locator('[data-mix-generate]')).toBeDisabled()
+  // The main-wall screen shows the chosen shade.
+  await page.goto(`/package/${packageId}?view=main-wall`)
+  await expect(page.locator('[data-main-wall-screen] [data-shade]')).toContainText('ירוק מרווה · T-2')
 })
 
 test('packages manager: agent answers, proposes a change that runs only after approval; flowchart and route check', async ({ page }) => {
@@ -1295,7 +1359,8 @@ test('admin preview: the package page opens for the admin (no bounce to the admi
   await page.goto('/package/dinosaurs-boy-3-5-warm-natural?preview=1&wall=paint')
   await expect(page.getByText(/תצוגה מקדימה למנהלת/)).toBeVisible()
   await page.getByText('לבחירת הפריטים והמחשת העיצוב').click()
-  await expect(page.getByRole('heading', { name: /ראו את החדר שלכם מתעורר לחיים/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'העיצוב שלנו. הבחירה שלכם.' })).toBeVisible()
+  await page.getByRole('button', { name: 'חזרה לחבילת העיצוב' }).click()
   // Midrag: the professionals the room needs, derived from the package itself (painted wall → painter).
   await expect(page.locator('[data-midrag] [data-work-types]')).toContainText('צבעי')
   expect(new URL(page.url()).pathname).toBe('/package/dinosaurs-boy-3-5-warm-natural')

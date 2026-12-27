@@ -27,14 +27,14 @@ import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
 import { ProductGallery } from '../components/ProductGallery'
 import { RoomStory } from '../components/RoomStory'
-import { MixAndMatch } from '../components/MixAndMatch'
-import { RoomVisualizer } from '../components/RoomVisualizer'
+import { MixMatchScreen, WithMix, type Shade } from '../components/mix/MixMatchV7'
+import '../styles/mix.css'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
 import { hasPurchased } from '../utils/auth'
 import { CollectionName, Ils } from '../components/v11/V11'
 import { formatRoomNames } from '../utils/questionnaire'
-import { getAccountRooms, packagePreviewImage, roomKids, roomKey, type RoomKid } from '../utils/rooms'
+import { getAccountRooms, roomKids, roomKey, type RoomKid } from '../utils/rooms'
 
 export function PackageDetailPage() {
   const { packageId } = useParams()
@@ -238,8 +238,8 @@ export function PackageDetailPage() {
 
   // The full shopping list and the budget calculator are depth screens of this page (Shopping / Budget V5).
   const viewParam = searchParams.get('view')
-  const view = viewParam === 'shopping' || viewParam === 'budget' || viewParam === 'checklist' || viewParam === 'story' || viewParam === 'main-wall' ? viewParam : ''
-  const setView = (next: '' | 'shopping' | 'budget' | 'checklist' | 'story' | 'main-wall', anchor = 'shopping-area') => {
+  const view = viewParam === 'shopping' || viewParam === 'budget' || viewParam === 'checklist' || viewParam === 'story' || viewParam === 'main-wall' || viewParam === 'mix' ? viewParam : ''
+  const setView = (next: '' | 'shopping' | 'budget' | 'checklist' | 'story' | 'main-wall' | 'mix', anchor = 'shopping-area') => {
     const params = new URLSearchParams(searchParams)
     if (next) params.set('view', next)
     else params.delete('view')
@@ -265,14 +265,18 @@ export function PackageDetailPage() {
   }
   const notesTab = searchParams.get('notes')
   const wallLayout = details?.wallLayout
+  // Mix & Match V7: the studio original first, then only the alternative shades the studio entered (verified HEX).
+  const originalShadeHex = details?.wallHex || (wallColor?.code ? paletteColors.find((c) => c.code && c.code === wallColor.code)?.hex : undefined)
+  const mixShades: Shade[] = originalShadeHex && wallColor ? [{ name: wallColor.name || wallColor.code, code: wallColor.code || undefined, hex: originalShadeHex }, ...(details?.wallShadeOptions || [])] : []
   const basket = (
+    <WithMix userId={user.id} roomKey={roomScope} packageId={pkg.id} categories={shoppingWithSwatches}>{(mixedCategories) => (
     <RoomBasket
       key={`basket:${user.id}:${roomScope}`}
       userId={user.id}
       roomKey={roomScope}
       legacyKey={`petite-purchased-items:${user.id}:${pkg.id}:${entry?.name ?? childName}`}
       packageId={pkg.id}
-      categories={shoppingWithSwatches}
+      categories={mixedCategories}
       hero={roomHero}
       placement={details?.placement}
       palette={paletteColors.map(c=>[c.label,c.code,c.hex].filter(Boolean).join(' · '))}
@@ -289,6 +293,7 @@ export function PackageDetailPage() {
         customerName: user.name,
       }}
     />
+    )}</WithMix>
   )
   // QA-09: My Room Story is its own depth screen (per child/room, with the timeline of earlier packages); every entry opens it.
   const story = (
@@ -316,20 +321,41 @@ export function PackageDetailPage() {
         </div>
       </div>
     )
+  if (view === 'mix')
+    return (
+      <div className="min-h-screen bg-[#F8F4EC] v11-s12">
+        <Header />
+        <MixMatchScreen
+          userId={user.id}
+          roomKey={roomScope}
+          packageId={pkg.id}
+          collectionEn={themeNameEn}
+          hero={roomHero || undefined}
+          categories={shoppingWithSwatches}
+          shades={mixShades}
+          onBack={() => setView('', 'mix')}
+        />
+      </div>
+    )
   if (view === 'main-wall') {
     const d = details
     return (
       <div className="min-h-screen bg-[#F8F4EC]">
         <Header />
+        <WithMix userId={user.id} roomKey={roomScope} packageId={pkg.id} categories={[]}>{(_c, shadeIndex) => {
+          const shade = shadeIndex ? mixShades[shadeIndex] : undefined
+          return (
         <MainWallScreen
           layout={d?.wallLayout}
           composition={d?.composition}
           size={d?.compositionSize}
-          shadeHex={details?.wallHex || (wallColor?.code ? paletteColors.find((c) => c.code && c.code === wallColor.code)?.hex : undefined)}
-          shadeName={[wallColor?.name, wallColor?.code].filter(Boolean).join(' · ')}
+          shadeHex={shade?.hex || originalShadeHex}
+          shadeName={shade ? [shade.name, shade.code].filter(Boolean).join(' · ') : [wallColor?.name, wallColor?.code].filter(Boolean).join(' · ')}
           onGuide={() => navigate('/guides/main-wall')}
           onBack={() => setView('', 'implementation')}
         />
+          )
+        }}</WithMix>
       </div>
     )
   }
@@ -489,19 +515,10 @@ export function PackageDetailPage() {
                 </div>
               )}
             </div>
-            <details>
-              <summary className="cta primary">לבחירת הפריטים והמחשת העיצוב ←</summary>
-              <div className="site-tools">
-                <RoomVisualizer
-                  packageId={pkg.id}
-                  packageImage={packagePreviewImage(content)}
-                  roomKey={room?.key ?? orderItemId ?? ''}
-                  cardClassName={TOOL_CARD}
-                />
-                {mixProducts.length > 0 && <MixAndMatch packageId={pkg.id} cardClassName={TOOL_CARD} products={mixProducts} />}
-              </div>
-              <small className="fine">המחשת AI להשראה בלבד.</small>
-            </details>
+            <button type="button" className="cta primary" data-open-mix onClick={() => setView('mix')}>
+              לבחירת הפריטים והמחשת העיצוב ←
+            </button>
+            <small className="fine">המחשת AI להשראה בלבד.</small>
           </section>
 
           {basket}
@@ -628,7 +645,6 @@ export function PackageDetailPage() {
 }
 
 const VIDEO_ZOOM = '#room-video'
-const TOOL_CARD = 'rounded-none border border-[#DAD4CB] bg-[#FDFDFD]'
 
 /* ---------- Shopping list and budget (one basket per room, saved on the account) ---------- */
 
