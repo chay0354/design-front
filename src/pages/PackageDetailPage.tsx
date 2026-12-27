@@ -65,6 +65,14 @@ export function PackageDetailPage() {
     timer = window.setTimeout(go, 50)
     return () => window.clearTimeout(timer)
   }, [storyOpen])
+  // Older links (#my-room-story) open the Story depth screen.
+  useEffect(() => {
+    if (window.location.hash !== '#my-room-story') return
+    const params = new URLSearchParams(window.location.search)
+    params.set('view', 'story')
+    navigate({ search: params.toString(), hash: '' }, { replace: true })
+    setStoryOpen(false)
+  }, [navigate])
   // Coming back to an open story (#my-room-story on the address) also works after a client-side navigation.
   useEffect(() => {
     const onHash = () => { if (window.location.hash === '#my-room-story') setStoryOpen(true) }
@@ -229,8 +237,8 @@ export function PackageDetailPage() {
 
   // The full shopping list and the budget calculator are depth screens of this page (Shopping / Budget V5).
   const viewParam = searchParams.get('view')
-  const view = viewParam === 'shopping' || viewParam === 'budget' || viewParam === 'checklist' ? viewParam : ''
-  const setView = (next: '' | 'shopping' | 'budget' | 'checklist', anchor = 'shopping-area') => {
+  const view = viewParam === 'shopping' || viewParam === 'budget' || viewParam === 'checklist' || viewParam === 'story' ? viewParam : ''
+  const setView = (next: '' | 'shopping' | 'budget' | 'checklist' | 'story', anchor = 'shopping-area') => {
     const params = new URLSearchParams(searchParams)
     if (next) params.set('view', next)
     else params.delete('view')
@@ -249,11 +257,7 @@ export function PackageDetailPage() {
     if (link === 'corners') return navigate('/guides/corners')
     const params = new URLSearchParams(searchParams)
     params.delete('view')
-    if (link === 'story') {
-      navigate({ search: params.toString(), hash: 'my-room-story' })
-      setStoryOpen(true)
-      return
-    }
+    if (link === 'story') return setView('story')
     params.set('notes', link)
     navigate({ search: params.toString(), hash: 'my-notes' })
     window.setTimeout(() => document.getElementById('my-notes')?.scrollIntoView({ block: 'start' }), 60)
@@ -271,7 +275,7 @@ export function PackageDetailPage() {
       hero={roomHero}
       placement={details?.placement}
       palette={paletteColors.map(c=>[c.label,c.code,c.hex].filter(Boolean).join(' · '))}
-      view={view === 'checklist' ? '' : view}
+      view={view === 'checklist' || view === 'story' ? '' : view}
       onView={setView}
       depth={{
         packageId: pkg.id,
@@ -285,6 +289,32 @@ export function PackageDetailPage() {
       }}
     />
   )
+  // QA-09: My Room Story is its own depth screen (per child/room, with the timeline of earlier packages); every entry opens it.
+  const story = (
+    <RoomStory
+      key={`story:${user.id}:${storyKey}`}
+      open={view === 'story' || storyOpen}
+      userId={user.id}
+      storyKey={storyKey}
+      childName={kids.length ? formatRoomNames(kids) : ''}
+      roomTitle={title}
+      chapter={{ orderItemId: entry?.orderItemId || pkg.id, label: themeName, purchaseDate: entry?.purchaseDate || '' }}
+    />
+  )
+  if (view === 'story')
+    return (
+      <div className="min-h-screen bg-[#F8F6F2]">
+        <Header />
+        <div className="v11-s12" data-screen="story-depth">
+          <main>
+            <button type="button" className="pd-depth-back" data-story-back onClick={() => setView('', 'top')}>
+              חזרה לחבילת העיצוב →
+            </button>
+            {story}
+          </main>
+        </div>
+      </div>
+    )
   if (view === 'checklist')
     return (
       <div className="min-h-screen bg-[#F8F4EC]">
@@ -365,7 +395,7 @@ export function PackageDetailPage() {
             <div>
               <h2 dir="ltr">My Room Story</h2>
               <p>כל הבחירות והפרטים של החדר, במקום אחד.</p>
-              <button type="button" onClick={() => { if (storyOpen) document.getElementById('my-room-story')?.scrollIntoView({ behavior: 'smooth' }); else setStoryOpen(true) }}>
+              <button type="button" data-open-story onClick={() => setView('story')}>
                 לסיפור של החדר ←
               </button>
             </div>
@@ -506,15 +536,7 @@ export function PackageDetailPage() {
 
           <RoomNotes key={`notes:${user.id}:${roomScope}:${notesTab || ''}`} userId={user.id} roomKey={roomScope} previousRoomKey={oldRoomScope} childName={firstName} initialTab={notesTab} onBackToChecklist={notesTab ? () => setView('checklist') : undefined} />
 
-          <RoomStory
-            key={`story:${user.id}:${storyKey}`}
-            open={storyOpen}
-            userId={user.id}
-            storyKey={storyKey}
-            childName={kids.length ? formatRoomNames(kids) : ''}
-            roomTitle={title}
-            chapter={{ orderItemId: entry?.orderItemId || pkg.id, label: themeName, purchaseDate: entry?.purchaseDate || '' }}
-          />
+          {storyOpen && story}
 
           <section className="end center">
             <a

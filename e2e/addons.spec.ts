@@ -2967,11 +2967,20 @@ test('My Room Story: from the personal area into the room, before/after upload, 
   await expect(module.getByText('כל הפרטים שעושים את החדר')).toBeVisible()
   await expect(module.getByText('לאיזה חדר תרצו להיכנס?')).toBeVisible()
   await module.getByRole('button', { name: /החדר של יהלי/ }).click()
-  await expect(page).toHaveURL(/\/package\/.+#my-room-story$/)
+  // QA-09: the Story is its own depth screen, the same one from every entry (dashboard, package, refresh, back).
+  await expect(page).toHaveURL(/\/package\/.+view=story/)
   const story = page.locator('[data-room-story]')
   await expect(story.getByRole('heading', { name: 'My Room Story' })).toBeVisible()
-  // The package page also has its own entry, right after the gallery.
+  await expect(page.locator('[data-story-entry]')).toHaveCount(0)
+  await page.reload()
+  await expect(story.getByRole('heading', { name: 'My Room Story' })).toBeVisible()
+  await page.locator('[data-story-back]').click()
   await expect(page.locator('[data-story-entry]').getByRole('button', { name: 'לסיפור של החדר ←' })).toBeVisible()
+  await page.locator('[data-open-story]').click()
+  await expect(page).toHaveURL(/view=story/)
+  await page.goBack()
+  await expect(page.locator('[data-story-entry]')).toBeVisible()
+  await page.goForward()
 
   // Consent cannot be given before a saved pair; it is never pre-checked.
   await expect(story.locator('[data-story-consent]')).toBeDisabled()
