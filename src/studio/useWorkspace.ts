@@ -74,6 +74,8 @@ export function useWorkspace(refresh: () => Promise<void>, roomWidth:number) {
     const id = setTimeout(async () => {
       const seq = s.seq
       s.writing = true
+      // Each attempt starts clean, so a repeated failure is reported again (not hidden behind the previous one).
+      fail('')
       try {
         const r = await apiFetch<{ revision: string }>(path, {
           method: 'PUT',

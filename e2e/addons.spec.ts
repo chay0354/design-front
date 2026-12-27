@@ -636,8 +636,9 @@ test('personal area groups several children into one room card', async ({ page }
   await expect(page.getByRole('button', { name: /לניהול החדרים ועדכון החלוקה/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /לגלות את העיצוב הבא/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /לעיצוב חדר ילדים נוסף/ }).first()).toBeVisible()
-  await expect(page.getByText('10% הנחה לחברי המועדון.')).toBeVisible()
-  await expect(page.getByText('5% הנחה ברכישת חבילת עיצוב נוספת.')).toBeVisible()
+  // QA-04: each offer shows its price (server prices: 486 / 513 instead of 540).
+  await expect(page.getByText('10% הנחה לחברי המועדון - 486 ₪ במקום 540 ₪.')).toBeVisible()
+  await expect(page.getByText('5% הנחה ברכישת חבילת עיצוב נוספת - 513 ₪ במקום 540 ₪.')).toBeVisible()
   await expect(page.locator('[data-meet-ella="full"]')).toBeVisible()
 
   // ⋯ under each room → "העברת העיצוב לארכיון" → confirm (X cancels, nothing is sent).

@@ -172,7 +172,7 @@ export function DesignBuilder({
           ))}
         </nav>
         {tab < 2 ? (
-          <Intake refresh={refresh} rules={preferences.rules} minRating={preferences.minRating} key={tab} library={tab === 1} pool={pool} doc={doc} change={change} add={add} patch={patch} />
+          <Intake refresh={refresh} rules={preferences.rules} minRating={preferences.minRating} key={tab} library={tab === 1} pool={pool} doc={doc} change={change} add={add} patch={patch} saving={saving} saveError={error} retrySave={retry} />
         ) : (
           <>
             <div className="db-row db-boards">

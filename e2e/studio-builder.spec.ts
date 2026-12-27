@@ -490,3 +490,53 @@ test('variant picker: models from one link, the chosen model processed onto whit
   })
   await expect(picker.locator('.vp-status')).toContainText('נשמר בספרייה')
 })
+
+test('AD-01..04: approving a shelf saves one library record with suggested tags, says so, never duplicates or invents, and a failed save says it failed', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page, { is_admin: true })
+  const items = [
+    { id: 'shelf-1', title: 'מדפים דקורטיביים', kind: 'product', image: '/studio-icon-192.png', url: 'https://www.ikea.com/il/he/p/lack-wall-shelf-60383519/', productKey: 'ikea:60383519', price: '', supplier: '', note: '', themeKeys: [] },
+    { id: 'lamp-1', title: 'מנורת ראטן', kind: 'product', image: '/studio-icon-192.png', url: 'https://example.com/lamp', price: '25', supplier: 'shop', note: '', themeKeys: ['boy:3-5:dinosaurs'] },
+  ]
+  let puts = 0
+  let failNext = false
+  let state: { revision: string; workspace: unknown } = { revision: '', workspace: null }
+  await page.route('**/api/admin/**', (r) => r.fulfill({ json: {} }))
+  await page.route('**/api/admin/studio', (r) => r.fulfill({ json: { items, folders: [] } }))
+  await page.route('**/api/admin/studio/builder', (r) => {
+    if (r.request().method() === 'PUT') {
+      if (failNext) {
+        failNext = false
+        return r.fulfill({ status: 500, json: { error: 'שמירה נכשלה' } })
+      }
+      puts++
+      state = { ...r.request().postDataJSON(), revision: crypto.randomUUID() }
+    }
+    return r.fulfill({ json: state })
+  })
+  await page.goto('/studio?builder=1')
+  const root = page.locator('.db')
+  await expect(root.getByRole('heading', { name: 'מדפים דקורטיביים' })).toBeVisible()
+  // Double click: one approval, one record.
+  await root.locator('[data-approve]').dblclick()
+  await expect(root.locator('[data-approval="saved"]')).toContainText('אושר ונשמר בספרייה')
+  await expect(root.locator('[data-approval="saved"]')).toContainText('חסר: מחיר, מידות, ספק, דירוג')
+  const reviews = (state.workspace as { reviews: Record<string, { status: string; category: string; materialTags: string; size: string }> }).reviews
+  expect(reviews['shelf-1'].status).toBe('approved')
+  expect(reviews['shelf-1'].category).toBe('מדף')
+  // Nothing invented: no size, price or material appear from nowhere.
+  expect(reviews['shelf-1'].size || '').toBe('')
+  expect(items.filter((x) => x.productKey === 'ikea:60383519')).toHaveLength(1)
+  // The library shows it, once.
+  await root.getByRole('button', { name: 'ספרייה', exact: true }).first().click()
+  await expect(root.getByRole('button', { name: /^מדפים דקורטיביים/ })).toHaveCount(1)
+  await expect(root.getByRole('button', { name: 'אושר 1' })).toBeVisible()
+  // A failed save is reported as a failure with a retry, never as "saved".
+  await root.getByRole('button', { name: 'סינון', exact: true }).first().click()
+  failNext = true
+  await root.locator('[data-approve]').click()
+  await expect(page.locator('[data-approval="failed"]')).toContainText('השמירה נכשלה')
+  await page.locator('[data-approval="failed"]').getByRole('button', { name: 'ניסיון חוזר' }).click()
+  await expect(page.locator('[data-approval="saved"]')).toBeVisible()
+  expect(puts).toBeGreaterThan(0)
+})

@@ -25,8 +25,14 @@ export function Intake({
   library,
   patch,
   refresh,
+  saving = false,
+  saveError = '',
+  retrySave,
 }: {
   refresh?: () => Promise<void>
+  saving?: boolean
+  saveError?: string
+  retrySave?: () => void
   minRating: number
   rules?:Record<string,{rating:number,purchases:number,width:number}>
   pool: Product[]
@@ -114,6 +120,59 @@ export function Intake({
       },
     })
     if (v.status) select('')
+  }
+  // AD-01..04: one "אישור" = one library record with suggested tags, an explicit result, no duplicates, nothing invented.
+  const [approval, setApproval] = useState<{ id: string; phase: 'saving' | 'saved' | 'failed'; missing: string[]; links: number } | null>(null)
+  // A retry starts while the previous error is still shown: only a new error, or a finished save, settles it.
+  const errorAtStart = useRef('')
+  const [errorSeen, seeError] = useState(0)
+  useEffect(() => { if (saveError) seeError((n) => n + 1) }, [saveError])
+  useEffect(() => {
+    if (!approval || approval.phase !== 'saving') return
+    if (!saving && !saveError) setApproval({ ...approval, phase: 'saved' })
+    else if (saveError && String(errorSeen) !== errorAtStart.current) setApproval({ ...approval, phase: 'failed' })
+  }, [saving, saveError, approval, errorSeen])
+  const startSaving = (next: NonNullable<typeof approval>) => {
+    errorAtStart.current = saveError ? String(errorSeen) : '-'
+    setApproval({ ...next, phase: 'saving' })
+  }
+  function approve() {
+    if (!p) return
+    const key = p.productKey || productKey(p.url)
+    const twin = pool.find((x) => x.id !== p.id && x.status === 'approved' && key && (x.productKey || productKey(x.url)) === key)
+    const missing = [!p.price && 'מחיר', !(p.width || p.size) && 'מידות', !p.supplier && 'ספק', !p.rating && 'דירוג'].filter(Boolean) as string[]
+    const links = Math.max(p.themeKeys?.length || 0, ((key && used.get(key)?.usedIn) || []).length)
+    if (twin) {
+      notify('המוצר כבר קיים בספרייה (' + twin.title + '). לא נוצרה כפילות.')
+      select(twin.id)
+      return
+    }
+    if (p.status === 'approved' && approval?.id === p.id && approval.phase === 'saving') return
+    // Suggested tags fill only empty fields, from the product's own data and its package links (a suggestion, not a supplier fact).
+    const suggested = classify(p)
+    const fill: Partial<Review> = { status: 'approved' }
+    for (const k of ['category', 'ageTags', 'genderTags', 'materialTags', 'size', 'width', 'variant', 'rating', 'shipping', 'section'] as const) {
+      const cur = (doc.reviews[p.id] as Partial<Review> | undefined)?.[k] ?? p[k]
+      if (!String(cur ?? '').trim() && String(suggested[k] ?? '').trim()) (fill as Record<string, unknown>)[k] = suggested[k]
+    }
+    // Packages that already use this product (same product key) suggest theme, age and gender.
+    const usedIn = (key && used.get(key)?.usedIn) || []
+    const fromPackages = usedIn.map((w) => {
+      const [themeName, rest = ''] = w.split(' · ')
+      const gender = /בנים/.test(rest) ? 'boy' : /בנות/.test(rest) ? 'girl' : /ניטרלי/.test(rest) ? 'unisex' : ''
+      return { theme: /מוצרים קבועים/.test(themeName) ? '' : themeName, age: rest.match(/\d+-\d+/)?.[0] || '', gender }
+    })
+    const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].join(', ')
+    const theme = uniq([...(p.themeKeys || []).map((k) => k.split(':')[2]), ...fromPackages.map((x) => x.theme)])
+    if (!String(p.themeTags || '').trim() && theme) fill.themeTags = theme
+    const reviewNow = (doc.reviews[p.id] || {}) as Partial<Review>
+    if (!String(reviewNow.ageTags || fill.ageTags || '').trim()) { const a = uniq(fromPackages.map((x) => x.age)); if (a) fill.ageTags = a }
+    if (!String(reviewNow.genderTags || fill.genderTags || '').trim()) { const g = uniq(fromPackages.map((x) => x.gender)); if (g) fill.genderTags = g }
+    const keepId = p.id
+    edit(fill)
+    select(keepId)
+    startSaving({ id: keepId, phase: 'saving', missing, links })
+    notify('')
   }
   function findAlternative(mode:AlternativeSearch){
     if(!p)return
@@ -241,6 +300,15 @@ export function Intake({
       </section>
       {!!rating && <button onClick={()=>stars('')}>דירוג {rating} ומעלה · ביטול הסינון</button>}
       {message && <p role="alert">{message}</p>}
+      {approval && approval.id !== p?.id && (
+        <p className="db-approval" aria-live="polite" data-approval={approval.phase}>
+          {pool.find((x) => x.id === approval.id)?.title}:{' '}
+          {approval.phase === 'saving' ? 'שומר בספרייה…' : approval.phase === 'saved' ? 'אושר ונשמר בספרייה (לשונית ״ספרייה״)' + (approval.missing.length ? ' · חסר: ' + approval.missing.join(', ') : '') + '.' : 'השמירה נכשלה, האישור לא נשמר.'}
+          {approval.phase === 'failed' && (
+            <button type="button" onClick={() => { startSaving(approval); retrySave?.() }}>ניסיון חוזר</button>
+          )}
+        </p>
+      )}
       <div className="db-states">
         {(Object.keys(states) as Status[]).map((s) => (
           <button
@@ -360,7 +428,7 @@ export function Intake({
             onPointerUp={(e) => {
               const dx = e.clientX - start.current
               move(0)
-              if (Math.abs(dx) > 72) edit({ status: dx > 0 ? 'approved' : 'rejected' })
+              if (Math.abs(dx) > 72) { if (dx > 0) approve(); else edit({ status: 'rejected' }) }
             }}
           >
             <StudioPhoto src={p.image} alt={p.title}/>
@@ -376,9 +444,9 @@ export function Intake({
           </p>
           {p.facts?.skuId&&<p className="db-meta">דגם נבחר: {[p.facts.variantName,p.facts.variantSize].filter(Boolean).join(' · ')} · {p.facts.affiliateLink?(p.facts.linkKeepsVariant==='yes'?'קישור Affiliate לדגם (נבדק)':'קישור Affiliate לדגם'):'ללא קישור Affiliate'}</p>}
           <div className="db-row actions">
-            <button className="dark" onClick={() => edit({ status: 'approved' })}>
+            <button className="dark" data-approve disabled={approval?.id === p.id && approval.phase === 'saving'} onClick={approve}>
               <Check size={18} />
-              אישור
+              {p.status === 'approved' ? 'מאושר בספרייה' : approval?.id === p.id && approval.phase === 'saving' ? 'שומר…' : 'אישור'}
             </button>
             <button onClick={() => edit({ status: 'maybe' })}>
               <Heart size={16} />
@@ -389,6 +457,25 @@ export function Intake({
               דחייה
             </button>
           </div>
+          {approval?.id === p.id && (
+            <p className="db-approval" aria-live="polite" data-approval={approval.phase}>
+              {approval.phase === 'saving' && 'שומר בספרייה…'}
+              {approval.phase === 'saved' && (
+                <>
+                  אושר ונשמר בספרייה · מזהה {p.id.slice(0, 8)}
+                  {approval.links ? ` · ${approval.links} שיוכים לחבילות` : ''}
+                  {approval.missing.length ? ` · מאושר עיצובית, חסר: ${approval.missing.join(', ')}` : ''}
+                  . האישור אינו מפרסם ללקוחות.
+                </>
+              )}
+              {approval.phase === 'failed' && (
+                <>
+                  השמירה נכשלה, האישור לא נשמר.{' '}
+                  <button type="button" onClick={() => { startSaving(approval); retrySave?.() }}>ניסיון חוזר</button>
+                </>
+              )}
+            </p>
+          )}
           <div className="db-facts-summary">
             <span>{p.width ? p.width+' ס״מ רוחב':'מידות חסרות'}</span>
             <span>{p.rating?'דירוג '+p.rating:'דירוג חסר'}</span>
