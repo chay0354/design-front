@@ -4,13 +4,38 @@ import { Header } from '../components/Header'
 import { Footer } from '../components/Footer'
 import { BrushTitle } from '../components/BrushTitle'
 import { PageLoading } from '../components/PageLoading'
-import { DEFAULT_APPLICATION_GUIDES, useApplicationGuides } from '../utils/guideVideos'
+import { DEFAULT_APPLICATION_GUIDES, useApplicationGuides, useGuidesPayload } from '../utils/guideVideos'
+import { MainWallGuide, type MainWallGuideData } from '../components/guides/MainWallGuide'
 
 /** One application guide from the personal-area toolbox (text edited in the admin). */
 export function GuidePage() {
   const { guideId } = useParams()
   const edited = useApplicationGuides()
-  if (edited === undefined) return <PageLoading />
+  const payload = useGuidesPayload()
+  if (edited === undefined || payload === undefined) return <PageLoading />
+  // Structured guides (live text from the server, private pictures).
+  if (guideId === 'main-wall' || guideId === 'center-wall') {
+    const data = payload?.structured?.['main-wall'] as MainWallGuideData | undefined
+    return (
+      <div className="flex min-h-screen flex-col bg-[#F8F4EC]">
+        <Header />
+        <main className="w-full flex-1 pb-12">
+          <Link to="/account" className="mx-auto mb-2 flex max-w-[720px] items-center gap-1 px-4 pt-4 text-sm text-[#8A7A6B] hover:underline">
+            חזרה לחדרים שלי
+            <ChevronLeft className="h-4 w-4" />
+          </Link>
+          {data ? (
+            <MainWallGuide guide={data} />
+          ) : (
+            <p className="mx-auto max-w-xl px-4 py-10 text-center text-[#6B6B6B]" data-guide-locked>
+              המדריך זמין באזור האישי לאחר רכישת חבילת עיצוב.
+            </p>
+          )}
+        </main>
+        <Footer />
+      </div>
+    )
+  }
   const guides = edited ?? DEFAULT_APPLICATION_GUIDES
   const guide = guides.find((g) => g.id === guideId)
 

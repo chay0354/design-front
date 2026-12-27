@@ -5,6 +5,7 @@ import { trackedLink } from '../utils/affiliate'
 import { isVideoUrl } from '../utils/media'
 import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, videoEmbed } from '../utils/guideVideos'
 import { useRoomWorkspace } from '../utils/useRoomWorkspace'
+import { MainWallScreen } from '../components/guides/MainWallScreen'
 import { DesignChecklist, type ChecklistLink } from '../components/checklist/DesignChecklist'
 import { BudgetDepth, ShoppingDepth, type DepthContext } from '../components/shopping/ShoppingDepth'
 import { budgetTotals, buildRows, listedRows, priceOf, type Choice, type Choices } from '../components/shopping/model'
@@ -237,8 +238,8 @@ export function PackageDetailPage() {
 
   // The full shopping list and the budget calculator are depth screens of this page (Shopping / Budget V5).
   const viewParam = searchParams.get('view')
-  const view = viewParam === 'shopping' || viewParam === 'budget' || viewParam === 'checklist' || viewParam === 'story' ? viewParam : ''
-  const setView = (next: '' | 'shopping' | 'budget' | 'checklist' | 'story', anchor = 'shopping-area') => {
+  const view = viewParam === 'shopping' || viewParam === 'budget' || viewParam === 'checklist' || viewParam === 'story' || viewParam === 'main-wall' ? viewParam : ''
+  const setView = (next: '' | 'shopping' | 'budget' | 'checklist' | 'story' | 'main-wall', anchor = 'shopping-area') => {
     const params = new URLSearchParams(searchParams)
     if (next) params.set('view', next)
     else params.delete('view')
@@ -249,11 +250,11 @@ export function PackageDetailPage() {
   // The checklist sends to the existing screens (My Notes with the right tab, the list, the guides, the story).
   const guideWithBody = (id: string) => guides.find((g) => g.id === id && g.body?.trim() && !g.locked)
   const checklistLinks = new Set<ChecklistLink>(['measures', 'self', 'tasks', 'shopping', 'story'])
-  if (guideWithBody('center-wall')) checklistLinks.add('main-wall')
+  checklistLinks.add('main-wall')
   if (guideWithBody('corners')) checklistLinks.add('corners')
   const followChecklist = (link: ChecklistLink) => {
     if (link === 'shopping') return setView('shopping')
-    if (link === 'main-wall') return navigate('/guides/center-wall')
+    if (link === 'main-wall') return setView('main-wall')
     if (link === 'corners') return navigate('/guides/corners')
     const params = new URLSearchParams(searchParams)
     params.delete('view')
@@ -263,7 +264,7 @@ export function PackageDetailPage() {
     window.setTimeout(() => document.getElementById('my-notes')?.scrollIntoView({ block: 'start' }), 60)
   }
   const notesTab = searchParams.get('notes')
-  const wallLayout = (details as { wallLayout?: string } | undefined)?.wallLayout
+  const wallLayout = details?.wallLayout
   const basket = (
     <RoomBasket
       key={`basket:${user.id}:${roomScope}`}
@@ -275,7 +276,7 @@ export function PackageDetailPage() {
       hero={roomHero}
       placement={details?.placement}
       palette={paletteColors.map(c=>[c.label,c.code,c.hex].filter(Boolean).join(' · '))}
-      view={view === 'checklist' || view === 'story' ? '' : view}
+      view={view === 'shopping' || view === 'budget' ? view : ''}
       onView={setView}
       depth={{
         packageId: pkg.id,
@@ -315,6 +316,23 @@ export function PackageDetailPage() {
         </div>
       </div>
     )
+  if (view === 'main-wall') {
+    const d = details
+    return (
+      <div className="min-h-screen bg-[#F8F4EC]">
+        <Header />
+        <MainWallScreen
+          layout={d?.wallLayout}
+          composition={d?.composition}
+          size={d?.compositionSize}
+          shadeHex={details?.wallHex || (wallColor?.code ? paletteColors.find((c) => c.code && c.code === wallColor.code)?.hex : undefined)}
+          shadeName={[wallColor?.name, wallColor?.code].filter(Boolean).join(' · ')}
+          onGuide={() => navigate('/guides/main-wall')}
+          onBack={() => setView('', 'implementation')}
+        />
+      </div>
+    )
+  }
   if (view === 'checklist')
     return (
       <div className="min-h-screen bg-[#F8F4EC]">
@@ -504,11 +522,12 @@ export function PackageDetailPage() {
                 <a
                   key={guide.id}
                   className="guide"
-                  href={guide.id === 'checklist' ? '?view=checklist' : guide.body?.trim() ? `/guides/${guide.id}` : '/tips'}
+                  href={guide.id === 'checklist' ? '?view=checklist' : guide.id === 'center-wall' ? '?view=main-wall' : guide.body?.trim() ? `/guides/${guide.id}` : '/tips'}
                   data-guide={guide.id}
                   onClick={(event) => {
                     event.preventDefault()
                     if (guide.id === 'checklist') return setView('checklist')
+                    if (guide.id === 'center-wall') return setView('main-wall')
                     navigate(guide.body?.trim() ? `/guides/${guide.id}` : '/tips')
                   }}
                 >

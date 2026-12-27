@@ -66,3 +66,10 @@ export async function downloadFile(path: string, filename: string) {
   link.remove()
   URL.revokeObjectURL(url)
 }
+
+/** An authenticated picture (private guide assets): a blob URL, or '' when it cannot be shown. */
+export async function fetchPrivateImage(path: string): Promise<string> {
+  const response = await fetch(apiUrl(path), { headers: await authHeader() })
+  if (!response.ok) return ''
+  return URL.createObjectURL(await response.blob())
+}

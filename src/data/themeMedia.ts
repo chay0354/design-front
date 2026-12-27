@@ -47,6 +47,13 @@ export interface RoomEditorialDetails {
   wallCode?: string
   wallSupplier?: string
   wallLink?: string
+  /** The verified HEX of the wall shade (entered by the studio; never derived from a colour name). */
+  wallHex?: string
+  /** THE MAIN WALL: treatment PD-W01..PD-W08 set by the studio. */
+  wallLayout?: string
+  /** THE MAIN WALL: composition C02/C03/C06/CC1/CC2 (matrix-legal for the treatment). */
+  composition?: string
+  compositionSize?: number[]
   conciergeUrl?: string
   conciergeImage?: string
   midragUrl?: string

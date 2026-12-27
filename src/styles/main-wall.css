@@ -1,0 +1,24 @@
+/* THE MAIN WALL — live guide + package elevation (Designed Corners V6 language). */
+.mw-guide{--mocha:#796657;--taupe:#A8968A;--paper:#F8F4EC;--ink:#4E3D30;--line:#D9CCBB;font-family:Heebo,'Noto Sans Hebrew',sans-serif;background:var(--paper);color:var(--ink);max-width:720px;margin:0 auto;direction:rtl;user-select:none;-webkit-user-select:none}
+.mw-cover{background:var(--mocha);color:#F5F0E8;text-align:center;padding:34px 18px 28px}
+.mw-cover h1{font-size:clamp(28px,8vw,40px);font-weight:300;margin:10px 0 4px;color:#F5F0E8}
+.mw-cover p{font-weight:300;margin:0}
+.mw-eyebrow{font-size:12px;letter-spacing:.32em;font-weight:300;direction:ltr}
+.mw-eyebrow.dark{color:var(--taupe);text-align:center;margin-bottom:6px}
+.mw-section{padding:30px 20px 10px;border-bottom:1px solid var(--line)}
+.mw-section h2{font-size:clamp(22px,6.6vw,28px);font-weight:400;text-align:center;margin:0 0 16px}
+.mw-section p{font-size:17px;line-height:1.6;font-weight:300}
+.mw-hero,.mw-section img{width:100%;height:auto;display:block;border-radius:2px;background:#E9E4DE}
+.mw-img-wait{width:100%;aspect-ratio:4/3;background:#E9E4DE}
+.mw-plans,.mw-treatments{list-style:none;padding:0;margin:0;display:grid;gap:22px}
+.mw-plans li,.mw-treatments li{display:grid;gap:10px}
+.mw-n{font-size:34px;font-weight:100;color:var(--taupe);direction:ltr;display:block;line-height:1}
+.mw-plans h3,.mw-treatments h3,.mw-compositions h3{font-size:19px;font-weight:400;margin:4px 0}
+.mw-compositions{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.mw-compositions small{color:var(--taupe)}
+.mw-note{font-size:15px!important;color:#7A6A58;text-align:center}
+@media(min-width:768px){.mw-plans{grid-template-columns:repeat(2,minmax(0,1fr))}.mw-treatments li{grid-template-columns:1.3fr 1fr;align-items:center}.mw-compositions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media print{.mw-guide{display:none!important}}
+.mw-screen{--mocha:#796657;--taupe:#A8968A;--paper:#F8F4EC;--line:#D9CCBB;background:var(--paper);max-width:720px;margin:0 auto;padding-bottom:30px;direction:rtl;font-family:Heebo,'Noto Sans Hebrew',sans-serif;color:#4E3D30}
+.mw-screen .center{text-align:center}
+.mw-elevation svg{width:100%;height:auto;display:block}

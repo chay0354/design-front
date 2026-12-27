@@ -640,7 +640,7 @@ export function AccountPage() {
                     <div className="copy">
                       <h3>{guide.title}</h3>
                       <p>{guide.subtitle}</p>
-                      <button className="link" type="button" aria-label={`למדריך: ${guide.title}`} onClick={() => navigate(guide.hasBody ? `/guides/${guide.id}` : '/tips')}>
+                      <button className="link" type="button" aria-label={`למדריך: ${guide.title}`} onClick={() => navigate(guide.id === 'center-wall' ? '/guides/main-wall' : guide.hasBody ? `/guides/${guide.id}` : '/tips')}>
                         למדריך ←
                       </button>
                     </div>

@@ -3462,3 +3462,43 @@ test('Design checklist: 4 chapters, relevant tasks only, marks saved per room + 
   await expect(page.locator('[data-shopping-depth]')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
 })
+
+test('THE MAIN WALL: package screen (no treatment picker) and the general guide as live text with private pictures only', async ({ page }) => {
+  const packageId = 'dinosaurs-boy-3-5-calming-blues'
+  await page.setViewportSize({ width: 360, height: 780 })
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [{ name: 'ארד', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', wallDesignOption: 'paint', roomId: '70707070-6666-4666-8666-666666666666', roomChildren: [{ name: 'ארד', age: 4, gender: 'boy' }] }],
+  })
+  const assetAuth: string[] = []
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
+  await page.route('**/api/rooms/guide-asset/**', (route) => {
+    assetAuth.push(route.request().headers()['authorization'] || '')
+    return route.fulfill({ body: png, contentType: 'image/webp' })
+  })
+  const sections = [
+    { id: 'heart', title: 'הלב העיצובי של החדר', image: 'heart', body: ['הקיר המרכזי הוא המוקד הוויזואלי של החדר.'] },
+    { id: 'find', title: 'מצאו את הקיר המרכזי שלכם', plans: ['01', '02', '03', '04', '05', '06'].map((n) => ({ n, image: `plan-${n}`, title: `חלופה ${n}`, text: 'טקסט' })) },
+    { id: 'treatments', title: 'שמונה דרכים להגדיר את הקיר', treatments: ['01', '02', '03', '04', '05', '06', '07', '08'].map((n) => ({ code: `W${n}`, n, title: `טיפול ${n}`, text: 'טקסט' })) },
+  ]
+  await page.route('**/api/rooms/guides', (route) =>
+    route.fulfill({ json: { entitled: true, ageGroups: ['3-5'], guides: [], videos: [], structured: { 'main-wall': { eyebrow: 'THE MAIN WALL', title: 'הקיר המרכזי', subtitle: 'נקודת המוצא לעיצוב החדר.', sections } } } }),
+  )
+  await page.goto(`/package/${packageId}?view=main-wall`)
+  const screen = page.locator('[data-main-wall-screen]')
+  await expect(screen.getByRole('heading', { name: 'הקיר המרכזי' })).toBeVisible()
+  // No treatment picker for the customer; without the studio's data nothing is invented.
+  await expect(screen.getByRole('combobox')).toHaveCount(0)
+  await expect(screen.locator('[data-elevation]')).toHaveCount(0)
+  await screen.locator('[data-main-wall-guide-link]').click()
+  await expect(page).toHaveURL(/\/guides\/main-wall$/)
+  const guide = page.locator('[data-main-wall-guide]')
+  await expect(guide.locator('.mw-plans li')).toHaveCount(6)
+  await expect(guide.locator('.mw-treatments li')).toHaveCount(8)
+  await expect(guide.getByText('הקיר המרכזי הוא המוקד הוויזואלי של החדר.')).toBeVisible()
+  await expect.poll(() => assetAuth.length).toBeGreaterThan(5)
+  expect(assetAuth.every((h) => h.startsWith('Bearer '))).toBe(true)
+  await expect(guide.locator('img[src^="blob:"]').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /הורדה|PDF|שיתוף|הדפסה/ })).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
+})
