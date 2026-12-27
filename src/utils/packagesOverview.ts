@@ -58,6 +58,9 @@ export interface VersionInfo {
   health: Health
 }
 
+/** Ready for a customer: enough products, a visualization, and no link known to be broken. */
+export const isReady = (v: Pick<VersionInfo, 'health' | 'hasImage' | 'brokenLinks'>) => v.health === 'ok' && v.hasImage && !v.brokenLinks.length
+
 export interface ThemeInfo {
   key: string
   gender: CatalogGender
@@ -75,7 +78,7 @@ export interface ThemeInfo {
 
 export interface PackagesOverview {
   themes: ThemeInfo[]
-  totals: { themes: number; offered: number; versions: number; empty: number; thin: number; ok: number; purchases: number; brokenLinks: number; noImage: number }
+  totals: { themes: number; offered: number; versions: number; empty: number; thin: number; ok: number; purchases: number; brokenLinks: number; noImage: number; ready: number }
   /** Purchases whose package is not on any current path (e.g. an older theme). */
   orphanPurchases: Purchase[]
 }
@@ -182,6 +185,7 @@ export function buildPackagesOverview(src: Sources): PackagesOverview {
       purchases: src.purchases.filter((p) => !p.archived).length,
       brokenLinks: new Set(offered.flatMap((t) => t.versions.flatMap((v) => v.brokenLinks))).size,
       noImage: versions.filter((v) => !v.hasImage).length,
+      ready: versions.filter(isReady).length,
     },
   }
 }

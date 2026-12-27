@@ -5,7 +5,7 @@ import { isEditingTexts, setEditingTexts } from '../data/siteTexts'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { isVideoUrl } from '../utils/media'
-import { MAX_UPLOAD_MB, mediaKindOf, uploadErrorMessage, uploadSiteFile } from '../data/siteMedia'
+import { mediaKindOf, uploadTracked } from '../data/siteMedia'
 import {
   ArrowDown,
   ArrowUp,
@@ -30,6 +30,7 @@ import { ColorScalesTab } from '../components/admin/ColorScalesTab'
 import { LinksTab } from '../components/admin/LinksTab'
 import { AffiliateTab } from '../components/admin/AffiliateTab'
 import { WallLibraryTab } from '../components/admin/WallLibraryTab'
+import { EllaKnowledge } from '../components/admin/EllaKnowledge'
 import { StudioSettings } from '../studio/StudioSetup'
 import { convertForItems } from '../utils/affiliate'
 import { PackagesWorkspace } from '../components/admin/PackagesWorkspace'
@@ -92,7 +93,6 @@ function ImageField({
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
-  const [progress, setProgress] = useState<number | null>(null)
   const isVideo = isVideoUrl(value)
   const what = allowVideo ? 'קובץ' : 'תמונה'
   const previewSize = size === 'lg' ? 'h-32 w-full' : 'h-14 w-14 flex-shrink-0'
@@ -101,19 +101,13 @@ function ImageField({
   const handleFile = async (file: File) => {
     const kind = mediaKindOf(file)
     if (allowVideo && kind === 'video') {
-      if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
-        alert(`הסרטון גדול מדי (${Math.round(file.size / 1024 / 1024)}MB). אפשר עד ${MAX_UPLOAD_MB}MB`)
-        return
-      }
       setBusy(true)
-      setProgress(0)
       try {
-        onChange(await uploadSiteFile(file, 'video', setProgress, 'package-gallery'))
+        onChange(await uploadTracked(file, 'package-gallery'))
       } catch (err) {
-        alert(uploadErrorMessage(err))
+        alert(err instanceof Error ? err.message : 'ההעלאה נכשלה')
       } finally {
         setBusy(false)
-        setProgress(null)
       }
       return
     }
@@ -131,7 +125,6 @@ function ImageField({
       setBusy(false)
     }
   }
-  const busyLabel = progress !== null ? `מעלה סרטון… ${progress}%` : null
 
   const handleFetchFromLink = async () => {
     const link = productLink?.trim()
@@ -171,7 +164,7 @@ function ImageField({
             disabled={busy}
             className="absolute inset-0 flex items-center justify-center bg-black/40 text-sm text-white opacity-0 transition-opacity hover:opacity-100 disabled:opacity-100"
           >
-            {busy ? busyLabel ?? <Loader2 className="h-5 w-5 animate-spin" /> : `החלפת ${what}`}
+            {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : `החלפת ${what}`}
           </button>
         </div>
       ) : size === 'lg' ? (
@@ -182,7 +175,7 @@ function ImageField({
           className={`flex ${previewSize} flex-col items-center justify-center gap-2 rounded-sm border-2 border-dashed border-[#E8DED2] bg-[#F9F7F4] text-sm text-[#8C8177] transition-colors hover:border-[#C8B6A6] hover:text-[#8B7340] disabled:opacity-50`}
         >
           {busy ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
-          {busyLabel ?? (allowVideo ? 'העלאת תמונה או סרטון' : 'העלאת תמונה')}
+          {allowVideo ? 'העלאת תמונה או סרטון' : 'העלאת תמונה'}
         </button>
       ) : (
         <div className="flex items-center gap-3">
@@ -1200,7 +1193,12 @@ export function AdminPage() {
         {tab === 'manage' && <PackagesManagerTab />}
         {tab === 'site' && <SiteAgentTab />}
         {tab === 'consult' && <ConsultTab />}
-        {tab === 'studio' && <StudioSettings />}
+        {tab === 'studio' && (
+          <div className="space-y-8">
+            <StudioSettings />
+            <EllaKnowledge />
+          </div>
+        )}
       </div>
     </div>
   )

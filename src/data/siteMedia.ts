@@ -1,5 +1,6 @@
 import { Upload } from 'tus-js-client'
 import { supabase } from '../lib/supabase'
+import { trackUpload } from '../utils/uploads'
 import { getSiteTexts, saveSiteText, useSiteTexts } from './siteTexts'
 
 /**
@@ -38,6 +39,44 @@ const contentTypeOf = (file: File, kind: MediaKind) =>
 const BUCKET = 'package-images'
 const CHUNK = 6 * 1024 * 1024
 
+/** No byte moved for this long: the connection is dead, say so instead of waiting forever. */
+const STALL_MS = 45000
+
+/** One request (the same one supabase-js sends), through XHR because only it reports upload progress. */
+function sendWhole(url: string, file: File, token: string, onProgress?: (percent: number) => void) {
+  return new Promise<void>((resolve, reject) => {
+    const form = new FormData()
+    form.append('cacheControl', '3600')
+    form.append('', file)
+    const xhr = new XMLHttpRequest()
+    let timer = 0
+    const watch = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => xhr.abort(), STALL_MS)
+    }
+    xhr.open('POST', url)
+    xhr.setRequestHeader('authorization', `Bearer ${token}`)
+    xhr.setRequestHeader('apikey', String(import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY))
+    xhr.setRequestHeader('x-upsert', 'false')
+    xhr.upload.onprogress = (e) => {
+      watch()
+      if (e.lengthComputable) onProgress?.(Math.round((e.loaded / e.total) * 100))
+    }
+    xhr.onload = () => {
+      clearTimeout(timer)
+      if (xhr.status >= 200 && xhr.status < 300) resolve()
+      else reject(new Error(`${xhr.status} ${xhr.responseText.slice(0, 300)}`))
+    }
+    xhr.onerror = () => {
+      clearTimeout(timer)
+      reject(new Error('network'))
+    }
+    xhr.onabort = () => reject(new Error('timeout'))
+    watch()
+    xhr.send(form)
+  })
+}
+
 /**
  * Uploads a file to the site's storage. Big files (videos from a phone gallery are often hundreds of MB)
  * go up in 6MB pieces that resume after a dropped connection, with progress; small ones in one request.
@@ -46,14 +85,13 @@ export async function uploadSiteFile(file: File, kind: MediaKind, onProgress?: (
   const ext = (file.name.split('.').pop() || (kind === 'video' ? 'mp4' : 'jpg')).toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin'
   const path = `${folder}/${crypto.randomUUID()}.${ext}`
   const contentType = contentTypeOf(file, kind)
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+  if (!token) throw new Error('auth: צריך להתחבר מחדש')
+  const base = String(import.meta.env.NEXT_PUBLIC_SUPABASE_URL).replace(/\/$/, '')
   if (file.size <= CHUNK) {
-    const { error } = await supabase.storage.from(BUCKET).upload(path, file, { cacheControl: '3600', upsert: false, contentType })
-    if (error) throw error
+    await sendWhole(`${base}/storage/v1/object/${BUCKET}/${path}`, new File([file], file.name, { type: contentType }), token, onProgress)
   } else {
-    const { data } = await supabase.auth.getSession()
-    const token = data.session?.access_token
-    if (!token) throw new Error('צריך להתחבר מחדש')
-    const base = String(import.meta.env.NEXT_PUBLIC_SUPABASE_URL).replace(/\/$/, '')
     await new Promise<void>((resolve, reject) => {
       const upload = new Upload(file, {
         endpoint: `${base}/storage/v1/upload/resumable`,
@@ -76,14 +114,22 @@ export async function uploadSiteFile(file: File, kind: MediaKind, onProgress?: (
   return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
 }
 
+/** The same upload, shown in the uploads tray with a retry of this file only. */
+export function uploadTracked(file: File, folder = 'site-media'): Promise<string> {
+  const kind = mediaKindOf(file)
+  if (!kind) return Promise.reject(new Error(uploadErrorMessage('not supported')))
+  if (file.size > MAX_UPLOAD_MB * 1048576) return Promise.reject(new Error(uploadErrorMessage('too large')))
+  return trackUpload(file, folder, (onProgress) => uploadSiteFile(file, kind, onProgress, folder), uploadErrorMessage)
+}
+
 /** A plain-Hebrew reason for a failed upload. */
 export function uploadErrorMessage(err: unknown): string {
   const text = String((err as { message?: string })?.message ?? err ?? '')
-  if (/413|maximum allowed size|too large|exceed/i.test(text)) return 'הקובץ גדול מהמגבלה שמוגדרת בשרת. אפשר לכווץ את הסרטון, או להעלות את המגבלה ב-Supabase (Storage ← Settings)'
-  if (/mime|content.?type|not supported|invalid/i.test(text)) return 'סוג הקובץ לא נתמך. אפשר תמונות, סרטונים (MP4, MOV) או PDF'
-  if (/network|failed to fetch|timeout|offline/i.test(text)) return 'החיבור נקטע באמצע ההעלאה. נסו שוב, ההעלאה תמשיך מאיפה שעצרה'
-  if (/jwt|auth|401|403/i.test(text)) return 'צריך להתחבר מחדש ואז להעלות שוב'
-  return 'ההעלאה נכשלה, נסו שוב'
+  if (/413|maximum allowed size|too large|exceed/i.test(text)) return 'הקובץ גדול מהמגבלה שמוגדרת בשרת. אפשר לכווץ את הסרטון, או להעלות את המגבלה ב-Supabase (Storage ← Settings).'
+  if (/mime|content.?type|not supported|invalid/i.test(text)) return 'סוג הקובץ לא נתמך. אפשר תמונות, סרטונים (MP4, MOV) או PDF.'
+  if (/network|failed to fetch|timeout|offline/i.test(text)) return 'החיבור נקטע באמצע ההעלאה. נסו שוב, הקובץ נשמר כאן עד שההעלאה תצליח.'
+  if (/jwt|auth|401|403/i.test(text)) return 'צריך להתחבר מחדש ואז להעלות שוב.'
+  return 'ההעלאה נכשלה, נסו שוב.'
 }
 
 export function parseMedia(raw: string | undefined): SiteMedia[] {

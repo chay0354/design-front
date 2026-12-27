@@ -299,11 +299,11 @@ test('local smart search finds Hebrew query in English supplier description, and
  await query.fill('קישוט תלוי מכותנה לחדר ילדים')
  await page.getByRole('button',{name:'חיפוש מקומי',exact:true}).click()
  await expect(page.locator('.db-card h3')).toContainText('Garland')
- await expect(page.getByText(/ביטול סינון חכם · 1 התאמות/)).toBeVisible()
+ await expect(page.locator('[data-source=library]')).toContainText('1 התאמות'); await expect(page.getByRole('button',{name:'ביטול הסינון'})).toBeVisible()
  await query.fill('unmatchable123')
  await page.getByRole('button',{name:'חיפוש מקומי',exact:true}).click()
  await expect(page.locator('.db-card')).toHaveCount(0)
- await expect(page.getByText(/ביטול סינון חכם · 0 התאמות/)).toBeVisible()
+ await expect(page.locator('[data-source=library]')).toContainText('0 התאמות')
 })
 
 test('catalog CSV approval, data provenance, no AI call and missing fields not invented',async({page})=>{

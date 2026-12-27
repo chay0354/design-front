@@ -10,6 +10,7 @@ import { apiFetch } from '../utils/backend'
 import { emptyThemeProducts, newItemId } from '../data/themeProducts'
 import { emptyThemeMedia } from '../data/themeMedia'
 import { themeCatalogKey } from '../data/themeColorScales'
+import { boardPalette, moodboardApproved, PALETTE_SIZE } from './moodboard'
 import { alternatives, limits, categories, amounts, publicationIssues, wallDetails, wallModes, type Asset, type Product, type Board } from './model'
 
 /** Packs from the manufacturer's coverage per pack, for the one wall whose size is known. Partial or
@@ -217,7 +218,7 @@ export function Production({
     image: p.image,
     price: p.price,
     supplier: p.supplier,
-    dimensions: p.size || p.facts?.dimensions || [p.width&&'רוחב '+p.width,p.facts?.height&&'גובה '+p.facts.height,p.facts?.depth&&'עומק '+p.facts.depth].filter(Boolean).join(' · '),
+    dimensions: p.size || p.facts?.dimensions || [p.width&&'רוחב '+p.width,p.facts?.height&&'גובה '+p.facts.height,p.facts?.depth&&(['שטיח','מיטה'].includes(p.category)?'אורך ':'עומק ')+p.facts.depth].filter(Boolean).join(' · '),
     notes: [b.pieces.find((x) => x.id === p.id)?.optional ? 'אקססוריז אופציונלי' : '', p.facts?.skuId ? '' : p.variant, p.facts?.code, p.note, p.guide, p.shipping].filter(Boolean).join(' · '),
     // The exact model (variant picker): SKU link, the instruction in the shopping list, both photos and the affiliate link.
     ...(p.facts?.skuId || p.facts?.variantName
@@ -257,7 +258,8 @@ export function Production({
         .slice(0, 3),
     }
     media.teasers[b.scale] = teaser
-    media.roomDetails = { [b.scale + ':paint']: { placement: buildPlacementPlan(b, pool), concept:b.concept, palette:scale?.colors.map(c=>c.hex), ...wallDetails(b), midragUrl:'https://www.midrag.co.il/' } }
+    media.roomDetails = { [b.scale + ':paint']: { placement: buildPlacementPlan(b, pool), concept:b.concept, palette:boardPalette(b).length===PALETTE_SIZE?boardPalette(b).map(c=>c.hex):scale?.colors.map(c=>c.hex), ...wallDetails(b), midragUrl:'https://www.midrag.co.il/' } }
+    media.builder = structuredClone({ at: new Date().toISOString(), board: b.name, teasers: media.teasers, renders: media.renders, roomDetails: media.roomDetails })
     await saveThemeProducts(b.gender, b.age, id, products, b.name)
     await saveThemeMedia(b.gender, b.age, id, media, b.name)
     const settings = await apiFetch<{ themeColorScales?: Record<string, string[]> }>('/api/admin/settings')
@@ -275,6 +277,7 @@ export function Production({
     <>
       <section className="db-production">
       <h3>הדמיה וטיזר</h3>
+      {!moodboardApproved(b)&&<p data-moodboard="open">המודבורד עוד לא אושר. מומלץ לאשר אותו לפני הפקת הדמיות, כדי לא לשלם על הדמיה שתשתנה.</p>}
       <div className="db-fields">
         <label>
           תמונת החדר המקורית

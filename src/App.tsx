@@ -26,6 +26,7 @@ import { TextReplacementsLayer } from './data/textReplacements'
 import { BlockAdmin, RequireAdmin, RequireUser } from './components/RouteGuards'
 import { ConsentBanner } from './components/ConsentBanner'
 import { HelpChat } from './components/HelpChat'
+import { UploadTray } from './components/UploadTray'
 import { GiftVoucherPage } from './pages/GiftVoucherPage'
 import { GiftVoucherViewPage } from './pages/GiftVoucherViewPage'
 import { GiftRedeemPage } from './pages/GiftRedeemPage'
@@ -231,6 +232,7 @@ export default function App() {
             </RouteErrorBoundary>
             <ConsentBanner />
             <HelpChat />
+            <UploadTray />
           </div>
         </BrowserRouter>
       </DataProvider>

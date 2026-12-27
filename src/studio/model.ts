@@ -47,6 +47,10 @@ export type Asset = { kind: string; url: string; approved: boolean; at: string; 
 export type WallShade = { name: string; code?: string; hex: string; verified?: boolean }
 /** A line in the collection's list: something to find. It is closed only by a real library product on the board. */
 export type PlanItem = { id: string; name: string; category: string; supplier?: string; alt?: boolean; concept?: boolean; productId?: string }
+/** A colour of the collection. `from` says where it came from: the wall, the colour scale, a product photo or the designer. */
+export type PaletteColour = { hex: string; name: string; from: string }
+/** A material of the collection, shown from a real photo: a product's own, or one the designer uploaded. */
+export type Material = { id: string; name: string; image: string; productId?: string }
 export type Board = {
   id: string
   name: string
@@ -75,6 +79,14 @@ export type Board = {
   cornice?: boolean
   shades?: WallShade[]
   plan?: PlanItem[]
+  world?: string
+  topic?: string
+  style?: string
+  inspiration?: string
+  palette?: PaletteColour[]
+  materials?: Material[]
+  /** What the moodboard looked like when the designer approved it (moodboardKey). */
+  moodboard?: string
   createdAt?: string
   draftAt?: string
 }

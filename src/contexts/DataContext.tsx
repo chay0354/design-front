@@ -1,3 +1,4 @@
+import { uploadTracked } from '../data/siteMedia'
 import {
   createContext,
   useCallback,
@@ -697,16 +698,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await reload()
   }, [reload])
 
-  const uploadImage = useCallback(async (file: File, folder: 'package-gallery' | 'product' | 'site-media' = 'package-gallery') => {
-    const ext = file.name.split('.').pop() || 'png'
-    const path = `${folder}/${crypto.randomUUID()}.${ext}`
-    const { error } = await supabase.storage
-      .from('package-images')
-      .upload(path, file, { cacheControl: '3600', upsert: false })
-    if (error) throw error
-    const { data } = supabase.storage.from('package-images').getPublicUrl(path)
-    return data.publicUrl
-  }, [])
+  const uploadImage = useCallback(
+    (file: File, folder: 'package-gallery' | 'product' | 'site-media' = 'package-gallery') => uploadTracked(file, folder),
+    [],
+  )
 
   const uploadCollage = useCallback(async (file: File): Promise<CollageUploadResult> => {
     const id = crypto.randomUUID()

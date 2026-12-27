@@ -14,3 +14,38 @@
 .meet-ella.mini .ella-name strong{font-size:28px}
 .meet-ella.mini .ella-role{font-size:15px}
 .meet-ella.card{margin:18px 0 6px}
+
+/* The conversation (chat UI rule, 22.12) */
+.ella-chat{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:none;height:min(92dvh,760px);max-height:none;border:0;padding:0;background:#F5F2ED;color:#3B3834;border-radius:14px 14px 0 0;font-size:16px}
+.ella-chat[open]{display:flex;flex-direction:column}
+.ella-chat::backdrop{background:rgba(60,52,44,.4)}
+.ella-chat header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #D5CDC0}
+.ella-chat header p{flex:1;margin:0;font-size:14px;line-height:1.4;color:#5F564D}
+.ella-chat .ella-logo{display:flex;flex-direction:column;align-items:center;line-height:1}
+.ella-chat .ella-logo span{font-size:10px;letter-spacing:3px}
+.ella-chat .ella-logo strong{font:400 28px/1 Georgia,serif;color:#7A5F44}
+.ella-chat header button{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;background:none;color:#5F564D}
+.ella-chat .ella-note{margin:0;padding:8px 16px;background:#EFE3CF;font-size:13px}
+.ella-chat .ella-room{display:block;padding:10px 16px 0;font-size:14px}
+.ella-chat select{display:block;width:100%;min-height:44px;margin-top:4px;border:1px solid #D5CDC0;background:#fff;padding:0 10px;font-size:16px}
+.ella-list{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px;display:flex;flex-direction:column;gap:12px}
+.ella-msg{max-width:86%;text-align:right;align-self:flex-end}
+.ella-msg p{margin:0;padding:11px 14px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere;background:#EDE9E2;border:1px solid #D5CDC0;border-radius:12px 12px 12px 3px}
+.ella-msg[data-ella-message=user]{align-self:flex-start}
+.ella-msg[data-ella-message=user] p{background:#CFC1AE;border-color:#CFC1AE;border-radius:12px 12px 3px 12px;color:#332C25}
+.ella-msg a{color:#6B4F35;text-decoration:underline;text-underline-offset:3px}
+.ella-from{display:block;text-align:left;font:400 15px/1.5 Georgia,serif;color:#7A5F44}
+.ella-starters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ella-starters button{min-height:48px;padding:8px 10px;border:1px solid #D5CDC0;background:#fff;font-size:14px;line-height:1.45;text-align:right}
+.ella-wait{margin:0;font-size:14px;color:#6F6458;align-self:flex-end}
+.ella-error{margin:0;font-size:14px;color:#8A3B32}
+.ella-error button{border:0;background:none;text-decoration:underline;min-height:44px;color:inherit}
+.ella-chat form{display:flex;gap:8px;align-items:flex-end;margin:0 16px;border:1px solid #D5CDC0;background:#fff;padding:5px}
+.ella-chat textarea{flex:1;min-height:44px;max-height:120px;resize:none;border:0;background:none;padding:10px;font-size:16px;line-height:1.5}
+.ella-chat form:focus-within{border-color:#7A5F44}
+.ella-chat textarea:focus{outline:none}
+.ella-chat form button{width:44px;height:44px;display:grid;place-items:center;border:0;background:#7A5F44;color:#fff}
+.ella-chat form button svg{transform:scaleX(-1)}
+.ella-chat button:disabled{opacity:.45}
+.ella-foot{margin:0;padding:8px 16px max(10px,env(safe-area-inset-bottom));font-size:12px;line-height:1.5;color:#6F6458;text-align:center}
+@media(min-width:760px){.ella-chat{inset:0 auto 0 0;width:440px;height:100dvh;border-radius:0}}

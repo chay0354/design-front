@@ -79,6 +79,35 @@ export interface ThemeMedia {
   history?: Record<string, { url: string; at: string }[]>
   /** Target → marked by the admin as needing a fix. */
   flags?: Record<string, 'needs_fix'>
+  /** What the Design Builder approved, kept as it was sent: a manual change here is a visible override that can be undone. */
+  builder?: BuilderOrigin
+}
+export interface BuilderOrigin {
+  at: string
+  board: string
+  teasers: Record<string, string>
+  renders: Record<string, RenderSlot>
+  roomDetails: Record<string, RoomEditorialDetails>
+}
+
+/** Fields the builder sends to a version's room details, with their names in the admin. */
+export const BUILDER_FIELDS: Partial<Record<keyof RoomEditorialDetails, string>> = {
+  concept: 'תיאור הקונספט', palette: 'פלטת הגוונים', placement: 'תוכנית המיקום', wallLayout: 'טיפול הקיר', composition: 'קומפוזיציית התמונות',
+  compositionSize: 'מידת התמונות', wallName: 'שם הגוון', wallCode: 'קוד הגוון', wallSupplier: 'ספק הגוון', wallHex: 'HEX הגוון', wallShadeOptions: 'הגוונים החלופיים',
+}
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+/** Where an image stands against the builder's own: 'same', 'overridden', or '' when the builder never set it. */
+export function builderImage(m: ThemeMedia, target: string): { state: '' | 'same' | 'overridden'; url: string } {
+  const [kind, scaleId, wall] = target.split(':')
+  const read = (src?: Pick<ThemeMedia, 'teasers' | 'renders'>) => (kind === 'teaser' ? src?.teasers?.[scaleId] : src?.renders?.[`${scaleId}:${wall}`]?.hero) || ''
+  const url = read(m.builder)
+  return { url, state: !url ? '' : read(m) === url ? 'same' : 'overridden' }
+}
+/** The room details that differ from what the builder sent. */
+export function builderOverrides(m: ThemeMedia, key: string) {
+  const origin = m.builder?.roomDetails?.[key]
+  if (!origin) return []
+  return (Object.keys(BUILDER_FIELDS) as (keyof RoomEditorialDetails)[]).filter((f) => origin[f] !== undefined && !same(origin[f], m.roomDetails?.[key]?.[f]))
 }
 
 export const THEME_MEDIA_PREFIX = 'theme-media:'
@@ -117,6 +146,7 @@ export function normalizeThemeMedia(value: unknown): ThemeMedia {
     ...(raw.wall ? { wall: raw.wall } : {}),
     ...(raw.history ? { history: raw.history } : {}),
     ...(raw.flags ? { flags: raw.flags } : {}),
+    ...(raw.builder ? { builder: raw.builder } : {}),
   }
 }
 

@@ -4,11 +4,11 @@ import { useData } from '../../contexts/DataContext'
 import type { ColorScale } from '../../data/colorScales'
 import { bundledDesignImages } from '../../data/designPackageImages'
 import type { CatalogGender, CatalogTheme, PackageAgeGroupId } from '../../data/packageCatalog'
-import { renderKey, type ThemeMedia, type RoomEditorialDetails } from '../../data/themeMedia'
+import { BUILDER_FIELDS, builderImage, builderOverrides, emptyThemeMedia, getThemeMedia, renderKey, type ThemeMedia, type RoomEditorialDetails } from '../../data/themeMedia'
 import { WALL_LABEL, WALL_TYPES, type WallType } from '../../data/themeProducts'
 import { apiFetch } from '../../utils/backend'
 import { cardClass, primaryButton, secondaryButton } from './shared'
-import { uploadSiteFile } from '../../data/siteMedia'
+import { uploadTracked } from '../../data/siteMedia'
 import { RoomEditorialEditor } from './RoomEditorialEditor'
 import { AiStudio } from './AiStudio'
 
@@ -89,7 +89,7 @@ export function ThemeMediaEditor({
   // Always the stored media: every change is saved at once, and AI results arrive in the background.
   const draft = getThemeMediaFor(gender, ageId, theme.id)
   const [busy, setBusy] = useState('')
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const [message, setMessage] = useState<{ ok: boolean; text: string; retry?: () => void } | null>(null)
   const [pending, setPending] = useState<Pending[]>([])
   const [classifying, setClassifying] = useState(false)
 
@@ -98,6 +98,22 @@ export function ThemeMediaEditor({
   const persist = async (next: ThemeMedia, text: string) => {
     await saveThemeMedia(gender, ageId, theme.id, next, label)
     setMessage({ ok: true, text })
+  }
+
+  /**
+   * Applies a change to the newest stored media (an upload can take a while, and other changes may land meanwhile).
+   * The file is already up when a save fails, so the retry saves only.
+   */
+  const apply = async (change: (media: ThemeMedia) => void, text: string) => {
+    const next = clone(getThemeMedia(gender, ageId, theme.id) ?? emptyThemeMedia())
+    change(next)
+    try {
+      await persist(next, text)
+      return true
+    } catch (err) {
+      setMessage({ ok: false, text: `השמירה נכשלה, מה שהיה קודם נשאר באתר${err instanceof Error && err.message ? ` (${err.message})` : ''}`, retry: () => void apply(change, text) })
+      return false
+    }
   }
 
   const targetLabel = (target: Target) => {
@@ -123,11 +139,9 @@ export function ThemeMediaEditor({
     setMessage(null)
     try {
       const url = await uploadImage(file, 'package-gallery')
-      const next = clone(draft)
-      place(next, target, url)
-      await persist(next, `${targetLabel(target)} — נשמר ומוצג באתר`)
+      await apply((next) => place(next, target, url), `${targetLabel(target)} — נשמר ומוצג באתר`)
     } catch (err) {
-      setMessage({ ok: false, text: err instanceof Error ? `ההעלאה נכשלה: ${err.message}` : 'ההעלאה נכשלה' })
+      setMessage({ ok: false, text: err instanceof Error ? err.message : 'ההעלאה נכשלה' })
     } finally {
       setBusy('')
     }
@@ -136,10 +150,10 @@ export function ThemeMediaEditor({
   const removeFrom = async (target: Target) => {
     if (!confirm(`להסיר את ${targetLabel(target)}?`)) return
     const [kind, scaleId, wall] = target.split(':')
-    const next = clone(draft)
-    if (kind === 'teaser') delete next.teasers[scaleId]
-    else delete next.renders[renderKey(scaleId, wall as WallType)]
-    await persist(next, `${targetLabel(target)} הוסר`)
+    await apply((next) => {
+      if (kind === 'teaser') delete next.teasers[scaleId]
+      else delete next.renders[renderKey(scaleId, wall as WallType)]
+    }, `${targetLabel(target)} הוסר`)
   }
 
   const addGallery = async (scaleId: string, wall: WallType, files: FileList) => {
@@ -147,10 +161,10 @@ export function ThemeMediaEditor({
     setBusy(`gallery:${key}`)
     try {
       const urls = await Promise.all([...files].map((f) => uploadImage(f, 'package-gallery')))
-      const next = clone(draft)
-      const slot = next.renders[key] ?? { hero: '', gallery: [] }
-      next.renders[key] = { hero: slot.hero || urls[0], gallery: [...slot.gallery, ...(slot.hero ? urls : urls.slice(1))] }
-      await persist(next, 'התמונות נוספו לגלריה')
+      await apply((next) => {
+        const slot = next.renders[key] ?? { hero: '', gallery: [] }
+        next.renders[key] = { hero: slot.hero || urls[0], gallery: [...slot.gallery, ...(slot.hero ? urls : urls.slice(1))] }
+      }, 'התמונות נוספו לגלריה')
     } catch (err) {
       setMessage({ ok: false, text: err instanceof Error ? err.message : 'ההעלאה נכשלה' })
     } finally {
@@ -211,9 +225,10 @@ export function ThemeMediaEditor({
     setBusy('bulk')
     setMessage(null)
     try {
-      const next = clone(draft)
-      for (const item of pending) place(next, item.target, await uploadImage(item.file, 'package-gallery'))
-      await persist(next, `${pending.length} תמונות שויכו ונשמרו`)
+      const urls = await Promise.all(pending.map((item) => uploadImage(item.file, 'package-gallery')))
+      const placed = pending.map((item, i) => ({ target: item.target, url: urls[i] }))
+      const saved = await apply((next) => placed.forEach((p) => place(next, p.target, p.url)), `${placed.length} תמונות שויכו ונשמרו`)
+      if (!saved) return
       pending.forEach((p) => URL.revokeObjectURL(p.preview))
       setPending([])
     } catch (err) {
@@ -228,8 +243,10 @@ export function ThemeMediaEditor({
     ...WALL_TYPES.map((w) => ({ value: `render:${s.id}:${w}`, label: `הדמיה · ${s.name} · ${WALL_LABEL[w]}` })),
   ])
 
-  const Cell = ({ target, url, bundled }: { target: Target; url: string; bundled: string }) => {
+  // Called, not mounted as a component: a new component type on every render would replace the file input while a file is being chosen.
+  const cell = ({ target, url, bundled }: { target: Target; url: string; bundled: string }) => {
     const shown = url || bundled
+    const origin = builderImage(draft, target)
     return (
       <div className="space-y-1.5">
         <div className="relative aspect-square overflow-hidden rounded-sm border border-[#E8DED2] bg-[#F7F4F0]">
@@ -254,6 +271,7 @@ export function ThemeMediaEditor({
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0]
+                e.target.value = ''
                 if (!file) return
                 if (url && !confirm(`כבר יש ${targetLabel(target)}. להחליף?`)) return
                 void uploadTo(target, file)
@@ -266,6 +284,15 @@ export function ThemeMediaEditor({
             </button>
           )}
         </div>
+        {origin.state === 'same' && <p className="text-[11px] text-[#55634A]" data-builder="same">מאושר מה־Design Builder</p>}
+        {origin.state === 'overridden' && (
+          <p className="text-[11px] text-[#8B6A2B]" data-builder="overridden">
+            הוחלף ידנית.{' '}
+            <button type="button" className="underline" onClick={() => void apply((next) => place(next, target, origin.url), `${targetLabel(target)} — הוחזר לתמונה שאושרה בבילדר`)}>
+              החזרה לתמונה מהבילדר
+            </button>
+          </p>
+        )}
       </div>
     )
   }
@@ -380,7 +407,7 @@ export function ThemeMediaEditor({
               <div key={scale.id} className="contents">
                 <span className="self-center text-right text-sm text-[#3C3834]">{scale.name}</span>
                 <div className="space-y-1">
-                  <Cell target={`teaser:${scale.id}`} url={draft.teasers[scale.id] ?? ''} bundled={bundled.teaser} />
+                  {cell({ target: `teaser:${scale.id}`, url: draft.teasers[scale.id] ?? '', bundled: bundled.teaser })}
                   {/* By default both wall types share the teaser; a covering-only one is optional. */}
                   {draft.teasers[`${scale.id}:covering`] ? (
                     <div className="flex items-center gap-1 text-[11px] text-[#6B6B6B]">
@@ -407,10 +434,13 @@ export function ThemeMediaEditor({
                         onChange={async (e) => {
                           const file = e.target.files?.[0]
                           if (!file) return
-                          const url = await uploadImage(file, 'package-gallery')
-                          const next = structuredClone(draft)
-                          next.teasers[`${scale.id}:covering`] = url
-                          await persist(next, 'טיזר נפרד לחיפוי נשמר')
+                          e.target.value = ''
+                          try {
+                            const url = await uploadImage(file, 'package-gallery')
+                            await apply((next) => { next.teasers[`${scale.id}:covering`] = url }, 'טיזר נפרד לחיפוי נשמר')
+                          } catch (err) {
+                            setMessage({ ok: false, text: err instanceof Error ? err.message : 'ההעלאה נכשלה' })
+                          }
                         }}
                       />
                     </label>
@@ -420,7 +450,7 @@ export function ThemeMediaEditor({
                   const slot = draft.renders[renderKey(scale.id, wall)]
                   return (
                     <div key={wall} className="space-y-1">
-                      <Cell target={`render:${scale.id}:${wall}`} url={slot?.hero ?? ''} bundled={wall === 'paint' && bundled.hero !== bundled.teaser ? bundled.hero : ''} />
+                      {cell({ target: `render:${scale.id}:${wall}`, url: slot?.hero ?? '', bundled: wall === 'paint' && bundled.hero !== bundled.teaser ? bundled.hero : '' })}
                       <label className="block cursor-pointer text-[11px] text-[#8B7340] hover:underline">
                         + תמונות נוספות לגלריה{slot?.gallery.length ? ` (${slot.gallery.length})` : ''}
                         <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => e.target.files && void addGallery(scale.id, wall, e.target.files)} />
@@ -438,13 +468,18 @@ export function ThemeMediaEditor({
         <h3 className="mb-3 text-lg">תוכן ומדיה בעמוד החדר האישי — לפי גרסה</h3>
         {scales.flatMap(scale=>WALL_TYPES.map(wall=>{
           const key=renderKey(scale.id,wall)
-          return <RoomEditorialEditor key={key} label={scale.name+' · '+WALL_LABEL[wall]} value={draft.roomDetails?.[key]||{}} gallery={draft.renders[key]?.gallery||[]} onUpload={(file,kind)=>kind==='video'?uploadSiteFile(file,'video',undefined,'package-gallery'):uploadImage(file,'package-gallery')} onSave={async (details:RoomEditorialDetails,gallery:string[])=>{
-            const latest=structuredClone(getThemeMediaFor(gender,ageId,theme.id))
+          const changed=builderOverrides(draft,key)
+          return <div key={key}><RoomEditorialEditor key={key+JSON.stringify(changed)} label={scale.name+' · '+WALL_LABEL[wall]} value={draft.roomDetails?.[key]||{}} gallery={draft.renders[key]?.gallery||[]} onUpload={(file,kind)=>kind==='video'?uploadTracked(file,'package-gallery'):uploadImage(file,'package-gallery')} onSave={async (details:RoomEditorialDetails,gallery:string[])=>{
+            const latest=structuredClone(getThemeMedia(gender,ageId,theme.id)??emptyThemeMedia())
             latest.roomDetails={...latest.roomDetails,[key]:details}
             const slot=latest.renders[key]
             if(slot)latest.renders[key]={...slot,gallery}
             await persist(latest,'תוכן החדר נשמר')
           }}/>
+            {changed.length>0&&<div className="mb-3 flex flex-wrap items-center gap-2 bg-[#FBF4E6] px-3 py-2 text-xs text-[#6F5524]" data-builder-overrides>
+              <span>שונה ידנית מהערך שאושר בבילדר:</span>
+              {changed.map(field=><button key={field} type="button" className="min-h-[36px] border border-[#E2CFA6] bg-white px-2" onClick={()=>void apply(next=>{const origin=next.builder?.roomDetails[key];if(origin)next.roomDetails={...next.roomDetails,[key]:{...next.roomDetails?.[key],[field]:structuredClone(origin[field])}}},`${BUILDER_FIELDS[field]} — הוחזר לערך מהבילדר`)}>{BUILDER_FIELDS[field]} · החזרה</button>)}
+            </div>}</div>
         }))}
       </section>
 
@@ -460,9 +495,10 @@ export function ThemeMediaEditor({
       />
 
       {message && (
-        <p className={`flex items-center gap-1 text-sm ${message.ok ? 'text-[#4F6B47]' : 'text-[#A05A5A]'}`}>
+        <p role={message.ok ? 'status' : 'alert'} data-media-message className={`sticky bottom-2 z-10 flex flex-wrap items-center gap-1 border border-[#E8DED2] bg-white px-3 py-2 text-sm ${message.ok ? 'text-[#4F6B47]' : 'text-[#A05A5A]'}`}>
           {message.ok ? <Check className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
           {message.text}
+          {message.retry && <button type="button" className={`${secondaryButton} mr-2`} onClick={message.retry}>שמירה חוזרת</button>}
         </p>
       )}
     </div>

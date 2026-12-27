@@ -225,15 +225,35 @@ export function PackagesManagerTab() {
   }
 
   const { totals } = overview
-  const stats: { label: string; value: number; tone?: string }[] = [
-    { label: 'נושאים בשאלון', value: totals.offered },
-    { label: 'חבילות (נושא × צבע × קיר)', value: totals.versions },
-    { label: 'מלאות', value: totals.ok, tone: 'text-[#3F6B3B]' },
-    { label: 'דלילות', value: totals.thin, tone: 'text-[#8A6420]' },
-    { label: 'ריקות', value: totals.empty, tone: 'text-[#9A4334]' },
-    { label: 'בלי הדמיה', value: totals.noImage },
-    { label: 'קישורים שבורים', value: totals.brokenLinks, tone: totals.brokenLinks ? 'text-[#9A4334]' : '' },
-    { label: 'רכישות פעילות', value: totals.purchases },
+  // Each number counts a different thing, so each group says what it counts.
+  const groups: { title: string; note: string; stats: { label: string; value: number; tone?: string; note: string }[] }[] = [
+    {
+      title: 'מה השאלון מציע',
+      note: `${totals.offered} נושאים שמוצגים בשאלון. כל נושא נספר כאן פעם לכל צבע ולכל סוג קיר, ולכן יוצאות ${totals.versions} גרסאות. נושא מוסתר לא נספר.`,
+      stats: [
+        { label: 'נושאים בשאלון', value: totals.offered, note: 'נושא, מגדר וגיל' },
+        { label: 'גרסאות חבילה', value: totals.versions, note: 'נושא × צבע × סוג קיר' },
+        { label: 'מוכנות ללקוח', value: totals.ready, tone: 'text-[#3F6B3B]', note: `מלאה, עם הדמיה ובלי קישור שבור, מתוך ${totals.versions}` },
+      ],
+    },
+    {
+      title: 'כמה מוצרים יש בגרסה',
+      note: 'שלוש הקבוצות יחד הן כל הגרסאות. כאן נספרים מוצרים בלבד: גרסה מלאה יכולה עדיין להיות בלי הדמיה.',
+      stats: [
+        { label: 'מלאות', value: totals.ok, tone: 'text-[#3F6B3B]', note: `${THIN_BELOW} מוצרים ומעלה` },
+        { label: 'דלילות', value: totals.thin, tone: 'text-[#8A6420]', note: `1 עד ${THIN_BELOW - 1} מוצרים` },
+        { label: 'ריקות', value: totals.empty, tone: 'text-[#9A4334]', note: 'אין אף מוצר' },
+      ],
+    },
+    {
+      title: 'מה דורש טיפול',
+      note: 'גרסה אחת יכולה להופיע בכמה מהמספרים האלה.',
+      stats: [
+        { label: 'בלי הדמיה', value: totals.noImage, note: 'גרסאות בלי תמונה ראשית' },
+        { label: 'קישורים שבורים', value: totals.brokenLinks, tone: totals.brokenLinks ? 'text-[#9A4334]' : '', note: 'קישורים שונים, לא גרסאות' },
+        { label: 'רכישות פעילות', value: totals.purchases, note: 'חבילות שנקנו ולא הועברו לארכיון' },
+      ],
+    },
   ]
 
   return (
@@ -245,12 +265,23 @@ export function PackagesManagerTab() {
         </p>
       </header>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8" data-packages-stats>
-        {stats.map((s) => (
-          <div key={s.label} className="rounded-sm border border-[#E8DED2] bg-white px-3 py-2.5">
-            <p className={`text-xl font-light ${s.tone ?? 'text-[#3C3834]'}`}>{s.value}</p>
-            <p className="text-[11px] leading-4 text-[#6F6A64]">{s.label}</p>
-          </div>
+      <div className="grid gap-3 lg:grid-cols-3" data-packages-stats>
+        {groups.map((g) => (
+          <section key={g.title} className="rounded-sm border border-[#E8DED2] bg-white p-4">
+            <h4 className="text-sm font-medium text-[#3C3834]">{g.title}</h4>
+            <dl className="mt-2 grid grid-cols-3 gap-3">
+              {g.stats.map((s) => (
+                <div key={s.label} className="flex flex-col">
+                  <dt className="order-2 text-xs leading-4 text-[#3C3834]">
+                    {s.label}
+                    <span className="mt-0.5 block text-[11px] leading-4 text-[#6F6A64]">{s.note}</span>
+                  </dt>
+                  <dd className={`text-2xl font-light tabular-nums ${s.tone || 'text-[#3C3834]'}`}>{s.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-3 text-xs leading-5 text-[#6F6A64]">{g.note}</p>
+          </section>
         ))}
       </div>
       {contextError && <p className="text-sm text-[#A05A5A]">{contextError} — הרכישות והקישורים לא מוצגים.</p>}

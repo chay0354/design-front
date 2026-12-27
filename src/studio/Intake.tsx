@@ -5,6 +5,7 @@ import { Scout } from './Scout'
 import { StudioPhoto } from './StudioPhoto'
 import { productText, localMatches, proposedItems, alternativeMatches, type AlternativeSearch } from './search'
 import { useEffect, useRef, useState } from 'react'
+import { FACTS_BY_CATEGORY, FACT_LABEL } from './moodboard'
 import { apiFetch } from '../utils/backend'
 import { VariantPicker } from './VariantPicker'
 import { Check, X, Heart } from 'lucide-react'
@@ -109,6 +110,11 @@ export function Intake({
       (!query.trim() || productText(p).toLowerCase().includes(query.trim().toLowerCase()) || localMatches(query,[p]).length>0),
   )
   const p = matches.find((x) => x.id === id) ?? matches[0]
+  // Fields that matter for this kind of product come first, under the name that fits it.
+  const firstFacts = FACTS_BY_CATEGORY[p?.category || ''] || ['height', 'depth', 'material']
+  const factInput = ([k, label]: typeof factFields[number]) => p && (
+    <label key={k}>{FACT_LABEL[p.category]?.[k] || label}<input key={p.id + k + (p.facts?.[k] || '')} defaultValue={p.facts?.[k] || ''} onBlur={async (e) => { const v = e.target.value.trim(); if (v !== (p.facts?.[k] || '')) try { await patch(p.id, { facts: { [k]: v } }) } catch (err) { notify(String(err)) } }} /></label>
+  )
   function edit(v: Partial<Review>) {
     if (!p) return
     const baseline = doc.reviews[p.id] ?? classify(p)
@@ -250,7 +256,7 @@ export function Intake({
       {panel==='pick'&&p&&<VariantPicker key={p.id} item={p} add={add} patch={patch} doc={doc} change={change} close={()=>setPanel('')}/>}
       {!library&&waitingPhotos>0&&<p role="status" className="db-meta">{preparing?'מעבד תמונות קטלוג ברקע…':'ממתינים לעיבוד תמונה'} · {waitingPhotos} מוצרים</p>}
       <div hidden={panel!=='scout'}><Scout pool={pool} add={add} rank={rank} /></div>
-      {ranked !== null && <button onClick={() => rank(null)}>ביטול סינון חכם · {ranked.length} התאמות</button>}
+      {ranked !== null && <div className="db-source-head" data-source="library"><span><strong>תוצאות מהספרייה שלך</strong> · {ranked.length} התאמות. אלה מוצרים שכבר נשמרו.</span><button onClick={() => rank(null)}>ביטול הסינון</button></div>}
       <section hidden={panel!=='links'} className="db-block db-panel">
         <h3>הוספת מוצרים מקישורים או מקובץ CSV</h3>
         <button aria-expanded={existingPanel} onClick={()=>setExistingPanel(!existingPanel)}>שימוש בספריית החבילות הקיימת · {existingProducts.length} מוצרים</button>
@@ -572,8 +578,9 @@ export function Intake({
                   <input value={p[k]||''} onChange={(e) => edit({ [k]: e.target.value })} />
                 </label>
               ))}
-              {factFields.map(([k,label])=><label key={k}>{label}<input key={p.id+k+(p.facts?.[k]||'')} defaultValue={p.facts?.[k]||''} onBlur={async e=>{const v=e.target.value.trim();if(v!==(p.facts?.[k]||''))try{await patch(p.id,{facts:{[k]:v}})}catch(err){notify(String(err))}}}/></label>)}
+              {factFields.filter(([k])=>firstFacts.includes(k)).map(factInput)}
             </div>
+            <details className="db-more-facts" key={'more'+p.id}><summary>שדות נוספים, לא חיוניים ל{p.category}</summary><div className="db-fields">{factFields.filter(([k])=>!firstFacts.includes(k)).map(factInput)}</div></details>
             <div className="db-row"><button onClick={()=>findAlternative('similar')}>חיפוש מוצרים דומים</button><button onClick={()=>findAlternative('cheaper')}>זול יותר כולל משלוח</button><button onClick={()=>findAlternative('color')}>צבע נוסף</button><button onClick={()=>findAlternative('supplier')}>ספק חלופי</button></div>
             <button disabled={busy||!p.url} onClick={async()=>{setBusy(true);try{const [r]=await inspectLinks([p.url]);if(r){await patch(p.id,{...(r.image?{image:r.image}:{}),...(r.price?{price:[r.price,r.currency].join(' ')}:{}),facts:Object.fromEntries(Object.entries(r.facts||{}).filter(([,v])=>v))});notify(r.problem||'פרטי המקור נבדקו');}}catch(e){notify(String(e))}finally{setBusy(false)}}}>בדיקת נתוני ספק מחדש</button>
           </details>

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { StudioPhoto } from './StudioPhoto'
 import { Lock, LockOpen, Trash2 } from 'lucide-react'
+import { ItemAlternatives } from './ItemAlternatives'
 import { piece, suggest, type Board, type Product, type Piece } from './model'
 
 export function Canvas({ b, pool, update }: { b: Board; pool: Product[]; update: (v: Partial<Board>) => void }) {
@@ -184,6 +185,7 @@ export function Canvas({ b, pool, update }: { b: Board; pool: Product[]; update:
                 </select>
               </>
             )}
+            <ItemAlternatives b={b} item={item} pool={pool} update={update} select={select} />
           </div>
         )}
       </div>

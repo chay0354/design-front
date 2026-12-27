@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from '../contexts/AuthContext'
 import { DataProvider } from '../contexts/DataContext'
 import { supabase } from '../lib/supabase'
 import { StudioPage } from '../pages/StudioPage'
+import { UploadTray } from '../components/UploadTray'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 
 function StudioGate() {
@@ -36,7 +37,7 @@ function StudioGate() {
     return ()=>{active=false;window.removeEventListener('online',online)}
   },[user,loading,attempt,refreshProfile])
 
-  if(user?.isAdmin) return <DataProvider><StudioPage/></DataProvider>
+  if(user?.isAdmin) return <DataProvider><StudioPage/><UploadTray/></DataProvider>
   const button='w-full bg-[#463e35] py-3 text-white disabled:opacity-60'
   const input='mt-1 block w-full border border-[#d8cfc5] bg-white p-3 text-base'
   return <main dir="rtl" className="grid min-h-dvh place-items-center bg-[#f7f4ef] px-6 py-10 text-[#423b32]">

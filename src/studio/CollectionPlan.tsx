@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { moodboardApproved } from './moodboard'
 import { categories, limits, openPlan, planDone, piece, publicationIssues, shadeIssues, wallIssues, type Board, type PlanItem, type Product } from './model'
 
 type Props = { b: Board; pool: Product[]; update: (v: Partial<Board>) => void }
@@ -66,6 +67,7 @@ export function Stages({ b, pool, open }: { b: Board; pool: Product[]; open: (ta
     ['כיוון עיצובי', !!b.name.trim() && b.name !== 'חדר חדש' && !!b.concept.trim(), 2, 'db-direction'],
     ['בחירת פריטים', products.length > 0 && products.every((p) => p?.status === 'approved') && !openPlan(b).length, 2, 'db-plan'],
     ['קיר וגוונים', !!b.wallLayout && !wallIssues(b, pool).length && !shadeIssues(b.shades || []).length, 2, 'db-wall'],
+    ['מודבורד', moodboardApproved(b), 2, 'db-moodboard'],
     ['חלופות', b.pieces.length > 0 && !mix.length, 3],
     ['הדמיה ראשית', !!has('render').length, 4],
     ['גלריה', angles >= 3, 4],

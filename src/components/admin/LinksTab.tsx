@@ -1,3 +1,4 @@
+import { ProductReports } from './ProductReports'
 import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Loader2, Mail, RefreshCw, Wand2 } from 'lucide-react'
 import { apiFetch } from '../../utils/backend'
@@ -686,6 +687,8 @@ export function LinksTab() {
           </button>
         </div>
       </div>
+
+      <ProductReports />
 
       <LoadingState loading={loading} error={error}>
         {data && (
