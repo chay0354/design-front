@@ -3253,3 +3253,27 @@ test('palette step: every scale shows six shades (3×2) and a six-colour strip; 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   if (process.env.PALETTE_SHOT) await page.screenshot({ path: process.env.PALETTE_SHOT, fullPage: true })
 })
+
+test('QA-02: room cards in a pair are equal, the brown buttons share one line (3 children, long names)', async ({ page }) => {
+  const a = 'dinosaurs-boy-3-5-warm-natural'
+  const b = 'dinosaurs-boy-3-5-fresh-greens'
+  await page.setViewportSize({ width: 390, height: 844 })
+  const now = new Date().toISOString()
+  await signIn(page, {
+    purchased_packages: [a, b],
+    children: [
+      { name: 'אביגיל-מאיה', age: 4, packageId: a, purchaseDate: now, gender: 'girl', theme: 'דינוזאורים', roomId: '71111111-7777-4777-8777-777777777777', roomChildren: [{ name: 'אביגיל-מאיה', age: 4, gender: 'girl' }, { name: 'יהונתן-אליעזר', age: 4, gender: 'boy' }, { name: 'נועם', age: 5, gender: 'boy' }] },
+      { name: 'טל', age: 4, packageId: b, purchaseDate: now, gender: 'boy', theme: 'דינוזאורים', roomId: '72222222-7777-4777-8777-777777777777', roomChildren: [{ name: 'טל', age: 4, gender: 'boy' }] },
+    ],
+  })
+  await page.route('https://mock.supabase.co/rest/v1/room_workspace**', (route) => route.fulfill({ json: [] }))
+  await page.goto('/account')
+  const cards = page.locator('[data-room-card]')
+  await expect(cards).toHaveCount(2)
+  const buttons = await cards.evaluateAll((els) => els.map((el) => Math.round(el.querySelector('.cta')!.getBoundingClientRect().top)))
+  expect(Math.abs(buttons[0] - buttons[1])).toBeLessThanOrEqual(1)
+  const heights = await cards.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)))
+  expect(Math.abs(heights[0] - heights[1])).toBeLessThanOrEqual(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
+  if (process.env.CARDS_SHOT) await cards.first().locator('xpath=..').screenshot({ path: process.env.CARDS_SHOT })
+})

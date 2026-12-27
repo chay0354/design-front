@@ -34,6 +34,8 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { captureReferralFromUrl } from './utils/tracking'
 
 captureReferralFromUrl()
+// A link opened from an email or WhatsApp starts at the top of its page; the browser must not restore an old scroll position (QA-05).
+if (typeof history !== 'undefined' && 'scrollRestoration' in history) history.scrollRestoration = 'manual'
 
 function ScrollToTop() {
   const { pathname, search } = useLocation()

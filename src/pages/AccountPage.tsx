@@ -495,6 +495,8 @@ export function AccountPage() {
                         <button className="cta" type="button" onClick={card.open}>
                           לחבילת העיצוב ←
                         </button>
+                        {/* The ⋯ row is kept on every card so the buttons of a pair stay on one line (QA-02). */}
+                        {!card.archiveTarget && roomCount > 1 && <div className="room-more" aria-hidden />}
                         {card.archiveTarget && (
                           <div className="room-more">
                             <button

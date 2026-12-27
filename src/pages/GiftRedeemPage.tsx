@@ -47,6 +47,11 @@ export function GiftRedeemPage() {
       .catch(() => setStatus({ valid: false, reason: 'not_found' }))
   }, [code])
 
+  // The gift opens at the top of the page once it has loaded (the email link must not land mid-page).
+  useEffect(() => {
+    if (status) window.scrollTo(0, 0)
+  }, [status])
+
   if (!status) return <PageLoading />
 
   const start = () => {

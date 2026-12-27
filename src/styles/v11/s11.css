@@ -93,3 +93,13 @@
 .v11-s11 .grow-card .offer{color:#7A5F44;font-weight:500}
 .v11-s11 .grow-card .link{font-size:13.5px;min-height:40px}
 .v11-s11 section.friends{padding:26px 20px;margin:0;border:0}
+/* QA-02 (26.12): cards in a pair are the same height; the brown button and ⋯ sit on the same line at the bottom, text is never cut. */
+.v11-s11 .rooms.multi{align-items:stretch}
+.v11-s11 .rooms .room{height:100%;min-width:0}
+.v11-s11 .rooms .room h2,.v11-s11 .rooms .room .collection{overflow-wrap:anywhere}
+.v11-s11 .rooms .room .palette-line{margin-bottom:8px}
+.v11-s11 .rooms .room>.cta{margin-top:auto!important}
+.v11-s11 .rooms.multi .room-more{min-height:32px}
+@media(max-width:340px){.v11-s11 .rooms.multi{grid-template-columns:minmax(0,1fr)}}
+.v11-s11 .rooms .next-chapter>.cta{margin-top:auto!important}
+.v11-s11 .rooms.multi .next-chapter{padding-bottom:36px}
