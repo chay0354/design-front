@@ -21,7 +21,17 @@ export interface ThemeShoppingItem {
   /** For AI-cleaned images: cleaned image → the original photo (both kept in our storage). */
   originals?: Record<string, string>
   /** The model chosen on a page with several (the link opens with it selected). */
-  variant?: { name: string; skuId: string }
+  variant?: {
+    name: string
+    skuId: string
+    /** As the supplier lists them, for the shopping-list instruction ("בחרו בעמוד הספק: …"). */
+    color?: string
+    size?: string
+    /** The supplier's own picture of this model. */
+    image?: string
+    /** The affiliate redirect was checked and opens this model selected. */
+    linkKeepsVariant?: boolean
+  }
   /** Hidden from customers without deleting it. */
   hidden?: boolean
   /** Affiliate link made for `affiliateFor` (the link at the time); customers get it instead of `link`. */

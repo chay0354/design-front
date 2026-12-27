@@ -204,7 +204,13 @@ export function Production({
     price: p.price,
     supplier: p.supplier,
     dimensions: p.size || p.facts?.dimensions || [p.width&&'רוחב '+p.width,p.facts?.height&&'גובה '+p.facts.height,p.facts?.depth&&'עומק '+p.facts.depth].filter(Boolean).join(' · '),
-    notes: [b.pieces.find((x) => x.id === p.id)?.optional ? 'אקססוריז אופציונלי' : '', p.variant, p.facts?.code, p.note, p.guide, p.shipping].filter(Boolean).join(' · '),
+    notes: [b.pieces.find((x) => x.id === p.id)?.optional ? 'אקססוריז אופציונלי' : '', p.facts?.skuId ? '' : p.variant, p.facts?.code, p.note, p.guide, p.shipping].filter(Boolean).join(' · '),
+    // The exact model (variant picker): SKU link, the instruction in the shopping list, both photos and the affiliate link.
+    ...(p.facts?.skuId || p.facts?.variantName
+      ? { variant: { name: p.facts.variantName || p.variant || '', skuId: p.facts.skuId || '', color: p.facts.variantColor || '', size: p.facts.variantSize || '', image: p.facts.variantImage || p.facts.originalImage || '', linkKeepsVariant: p.facts.linkKeepsVariant === 'yes' } }
+      : {}),
+    ...(p.facts?.processedImage && p.facts.originalImage && p.facts.processedImage === p.image ? { originals: { [p.image]: p.facts.originalImage } } : {}),
+    ...(p.facts?.affiliateLink ? { affiliateLink: p.facts.affiliateLink, affiliateFor: p.url, affiliateStatus: 'converted' } : {}),
   })
   async function draft() {
     if (!valid || !hero || !teaser || !window.confirm('ליצור חבילה חדשה ומוסתרת לבדיקה במערכת הניהול?')) return

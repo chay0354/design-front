@@ -419,3 +419,74 @@ test('Design Builder: AliExpress sourcing to review queue, engine comparison lis
   await expect(page.locator('[data-engine-compare] input[type=checkbox]')).toHaveCount(2)
   await expect(report).toContainText('$0.00 USD')
 })
+
+test('variant picker: models from one link, the chosen model processed onto white, saved with its SKU and affiliate link', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  let added: Record<string, any> | null = null
+  let processedFor = ''
+  let linkFor: Record<string, unknown> | null = null
+  const models = [
+    ['12000001', 'חול טבעי'],
+    ['12000002', 'ורוד עתיק'],
+    ['12000003', 'ירוק מרווה'],
+    ['12000004', 'טרקוטה'],
+    ['12000005', 'כחול מעושן'],
+  ].map(([skuId, name]) => ({ skuId, name, color: name, size: name === 'ירוק מרווה' ? '30×50 ס״מ' : '45×45 ס״מ', image: `/studio-icon-192.png?m=${skuId}`, price: '24.90', available: true }))
+  await page.route('**/api/admin/**', (r) => r.fulfill({ json: {} }))
+  await page.route('**/api/admin/studio', (r) => r.fulfill({ json: { items: [], folders: [] } }))
+  await page.route('**/api/admin/studio/builder', (r) => r.fulfill({ json: { revision: '', workspace: null } }))
+  await page.route('**/api/admin/products/variants', (r) => r.fulfill({ json: { url: 'https://www.aliexpress.com/item/1005.html', productId: '1005', title: 'Linen pillow cover', price: '22', currency: 'ILS', images: ['/studio-icon-192.png?g=1', '/studio-icon-192.png?g=2'], variants: models, category: 'Home Textile', sources: { detail: 'api', variants: 'api' }, notes: [] } }))
+  await page.route('**/api/admin/products/pick-image', (r) => r.fulfill({ json: { image: r.request().postDataJSON().variantImage } }))
+  await page.route('**/api/admin/products/process-image', (r) => {
+    processedFor = r.request().postDataJSON().url
+    return r.fulfill({ json: { original: processedFor, processed: '/studio-icon-512.png', method: 'segment' } })
+  })
+  await page.route('**/api/admin/products/variant-link', (r) => {
+    linkFor = r.request().postDataJSON()
+    return r.fulfill({ json: { source: 'https://www.aliexpress.com/item/1005.html?sku_id=12000003', affiliateLink: 'https://s.click.aliexpress.com/e/_x', status: 'converted', keepsVariant: true } })
+  })
+  await page.route('**/api/admin/products/tags', (r) => r.fulfill({ json: { category: 'אביזרים', styles: ['טבעי'], colors: ['ירוק מרווה'], materials: ['פשתן'], tags: ['כרית'], location: [] } }))
+  await page.route('**/api/admin/studio/items', (r) => {
+    added = r.request().postDataJSON()
+    return r.fulfill({ json: { item: { id: '9', createdAt: '2026-12-27T10:00:00Z', ...added, themeKeys: [], folderId: '' } } })
+  })
+  await page.setViewportSize({ width: 900, height: 1100 })
+  await page.goto('/studio?builder=1')
+  await page.getByRole('button', { name: 'דגם מקישור' }).click()
+  const picker = page.getByRole('region', { name: 'בחירת דגם ועיבוד תמונה' })
+  await picker.getByLabel('הדבקת קישור מוצר').fill('https://he.aliexpress.com/item/1005.html?spm=a')
+  await picker.getByRole('button', { name: 'ייבוא דגמים' }).click()
+  await expect(picker.locator('.vp-models button')).toHaveCount(5)
+  await picker.getByRole('button', { name: 'ירוק מרווה' }).click()
+  await expect(picker.getByRole('button', { name: 'ירוק מרווה' })).toHaveAttribute('aria-pressed', 'true')
+  // The model's own picture is processed, and the link is made for that SKU.
+  await expect(picker.getByAltText('תמונה מעובדת')).toHaveAttribute('src', '/studio-icon-512.png')
+  expect(processedFor).toBe('/studio-icon-192.png?m=12000003')
+  expect(linkFor).toMatchObject({ skuId: '12000003' })
+  await expect(picker.locator('.vp-link')).toContainText('ההפניה נבדקה ושומרת על הדגם')
+  await expect(picker.locator('.vp-meta')).toContainText('ירוק מרווה · 30×50 ס״מ')
+  await picker.getByLabel('שם הפריט').fill('כרית פשתן מלבנית')
+  await expect(picker.getByRole('button', { name: 'צפייה במקור ↗' })).toHaveCount(0)
+  await expect(picker.getByRole('link', { name: 'צפייה במקור ↗' })).toHaveAttribute('href', '/studio-icon-192.png?m=12000003')
+  if (process.env.PICKER_SHOT) await page.screenshot({ path: process.env.PICKER_SHOT, fullPage: true })
+  await picker.getByRole('button', { name: 'אישור לספרייה' }).click()
+  await expect.poll(() => added?.facts?.skuId).toBe('12000003')
+  expect(added).toMatchObject({
+    title: 'כרית פשתן מלבנית',
+    url: 'https://www.aliexpress.com/item/1005.html?sku_id=12000003',
+    productKey: 'aliexpress:1005:12000003',
+    image: '/studio-icon-512.png',
+    supplier: 'AliExpress',
+  })
+  expect(added!.facts).toMatchObject({
+    productId: '1005',
+    variantName: 'ירוק מרווה',
+    variantSize: '30×50 ס״מ',
+    originalImage: '/studio-icon-192.png?m=12000003',
+    processedImage: '/studio-icon-512.png',
+    affiliateLink: 'https://s.click.aliexpress.com/e/_x',
+    linkKeepsVariant: 'yes',
+    sourceUrl: 'https://he.aliexpress.com/item/1005.html?spm=a',
+  })
+  await expect(picker.locator('.vp-status')).toContainText('נשמר בספרייה')
+})

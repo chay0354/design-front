@@ -13,7 +13,9 @@ export const factFields = [
   ['shippingCost','עלות משלוח במטבע המקור'], ['variantPrice','מחיר וריאציה מאומת'], ['transparency','שקיפות בד'],
   ['source','מקור / שם קטלוג'], ['checkedAt','תאריך בדיקה']
 ] as const
-export type ProductFacts = Partial<Record<typeof factFields[number][0] | 'width' | 'dimensions' | 'variants' | 'availability' | 'currency' | 'originalTitle', string>>
+export type ProductFacts = Partial<Record<typeof factFields[number][0] | 'width' | 'dimensions' | 'variants' | 'availability' | 'currency' | 'originalTitle' | VariantFact, string>>
+/** The exact model chosen under a product link, and its processed catalog photo (variant picker). */
+export type VariantFact = 'productId' | 'skuId' | 'variantName' | 'variantColor' | 'variantSize' | 'variantImage' | 'originalImage' | 'processedImage' | 'imageMethod' | 'imageState' | 'imageError' | 'sourceUrl' | 'affiliateLink' | 'linkStatus' | 'linkKeepsVariant' | 'supplierImages'
 export type Review = {
   status: Status
   category: string

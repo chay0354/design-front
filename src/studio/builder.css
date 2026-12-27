@@ -442,3 +442,54 @@
   padding: 1px 6px;
   font-size: 11px;
 }
+
+/* Variant picker (בחירת דגם ועיבוד תמונה) */
+.vp{display:grid;gap:14px;margin:12px 0;color:#4a4038}
+.vp h3{font-size:1.55rem;font-weight:400;margin:0}
+.vp h4{font-size:1.2rem;font-weight:400;margin:8px 0 0}
+.vp-crumbs{font-size:.85rem;color:#7d7268;margin:0}
+.vp-sub{color:#7d7268;margin:0}
+.vp-box{background:#fff;border:1px solid #e3dbd1;border-radius:4px;padding:14px;display:grid;gap:10px;margin:0}
+.vp-label{font-size:1rem;margin:0}
+.vp-paste{display:flex;border:1px solid #e3dbd1;border-radius:4px;overflow:hidden;background:#fffdfa}
+.vp-paste input{flex:1;min-width:0;border:0;background:transparent;padding:10px 12px;font-size:.95rem}
+.vp-primary{background:#8b6b52!important;color:#fff!important;border:0!important;padding:10px 18px;border-radius:4px}
+.vp-primary:disabled{opacity:.6}
+.vp-models{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.vp-models button{position:relative;display:grid;gap:6px;justify-items:center;background:#fff;border:1px solid #e3dbd1;border-radius:4px;padding:8px;font-size:.9rem;text-align:center}
+.vp-models button[aria-pressed=true]{border:2px solid #8b6b52;padding:7px}
+.vp-models img,.vp-noimg{width:100%;aspect-ratio:1;object-fit:contain;background:#f7f4ef;display:block}
+.vp-check{position:absolute;top:6px;left:6px;background:#8b6b52;color:#fff;border-radius:50%;padding:2px}
+.vp-models small{color:#a0522d}
+.vp-manual{display:grid;gap:8px}
+.vp-manual input,.vp-tags input,.vp-tags select{border:1px solid #e3dbd1;padding:8px;border-radius:4px;background:#fff;width:100%}
+.vp-notes{margin:0;padding-inline-start:18px;font-size:.85rem;color:#7d7268}
+.vp-photos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.vp-photos figcaption{font-size:1rem}
+.vp-photos img,.vp-wait{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;display:grid;place-items:center;color:#9a8f85;font-size:.85rem}
+.vp-wait{background:#f7f4ef}
+.vp-photos button{border:1px solid #e3dbd1;background:#fffdfa;padding:8px;border-radius:4px;width:100%}
+.vp-photos small{color:#7d7268;font-size:.8rem}
+.vp-row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.vp-row a{white-space:nowrap;font-size:.85rem;color:#8b6b52}
+.vp-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.vp-gallery button{padding:2px!important;border:1px solid #e3dbd1;background:#fff}
+.vp-gallery button[aria-pressed=true]{border:2px solid #8b6b52}
+.vp-gallery img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.vp-item{grid-template-columns:minmax(110px,38%) 1fr;align-items:start;gap:16px}
+.vp-item>img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff}
+.vp-title{font-size:1.25rem;border:0;border-bottom:1px solid transparent;background:transparent;width:100%;padding:2px 0}
+.vp-title:focus{border-bottom-color:#e3dbd1;outline:none}
+.vp-meta{margin:4px 0;color:#7d7268}
+.vp-link{margin:4px 0;font-size:.88rem}
+.vp-tags{margin:6px 0;font-size:.88rem}
+.vp-tags label{display:grid;gap:3px;margin-top:6px}
+.vp-actions{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:10px}
+.vp-actions button{border:1px solid #e3dbd1;background:#fffdfa;padding:11px;border-radius:4px}
+.vp-status{font-size:.9rem;color:#7d7268}
+.vp-card-actions{flex-wrap:wrap}
+@media (max-width:560px){.vp-item{grid-template-columns:1fr}.vp-photos{grid-template-columns:1fr 1fr;gap:8px}.vp-models{grid-template-columns:repeat(3,1fr)}}
+.db .vp-models button[aria-pressed=true],.db .vp-gallery button[aria-pressed=true]{background:#fff;color:inherit}
+.vp-models button[aria-pressed=true] span{font-weight:500}
+.vp-photos img,.vp-wait{max-height:300px}
+.vp-item>img{max-height:260px}

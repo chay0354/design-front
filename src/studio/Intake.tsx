@@ -4,7 +4,9 @@ import { useData } from '../contexts/DataContext'
 import { Scout } from './Scout'
 import { StudioPhoto } from './StudioPhoto'
 import { productText, localMatches, proposedItems, alternativeMatches, type AlternativeSearch } from './search'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { apiFetch } from '../utils/backend'
+import { VariantPicker } from './VariantPicker'
 import { Check, X, Heart } from 'lucide-react'
 import { inspectLinks, useProductLibrary, type InspectedProduct } from '../components/admin/ProductIntake'
 import { productKey } from '../utils/productKey'
@@ -22,7 +24,9 @@ export function Intake({
   change,
   library,
   patch,
+  refresh,
 }: {
+  refresh?: () => Promise<void>
   minRating: number
   rules?:Record<string,{rating:number,purchases:number,width:number}>
   pool: Product[]
@@ -62,6 +66,22 @@ export function Intake({
     }catch(e){notify(String(e))}finally{setBusy(false)}
   }
 
+  // Products the builder found get their catalog photo in the background before review.
+  const PREPARE_SINCE = '2026-12-27T00:00:00.000Z'
+  const waitingPhotos = pool.filter((x) => x.kind === 'product' && !x.facts?.imageState && x.createdAt >= PREPARE_SINCE && (x.image || /aliexpress\./i.test(x.url))).length
+  const [preparing, setPreparing] = useState(false)
+  useEffect(() => {
+    if (library || !waitingPhotos || preparing) return
+    let active = true
+    setPreparing(true)
+    apiFetch<{ done: number; failed: number; remaining: number }>('/api/admin/studio/prepare', { body: { limit: 3 } })
+      .then(async (r) => { if (r.done || r.failed) await refresh?.() })
+      .catch(() => undefined)
+      .finally(() => { if (active) setPreparing(false) })
+    return () => { active = false }
+    // Runs again while products are still waiting.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [library, waitingPhotos])
   const [rating, stars] = useState(library || !minRating ? '' : String(minRating))
   const [input, type] = useState('')
   const [busy, setBusy] = useState(false)
@@ -163,9 +183,13 @@ export function Intake({
     <>
       <div className="db-utility">
         <button aria-expanded={panel==='links'} onClick={()=>setPanel(panel==='links'?'':'links')}><Plus size={17}/>הוספה</button>
+        <button aria-expanded={panel==='variant'} onClick={()=>setPanel(panel==='variant'?'':'variant')}><Plus size={17}/>דגם מקישור</button>
         <button aria-expanded={panel==='scout'} onClick={()=>setPanel(panel==='scout'?'':'scout')}><Search size={16}/>חיפוש AI</button>
         <button aria-expanded={panel==='filters'} onClick={()=>setPanel(panel==='filters'?'':'filters')}><SlidersHorizontal size={16}/>מסננים{[query,supplier,cat,price,width,rating].some(Boolean)?' •':''}</button>
       </div>
+      {panel==='variant'&&<VariantPicker add={add} patch={patch} doc={doc} change={change}/>}
+      {panel==='pick'&&p&&<VariantPicker key={p.id} item={p} add={add} patch={patch} doc={doc} change={change} close={()=>setPanel('')}/>}
+      {!library&&waitingPhotos>0&&<p role="status" className="db-meta">{preparing?'מעבד תמונות קטלוג ברקע…':'ממתינים לעיבוד תמונה'} · {waitingPhotos} מוצרים</p>}
       <div hidden={panel!=='scout'}><Scout pool={pool} add={add} rank={rank} /></div>
       {ranked !== null && <button onClick={() => rank(null)}>ביטול סינון חכם · {ranked.length} התאמות</button>}
       <section hidden={panel!=='links'} className="db-block db-panel">
@@ -350,6 +374,7 @@ export function Intake({
           <p className="db-meta">
             {p.category} · {p.supplier || 'ספק חסר'} · {p.note || p.size || 'מידות חסרות'}
           </p>
+          {p.facts?.skuId&&<p className="db-meta">דגם נבחר: {[p.facts.variantName,p.facts.variantSize].filter(Boolean).join(' · ')} · {p.facts.affiliateLink?(p.facts.linkKeepsVariant==='yes'?'קישור Affiliate לדגם (נבדק)':'קישור Affiliate לדגם'):'ללא קישור Affiliate'}</p>}
           <div className="db-row actions">
             <button className="dark" onClick={() => edit({ status: 'approved' })}>
               <Check size={18} />
@@ -392,6 +417,13 @@ export function Intake({
                   }}
                 />
               </label>
+              <div className="db-row vp-card-actions">
+                <button disabled={busy} onClick={()=>{window.scrollTo(0,0);setPanel('pick')}}>בחירת דגם ועיבוד תמונה</button>
+                <button disabled={busy||!(p.facts?.originalImage||p.image)} onClick={async()=>{setBusy(true);try{const r=await apiFetch<{original:string;processed:string;method:string}>('/api/admin/products/process-image',{body:{url:p.facts?.originalImage||p.image,label:[p.title,p.facts?.variantName].filter(Boolean).join(' · ')}});await patch(p.id,{image:r.processed,facts:{originalImage:r.original,processedImage:r.processed,imageMethod:r.method,imageState:'done',imageError:''}});notify('התמונה עובדה מחדש')}catch(e){notify(String(e))}finally{setBusy(false)}}}>עיבוד מחדש</button>
+                {p.facts?.originalImage&&<a href={p.facts.originalImage} target="_blank" rel="noreferrer">צפייה בתמונת המקור ↗</a>}
+              </div>
+              {!!p.facts?.supplierImages&&<div className="vp-gallery" aria-label="תמונות הספק">{p.facts.supplierImages.split('\n').filter(Boolean).map(g=><button key={g} disabled={busy} title="בחירה ועיבוד" onClick={async()=>{setBusy(true);try{const r=await apiFetch<{original:string;processed:string;method:string}>('/api/admin/products/process-image',{body:{url:g,label:p.title}});await patch(p.id,{image:r.processed,facts:{originalImage:r.original,processedImage:r.processed,imageMethod:r.method,imageState:'done'}});notify('נבחרה ועובדה תמונה אחרת')}catch(e){notify(String(e))}finally{setBusy(false)}}}><img src={g} alt="" loading="lazy"/></button>)}</div>}
+              {p.facts?.imageState==='failed'&&<p className="db-meta">העיבוד האוטומטי לא הצליח{p.facts.imageError?': '+p.facts.imageError:''}. אפשר לבחור תמונה אחרת או להעלות.</p>}
               {(['title', 'price', 'supplier', 'url'] as const).map((field, i) => (
                 <label key={field}>
                   {['שם מוצר', 'מחיר ומטבע', 'ספק', 'קישור'][i]}
