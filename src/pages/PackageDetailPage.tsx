@@ -5,6 +5,7 @@ import { trackedLink } from '../utils/affiliate'
 import { isVideoUrl } from '../utils/media'
 import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, videoEmbed } from '../utils/guideVideos'
 import { useRoomWorkspace } from '../utils/useRoomWorkspace'
+import { DesignChecklist, type ChecklistLink } from '../components/checklist/DesignChecklist'
 import { BudgetDepth, ShoppingDepth, type DepthContext } from '../components/shopping/ShoppingDepth'
 import { budgetTotals, buildRows, listedRows, priceOf, type Choice, type Choices } from '../components/shopping/model'
 import { isWallLayout } from '../utils/paint'
@@ -228,14 +229,36 @@ export function PackageDetailPage() {
 
   // The full shopping list and the budget calculator are depth screens of this page (Shopping / Budget V5).
   const viewParam = searchParams.get('view')
-  const view = viewParam === 'shopping' || viewParam === 'budget' ? viewParam : ''
-  const setView = (next: '' | 'shopping' | 'budget') => {
+  const view = viewParam === 'shopping' || viewParam === 'budget' || viewParam === 'checklist' ? viewParam : ''
+  const setView = (next: '' | 'shopping' | 'budget' | 'checklist', anchor = 'shopping-area') => {
     const params = new URLSearchParams(searchParams)
     if (next) params.set('view', next)
     else params.delete('view')
-    navigate({ search: params.toString(), hash: next ? '' : 'shopping-area' })
-    if (!next) window.setTimeout(() => document.getElementById('shopping-area')?.scrollIntoView({ block: 'start' }), 60)
+    params.delete('notes')
+    navigate({ search: params.toString(), hash: next ? '' : anchor })
+    if (!next) window.setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ block: 'start' }), 60)
   }
+  // The checklist sends to the existing screens (My Notes with the right tab, the list, the guides, the story).
+  const guideWithBody = (id: string) => guides.find((g) => g.id === id && g.body?.trim() && !g.locked)
+  const checklistLinks = new Set<ChecklistLink>(['measures', 'self', 'tasks', 'shopping', 'story'])
+  if (guideWithBody('center-wall')) checklistLinks.add('main-wall')
+  if (guideWithBody('corners')) checklistLinks.add('corners')
+  const followChecklist = (link: ChecklistLink) => {
+    if (link === 'shopping') return setView('shopping')
+    if (link === 'main-wall') return navigate('/guides/center-wall')
+    if (link === 'corners') return navigate('/guides/corners')
+    const params = new URLSearchParams(searchParams)
+    params.delete('view')
+    if (link === 'story') {
+      navigate({ search: params.toString(), hash: 'my-room-story' })
+      setStoryOpen(true)
+      return
+    }
+    params.set('notes', link)
+    navigate({ search: params.toString(), hash: 'my-notes' })
+    window.setTimeout(() => document.getElementById('my-notes')?.scrollIntoView({ block: 'start' }), 60)
+  }
+  const notesTab = searchParams.get('notes')
   const wallLayout = (details as { wallLayout?: string } | undefined)?.wallLayout
   const basket = (
     <RoomBasket
@@ -248,7 +271,7 @@ export function PackageDetailPage() {
       hero={roomHero}
       placement={details?.placement}
       palette={paletteColors.map(c=>[c.label,c.code,c.hex].filter(Boolean).join(' · '))}
-      view={view}
+      view={view === 'checklist' ? '' : view}
       onView={setView}
       depth={{
         packageId: pkg.id,
@@ -262,6 +285,23 @@ export function PackageDetailPage() {
       }}
     />
   )
+  if (view === 'checklist')
+    return (
+      <div className="min-h-screen bg-[#F8F4EC]">
+        <Header />
+        <DesignChecklist
+          userId={user.id}
+          roomKey={roomScope}
+          packageId={pkg.id}
+          roomTitle={title}
+          collection={themeName}
+          facts={{ items: shoppingWithSwatches.flatMap((c) => c.items.filter((i) => !i.hidden).map((i) => i.name)), wall: wall || '' }}
+          available={checklistLinks}
+          onLink={followChecklist}
+          onBack={() => setView('', 'implementation')}
+        />
+      </div>
+    )
   if (view)
     return (
       <div className="min-h-screen bg-[#F8F6F2]">
@@ -434,9 +474,11 @@ export function PackageDetailPage() {
                 <a
                   key={guide.id}
                   className="guide"
-                  href={guide.body?.trim() ? `/guides/${guide.id}` : '/tips'}
+                  href={guide.id === 'checklist' ? '?view=checklist' : guide.body?.trim() ? `/guides/${guide.id}` : '/tips'}
+                  data-guide={guide.id}
                   onClick={(event) => {
                     event.preventDefault()
+                    if (guide.id === 'checklist') return setView('checklist')
                     navigate(guide.body?.trim() ? `/guides/${guide.id}` : '/tips')
                   }}
                 >
@@ -462,7 +504,7 @@ export function PackageDetailPage() {
             </section>
           )}
 
-          <RoomNotes key={`notes:${user.id}:${roomScope}`} userId={user.id} roomKey={roomScope} previousRoomKey={oldRoomScope} childName={firstName} />
+          <RoomNotes key={`notes:${user.id}:${roomScope}:${notesTab || ''}`} userId={user.id} roomKey={roomScope} previousRoomKey={oldRoomScope} childName={firstName} initialTab={notesTab} onBackToChecklist={notesTab ? () => setView('checklist') : undefined} />
 
           <RoomStory
             key={`story:${user.id}:${storyKey}`}
@@ -677,10 +719,10 @@ const NOTE_TABS = [
   { key: 'self' as const, label: 'פתק לעצמי', desc: 'רעיונות ודברים שחשוב לזכור.', hints: ['לבדוק מידות הקיר…', 'להשוות גוונים…', 'לתאם הזמנות…'] },
 ]
 
-function RoomNotes({ userId, roomKey, previousRoomKey, childName }: { userId: string; roomKey: string; previousRoomKey?: string; childName: string }) {
+function RoomNotes({ userId, roomKey, previousRoomKey, childName, initialTab, onBackToChecklist }: { userId: string; roomKey: string; previousRoomKey?: string; childName: string; initialTab?: string | null; onBackToChecklist?: () => void }) {
   const legacyKey = `petite-room-notes:${userId}`
   const storageKey = `${legacyKey}:${roomKey}`
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useState(() => Math.max(0, NOTE_TABS.findIndex((t) => t.key === initialTab)))
   const [notes, setNotes, syncStatus] = useRoomWorkspace<RoomNotesState>(userId, roomKey, 'notes', storageKey, () => {
     try {
       const raw = localStorage.getItem(storageKey) || (previousRoomKey ? localStorage.getItem(`${legacyKey}:${previousRoomKey}`) : null)
@@ -701,7 +743,12 @@ function RoomNotes({ userId, roomKey, previousRoomKey, childName }: { userId: st
   const setLine = (index: number, patch: Partial<NoteTask>) => write(lines.map((line, i) => (i === index ? { ...line, ...patch } : line)))
   const savedNote = syncStatus === 'saved' ? 'נשמרים באזור האישי' : syncStatus === 'local' ? 'נשמרים במכשיר; יסונכרנו כשהחיבור יחזור' : 'טוענים…'
   return (
-    <section className="notes">
+    <section className="notes" id="my-notes">
+      {onBackToChecklist && (
+        <button type="button" className="link" data-back-checklist onClick={onBackToChecklist}>
+          חזרה לצ׳קליסט →
+        </button>
+      )}
       <div className="ey">MY ROOM NOTES</div>
       <h2>הפתקים שלי</h2>
       <p>כל הפרטים הקטנים, במקום אחד.</p>

@@ -15,6 +15,18 @@ export function GuidePage() {
   const guide = guides.find((g) => g.id === guideId)
 
   if (!guide) return <Navigate to="/account" replace />
+  if (guide.locked)
+    return (
+      <div className="flex min-h-screen flex-col bg-[#FDFCFB]">
+        <Header />
+        <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-12 text-center" data-guide-locked>
+          <BrushTitle as="h1">{guide.title}</BrushTitle>
+          <p className="mt-4 text-[#6B6B6B]">המדריך זמין באזור האישי לאחר רכישת חבילת עיצוב.</p>
+          <Link to="/account" className="mt-6 inline-block underline">לאזור האישי</Link>
+        </main>
+        <Footer />
+      </div>
+    )
   if (!guide.body.trim()) return <Navigate to="/tips" replace />
 
   const blocks = guide.body.split(/\n\s*\n/).map((block) => block.trim()).filter(Boolean)

@@ -14,7 +14,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
 import { displayColorScaleName, displayPaletteHexes } from '../data/colorScales'
 import type { ThemePackage } from '../data/themePackages'
-import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, useGuideVideos, videoEmbed } from '../utils/guideVideos'
+import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, useGuideVideos, useGuidesPayload, videoEmbed } from '../utils/guideVideos'
 import { getChildPackageEntries, getPackageStatusForChild, getYearsSincePurchase, hasPurchased, type ChildInfo } from '../utils/auth'
 import {
   getAccountRooms,
@@ -106,10 +106,26 @@ function GuideVideoPlayer({ title, url }: { title: string; url: string }) {
 
 function RoomBasics() {
   const guideVideos = useGuideVideos()
+  const payload = useGuidesPayload()
   const [playing, setPlaying] = useState<string | null>(null)
   const [page, setPage] = useState(0)
   const track = useRef<HTMLDivElement>(null)
-  const lessons = mergeGuideVideos(guideVideos ?? null)
+  // Access rules 26.12: only real lessons the studio published (no "coming soon" placeholders), and only for the
+  // age groups of packages the family bought (cumulative), never by the child's current age.
+  const owned = payload?.ageGroups ?? []
+  const lessons = guideVideos
+    ? mergeGuideVideos(guideVideos).filter((lesson, i) => {
+        const groups = (guideVideos[i] as { ageGroups?: string[] }).ageGroups
+        return Boolean(lesson.videoUrl) && (!groups?.length || groups.some((g) => owned.includes(g)))
+      })
+    : []
+  if (guideVideos !== undefined && lessons.length === 0)
+    return (
+      <section className={`${CARD} px-4 py-7 text-center sm:px-7`} data-masterclass-empty>
+        <h2 className="mb-1 text-2xl font-medium text-[#3B302A]">יסודות החדר</h2>
+        <p className="text-sm text-[#6F655C]">תכני ה-Furniture Masterclass בהכנה. הם ייפתחו כאן לפי קבוצת הגיל של חבילות העיצוב שרכשתם.</p>
+      </section>
+    )
 
   const scrollBy = (direction: 1 | -1) => {
     const el = track.current

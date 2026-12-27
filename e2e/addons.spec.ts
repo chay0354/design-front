@@ -552,22 +552,38 @@ test('application guides edited in admin open as their own page', async ({ page 
     purchased_packages: [packageId],
     children: [{ name: 'יהלי', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', roomId: '77777777-7777-4777-8777-777777777777', roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy' }] }],
   })
-  await page.route('https://mock.supabase.co/rest/v1/app_settings**', (route) => {
-    if (!route.request().url().includes('application_guides')) return route.fulfill({ json: null })
-    return route.fulfill({
+  // Guides come from the server, which checks the purchase (no public copy of the content).
+  await page.route('**/api/rooms/guides', (route) =>
+    route.fulfill({
       json: {
-        value: [
+        entitled: true,
+        ageGroups: ['3-5'],
+        videos: [],
+        guides: [
           { id: 'checklist', title: 'צ׳ק ליסט לביצוע', subtitle: 'לפני שמתחילים', summary: 'תקציר', body: 'פסקה ראשונה.\n\n- למדוד את הקיר\n- לקנות צבע' },
           { id: 'corners', title: 'פינות', subtitle: '', summary: '', body: '' },
         ],
       },
-    })
-  })
+    }),
+  )
   await page.goto('/account')
   await page.getByRole('button', { name: /צ׳ק ליסט לביצוע/ }).click()
   await expect(page).toHaveURL(/\/guides\/checklist$/)
   await expect(page.getByRole('heading', { name: 'צ׳ק ליסט לביצוע' })).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'למדוד את הקיר' })).toBeVisible()
+  // QA-14: no download, print or share of a guide.
+  await expect(page.getByRole('button', { name: /הורדה|PDF|שיתוף|הדפסה/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /הורדה|PDF|שיתוף/ })).toHaveCount(0)
+})
+
+test('QA-14: without a purchase a guide shows only its title; signed out it asks to sign in', async ({ page }) => {
+  await signIn(page, { purchased_packages: [], children: [] })
+  await page.route('**/api/rooms/guides', (route) =>
+    route.fulfill({ json: { entitled: false, ageGroups: [], videos: [], guides: [{ id: 'checklist', title: 'צ׳ק ליסט לביצוע', subtitle: '', summary: '', body: '', locked: true }] } }),
+  )
+  await page.goto('/guides/checklist')
+  await expect(page.locator('[data-guide-locked]')).toContainText('לאחר רכישת חבילת עיצוב')
+  await expect(page.getByRole('listitem')).toHaveCount(0)
 })
 
 test('personal area groups several children into one room card', async ({ page }) => {
@@ -3394,4 +3410,45 @@ test('Shopping V5: the list (3 groups, tabs, bought), bulk links, a broken link 
   await expect(page.locator('[data-budget-total]')).toHaveText('1,329 ₪')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
   if (process.env.SHOP_SHOT) await page.screenshot({ path: process.env.SHOP_SHOT, fullPage: true })
+})
+
+test('Design checklist: 4 chapters, relevant tasks only, marks saved per room + package, links open the right notes tab and back', async ({ page }) => {
+  const packageId = 'dinosaurs-boy-3-5-calming-blues'
+  await page.setViewportSize({ width: 320, height: 760 })
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [{ name: 'ארד', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', wallDesignOption: 'paint', roomId: '69696969-6666-4666-8666-666666666666', roomChildren: [{ name: 'ארד', age: 4, gender: 'boy' }] }],
+  })
+  const saved: Record<string, unknown>[] = []
+  await page.route('https://mock.supabase.co/rest/v1/room_workspace**', (route) => {
+    const url = route.request().url()
+    if (route.request().method() === 'GET') {
+      const last = [...saved].reverse().find((row) => url.includes(`kind=eq.${(row as { kind: string }).kind}`))
+      return route.fulfill({ json: last ? { payload: (last as { payload: unknown }).payload } : null })
+    }
+    saved.push(route.request().postDataJSON())
+    return route.fulfill({ status: 201, json: [] })
+  })
+  await page.goto(`/package/${packageId}?view=checklist`)
+  const list = page.locator('[data-checklist]')
+  await expect(list.getByRole('heading', { name: 'צ׳קליסט לביצוע מדויק' })).toBeVisible()
+  await expect(list.locator('[data-checklist-room]')).toContainText('החדר של ארד')
+  for (const t of ['תכנון והזמנות', 'מתכוננים לביצוע', 'רגע לפני שמתחילים', 'מהעיצוב למציאות']) await expect(list.getByRole('heading', { name: t })).toBeVisible()
+  // A painted wall: the paint tasks show; nothing starts checked; no progress counter.
+  await expect(list.locator('[data-task="paint_tools"]')).toBeVisible()
+  expect(await list.getByRole('checkbox', { checked: true }).count()).toBe(0)
+  await expect(list).not.toContainText('%')
+  // Marking is manual, by the box or its label; the link inside a task does not mark it.
+  await list.getByLabel('מדדו את הקירות, גובה התקרה, הפתחים והריהוט הקיים.').check()
+  await expect.poll(() => saved.some((row) => JSON.stringify(row).includes('"measure":true') && JSON.stringify(row).includes('"checklist"'))).toBe(true)
+  await list.locator('[data-link="self"]').click()
+  await expect(page).toHaveURL(/notes=self/)
+  await expect(page.getByRole('tab', { name: 'פתק לעצמי' })).toHaveAttribute('aria-selected', 'true')
+  await page.locator('[data-back-checklist]').click()
+  await expect(page.getByLabel('בדקו מועדי אספקה ותכננו את הביצוע בהתאם.')).not.toBeChecked()
+  await expect(page.getByLabel('מדדו את הקירות, גובה התקרה, הפתחים והריהוט הקיים.')).toBeChecked()
+  if (process.env.CL_SHOT) await page.screenshot({ path: process.env.CL_SHOT, fullPage: true })
+  await page.locator('[data-checklist] [data-link="shopping"]').click()
+  await expect(page.locator('[data-shopping-depth]')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
 })

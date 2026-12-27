@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { apiFetch } from './backend'
 
 export interface GuideVideo {
   id: string
@@ -21,41 +22,61 @@ export interface ApplicationGuide {
   walls?: string[]
   minAge?: number | null
   maxAge?: number | null
+  /** Shown without a purchase that opens it (titles only). */
+  locked?: boolean
+  /** Masterclass-style content: opens per purchased age group. */
+  ageGroups?: string[]
 }
 
 export function guideMatches(guide: ApplicationGuide, room: { packageId: string; wall?: string; ages: number[] }) {
  return (!guide.packageIds?.length || guide.packageIds.includes(room.packageId)) && (!guide.walls?.length || Boolean(room.wall && guide.walls.includes(room.wall))) && (guide.minAge == null && guide.maxAge == null || room.ages.some(age => (guide.minAge == null || age >= guide.minAge) && (guide.maxAge == null || age <= guide.maxAge)))
 }
 
+type GuidesPayload = { entitled: boolean; ageGroups: string[]; guides: ApplicationGuide[]; videos: GuideVideo[] }
+let cache: Promise<GuidesPayload | null> | null = null
+let cacheUser = ''
+
 /**
- * Reads an admin-edited, publicly readable setting.
- * undefined while loading, null when nothing was saved (callers then use their defaults).
+ * Guides and their videos come from the server, which checks the purchase on every request
+ * (Access rules 26.12: personal area only, no public copy of the content, no download).
  */
-export function usePublicSetting<T>(key: 'guide_videos' | 'application_guides'): T[] | null | undefined {
-  const [value, setValue] = useState<T[] | null | undefined>(undefined)
+function loadGuides(): Promise<GuidesPayload | null> {
+  return supabase.auth.getSession().then(({ data }) => {
+    const uid = data.session?.user?.id || ''
+    if (!uid) return null
+    if (!cache || cacheUser !== uid) {
+      cacheUser = uid
+      cache = apiFetch<GuidesPayload>('/api/rooms/guides').catch(() => {
+        cache = null
+        return null
+      })
+    }
+    return cache
+  })
+}
+
+export function useGuidesPayload(): GuidesPayload | null | undefined {
+  const [value, setValue] = useState<GuidesPayload | null | undefined>(undefined)
   useEffect(() => {
     let cancelled = false
-    supabase
-      .from('app_settings')
-      .select('value')
-      .eq('key', key)
-      .maybeSingle()
-      .then(
-        ({ data }) => {
-          if (cancelled) return
-          setValue(Array.isArray(data?.value) && data.value.length > 0 ? (data.value as T[]) : null)
-        },
-        () => !cancelled && setValue(null),
-      )
+    loadGuides().then((v) => !cancelled && setValue(v), () => !cancelled && setValue(null))
     return () => {
       cancelled = true
     }
-  }, [key])
+  }, [])
   return value
 }
 
-export const useGuideVideos = () => usePublicSetting<GuideVideo>('guide_videos')
-export const useApplicationGuides = () => usePublicSetting<ApplicationGuide>('application_guides')
+/** undefined while loading, null when nothing was saved (callers then use their defaults). */
+function usePart<T>(pick: (p: GuidesPayload) => T[]): T[] | null | undefined {
+  const payload = useGuidesPayload()
+  if (payload === undefined) return undefined
+  const list = payload ? pick(payload) : []
+  return list.length ? list : null
+}
+
+export const useGuideVideos = () => usePart<GuideVideo>((p) => p.videos)
+export const useApplicationGuides = () => usePart<ApplicationGuide>((p) => p.guides)
 
 /** Default toolbox guides, shown until the admin edits them. */
 export const DEFAULT_APPLICATION_GUIDES: ApplicationGuide[] = [

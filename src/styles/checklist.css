@@ -1,0 +1,31 @@
+/* THE DESIGN CHECKLIST — approved Muse design (25.12), adapted for the site. */
+.pd-checklist-page{--mocha:#796657;--offwhite:#F5F0E8;--sand:#CDBCA6;--bg:#F8F4EC;--brand:#7A5F44;--text:#5E4834;--done:#8A7358;--note:#7A6A58;--frame:#C9B69C;--divider:#E2D7C4;--number:#968470;background:var(--bg);min-height:60vh;padding:12px 0 40px;direction:rtl}
+.pd-checklist-page .pd-back{display:block;max-width:430px;margin:0 auto 10px;padding:6px 16px;font-size:14px;color:var(--brand);text-align:right;background:none;border:0;cursor:pointer;width:100%}
+.pd-checklist{font-family:Heebo,'Noto Sans Hebrew',sans-serif;background:var(--bg);color:var(--text);max-width:430px;margin:0 auto}
+.pd-cover{background:var(--mocha);color:var(--offwhite);text-align:center;padding:26px 18px 24px}
+.pd-eyebrow{font-weight:300;letter-spacing:.34em;font-size:12px;direction:ltr}
+.pd-title{font-size:clamp(24px,8vw,31px);font-weight:400;line-height:1.25;margin:10px 0 2px;white-space:nowrap;color:var(--offwhite)}
+.pd-rule{display:flex;align-items:center;gap:14px;margin:13px auto 10px;direction:ltr;max-width:280px;color:var(--offwhite)}
+.pd-rule span{flex:1;height:1px;background:var(--sand)}
+.pd-sub{font-size:17px;font-weight:300;margin:0}
+.pd-room{font-size:14px;font-weight:300;margin:8px 0 0;opacity:.9}
+.pd-body{padding:8px 24px 26px}
+.pd-ch{position:relative;border-left:1px solid var(--frame);border-right:1px solid var(--frame);border-bottom:1px solid var(--frame);margin:52px 0 6px;padding:0 20px;height:70px;display:flex;align-items:center}
+.pd-topline-a{position:absolute;top:0;left:0;width:10px;height:1px;background:var(--frame)}
+.pd-topline-b{position:absolute;top:0;left:112px;right:0;height:1px;background:var(--frame)}
+.pd-num{position:absolute;left:16px;top:-40px;width:84px;text-align:center;font-size:56px;font-weight:100;line-height:1;color:var(--number);direction:ltr;z-index:2;pointer-events:none;font-variant-numeric:tabular-nums}
+.pd-num[data-n="01"]{transform:translateX(2px)}.pd-num[data-n="04"]{transform:translateX(-1px)}
+.pd-chtitle{font-size:clamp(20px,6.4vw,25px);font-weight:400;text-align:right;white-space:nowrap;position:relative;z-index:1;margin:0;color:var(--text)}
+.pd-task{display:flex;gap:13px;align-items:flex-start;padding:14px 2px;border-bottom:1px solid var(--divider)}
+.pd-task.pd-last{border-bottom:none}
+.pd-check{appearance:none;-webkit-appearance:none;flex:0 0 22px;width:22px;height:22px;border:1px solid #A98F6F;margin:3px 0 0;background:transparent;display:grid;place-items:center;cursor:pointer;border-radius:0}
+.pd-check:checked::after{content:'\2713';color:var(--brand);font-size:17px;line-height:1}
+.pd-check:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.pd-txt{font-size:18px;line-height:1.5;font-weight:300;text-align:right;min-width:0}
+.pd-txt label{cursor:pointer}
+.pd-note{font-size:16px;color:var(--note);margin-top:4px;line-height:1.45}
+.pd-link{color:var(--brand);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;font-weight:400;background:none;border:0;padding:4px 0;font:inherit;cursor:pointer}
+.pd-task.is-done .pd-txt label{color:var(--done)}
+.pd-foot{text-align:center;font-size:16px;font-weight:300;color:var(--brand);padding:26px 0 4px}
+@media (max-width:340px){.pd-body{padding:8px 16px 22px}.pd-ch{padding:0 14px}}
+@media (min-width:768px){.pd-checklist,.pd-checklist-page .pd-back{max-width:720px}.pd-body{padding:8px 56px 40px}.pd-title{font-size:40px}.pd-chtitle{font-size:28px}}
