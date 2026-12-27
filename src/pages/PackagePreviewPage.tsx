@@ -1,3 +1,4 @@
+import { SafeImage } from '../components/v11/SafeImage'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { MeetElla } from '../components/MeetElla'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -49,13 +50,17 @@ function RoomMatch({ card, first }: { card: RoomCard; first: boolean }) {
       <h1>העיצוב שבחרנו ל{card.name || 'חדר'}</h1>
       <p style={{ fontSize: 18 }}>הצצה קטנה לקסם שמחכה {waiting}.</p>
       <TextSignature />
-      {teaser.image ? (
-        <img alt={teaser.themeName} className="hero" fetchPriority={first ? 'high' : 'auto'} src={sizedImage(teaser.image, 900, 75)} />
-      ) : (
-        <div className="hero theme-card">
-          <span>{teaser.themeName}</span>
-        </div>
-      )}
+      <SafeImage
+        alt={teaser.themeName}
+        className="hero"
+        fetchPriority={first ? 'high' : 'auto'}
+        sources={teaser.image ? [sizedImage(teaser.image, 900, 75), teaser.image] : []}
+        fallback={
+          <div className="hero theme-card">
+            <span>{teaser.themeName}</span>
+          </div>
+        }
+      />
       <CollectionName en={teaser.themeNameEn} he={teaser.themeName} enClassName="preview-collection" />
       <Swatches colors={teaser.colors} />
       <div className="palette-copy">

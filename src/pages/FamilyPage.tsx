@@ -9,7 +9,7 @@ import { themeEnglishName } from '../data/packageCatalog'
 import type { ThemePackage } from '../data/themePackages'
 import { getChildPackageEntries, type ChildInfo, type FamilyMember } from '../utils/auth'
 import { apiFetch } from '../utils/backend'
-import { RETURNING_ROOM_DISCOUNT_PERCENT, UPGRADE_DISCOUNT_PERCENT, formatRoomNames } from '../utils/questionnaire'
+import { RETURNING_ROOM_DISCOUNT_PERCENT, UPGRADE_DISCOUNT_PERCENT, formatRoomNames, offerPriceText } from '../utils/questionnaire'
 import {
   ageFromBirthDate,
   getAccountRooms,
@@ -184,7 +184,7 @@ export function FamilyPage() {
             <h2>החדר הבא שלי</h2>
             <p>מרענון הסטיילינג ועד עיצוב מחדש</p>
             <hr />
-            <p className="fam-offer">{UPGRADE_DISCOUNT_PERCENT}% הנחה על חבילה חדשה לחברי המועדון</p>
+            <p className="fam-offer" data-offer-price>{UPGRADE_DISCOUNT_PERCENT}% הנחה על חבילה חדשה לחברי המועדון · {offerPriceText(UPGRADE_DISCOUNT_PERCENT)}</p>
           </section>
         )}
         {rooms.map((r) => {
@@ -245,7 +245,7 @@ export function FamilyPage() {
           <div>
             <h2>חדר נוסף, עולם חדש</h2>
             <p>לעיצוב חדר נוסף לצד החדרים הקיימים.</p>
-            {rooms.length > 0 && <p className="fam-offer strong">{RETURNING_ROOM_DISCOUNT_PERCENT}% הנחה לחברי המועדון</p>}
+            {rooms.length > 0 && <p className="fam-offer strong" data-offer-price>{RETURNING_ROOM_DISCOUNT_PERCENT}% הנחה לחברי המועדון · {offerPriceText(RETURNING_ROOM_DISCOUNT_PERCENT)}</p>}
             <button className="fam-cta" type="button" onClick={() => go({ view: 'add' })}>
               <span>הוספת חדר נוסף</span> <span aria-hidden="true">+</span>
             </button>
@@ -283,7 +283,7 @@ export function FamilyPage() {
               <div className="fam-next small">
                 <h2>החדר הבא שלי</h2>
                 <p>עיצוב שמתאים לעולם של {room.kids.length === 2 ? 'שניהם' : 'כולם'}.</p>
-                <p className="fam-offer">{UPGRADE_DISCOUNT_PERCENT}% הנחה לחברי המועדון על חבילה חדשה</p>
+                <p className="fam-offer" data-offer-price>{UPGRADE_DISCOUNT_PERCENT}% הנחה לחברי המועדון על חבילה חדשה · {offerPriceText(UPGRADE_DISCOUNT_PERCENT)}</p>
                 <button className="fam-cta" type="button" onClick={() => go({ view: 'ready', room: roomParam })}>
                   לגלות את העיצוב הבא <Arrow />
                 </button>

@@ -1,3 +1,4 @@
+import { ageFromBirthDate } from '../utils/rooms'
 import { themeHasName, getAgeGroup } from '../data/packageCatalog'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -356,7 +357,7 @@ function ChildStep({ child, onChange, nav }: { child: RoomChild; onChange: (part
 
 /* ---------- 03 · Design direction ---------- */
 
-function DesignGenderStep({ room, value, onChange, nav }: { room: QuestionnaireRoom; value: CatalogGender | ''; onChange: (gender: CatalogGender) => void; nav: ReactNode }) {
+function DesignGenderStep({ room, value, onChange, nav, note }: { room: QuestionnaireRoom; value: CatalogGender | ''; onChange: (gender: CatalogGender) => void; nav: ReactNode; note?: ReactNode }) {
   const options: { value: CatalogGender; en: string; he: string; detail?: ReactNode }[] = [
     { value: 'boy', en: 'Boy', he: 'חדר לבן' },
     { value: 'girl', en: 'Girl', he: 'חדר לבת' },
@@ -376,6 +377,7 @@ function DesignGenderStep({ room, value, onChange, nav }: { room: QuestionnaireR
   return (
     <>
       <StepHead stage={3} title={`איך נעצב את ${roomPhrase(room)}?`} intro="נושאי העיצוב והגוונים יותאמו לבחירה שלכם." />
+      {note}
       <div aria-label="כיוון עיצוב החדר" className="choices" role="group">
         {options.map((option) => (
           <button key={option.value} aria-pressed={value === option.value} className="pd-choice choice" type="button" onClick={() => onChange(option.value)}>
@@ -697,7 +699,8 @@ export function QuestionnairePage() {
         children: (entry.roomChildren ?? []).map((child) => ({
           name: child.name,
           gender: (['boy', 'girl', 'unisex'].includes(child.gender) ? child.gender : '') as RoomChild['gender'],
-          age: Math.min(18, child.age + years),
+          // The age bucket follows the birth date when the family saved one.
+          age: Math.min(18, ageFromBirthDate(child.birthDate) ?? child.age + years),
         })),
       })
     })
@@ -754,7 +757,10 @@ export function QuestionnairePage() {
     }
   }, [])
 
-  const steps = buildQuestionnaireSteps(rooms, wallPreview)
+  // Children chosen from the family profile (redesign, My Family › הוספת חדר) are not asked again (QA-03).
+  const [askKids, setAskKids] = useState(false)
+  const knownChildren = !askKids && !wallPreview && (redesignEntries.length > 0 || familyKids.length > 0)
+  const steps = buildQuestionnaireSteps(rooms, wallPreview, knownChildren)
   const safeIndex = Math.min(stepIndex, steps.length - 1)
   const current = steps[safeIndex]
 
@@ -864,6 +870,19 @@ export function QuestionnairePage() {
       </p>
     ) : undefined
 
+  const knownNote =
+    knownChildren && steps[0]?.kind !== 'rooms' && safeIndex === 0 ? (
+      <p className="intro-note known-kids-note" data-known-kids>
+        {rooms.map((item) => item.children.map((child) => `${child.name} · ${childAgeLabel(child)}`).join(', ')).join(' | ')}
+        {' - '}לפי הפרופיל המשפחתי.{' '}
+        <a href="/account/family">לתיקון פרטים</a>
+        {' · '}
+        <button type="button" className="link" onClick={() => { setAskKids(true); setStepIndex(0) }}>
+          הוספת חדר נוסף להזמנה
+        </button>
+      </p>
+    ) : undefined
+
   return (
     <Screen screen={screen}>
       <ErrorBoundary resetKey={`${safeIndex}`} where={() => ({ stepKind: current.kind, stepIndex: safeIndex })}>
@@ -888,6 +907,7 @@ export function QuestionnairePage() {
 
         {current.kind === 'design-gender' && room && (
           <DesignGenderStep
+            note={<>{knownNote}{knownChildren && safeIndex === 0 ? redesignNote : null}</>}
             room={room}
             value={room.designGender}
             onChange={(designGender) => updateRoom(current.roomIndex, (item) => normalizeRoom({ ...item, designGender }))}

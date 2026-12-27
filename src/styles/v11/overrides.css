@@ -110,3 +110,6 @@
 .design-archive .da-menu-list{position:absolute;left:0;top:36px;z-index:5;background:#fff;border:1px solid #DAD4CB;min-width:170px;box-shadow:0 6px 18px rgba(60,56,52,.12)}
 .design-archive .da-menu-list button{display:block;width:100%;text-align:right;background:none;border:0;padding:10px 12px;font-size:14px;color:#3B3834}
 .design-archive .da-foot{text-align:center;font-size:14px;margin-top:18px}
+/* QA-07: images keep their box while loading (no jump, no empty hole) */
+img.safe-image { background: #E9E4DE; }
+.v11-s06 .room-match img.hero.safe-image { aspect-ratio: 1; height: auto; }

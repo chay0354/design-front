@@ -1,3 +1,4 @@
+import { SafeImage } from '../components/v11/SafeImage'
 import type { ThemePackage } from '../data/themePackages'
 import { sizedImage } from '../utils/sizedImage'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -785,7 +786,8 @@ function OrderCollection({ line, price, showPrice }: { line: OrderLineView; pric
   const teaser = line.frozenTeaser ?? liveTeaser
   return (
     <section className="collection" data-order-line>
-      {teaser.image && <img alt={`${teaser.themeName} – טיזר הקולקציה`} src={sizedImage(teaser.image, 600, 72)} />}
+      {/* QA-07: a slow or broken optimised copy falls back to the original file, never an empty frame. */}
+      <SafeImage alt={`${teaser.themeName} – טיזר הקולקציה`} sources={teaser.image ? [sizedImage(teaser.image, 600, 72), teaser.image] : []} />
       <div>
         <CollectionName enClassName="collection-name" en={teaser.themeNameEn} he={teaser.themeName} />
         <p>{line.name ? `החדר של ${line.name}` : 'החדר'}</p>

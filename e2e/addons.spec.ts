@@ -522,11 +522,10 @@ async function openRoomRedesign(page: Page, ages: [number, number]) {
   await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
   await page.goto(`/questionnaire?roomId=${roomId}`)
   await expect(page.getByText(/עיצוב חדש לחדר של נועה ואייר/)).toBeVisible()
-  await expect(page.locator('[data-sibling-banner]')).toContainText('15%')
-  await expect(page.locator('[data-sibling-banner]')).toContainText('הנחה על כל חדר נוסף')
-  await expect(page.locator('[data-progress="1/5"]')).toBeVisible()
-  // rooms, then each child
-  for (let i = 0; i < 3; i += 1) await page.getByRole('button', { name: /^המשך/ }).click()
+  // QA-03: the children are known from the profile, so their names, genders and ages are not asked again.
+  await expect(page.locator('[data-known-kids]')).toContainText('נועה')
+  await expect(page.locator('[data-known-kids]')).toContainText('לפי הפרופיל המשפחתי')
+  await expect(page.getByRole('heading', { name: /איך נעצב את/ })).toBeVisible()
   await page.getByRole('button', { name: /חדר ניטרלי/ }).click()
   await page.getByRole('button', { name: /^המשך/ }).click()
 }
@@ -1131,14 +1130,12 @@ test('package page: products in three sections, for the wall the family chose', 
   )
   await page.goto(`/package/${packageId}`)
   await page.getByText('לרשימת הקניות המלאה').click()
-  await expect(page.getByRole('heading', { name: 'מוצרי בסיס' })).toBeVisible()
-  const headings = await page.locator('.full-list h3').allInnerTexts()
-  expect(headings.filter((h) => ['מוצרי בסיס', 'משלימים את הקסם', 'ריהוט משלים לבחירה'].includes(h.trim()))).toEqual([
-    'מוצרי בסיס',
-    'משלימים את הקסם',
-    'ריהוט משלים לבחירה',
-  ])
-  const baseItems = page.locator('.full-list .category', { has: page.getByRole('heading', { name: 'מוצרי בסיס' }) }).locator('li')
+  // Shopping V5: a depth screen with the three professional groups, in order.
+  await expect(page).toHaveURL(/view=shopping/)
+  await expect(page.getByRole('heading', { name: 'רשימת הקניות שלי' })).toBeVisible()
+  const headings = await page.locator('.sd-banner h2').allInnerTexts()
+  expect(headings.map((h) => h.trim())).toEqual(['עיקרי העיצוב', 'משלימים את הקסם', 'ריהוט משלים לבחירה'])
+  const baseItems = page.locator('[data-group="essentials"] [data-shop-row]')
   await expect(baseItems.first()).toContainText('חיפוי קיר כחול')
   await expect(baseItems.getByText('שטיח דינוזאורים')).toBeVisible()
   await expect(page.getByText('מדבקות קיר')).toHaveCount(0)
@@ -3063,9 +3060,14 @@ test('Mobile 390px: no horizontal overflow on the personal area, room page, note
   problems.push(...(await offenders('account')))
   await page.goto(`/package/${packageId}`)
   await expect(page.locator('#shopping-area')).toBeVisible()
-  const full = page.locator('details.full-list summary')
-  if (await full.count()) await full.first().click()
   problems.push(...(await offenders('package')))
+  for (const view of ['shopping', 'budget']) {
+    await page.goto(`/package/${packageId}?view=${view}`)
+    await page.waitForLoadState('networkidle')
+    problems.push(...(await offenders(`package ${view}`)))
+  }
+  await page.goto(`/package/${packageId}`)
+  await expect(page.locator('#shopping-area')).toBeVisible()
   // Real notes often hold a pasted link or a long name with no spaces.
   const notes = page.locator('section.notes').first()
   if (await notes.count()) {
@@ -3276,4 +3278,120 @@ test('QA-02: room cards in a pair are equal, the brown buttons share one line (3
   expect(Math.abs(heights[0] - heights[1])).toBeLessThanOrEqual(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
   if (process.env.CARDS_SHOT) await cards.first().locator('xpath=..').screenshot({ path: process.env.CARDS_SHOT })
+})
+
+test('QA-03: a redesign can still add another room (15% shown) after skipping the known children', async ({ page }) => {
+  const roomId = '55555555-5555-4555-8555-555555555555'
+  await signIn(page, {
+    purchased_packages: ['dinosaurs-boy-3-5-warm-natural'],
+    children: [{ name: 'יהלי', age: 4, packageId: 'dinosaurs-boy-3-5-warm-natural', purchaseDate: new Date().toISOString(), gender: 'boy', roomId, roomChildren: [{ name: 'יהלי', age: 4, gender: 'boy', birthDate: `${new Date().getFullYear() - 6}-01-01` }] }],
+  })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.goto(`/questionnaire?roomId=${roomId}`)
+  // Age follows the birth date (6), not the stored age at purchase.
+  await expect(page.locator('[data-known-kids]')).toContainText('יהלי · בן 6')
+  await page.getByRole('button', { name: 'הוספת חדר נוסף להזמנה' }).click()
+  await expect(page.locator('[data-sibling-banner]')).toContainText('15%')
+})
+
+test('Shopping V5: the list (3 groups, tabs, bought), bulk links, a broken link report and the budget (1,265 / 1,075 / 1,040 / 1,329)', async ({ page }) => {
+  const packageId = 'dinosaurs-boy-3-5-calming-blues'
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [{ name: 'ארד', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', wallDesignOption: 'paint', roomId: '68686868-6666-4666-8666-666666666666', roomChildren: [{ name: 'ארד', age: 4, gender: 'boy' }] }],
+  })
+  await page.route('https://mock.supabase.co/rest/v1/room_workspace**', (route) => route.fulfill({ json: [] }))
+  const it = (id: string, name: string, price: number | '', supplier = 'AliExpress') => ({ id, name, price, supplier, link: `https://shop.example/${id}`, image: '' })
+  // The approved example (illustrative prices only): essentials 855, finishing 410, furniture 289 + 249 + one without a price.
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'theme-products:boy:3-5:dinosaurs',
+          data: {
+            products: {
+              version: 1,
+              master: {
+                base: [it('paint', 'צבע לקירות', 145, 'נירלט'), it('posters', 'סט איורי דינוזאורים', 80), it('frames', 'מסגרות אלון', 150, 'IKEA'), it('stickers', 'מדבקות עקבות', 45), it('rug', 'שטיח יוטה עגול', 190), it('lamp', 'אהיל ראטן טבעי', 125), it('shelves', 'מדפי אלון צפים', 120, 'IKEA')],
+                magic: [it('c1', 'כרית בוטנית', 40), it('c2', 'כרית ירוק מרווה', 35), it('c3', 'כרית ברונטוזאורוס', 55), it('night', 'מנורת לילה', 50), it('b1', 'סלסלת קש', 65), it('b2', 'סלסלות קש', 90), it('rainbow', 'קשתות עץ', 45), it('plant', 'צמח מלאכותי', 30)],
+                furniture: [it('pouf', 'פוף ישיבה לילדים', 289, 'Milega'), it('side', 'שידת צד מעץ', 249, 'IKEA'), it('kallax', 'כוורת אחסון', '', 'IKEA')],
+              },
+              layers: {},
+              wallItems: {},
+            },
+          },
+        },
+      ],
+    }),
+  )
+  let reports = 0
+  await page.route('**/api/rooms/product-report', (route) => {
+    reports += 1
+    return route.fulfill({ json: { ok: true, duplicate: reports > 1 } })
+  })
+  await page.goto(`/package/${packageId}`)
+  await page.getByText('לרשימת הקניות המלאה').click()
+  const list = page.locator('[data-shopping-depth]')
+  await expect(list.getByRole('heading', { name: 'רשימת הקניות שלי' })).toBeVisible()
+  await expect(list).toContainText('החדר של ארד')
+  // No price on the shopping rows; "לרכישה בחנות" per row.
+  await expect(list.locator('[data-shop-row]').first()).not.toContainText('₪')
+  await expect(list.getByRole('link', { name: 'לרכישה בחנות ←' })).toHaveCount(18)
+  const allRows = await list.locator('[data-shop-row]').count()
+  await list.getByLabel('סימון שטיח יוטה עגול כנרכש').check()
+  await list.getByRole('tab', { name: 'נרכשו', exact: true }).click()
+  await expect(list.locator('[data-shop-row]')).toHaveCount(1)
+  await list.getByRole('tab', { name: 'טרם נרכשו' }).click()
+  await expect(list.locator('[data-shop-row]')).toHaveCount(allRows - 1)
+  await list.getByRole('tab', { name: 'כל הפריטים' }).click()
+
+  // Bulk links: by supplier, never automatic; the same links as a list as well.
+  await list.getByRole('button', { name: 'פתיחת קישורים מרוכזת' }).click()
+  const bulk = page.locator('[data-bulk-links]')
+  await bulk.getByText('בחירת ספקים').click()
+  await bulk.locator('label', { hasText: 'Milega' }).getByRole('checkbox').check()
+  await expect(bulk.getByRole('button', { name: 'פתיחת הקישורים שנבחרו (1)' })).toBeVisible()
+  await page.context().route('https://shop.example/**', (route) => route.fulfill({ body: 'ok' }))
+  await bulk.getByRole('button', { name: /פתיחת הקישורים שנבחרו/ }).click()
+  await expect(bulk.locator('[data-link-list] a')).toHaveCount(1)
+  await bulk.getByRole('button', { name: 'חזרה לרשימת הקניות →' }).click()
+
+  // A link that does not work: no backup → report once (the button locks), save the image with the search help.
+  await list.getByRole('button', { name: 'אהיל ראטן טבעי' }).click()
+  const details = page.locator('[data-product-details]')
+  await details.getByRole('button', { name: 'הקישור לא עובד' }).click()
+  await expect(details.getByText('המערכת מנסה לאתר קישור חלופי למוצר.')).toBeVisible()
+  await expect(details.getByRole('heading', { name: 'לא הצלחנו לאתר קישור חלופי' })).toBeVisible()
+  await details.getByRole('button', { name: 'עדכון הסטודיו' }).click()
+  await expect(details.getByRole('button', { name: 'הסטודיו עודכן ✓' })).toBeDisabled()
+  expect(reports).toBe(1)
+  await details.getByRole('button', { name: 'חזרה לרשימת הקניות →' }).click()
+
+  // The budget: essentials and finishing chosen by default, furniture not.
+  await list.getByRole('button', { name: /התקציב שלי/ }).click()
+  const budget = page.locator('[data-budget-depth]')
+  const total = budget.locator('[data-budget-total]')
+  await expect(total).toHaveText('1,265 ₪')
+  await budget.locator('[data-budget-group="essentials"]').getByRole('button', { name: /בחירת פריטים/ }).click()
+  await budget.getByLabel('בחירה לתקציב: שטיח יוטה עגול').uncheck()
+  await expect(total).toHaveText('1,075 ₪')
+  await expect(budget.getByLabel('כל הפריטים: עיקרי העיצוב')).toHaveAttribute('data-state', 'some')
+  await budget.locator('[data-budget-group="finishing"]').getByRole('button', { name: /בחירת פריטים/ }).click()
+  await budget.getByLabel('בחירה לתקציב: כרית ירוק מרווה').uncheck()
+  await expect(total).toHaveText('1,040 ₪')
+  await budget.locator('[data-budget-group="furniture"]').getByRole('button', { name: /בחירת פריטים/ }).click()
+  await budget.getByLabel('בחירה לתקציב: פוף ישיבה לילדים').check()
+  await expect(total).toHaveText('1,329 ₪')
+  await expect(budget.getByText('טרם נקבע מחיר')).toBeVisible()
+  await budget.getByRole('button', { name: 'שמירת הבחירות שלי' }).click()
+  await expect(budget.getByRole('button', { name: 'הבחירות נשמרו ✓' })).toBeVisible()
+  // Budget choices do not change the purchase marks, and the rug stays marked as bought.
+  await budget.getByRole('button', { name: 'חזרה לחבילת העיצוב →' }).click()
+  await page.getByText('לרשימת הקניות המלאה').click()
+  await expect(page.getByLabel('סימון שטיח יוטה עגול כנרכש')).toBeChecked()
+  await page.getByRole('button', { name: /התקציב שלי/ }).click()
+  await expect(page.locator('[data-budget-total]')).toHaveText('1,329 ₪')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
+  if (process.env.SHOP_SHOT) await page.screenshot({ path: process.env.SHOP_SHOT, fullPage: true })
 })

@@ -100,13 +100,16 @@ export function normalizeRoom(room: QuestionnaireRoom): QuestionnaireRoom {
 }
 
 /** Child details first, then each room chooses a design gender and, when shared, an age. */
-export function buildQuestionnaireSteps(rooms: QuestionnaireRoom[], includeWall = false): QuestionnaireStep[] {
-  const steps: QuestionnaireStep[] = [{ kind: 'rooms' }]
-  rooms.forEach((room, roomIndex) => {
-    room.children.forEach((_, childIndex) => {
-      steps.push({ kind: 'child', roomIndex, childIndex })
+export function buildQuestionnaireSteps(rooms: QuestionnaireRoom[], includeWall = false, knownChildren = false): QuestionnaireStep[] {
+  // QA-03: children already known from the family profile (name, gender, age) are not asked again.
+  const known = knownChildren && rooms.every((room) => room.children.length > 0 && room.children.every((c) => c.name.trim() && c.gender))
+  const steps: QuestionnaireStep[] = known ? [] : [{ kind: 'rooms' }]
+  if (!known)
+    rooms.forEach((room, roomIndex) => {
+      room.children.forEach((_, childIndex) => {
+        steps.push({ kind: 'child', roomIndex, childIndex })
+      })
     })
-  })
   rooms.forEach((room, roomIndex) => {
     steps.push({ kind: 'design-gender', roomIndex })
     if (room.children.length > 1 && !isCrossAgeRoom(room)) steps.push({ kind: 'design-age', roomIndex })
@@ -214,3 +217,7 @@ export function getColorPaletteFromName(colorName: string): string[] {
   const scale = getColorScaleForPreference(colorName)
   return scale.colors.map((swatch) => swatch.hex)
 }
+
+/** The real price after a club discount, for the offers (the server decides the charged amount). QA-04: 486 / 513 / 459. */
+export const priceAfter = (percent: number) => Math.round(ROOM_PACKAGE_PRICE * (1 - percent / 100))
+export const offerPriceText = (percent: number) => `${priceAfter(percent)} ₪ במקום ${ROOM_PACKAGE_PRICE} ₪`

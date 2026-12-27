@@ -5,6 +5,9 @@ import { trackedLink } from '../utils/affiliate'
 import { isVideoUrl } from '../utils/media'
 import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, videoEmbed } from '../utils/guideVideos'
 import { useRoomWorkspace } from '../utils/useRoomWorkspace'
+import { BudgetDepth, ShoppingDepth, type DepthContext } from '../components/shopping/ShoppingDepth'
+import { budgetTotals, buildRows, listedRows, priceOf, type Choice, type Choices } from '../components/shopping/model'
+import { isWallLayout } from '../utils/paint'
 import { catalogPathForPackageId, parseCatalogVariantId, parseVariantId } from '../utils/packageVariants'
 import { bundledDesignImages } from '../data/designPackageImages'
 import { renderKey } from '../data/themeMedia'
@@ -223,6 +226,50 @@ export function PackageDetailPage() {
   )
   const embed = videoEmbed(video || '')
 
+  // The full shopping list and the budget calculator are depth screens of this page (Shopping / Budget V5).
+  const viewParam = searchParams.get('view')
+  const view = viewParam === 'shopping' || viewParam === 'budget' ? viewParam : ''
+  const setView = (next: '' | 'shopping' | 'budget') => {
+    const params = new URLSearchParams(searchParams)
+    if (next) params.set('view', next)
+    else params.delete('view')
+    navigate({ search: params.toString(), hash: next ? '' : 'shopping-area' })
+    if (!next) window.setTimeout(() => document.getElementById('shopping-area')?.scrollIntoView({ block: 'start' }), 60)
+  }
+  const wallLayout = (details as { wallLayout?: string } | undefined)?.wallLayout
+  const basket = (
+    <RoomBasket
+      key={`basket:${user.id}:${roomScope}`}
+      userId={user.id}
+      roomKey={roomScope}
+      legacyKey={`petite-purchased-items:${user.id}:${pkg.id}:${entry?.name ?? childName}`}
+      packageId={pkg.id}
+      categories={shoppingWithSwatches}
+      hero={roomHero}
+      placement={details?.placement}
+      palette={paletteColors.map(c=>[c.label,c.code,c.hex].filter(Boolean).join(' · '))}
+      view={view}
+      onView={setView}
+      depth={{
+        packageId: pkg.id,
+        roomKey: roomScope,
+        roomTitle: title,
+        collectionEn: themeNameEn,
+        collectionHe: themeName,
+        hero: roomHero || undefined,
+        paint: { layout: isWallLayout(wallLayout) ? wallLayout : undefined, shadeName: wallColor?.name, code: wallColor?.code },
+        customerName: user.name,
+      }}
+    />
+  )
+  if (view)
+    return (
+      <div className="min-h-screen bg-[#F8F6F2]">
+        <Header />
+        {basket}
+      </div>
+    )
+
   return (
     <div className="min-h-screen bg-[#F8F6F2]">
       <Header />
@@ -359,19 +406,10 @@ export function PackageDetailPage() {
             </details>
           </section>
 
-          <RoomBasket
-            key={`basket:${user.id}:${roomScope}`}
-            userId={user.id}
-            roomKey={roomScope}
-            legacyKey={`petite-purchased-items:${user.id}:${pkg.id}:${entry?.name ?? childName}`}
-            packageId={pkg.id}
-            categories={shoppingWithSwatches}
-            hero={roomHero}
-            placement={details?.placement}
-            palette={paletteColors.map(c=>[c.label,c.code,c.hex].filter(Boolean).join(' · '))}
-          />
+          {basket}
 
-          {conciergeUrl && (
+          {/* Petite Concierge is hidden at launch (Shopping / Budget V5): kept as a future direction only. */}
+          {false && conciergeUrl && (
             <section className="implementation concierge" data-concierge>
               {conciergeImage && <img alt="" src={conciergeImage} loading="lazy" />}
               <div className="ey">THE DESIGN CONCIERGE</div>
@@ -466,18 +504,10 @@ const TOOL_CARD = 'rounded-none border border-[#DAD4CB] bg-[#FDFDFD]'
 
 /* ---------- Shopping list and budget (one basket per room, saved on the account) ---------- */
 
-type Choice = { qty?: number; status?: 'owned' | 'bought' | 'removed'; alternative?: number; added?: boolean }
-type Choices = Record<string, Choice>
-
-/** A known price, or null when the item has none (never guessed). */
-function priceOf(item: ThemeShoppingItem): number | null {
-  const value = item.price
-  if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? value : null
-  if (typeof value !== 'string' || !/^\s*(?:₪|ILS|NIS)?\s*\d[\d,]*(?:\.\d+)?\s*(?:₪|ILS|NIS|ש״ח|ש"ח)?\s*$/i.test(value)) return null
-  const n = Number(value.replace(/[^\d.]/g, ''))
-  return Number.isFinite(n) ? n : null
-}
-
+/**
+ * The package page keeps a peek at the list and the budget; the full list and the budget calculator are
+ * their own depth screens (?view=shopping / ?view=budget) with a way back — Shopping / Budget / Paint V5.
+ */
 function RoomBasket({
   userId,
   roomKey,
@@ -485,6 +515,7 @@ function RoomBasket({
   packageId,
   categories,
   hero, palette, placement,
+  view, onView, depth,
 }: {
   userId: string
   roomKey: string
@@ -494,78 +525,61 @@ function RoomBasket({
   hero?:string
   palette?:string[]
   placement?:PlacementPlan
+  view: '' | 'shopping' | 'budget'
+  onView: (view: '' | 'shopping' | 'budget') => void
+  depth: Omit<DepthContext, 'rows' | 'onBack' | 'syncNote'>
 }) {
   const cacheKey = `petite-room-basket:${userId}:${roomKey}`
-  // Same row ids as the basket saved before the redesign, so saved choices carry over.
-  const rows = categories.flatMap((category) =>
-    category.items.map((item, index) => ({ id: JSON.stringify([category.category, item.name, index]), category: category.category, item })),
-  )
   const [choices, setChoices, syncStatus] = useRoomWorkspace<Choices>(userId, roomKey, 'basket', cacheKey, () => {
     try {
       const saved = localStorage.getItem(cacheKey)
       if (saved) return JSON.parse(saved) as Choices
       const bought = JSON.parse(localStorage.getItem(legacyKey) || '[]') as string[]
-      return Object.fromEntries(rows.filter((row) => bought.includes(row.item.name)).map((row) => [row.id, { status: 'bought' as const }]))
+      return Object.fromEntries(buildRows(categories, {}).filter((row) => bought.includes(row.item.name)).map((row) => [row.id, { status: 'bought' as const }]))
     } catch {
       return {}
     }
   })
   const [printWork,setPrintWork]=useState(false)
-  const [extra, setExtra] = useState(() => {
-    try {
-      return Number(localStorage.getItem(`petite-budget:${userId}:${roomKey}`) || 0) || 0
-    } catch {
-      return 0
-    }
-  })
   const change = (id: string, patch: Choice) => {
     if (syncStatus === 'loading') return
     setChoices((previous) => ({ ...previous, [id]: { ...previous[id], ...patch } }))
   }
-  const originalQty = (item: ThemeShoppingItem) => Math.max(1, Number(item.quantity) || 1)
-  const selected = rows.map((row) => {
-    const choice = choices[row.id] || {}
-    const item = choice.alternative === undefined ? row.item : row.item.alternatives?.[choice.alternative] || row.item
-    return { ...row, selected: item, choice, qty: choice.qty ?? originalQty(item) }
-  })
-  const active = selected.filter((row) => row.choice.status !== 'removed' && (!row.item.complementary || row.choice.added))
-  const listed = selected.filter((row) => !row.item.complementary || row.choice.added)
-  const bought = active.filter((row) => row.choice.status === 'bought' || row.choice.status === 'owned').length
-  // Marking an item as bought does not lower the budget (V12).
-  const priced = active.reduce((sum, row) => sum + (priceOf(row.selected) ?? 0) * row.qty, 0)
-  const missing = active.filter((row) => priceOf(row.selected) === null).length
-  const total = priced + extra
-  const saveExtra = (value: number) => {
-    setExtra(value)
-    try {
-      localStorage.setItem(`petite-budget:${userId}:${roomKey}`, String(value))
-    } catch {
-      /* private mode: keep it for this visit */
-    }
-  }
-  const byCategory = categories
-    .map((category) => ({ category: category.category, rows: selected.filter((row) => row.category === category.category) }))
-    .filter((group) => group.rows.length > 0)
+  const rows = buildRows(categories, choices)
+  const listed = listedRows(rows)
+  const totals = budgetTotals(listed)
   const statusNote = syncStatus === 'saved' ? 'נשמר באזור האישי' : syncStatus === 'local' ? 'נשמר במכשיר; יסונכרן כשהחיבור יחזור' : ''
+  const ctx: DepthContext = { ...depth, rows: listed, onBack: () => onView(''), syncNote: statusNote }
+
+  if (view === 'shopping')
+    return <ShoppingDepth ctx={ctx} onToggle={(id, bought) => change(id, { status: bought ? 'bought' : undefined })} onBudget={() => onView('budget')} />
+  if (view === 'budget')
+    return (
+      <BudgetDepth
+        ctx={ctx}
+        onSave={(draft) => {
+          if (syncStatus === 'loading') return
+          setChoices((previous) => {
+            const next = { ...previous }
+            for (const [id, value] of Object.entries(draft)) next[id] = { ...next[id], budget: value }
+            return next
+          })
+        }}
+      />
+    )
 
   return (
     <>
       <section className="shopping" id="shopping-area">
         <div className="ey">THE SHOPPING LIST</div>
         <h2>רשימת הקניות שלי</h2>
-        <p>כל הפריטים שבחרתם, עם קישורים ישירים לרכישה.</p>
-        {active.length > 0 && (
-          <small className="progress-note">
-            {bought} מתוך {active.length} פריטים נרכשו
-          </small>
-        )}
+        <p>כל הפריטים מהחדר, עם קישורים ישירים לרכישה.</p>
         {rows.length === 0 ? (
           <p className="fine">רשימת הקנייה לנושא זה תתווסף בקרוב.</p>
         ) : (
           <fieldset disabled={syncStatus === 'loading'} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             <div id="shopping">
               {listed
-                .filter((row) => row.choice.status !== 'removed')
                 .slice(0, 3)
                 .map((row) => (
                   <ProductTile
@@ -578,94 +592,9 @@ function RoomBasket({
                   />
                 ))}
             </div>
-            {(rows.length > 3 || rows.some(r=>r.item.alternatives?.length || r.item.complementary)) && (
-              <details className="full-list">
-                <summary className="cta">לרשימת הקניות המלאה ←</summary>
-                {byCategory.map((group) => (
-                  <div className="category" key={group.category}>
-                    <h3>{group.category}</h3>
-                    <ul>
-                      {group.rows.map((row) => {
-                        const item = row.selected
-                        const price = priceOf(item)
-                        const removed = row.choice.status === 'removed'
-                        const optional = row.item.complementary && !row.choice.added
-                        return (
-                          <li key={row.id} className={`product-row ${row.choice.status === 'bought' ? 'done' : ''} ${removed || optional ? 'removed' : ''}`}>
-                            <input
-                              type="checkbox"
-                              aria-label={`סימון ${item.name} כנרכש`}
-                              checked={row.choice.status === 'bought'}
-                              disabled={removed || optional}
-                              onChange={(event) => change(row.id, { status: event.target.checked ? 'bought' : undefined })}
-                            />
-                            {!item.image && item.swatchHex ? (
-                              <span className="thumb paint-swatch" role="img" aria-label={`דוגמית צבע: ${item.name}`} data-paint-swatch={item.swatchHex} style={{ background: item.swatchHex }} />
-                            ) : (
-                              <ProductGallery images={[item.image, ...(item.images ?? [])]} alt={item.name} className="thumb" />
-                            )}
-                            <div className="row-copy">
-                              <span className="row-name">
-                                {item.name}
-                                {row.qty > 1 ? ` × ${row.qty}` : ''}
-                              </span>
-                              {item.notes && <small>{item.notes}</small>}
-                              {(item.supplier || item.dimensions) && <small>{[item.supplier, item.dimensions].filter(Boolean).join(' · ')}</small>}
-                              {row.item.alternatives && row.item.alternatives.length > 0 && (
-                                <label className="alt-choice">
-                                  <span>חלופה:</span>
-                                  <select
-                                    value={row.choice.alternative ?? -1}
-                                    onChange={(event) => {
-                                      const value = Number(event.target.value)
-                                      change(row.id, { alternative: value < 0 ? undefined : value, qty: undefined,status:undefined })
-                                    }}
-                                  >
-                                    <option value={-1}>{row.item.name}</option>
-                                    {row.item.alternatives.slice(0, 3).map((alternative, index) => (
-                                      <option key={`${alternative.name}-${index}`} value={index}>
-                                        {alternative.name}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </label>
-                              )}
-                              <label className="alt-choice"><span>כמות:</span><input type="number" min={1} max={100} aria-label={'כמות '+item.name} value={row.qty} onChange={event=>change(row.id,{qty:Math.max(1,Math.min(100,+event.target.value||1))})}/></label>
-                              <span className="row-links">
-                                {item.link && (
-                                  <a href={trackedLink(item, packageId)} target="_blank" rel="noopener noreferrer" aria-label={`לצפייה באתר: ${item.name}`}>
-                                    לצפייה באתר ←
-                                  </a>
-                                )}
-                                {item.backupLink && (
-                                  <a href={item.backupLink} target="_blank" rel="noopener noreferrer" className="backup">
-                                    קישור חלופי
-                                  </a>
-                                )}
-                                {optional ? (
-                                  <button type="button" className="row-action" onClick={() => change(row.id, { added: true })}>
-                                    הוספה לרשימה
-                                  </button>
-                                ) : (
-                                  <button type="button" className="row-action" onClick={() => change(row.id, { status: removed ? undefined : 'removed' })}>
-                                    {removed ? 'החזרה לרשימה' : 'הסרה מהרשימה'}
-                                  </button>
-                                )}
-                              </span>
-                            </div>
-                            {price !== null && price > 0 && (
-                              <span className="price">
-                                <Ils value={price * row.qty} />
-                              </span>
-                            )}
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </div>
-                ))}
-              </details>
-            )}
+            <button type="button" className="cta" data-open-shopping onClick={() => onView('shopping')}>
+              לרשימת הקניות המלאה ←
+            </button>
           </fieldset>
         )}
         <small className="fine" data-affiliate-note>
@@ -675,40 +604,24 @@ function RoomBasket({
       </section>
 
       <section className="implementation"><div className="ey">WORK PLAN</div><h2>מסמך לבעל מקצוע</h2><p>רשימת המשימות מתעדכנת בהתאם לבחירות שלכם. ההתקשרות מול בעל המקצוע עצמאית.</p><button className="cta" type="button" onClick={()=>setPrintWork(!printWork)}>{printWork?'סגירה':'פתיחת מסמך ביצוע ←'}</button>
-      {printWork&&<div className="pd-work-document"><h3>תכנית ביצוע לחדר · Petite Dreams</h3>{hero&&<img src={hero} alt="הדמיה מאושרת"/>}<p>{palette?.join(' | ')}</p>{placement&&<PlacementDiagram plan={placement} activeNames={active.filter(row=>row.selected===row.item && row.qty===Number(row.item.quantity||1)).map(row=>row.selected.name)}/>}<ul>{active.map(row=><li key={row.id}><strong>{row.qty} × {row.selected.name}</strong><p>{[row.selected.dimensions,row.selected.notes,row.selected.supplier].filter(Boolean).join(' · ')||'יש לאמת את המידות והוראות היצרן מול הספק.'}</p>{row.selected.link&&<a href={row.selected.link} target="_blank" rel="noreferrer">קישור למוצר</a>}</li>)}</ul><p>מבקשים הצעת מחיר לביצוע העבודות לפי התכנית המצורפת. נא לכלול פירוט חומרים וזמן עבודה; לאמת מידות בשטח לפני ביצוע. עבודות חשמל יבוצעו בידי בעל רישיון בלבד.</p><button className="cta" type="button" onClick={()=>{document.body.classList.add('pd-print-work');try{window.print()}finally{document.body.classList.remove('pd-print-work')}}}>הדפסה / שמירה כ־PDF</button></div>}
+      {printWork&&<div className="pd-work-document"><h3>תכנית ביצוע לחדר · Petite Dreams</h3>{hero&&<img src={hero} alt="הדמיה מאושרת"/>}<p>{palette?.join(' | ')}</p>{placement&&<PlacementDiagram plan={placement} activeNames={listed.filter(row=>row.selected===row.item && row.qty===Number(row.item.quantity||1)).map(row=>row.selected.name)}/>}<ul>{listed.map(row=><li key={row.id}><strong>{row.qty} × {row.selected.name}</strong><p>{[row.selected.dimensions,row.selected.notes,row.selected.supplier].filter(Boolean).join(' · ')||'יש לאמת את המידות והוראות היצרן מול הספק.'}</p>{row.selected.link&&<a href={row.selected.link} target="_blank" rel="noreferrer">קישור למוצר</a>}</li>)}</ul><p>מבקשים הצעת מחיר לביצוע העבודות לפי התכנית המצורפת. נא לכלול פירוט חומרים וזמן עבודה; לאמת מידות בשטח לפני ביצוע. עבודות חשמל יבוצעו בידי בעל רישיון בלבד.</p><button className="cta" type="button" onClick={()=>{document.body.classList.add('pd-print-work');try{window.print()}finally{document.body.classList.remove('pd-print-work')}}}>הדפסה / שמירה כ־PDF</button></div>}
       </section>
       <section className="budget" data-budget>
         <div>
           <div className="ey">YOUR DESIGN BUDGET</div>
           <h2>התקציב שלי</h2>
-          <small>{priced > 0 ? 'סה״כ משוער לפריטים שבחרתם' : 'העלויות שהוספתם לחדר'}</small>
+          <small>לפי בחירת הפריטים</small>
         </div>
         <div className="center">
           <div className="amount" id="total">
-            <Ils value={total} />
+            {totals.total > 0 ? <Ils value={totals.total} /> : totals.missing > 0 ? 'טרם נקבע מחיר' : <Ils value={0} />}
           </div>
         </div>
-        <details style={{ gridColumn: '1/-1' }}>
-          <summary className="cta">למחשבון התקציב ←</summary>
-          <p>
-            פריטים: <Ils value={priced} />
-            {missing > 0 ? ` + ${missing} פריטים ללא מחיר` : ''}
-          </p>
-          <label>
-            עלויות נוספות{' '}
-            <input
-              id="cost"
-              min={0}
-              type="number"
-              inputMode="numeric"
-              style={{ width: 90 }}
-              value={extra || ''}
-              onChange={(event) => saveExtra(Math.max(0, Number(event.target.value) || 0))}
-            />{' '}
-            ₪
-          </label>
-        </details>
-        <small style={{ gridColumn: '1/-1' }}>המחירים משוערים. משלוח, מיסים והתקנה אינם כלולים אלא אם הוספתם אותם.</small>
+        <button type="button" className="cta" style={{ gridColumn: '1/-1' }} data-open-budget onClick={() => onView('budget')}>
+          למחשבון התקציב ←
+        </button>
+        {totals.missing > 0 && totals.total > 0 && <small style={{ gridColumn: '1/-1' }} data-budget-partial>סיכום חלקי: {totals.missing} פריטים עדיין ללא מחיר.</small>}
+        <small style={{ gridColumn: '1/-1' }}>המחירים משוערים. משלוח ועבודות בעלי מקצוע אינם כלולים.</small>
       </section>
     </>
   )

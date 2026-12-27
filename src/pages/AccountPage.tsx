@@ -25,7 +25,7 @@ import {
   kidAgeToday,
   type AccountRoom,
 } from '../utils/rooms'
-import { RETURNING_ROOM_DISCOUNT_PERCENT, UPGRADE_DISCOUNT_PERCENT, formatRoomNames } from '../utils/questionnaire'
+import { RETURNING_ROOM_DISCOUNT_PERCENT, UPGRADE_DISCOUNT_PERCENT, formatRoomNames, offerPriceText } from '../utils/questionnaire'
 import { isVideoUrl, MediaView } from '../utils/media'
 import { BrandHebrew, CollectionName, Swatches, TextSignature } from '../components/v11/V11'
 import '../styles/v11/s11.css'
@@ -725,7 +725,7 @@ export function AccountPage() {
                       <div className="copy">
                         <h3>החדר הבא שלי</h3>
                         <p>לאהבות החדשות של היום. מרענון הסטיילינג ועד עיצוב מחדש.</p>
-                        <p className="offer">{UPGRADE_DISCOUNT_PERCENT}% הנחה לחברי המועדון.</p>
+                        <p className="offer" data-offer-price>{UPGRADE_DISCOUNT_PERCENT}% הנחה לחברי המועדון - {offerPriceText(UPGRADE_DISCOUNT_PERCENT)}.</p>
                         <button className="link" type="button" onClick={() => navigate('/account/family')}>
                           לגלות את העיצוב הבא ←
                         </button>
@@ -737,7 +737,7 @@ export function AccountPage() {
                     <div className="copy">
                       <h3>חדר נוסף, עולם חדש</h3>
                       <p>לעיצוב חדר נוסף לצד החדרים הקיימים.</p>
-                      {hasAnything && <p className="offer">{RETURNING_ROOM_DISCOUNT_PERCENT}% הנחה ברכישת חבילת עיצוב נוספת.</p>}
+                      {hasAnything && <p className="offer" data-offer-price>{RETURNING_ROOM_DISCOUNT_PERCENT}% הנחה ברכישת חבילת עיצוב נוספת - {offerPriceText(RETURNING_ROOM_DISCOUNT_PERCENT)}.</p>}
                       <button className="link" type="button" onClick={() => navigate(hasAnything ? '/account/family?view=add' : '/questionnaire?new=1')}>
                         לעיצוב חדר ילדים נוסף ←
                       </button>
