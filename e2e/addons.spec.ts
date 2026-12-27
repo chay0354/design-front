@@ -1239,6 +1239,19 @@ test('Mix & Match V7: 3/3/3/4 studio choices, save replaces items in the shoppin
   await expect(page.getByText('שטיח פסים').first()).toBeVisible()
   await expect(page.getByText('שטיח יוטה עגול')).toHaveCount(0)
 
+  // My Room Story lists the real choices only (Mix & Match and the list), and opening it saves nothing.
+  const before = saved.filter((r) => r.kind !== 'story').length
+  await page.goto(`/package/${packageId}?view=story`)
+  const chosen = page.locator('[data-story-choices]')
+  await expect(chosen).toContainText('ירוק מרווה')
+  await expect(chosen).toContainText('קוד T-2')
+  await expect(chosen.locator('[data-story-choice]')).toHaveCount(1)
+  await expect(chosen.locator('[data-story-choice=chosen]')).toContainText('שטיח פסים')
+  await expect(chosen).not.toContainText('נרכש')
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/story.png' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
+  expect(saved.filter((r) => r.kind !== 'story')).toHaveLength(before)
+
   // Visualization: no photo → no visualization; a cancelled picker keeps nothing; a failure keeps photo and choices.
   await page.goto(`/package/${packageId}?view=mix`)
   await expect(screen.locator('[data-mix-cat="rug"] input[type=radio]').nth(2)).toBeChecked()

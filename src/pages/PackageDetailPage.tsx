@@ -305,6 +305,7 @@ export function PackageDetailPage() {
       childName={kids.length ? formatRoomNames(kids) : ''}
       roomTitle={title}
       chapter={{ orderItemId: entry?.orderItemId || pkg.id, label: themeName, purchaseDate: entry?.purchaseDate || '' }}
+      source={{ userId: user.id, roomKey: roomScope, packageId: pkg.id, categories: shoppingWithSwatches, shades: mixShades, onOpen: (next) => setView(next) }}
     />
   )
   if (view === 'story')

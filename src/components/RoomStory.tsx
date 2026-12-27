@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useRoomWorkspace } from '../utils/useRoomWorkspace'
+import { StoryChoices, useRoomChoices, type StoryChoicesSource } from './StoryChoices'
 import '../styles/room-story.css'
 
 /**
@@ -223,6 +224,7 @@ export function RoomStory({
   roomTitle,
   chapter,
   open,
+  source,
 }: {
   userId: string
   storyKey: string
@@ -230,7 +232,10 @@ export function RoomStory({
   roomTitle: string
   chapter: Chapter
   open: boolean
+  source: StoryChoicesSource
 }) {
+  const choices = useRoomChoices(source)
+  const [withChoices, setWithChoices] = useState(false)
   const [story, setStory, syncStatus] = useRoomWorkspace<StoryState>(userId, storyKey, 'story', `pd-story:${userId}:${storyKey}`, () => EMPTY)
   const state: StoryState = { ...EMPTY, ...story, draft: { ...EMPTY.draft, ...(story?.draft || {}) } }
   const [busy, setBusy] = useState<string>('')
@@ -402,7 +407,10 @@ export function RoomStory({
           }
           return [{ kind: 'text', date: item.at, text: item.text }]
         })
+      const chosen = withChoices && typeof choices === 'object' ? choices : null
+      const lines = chosen ? [chosen.shade && `הגוון שלי: ${[chosen.shade.name, chosen.shade.code].filter(Boolean).join(' · ')}`, ...chosen.items.map((x) => x.name + (x.status === 'bought' ? ' (סומן כנרכש)' : ''))].filter((x): x is string => Boolean(x)) : []
       const blocks: Block[] = [
+        ...(lines.length ? [{ kind: 'heading' as const, text: 'הבחירות שלי', sub: chapter.label }, { kind: 'text' as const, date: new Date().toISOString(), text: lines.join('\n') }] : []),
         ...(current.length ? [{ kind: 'heading' as const, text: childName ? `החדר של ${childName} היום` : 'החדר היום', sub: chapter.label }] : []),
         ...toBlocks(current),
         ...[...previous.values()].flatMap(({ chapter: ch, items: chItems }) => [
@@ -528,6 +536,8 @@ export function RoomStory({
         <h3>{childName ? `החדרים של ${childName}, לאורך השנים` : 'החדר שלכם, לאורך השנים'}</h3>
         <p>מהחדר הראשון ועד לחדרים שיגדלו איתו. מקום לשמור את הרגעים הקטנים והזיכרונות מכל תקופה.</p>
       </div>
+
+      <StoryChoices choices={choices} onOpen={source.onOpen} />
 
       {current.length > 0 && <div className="story-timeline-saved">{current.map(renderItem)}</div>}
 
@@ -682,6 +692,12 @@ export function RoomStory({
         <button type="button" className="story-primary" onClick={save} disabled={Boolean(busy)}>
           שמירת הזיכרונות
         </button>
+        {typeof choices === 'object' && (choices.shade || choices.items.length > 0) && (
+          <label className="story-check">
+            <input type="checkbox" checked={withChoices} onChange={(e) => setWithChoices(e.target.checked)} />
+            <span>לצרף לאלבום את הגוונים והפריטים שבחרתי</span>
+          </label>
+        )}
         <button type="button" className="story-secondary" onClick={() => void exportPdf()} disabled={album.state === 'working'} data-story-pdf>
           {album.state === 'working' ? 'מכינים את האלבום…' : 'הורדת אלבום הזיכרונות (PDF)'}
         </button>
