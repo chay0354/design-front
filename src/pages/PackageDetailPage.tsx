@@ -388,22 +388,32 @@ export function PackageDetailPage() {
                 {new Date(archivedEntry.purchaseDate).toLocaleDateString('he-IL')}
               </small>
             )}
-            {/* V12: the room video plays by itself, muted; otherwise the room picture. */}
-            {embed?.kind === 'video' ? (
-              <video className="hero" src={embed.src} poster={roomHero || undefined} autoPlay muted loop playsInline controls />
-            ) : embed?.kind === 'iframe' ? (
-              <iframe className="hero" title="סרטון החדר" src={`${embed.src}${embed.src.includes('?') ? '&' : '?'}autoplay=1&mute=1`} allow="autoplay; fullscreen" allowFullScreen />
-            ) : roomHero ? (
-              <img alt="הדמיית החדר" className="hero" fetchPriority="high" src={sizedImage(roomHero, 1400, 78)} onClick={() => setZoom(roomHero)} />
+            {/* Gallery Inline (26.12): one wide hero + up to 4 tiles (the room in motion, plays on click only, and 3 real stills). */}
+            {roomHero ? (
+              <div className="pd-hero-wrap">
+                <img alt="הדמיית החדר" className="hero" fetchPriority="high" src={sizedImage(roomHero, 1400, 78)} onClick={() => setZoom(roomHero)} />
+                <button type="button" className="pd-zoom-btn" data-zoom-hero onClick={() => setZoom(roomHero)}>
+                  הגדלה +
+                </button>
+              </div>
             ) : (
               <div className="hero empty-hero">תמונות עיצוב החבילה יתווספו בקרוב</div>
             )}
-            {gallery.length > 0 && (
-              <div className="gallery">
-                {gallery.map((src, index) => (
-                  <img key={`${src}-${index}`} alt="מבט מתוך החדר" src={sizedImage(src, 800, 75)} onClick={() => setZoom(src)} />
-                ))}
-              </div>
+            {(gallery.length > 0 || embed) && (
+              <>
+                <div className={`gallery pd-gallery-inline${embed ? ' has-video' : ''}`} data-gallery-inline>
+                  {embed && (
+                    <button type="button" className="pd-video-tile" data-video-tile aria-label="צפייה בווידאו של החדר" onClick={() => setZoom(VIDEO_ZOOM)}>
+                      {(gallery[0] || roomHero) && <img alt="" src={sizedImage(gallery[0] || roomHero, 600, 70)} />}
+                      <span aria-hidden>▶</span>
+                    </button>
+                  )}
+                  {gallery.map((src, index) => (
+                    <img key={`${src}-${index}`} alt="מבט מתוך החדר" src={sizedImage(src, 800, 75)} onClick={() => setZoom(src)} />
+                  ))}
+                </div>
+                <small className="pd-gallery-hint">לחצו על התמונות להגדלה{embed ? ' או לצפייה בווידאו' : ''}</small>
+              </>
             )}
             <CollectionName en={themeNameEn} he={themeName} />
           </section>
@@ -570,19 +580,54 @@ export function PackageDetailPage() {
             </a>
           </section>
         </main>
-        {zoom && (
-          <div className="zoom" role="dialog" aria-modal="true" aria-label="תמונה מוגדלת" onClick={() => setZoom(null)}>
-            <img alt="" src={sizedImage(zoom, 2000, 85)} />
-            <button type="button" onClick={() => setZoom(null)}>
-              סגירה
-            </button>
-          </div>
-        )}
+        {zoom && (() => {
+          // Paging through the hero, the stills and the video, in their original ratio.
+          const items = [roomHero, ...gallery, ...closeups, ...(embed ? [VIDEO_ZOOM] : [])].filter(Boolean) as string[]
+          const at = Math.max(0, items.indexOf(zoom))
+          const go = (d: number) => setZoom(items[(at + d + items.length) % items.length])
+          return (
+            <div
+              className="zoom pd-lightbox"
+              role="dialog"
+              aria-modal="true"
+              aria-label="גלריית החדר"
+              tabIndex={-1}
+              ref={(el) => el?.focus()}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setZoom(null)
+                if (e.key === 'ArrowLeft') go(1)
+                if (e.key === 'ArrowRight') go(-1)
+              }}
+              onClick={(e) => { if (e.target === e.currentTarget) setZoom(null) }}
+            >
+              {zoom === VIDEO_ZOOM && embed ? (
+                embed.kind === 'video' ? (
+                  <video src={embed.src} controls autoPlay playsInline data-gallery-video />
+                ) : (
+                  <iframe title="סרטון החדר" src={`${embed.src}${embed.src.includes('?') ? '&' : '?'}autoplay=1`} allow="autoplay; fullscreen" allowFullScreen />
+                )
+              ) : (
+                <img alt="" src={sizedImage(zoom, 2000, 85)} />
+              )}
+              {items.length > 1 && (
+                <div className="pd-lightbox-nav">
+                  <button type="button" aria-label="הקודם" onClick={() => go(-1)}>→</button>
+                  <span>{at + 1} / {items.length}</span>
+                  <button type="button" aria-label="הבא" onClick={() => go(1)}>←</button>
+                </div>
+              )}
+              <button type="button" onClick={() => setZoom(null)}>
+                סגירה
+              </button>
+            </div>
+          )
+        })()}
       </div>
     </div>
   )
 }
 
+const VIDEO_ZOOM = '#room-video'
 const TOOL_CARD = 'rounded-none border border-[#DAD4CB] bg-[#FDFDFD]'
 
 /* ---------- Shopping list and budget (one basket per room, saved on the account) ---------- */

@@ -1379,7 +1379,7 @@ test('visualizations: bulk upload assigns files by name and saves them per color
   // A file the name does not explain waits for a choice — nothing is saved arbitrarily.
   await expect(page.getByText('לא זוהה גוון בשם הקובץ — לבדיקה')).toBeVisible()
   await expect(page.getByRole('button', { name: 'אישור ושמירת כל השיוכים' })).toBeDisabled()
-  await page.locator('select').last().selectOption('render:warm-natural:paint')
+  await page.getByRole('combobox').last().selectOption('render:warm-natural:paint')
   await page.getByRole('button', { name: 'אישור ושמירת כל השיוכים' }).click()
   await expect(page.getByText('3 תמונות שויכו ונשמרו')).toBeVisible()
 
@@ -3501,4 +3501,65 @@ test('THE MAIN WALL: package screen (no treatment picker) and the general guide 
   await expect(guide.locator('img[src^="blob:"]').first()).toBeVisible()
   await expect(page.getByRole('button', { name: /הורדה|PDF|שיתוף|הדפסה/ })).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
+})
+
+test('Gallery Inline + Main Wall elevation from the studio data: hero with zoom, video tile plays on click only, paging; live front with the studio treatment and composition', async ({ page }) => {
+  const packageId = 'dinosaurs-boy-3-5-calming-blues'
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page, {
+    purchased_packages: [packageId],
+    children: [{ name: 'ארד', age: 4, packageId, purchaseDate: new Date().toISOString(), gender: 'boy', theme: 'דינוזאורים', wallDesignOption: 'paint', roomId: '71717171-6666-4666-8666-666666666666', roomChildren: [{ name: 'ארד', age: 4, gender: 'boy' }] }],
+  })
+  await page.route('https://mock.supabase.co/rest/v1/room_workspace**', (route) => route.fulfill({ json: [] }))
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'theme-media:boy:3-5:dinosaurs',
+          data: {
+            media: {
+              teasers: {},
+              renders: { 'calming-blues:paint': { hero: '/studio-icon-512.png?hero', gallery: [] } },
+              roomDetails: {
+                'calming-blues:paint': {
+                  stills: ['/studio-icon-512.png?a', '/studio-icon-512.png?b', '/studio-icon-512.png?c'],
+                  video: 'https://media.example.com/test-room.mp4',
+                  wallLayout: 'PD-W05',
+                  composition: 'C06',
+                  wallHex: '#a9b39b',
+                  wallName: 'ירוק מרווה',
+                  wallCode: 'TEST-1',
+                },
+              },
+            },
+          },
+        },
+      ],
+    }),
+  )
+  await page.route('**/test-room.mp4', (route) => route.fulfill({ status: 200, contentType: 'video/mp4', body: '' }))
+  await page.goto(`/package/${packageId}`)
+  const tiles = page.locator('[data-gallery-inline]')
+  await expect(tiles.locator('[data-video-tile]')).toBeVisible()
+  await expect(tiles.locator('img:not([data-video-tile] img)')).toHaveCount(3)
+  // Nothing plays by itself.
+  expect(await page.locator('video[autoplay]').count()).toBe(0)
+  await page.locator('[data-zoom-hero]').click()
+  const box = page.locator('.pd-lightbox')
+  await expect(box.getByText('1 / 5')).toBeVisible()
+  await box.getByRole('button', { name: 'הבא' }).click()
+  await expect(box.getByText('2 / 5')).toBeVisible()
+  await box.press('Escape')
+  await expect(box).toHaveCount(0)
+  await tiles.locator('[data-video-tile]').click()
+  await expect(page.locator('[data-gallery-video]')).toBeVisible()
+  await page.locator('.pd-lightbox').getByRole('button', { name: 'סגירה' }).click()
+  // The Main Wall front: the studio's treatment and composition, the verified shade, never a picker.
+  await page.goto(`/package/${packageId}?view=main-wall`)
+  const screen = page.locator('[data-main-wall-screen]')
+  await expect(screen.locator('[data-treatment="W05"] h2')).toHaveText('קיר מרכזי צבוע')
+  await expect(screen.locator('[data-elevation] svg')).toBeVisible()
+  await expect(screen.locator('[data-elevation] svg')).toHaveAttribute('aria-label', /רוחב כולל 116 ס״מ, תחתית 130 ס״מ/)
+  await expect(screen.locator('[data-shade]')).toContainText('ירוק מרווה · TEST-1')
+  await expect(screen.getByRole('combobox')).toHaveCount(0)
 })
