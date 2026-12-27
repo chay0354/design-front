@@ -215,9 +215,9 @@ export function MixMatchScreen({ userId, roomKey, packageId, collectionEn, hero,
           </div>
           <h2 className="pd-mix-h2">בחרו את הפריטים שלכם</h2>
           <p className="pd-mix-intro">אהבתם חלופה? החליפו את הבחירה המקורית. כל החלופות נבחרו בקפידה עבור הקולקציה. פריט אחד בכל קטגוריה.</p>
-          {mix.length === 0 && shades.length === 0 && (
+          {mix.every((c) => c.options.length < 2) && shades.length < 2 && (
             <p className="pd-mix-empty" data-mix-empty>
-              החלופות לחבילה זו בהכנה בסטודיו.
+              החלופות לחבילה זו בהכנה בסטודיו. בינתיים אפשר לראות את העיצוב המקורי בחדר שלכם.
             </p>
           )}
           {mix.map((c) => (
