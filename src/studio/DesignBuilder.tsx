@@ -11,6 +11,9 @@ import { useWorkspace } from './useWorkspace'
 import { Intake, type Add } from './Intake'
 import { Canvas } from './Canvas'
 import { Options, Production } from './Production'
+import { WallPanel } from './WallPanel'
+import { PlanPanel, Stages } from './CollectionPlan'
+import { WOODLAND, woodlandBoard } from './collectionPlans'
 
 export function DesignBuilder({
   preferences = defaults, firstTab = 0,
@@ -72,7 +75,7 @@ export function DesignBuilder({
     if (!doc) return
     const invalidate =
       v.scale ||
-      v.base || v.roomHeight || v.roomWidth || v.concept !== undefined || v.wallMode || v.wallFinish ||
+      v.base || v.roomHeight || v.roomWidth || v.concept !== undefined || v.wallMode || v.wallFinish || 'wallLayout' in v || 'cornice' in v || (v.shades && v.shades[0]?.hex !== b.shades?.[0]?.hex) ||
       v.pieces?.some(
         (p, i) =>
           p.id !== b.pieces[i]?.id || p.qty !== b.pieces[i]?.qty || p.w !== b.pieces[i]?.w || p.x !== b.pieces[i]?.x || p.y !== b.pieces[i]?.y,
@@ -116,7 +119,7 @@ export function DesignBuilder({
         if(!chosen)return []
         used.add(chosen.id);return [{...p,id:chosen.id}]
       })
-      return {...blank(),collectionId,name:b.name+' · '+scale.name,age:b.age,gender:b.gender,scale:scale.id,base:b.base,roomWidth:b.roomWidth,roomHeight:b.roomHeight,wallMode:b.wallMode,wallFinish:b.wallFinish,concept:b.concept,pieces,assets:[],options:[]}
+      return {...blank(),collectionId,name:b.name+' · '+scale.name,age:b.age,gender:b.gender,scale:scale.id,base:b.base,roomWidth:b.roomWidth,roomHeight:b.roomHeight,wallMode:b.wallMode,wallFinish:b.wallFinish,wallLayout:b.wallLayout,composition:b.composition,compositionSize:b.compositionSize,cornice:b.cornice,concept:b.concept,pieces,assets:[],options:[]}
     })
     if(next.length){change({...doc,boards:[...next,...doc.boards.map(x=>x.id===b.id?{...x,collectionId}:x)]});select(next[0].id);notify('נוצרו '+next.length+' גרסאות בתור העבודה. פריטים בלי וריאציה מאומתת לא הועתקו.');setCollection(false);selectScales([])}
   }
@@ -185,11 +188,20 @@ export function DesignBuilder({
               </select>
               <button onClick={() => create(false)}>+ לוח חדש</button>
               <button onClick={() => create(true)}>שכפול</button>
+              {!doc.boards.some((x) => x.name === WOODLAND && x.plan) && (
+                <button onClick={() => {
+                  const next = woodlandBoard()
+                  change({ ...doc, boards: [next, ...doc.boards] })
+                  select(next.id)
+                  open(2)
+                }}>טיוטת Enchanted Woodland</button>
+              )}
               <button onClick={()=>setCollection(!collection)} aria-expanded={collection}>יצירת קולקציה</button>
             </div>
             {collection&&<section className="db-panel db-block"><h3>גרסאות צבע מתור העבודה</h3><p>תחילה יש לאשר את גרסת האב החמה. כל לוח חדש כולל רק וריאציות מוצר שתויגו בפועל למשפחת הצבע, ופריטים נעולים או ניטרליים. ההדמיות והטיזרים ממתינים לאישור נפרד.</p>{colorScales.filter(s=>s.id!==b.scale).map(s=><label key={s.id} className="db-check"><input type="checkbox" checked={scales.includes(s.id)} onChange={e=>selectScales(old=>e.target.checked?[...old,s.id]:old.filter(x=>x!==s.id))}/>{s.name}</label>)}<button className="dark" disabled={!scales.length||b.scale!=='warm-natural'||!b.assets.some(a=>a.kind==='render'&&a.approved)} onClick={batch}>יצירת לוחות בתור</button></section>}
             {b.collectionId&&<div className="db-row"><p>קולקציה · {doc.boards.filter(x=>x.collectionId===b.collectionId).length} גרסאות · {doc.boards.filter(x=>x.collectionId===b.collectionId&&x.draft).length} טיוטות</p><button disabled={saving||busy||!!error} onClick={()=>run(enqueueCollection)}>הפקת הלוחות המוכנים ברקע</button></div>}
-            <details className="db-block">
+            <Stages b={b} pool={pool} open={open} />
+            <details className="db-block" id="db-direction" key={'direction' + b.id}>
               <summary>פרטי החדר והצבעים</summary>
               <div className="db-fields">
                 <label>
@@ -220,6 +232,7 @@ export function DesignBuilder({
                     ))}
                   </select>
                 </label>
+                {!b.wallLayout && <>
                 <label>
                   צביעת קירות
                   <select value={b.wallMode || 'single'} onChange={(e) => update({ wallMode: e.target.value as WallMode })}>
@@ -240,6 +253,7 @@ export function DesignBuilder({
                     ))}
                   </select>
                 </label>
+                </>}
                 <label>
                   משפחת צבעים
                   <select value={b.scale} onChange={(e) => update({ scale: e.target.value })}>
@@ -252,6 +266,8 @@ export function DesignBuilder({
                 </label>
               </div>
             </details>
+            <WallPanel key={'wall' + b.id} b={b} update={update} />
+            <PlanPanel key={'plan' + b.id} b={b} pool={pool} update={update} />
             <section className="db-block" data-name-suggestions>
               <div className="db-row">
                 <button

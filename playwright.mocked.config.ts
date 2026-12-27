@@ -7,7 +7,7 @@ import { defineConfig, devices } from '@playwright/test'
  */
 export default defineConfig({
   testDir: './e2e',
-  testMatch: /(addons|studio-builder)\.spec\.ts/,
+  testMatch: /(addons|studio-builder|studio-wall)\.spec\.ts/,
   fullyParallel: false,
   timeout: 60_000,
   expect: { timeout: 10_000 },

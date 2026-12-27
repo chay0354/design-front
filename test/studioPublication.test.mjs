@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blank, categories, limits, publicationIssues, alternatives } from '../src/studio/model.ts'
+import { blank, categories, limits, publicationIssues, alternatives, wallDetails, wallInstruction, legalCompositions } from '../src/studio/model.ts'
 const product = (id, category, patch = {}) => ({id, title: id, category, status:'approved',url:'https://supplier.example/'+id,image:'/item.png',price:'₪ 10',width:'20',size:'20 cm',guide:'Verified manufacturer guide',facts:{availability:'in'},supplier:'supplier',tags:'',note:'',...patch})
 const piece = (id,qty=1) => ({id,qty,x:0,y:0,w:10,locked:false})
 function fixture() {
@@ -39,4 +39,37 @@ test('duplicates, invalid picture counts, wider-than-wall products cannot pass',
   b.options=[]
   const impossible=product('too-wide',categories[0],{width:'999'})
   assert.ok(!alternatives(b,[...pool,impossible]).some(x=>x.id===impossible.id))
+})
+
+const shades = ['#112233','#223344','#334455','#445566'].map((hex,i)=>({name:'s'+i,code:i===0?'NRC006':undefined,hex,verified:true}))
+test('four verified shades replace the paint alternatives; an unverified or missing shade blocks the draft',()=>{
+  const {b,pool}=fixture()
+  b.pieces=b.pieces.filter(p=>p.id!=='p3');b.options=b.options.filter(o=>!o.id.startsWith('a3'))
+  b.shades=shades
+  assert.deepEqual(publicationIssues(b,pool),[])
+  b.shades=shades.map((s,i)=>i===2?{...s,verified:false}:s)
+  assert.match(publicationIssues(b,pool).join(),/לא אומתו: 1/)
+  b.shades=shades.slice(0,3)
+  assert.match(publicationIssues(b,pool).join(),/3\/4/)
+})
+test('the package gets the wall decision, with verified shades only and a supplier only beside a code',()=>{
+  const b={...blank(),wallLayout:'PD-W01',composition:'C02',shades}
+  const d=wallDetails(b)
+  assert.equal(d.wallLayout,'PD-W01');assert.equal(d.wallCode,'NRC006');assert.equal(d.wallHex,'#112233');assert.equal(d.wallShadeOptions.length,3)
+  assert.equal('code' in d.wallShadeOptions[0],false)
+  assert.deepEqual(wallDetails({...b,shades:shades.map(s=>({...s,verified:false}))}),{wallLayout:'PD-W01',composition:'C02'})
+  // An unverified original must not let an alternative take its place.
+  assert.equal(wallDetails({...b,shades:shades.map((s,i)=>({...s,verified:i>0}))}).wallHex,undefined)
+})
+test('a treatment with stickers or wallpaper needs them on the board; an open list line blocks',()=>{
+  const {b,pool}=fixture()
+  Object.assign(b,{shades,wallLayout:'PD-W02',composition:'C02',plan:[{id:'x',name:'item',category:'מדף'}]})
+  const issues=publicationIssues(b,pool).join()
+  assert.match(issues,/דורש מדבקות/);assert.match(issues,/רשימת הקולקציה: 1/)
+})
+test('moulding only on request and only on the 120 cm line; six pictures never offered there',()=>{
+  assert.match(wallInstruction({wallLayout:'PD-W01',cornice:true}),/slim horizontal moulding/)
+  assert.match(wallInstruction({wallLayout:'PD-W01'}),/No cornices/)
+  assert.match(wallInstruction({wallLayout:'PD-W05',cornice:true}),/No cornices/)
+  assert.equal(legalCompositions('PD-W01').some(c=>c.id==='C06'),false)
 })

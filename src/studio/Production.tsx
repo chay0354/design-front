@@ -2,6 +2,7 @@ import { buildPlacementPlan } from '../utils/placement'
 import { PlacementDiagram } from '../components/PlacementDiagram'
 import { FilePicker } from './FilePicker'
 import { useState, useEffect } from 'react'
+import { paintArea, WALL_LAYOUTS } from '../utils/paint'
 import { boardFingerprint, generationJob, type GenerationKind, type QueueStatus, type QueueJob } from './generationQueue'
 import { Link } from 'react-router-dom'
 import { useData } from '../contexts/DataContext'
@@ -9,11 +10,16 @@ import { apiFetch } from '../utils/backend'
 import { emptyThemeProducts, newItemId } from '../data/themeProducts'
 import { emptyThemeMedia } from '../data/themeMedia'
 import { themeCatalogKey } from '../data/themeColorScales'
-import { alternatives, limits, categories, amounts, publicationIssues, wallModes, type Asset, type Product, type Board } from './model'
+import { alternatives, limits, categories, amounts, publicationIssues, wallDetails, wallModes, type Asset, type Product, type Board } from './model'
 
 /** Packs from the manufacturer's coverage per pack, for the one wall whose size is known. Partial or
  * perimeter paint needs the real measured area, so no amount is guessed for them. */
 export function packsNeeded(b: Board, p: Product) {
+  if (b.wallLayout) {
+    if (b.wallLayout !== 'PD-W04' && b.wallLayout !== 'PD-W05') return null
+    const H = (b.roomHeight || 240) / 100, L = b.roomWidth / 100
+    return Math.ceil(paintArea(b.wallLayout, { H, L, W: L, P: 4 * L }) / Number(p.facts?.coverage))
+  }
   if (b.wallMode && b.wallMode !== 'single') return null
   return Math.ceil((b.roomWidth * (b.roomHeight || 240)) / 10000 / Number(p.facts?.coverage))
 }
@@ -28,6 +34,14 @@ export function Options({ b, pool, update }: Props) {
         </button>
       </div>
       {limits.map((limit, i) => {
+        if (i === 3 && b.shades?.length)
+          return (
+            <section key={i} className="db-block">
+              <h3>{categories[i]} · <bdi dir="ltr">{b.shades.length} / {limit}</bdi></h3>
+              <div className="db-chips">{b.shades.map((s) => <span key={s.hex}><i style={{ background: s.hex }} />{s.name || s.code || s.hex}</span>)}</div>
+              <p>הגוונים נבחרים ב״הקיר המרכזי וגווני הקיר״.</p>
+            </section>
+          )
         const group = pool.filter((p) => p.category === categories[i] && p.status === 'approved' && p.facts?.availability!=='out')
         const primary = group.find((p) => b.pieces.some((x) => x.id === p.id))
         const selected = b.options.filter((x) => group.some((p) => p.id === x.id))
@@ -243,7 +257,7 @@ export function Production({
         .slice(0, 3),
     }
     media.teasers[b.scale] = teaser
-    media.roomDetails = { [b.scale + ':paint']: { placement: buildPlacementPlan(b, pool), concept:b.concept, palette:scale?.colors.map(c=>c.hex), midragUrl:'https://www.midrag.co.il/' } }
+    media.roomDetails = { [b.scale + ':paint']: { placement: buildPlacementPlan(b, pool), concept:b.concept, palette:scale?.colors.map(c=>c.hex), ...wallDetails(b), midragUrl:'https://www.midrag.co.il/' } }
     await saveThemeProducts(b.gender, b.age, id, products, b.name)
     await saveThemeMedia(b.gender, b.age, id, media, b.name)
     const settings = await apiFetch<{ themeColorScales?: Record<string, string[]> }>('/api/admin/settings')
@@ -385,7 +399,7 @@ export function Production({
           </div>
         ))}
         {Object.entries(costs).map(([currency,sum])=><p key={currency}>סכום מוצרים ידועים: {sum.toFixed(2)} {currency} (לפני משלוח)</p>)}
-        {picked.filter(p=>Number(p.facts?.coverage)>0&&b.roomHeight).map(p=><p key={p.id} data-coverage>{p.title}: {packsNeeded(b,p)===null?wallModes[b.wallMode||'single']+' — יש למדוד את השטח הצבוע בפועל ולחלק בכיסוי לאריזה ('+p.facts?.coverage+' מ״ר).':packsNeeded(b,p)+' אריזות לפי כיסוי לאריזה שהוזן ('+p.facts?.coverage+' מ״ר) לקיר אחד.'} יש לאשר מספר שכבות, פתחים והתאמת דוגמה מול הוראות היצרן.</p>)}
+        {picked.filter(p=>Number(p.facts?.coverage)>0&&b.roomHeight).map(p=><p key={p.id} data-coverage>{p.title}: {packsNeeded(b,p)===null?(b.wallLayout?WALL_LAYOUTS[b.wallLayout].name:wallModes[b.wallMode||'single'])+' — יש למדוד את השטח הצבוע בפועל ולחלק בכיסוי לאריזה ('+p.facts?.coverage+' מ״ר).':packsNeeded(b,p)+' אריזות לפי כיסוי לאריזה שהוזן ('+p.facts?.coverage+' מ״ר) לקיר אחד.'} יש לאשר מספר שכבות, פתחים והתאמת דוגמה מול הוראות היצרן.</p>)}
         <p>שטח קיר: {b.roomWidth>0&&b.roomHeight?((b.roomWidth*b.roomHeight)/10000).toFixed(2)+' מ״ר':'הזינו רוחב וגובה בלוח'}. לכמות חומר יש להסתמך על כיסוי יצרן מאומת.</p>
         <p>התקנות וחשמל יבוצעו בידי בעל מקצוע מתאים, חשמל בידי בעל רישיון בלבד.</p>
         <button onClick={() => window.print()}>הדפסה / שמירה כ־PDF</button>

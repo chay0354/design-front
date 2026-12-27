@@ -5,7 +5,7 @@ export type GenerationKind = 'render'|'angle'|'teaser'|'fix'
 export type QueueJob = {id:string;boardId:string;fingerprint:string;kind:'render'|'angle'|'teaser'|'touchup';angle?:number;status:'queued'|'running'|'done'|'failed'|'cancelled';estimatedUsd:number;createdAt:number;finishedAt?:number;url?:string;error?:string;input:{themeName:string;sourceUrl:string}}
 export type QueueStatus = { jobs: QueueJob[]; estimatedUsd: number }
 export function boardFingerprint(b:Board,pool:Product[],source:string) {
-  const data=JSON.stringify([b.id,b.name,b.concept,b.scale,b.roomWidth,b.roomHeight,b.wallMode||'single',b.wallFinish||'paint',b.pieces,b.pieces.map(p=>{const x=pool.find(y=>y.id===p.id);return [x?.title,x?.image,x?.url,x?.variant,x?.size,x?.status]}),source])
+  const data=JSON.stringify([b.id,b.name,b.concept,b.scale,b.roomWidth,b.roomHeight,b.wallMode||'single',b.wallFinish||'paint',...(b.wallLayout||b.shades?.length?[wallInstruction(b)]:[]),b.pieces,b.pieces.map(p=>{const x=pool.find(y=>y.id===p.id);return [x?.title,x?.image,x?.url,x?.variant,x?.size,x?.status]}),source])
   let a=2166136261,c=5381
   for(let i=0;i<data.length;i++){a=Math.imul(a^data.charCodeAt(i),16777619);c=Math.imul(c,33)^data.charCodeAt(i)}
   return (a>>>0).toString(36)+'-'+(c>>>0).toString(36)

@@ -1,6 +1,9 @@
 import type { CatalogGender, PackageAgeGroupId } from '../data/packageCatalog'
 import type { StudioItem } from '../pages/StudioPage'
 import type { SectionId } from '../data/themeProducts'
+import type { RoomEditorialDetails } from '../data/themeMedia'
+import { isWallLayout, type WallLayout } from '../utils/paint.ts'
+import { COMPOSITIONS, matrixStatus } from '../components/guides/mainWallEngine.ts'
 
 export const categories = ['מנורה', 'שטיח', 'תמונות', 'צבע קיר', 'מיטה', 'מדף', 'וילון', 'ריהוט', 'אביזרים']
 export const limits = [3, 3, 3, 4]
@@ -40,6 +43,10 @@ export type Product = StudioItem & Review
 export type Piece = { id: string; x: number; y: number; w: number; locked: boolean; qty: number; optional?: boolean }
 export type Choice = { id: string; approved: boolean; quantity?:number }
 export type Asset = { kind: string; url: string; approved: boolean; at: string; angle?: number; engine?: string; seconds?: number; fix?: boolean; uploaded?: boolean }
+/** A wall shade of the package: the first is the studio's original, the next three are the Mix & Match alternatives. */
+export type WallShade = { name: string; code?: string; hex: string; verified?: boolean }
+/** A line in the collection's list: something to find. It is closed only by a real library product on the board. */
+export type PlanItem = { id: string; name: string; category: string; supplier?: string; alt?: boolean; concept?: boolean; productId?: string }
 export type Board = {
   id: string
   name: string
@@ -61,6 +68,13 @@ export type Board = {
   draft?: string
   wallMode?: WallMode
   wallFinish?: WallFinish
+  /** THE MAIN WALL treatment. Once set it replaces wallMode / wallFinish. */
+  wallLayout?: WallLayout
+  composition?: string
+  compositionSize?: number[]
+  cornice?: boolean
+  shades?: WallShade[]
+  plan?: PlanItem[]
   createdAt?: string
   draftAt?: string
 }
@@ -68,11 +82,29 @@ export type WallMode = 'single' | 'partial' | 'perimeter'
 export type WallFinish = 'paint' | 'paint-stickers' | 'wallpaper'
 export const wallModes: Record<WallMode, string> = { single: 'קיר אחד (ברירת מחדל)', partial: 'צבע חלקי', perimeter: 'צבע היקפי' }
 export const wallFinishes: Record<WallFinish, string> = { paint: 'צבע', 'paint-stickers': 'צבע ומדבקות', wallpaper: 'טפט פשוט' }
-/** The wall decision as an instruction for the render engine (no cornices, ever). */
-export function wallInstruction(b: Pick<Board, 'wallMode' | 'wallFinish'>) {
+const layoutInstructions: Record<WallLayout, string> = {
+  'PD-W01': 'Paint the lower 120 cm of all four walls; keep the walls above it light.',
+  'PD-W02': 'Paint the lower 120 cm of all four walls; above the paint line only, use the referenced wall stickers.',
+  'PD-W03': 'Paint the lower 120 cm of all four walls; above the paint line use the referenced wallpaper on all walls.',
+  'PD-W04': 'Paint one main wall from the floor up to two thirds of its height; keep everything else light.',
+  'PD-W05': 'Paint one main wall in full height; keep the other walls plain.',
+  'PD-W06': 'Paint all four walls in full height in the same shade; do not paint the ceiling.',
+  'PD-W07': 'Paint the main wall in full, continuing exactly one metre onto each adjacent wall and one metre onto the ceiling, in the same shade.',
+  'PD-W08': 'Use the referenced wallpaper on the full main wall and paint the other three walls in the matching shade.',
+}
+/** A horizontal moulding belongs only on the 120 cm paint line. */
+export const canHaveCornice = (layout?: WallLayout) => layout === 'PD-W01' || layout === 'PD-W02' || layout === 'PD-W03'
+/** The wall decision as an instruction for the render engine. A moulding appears only when the designer asked for one. */
+export function wallInstruction(b: Pick<Board, 'wallMode' | 'wallFinish' | 'wallLayout' | 'cornice' | 'shades'>) {
+  const shade = b.shades?.[0]
+  const colour = shade ? ' Exact wall shade: ' + shade.hex + '.' : ''
+  if (b.wallLayout) {
+    const cornice = b.cornice && canHaveCornice(b.wallLayout) ? ' Add a slim horizontal moulding exactly on the paint line, in the wall shade.' : ' No cornices or mouldings.'
+    return layoutInstructions[b.wallLayout] + colour + cornice
+  }
   const where = { single: 'Paint one feature wall only; keep the other walls plain.', partial: 'Paint only part of the feature wall (for example the lower part), as a clean straight band.', perimeter: 'Paint all walls of the room in the chosen color.' }[b.wallMode || 'single']
   const finish = { paint: 'Use paint only.', 'paint-stickers': 'Use paint plus the referenced wall stickers.', wallpaper: 'Use a simple wallpaper on the feature wall instead of paint.' }[b.wallFinish || 'paint']
-  return where + ' ' + finish + ' No cornices, mouldings or complex wall works.'
+  return where + ' ' + finish + colour + ' No cornices, mouldings or complex wall works.'
 }
 export type Workspace = { version: 1; boards: Board[]; reviews: Record<string, Review>; searches: string[] }
 export function blank(): Board {
@@ -195,6 +227,8 @@ export function publicationIssues(b: Board, pool: Product[]): string[] {
   }
   for (let i=0; i<limits.length; i++) {
     const category=categories[i]
+    // The fourth Mix & Match category is a shade, not a product, once the designer chose shades for the wall.
+    if(i===3 && b.shades?.length){issues.push(...shadeIssues(b.shades));continue}
     const primary=b.pieces.find(x=>pool.find(p=>p.id===x.id)?.category===category)
     const count=(primary?1:0)+new Set(approvedOptions.filter(x=>!primaryIds.has(x.id)&&pool.some(p=>p.id===x.id&&p.category===category&&validProduct(p))).map(x=>x.id)).size
     if(count!==limits[i])issues.push(category+' '+count+'/'+limits[i])
@@ -204,5 +238,51 @@ export function publicationIssues(b: Board, pool: Product[]): string[] {
     }
   }
   if(b.pieces.some(x=>{const p=pool.find(y=>y.id===x.id);return p&&Number(p.width)>b.roomWidth}))issues.push('מוצר ראשי רחב מהקיר')
+  issues.push(...wallIssues(b, pool))
+  const open=openPlan(b)
+  if(open.length)issues.push('פריטים פתוחים ברשימת הקולקציה: '+open.length)
   return issues
+}
+
+export const isHex = (value: string) => /^#[0-9a-f]{6}$/i.test(value)
+export function shadeIssues(shades: WallShade[]) {
+  const out: string[] = []
+  if (shades.length !== 4) out.push('גווני קיר ' + shades.length + '/4')
+  if (new Set(shades.map((s) => s.hex.toUpperCase())).size !== shades.length) out.push('גוון קיר שחוזר פעמיים')
+  const open = shades.filter((s) => !s.verified || !isHex(s.hex)).length
+  if (open) out.push('גווני קיר שלא אומתו: ' + open)
+  return out
+}
+export function wallIssues(b: Board, pool: Product[]) {
+  if (!isWallLayout(b.wallLayout)) return []
+  const out: string[] = []
+  const onBoard = (re: RegExp) => b.pieces.some((x) => { const p = pool.find((y) => y.id === x.id); return !!p && re.test(p.title + ' ' + p.tags) })
+  if (b.wallLayout === 'PD-W02' && !onBoard(/מדבק|sticker|decal/i)) out.push('טיפול הקיר דורש מדבקות בלוח')
+  if ((b.wallLayout === 'PD-W03' || b.wallLayout === 'PD-W08') && !onBoard(/טפט|wallpaper/i)) out.push('טיפול הקיר דורש טפט בלוח')
+  if (!b.composition) out.push('קומפוזיציית תמונות לקיר המרכזי')
+  if (!b.shades?.length) out.push('גווני קיר 0/4')
+  return out
+}
+/** Compositions the approved matrix allows for a treatment (a blocked one is never offered). */
+export function legalCompositions(layout: WallLayout) {
+  return Object.entries(COMPOSITIONS as Record<string, { name: string; sizes: number[][] }>)
+    .map(([id, c]) => ({ id, ...c, status: matrixStatus(layout.replace('PD-', ''), id) as string }))
+    .filter((c) => c.status !== 'blocked')
+}
+export const planDone = (b: Board, item: PlanItem) =>
+  !!item.productId && (item.alt ? b.options : b.pieces).some((x) => x.id === item.productId)
+export const openPlan = (b: Board) => (b.plan || []).filter((item) => !planDone(b, item))
+
+/** The wall decision as the package fields the customer screens read, so it is never typed again in the admin. */
+export function wallDetails(b: Board): Partial<RoomEditorialDetails> {
+  // The first shade is the studio's original: if it is not verified, an alternative must not take its place.
+  const main = b.shades?.[0]?.verified ? b.shades[0] : undefined
+  const rest = (b.shades || []).slice(1).filter((s) => s.verified)
+  return {
+    ...(b.wallLayout ? { wallLayout: b.wallLayout } : {}),
+    ...(b.composition ? { composition: b.composition } : {}),
+    ...(b.compositionSize ? { compositionSize: b.compositionSize } : {}),
+    ...(main ? { wallName: main.name || main.code || main.hex, wallHex: main.hex, ...(main.code ? { wallCode: main.code, wallSupplier: 'נירלט' } : {}) } : {}),
+    ...(main && rest.length ? { wallShadeOptions: rest.slice(0, 3).map((s) => ({ name: s.name || s.code || s.hex, ...(s.code ? { code: s.code } : {}), hex: s.hex })) } : {}),
+  }
 }
