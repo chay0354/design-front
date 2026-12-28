@@ -120,3 +120,6 @@
 .v11-s09.renewal .archive-note{border-bottom:1px solid #D8CFC4;padding-bottom:16px}
 .pd-family img:not([src]){visibility:hidden}
 .v11-s08.renewal .nav button.primary{padding-left:26px;padding-right:8px;font-size:15px}
+
+/* One payment in six parts, not a subscription: next to every monthly price. */
+.v11-s06 .price .one-time,.v11-s06 .member-price .one-time,.v11-s08 .plans .one-time,.v11-s09 .pay .one-time,.gift-v15 .one-time{font-size:14px;line-height:1.6;color:#6F665D;margin:8px 0 0;text-align:center}

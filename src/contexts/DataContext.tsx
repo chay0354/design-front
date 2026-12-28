@@ -11,7 +11,7 @@ import {
 import { supabase } from '../lib/supabase'
 import { previewRoomImage, resolveDesignPackageImagesForPackage } from '../data/designPackageImages'
 import { themePackages as staticPackages, visibleShoppingCategories, type ThemePackage } from '../data/themePackages'
-import { colorScales as staticColorScales, type ColorScale } from '../data/colorScales'
+import { colorScales as staticColorScales, completeColorScale, type ColorScale } from '../data/colorScales'
 import { setThemeColorScaleOverrides } from '../data/themeColorScales'
 import {
   AGE_SHARED_PREFIX,
@@ -292,7 +292,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
 
       if (scalesLoaded.length > 0) {
-        setColorScales(scalesLoaded)
+        setColorScales(scalesLoaded.map(completeColorScale))
       } else {
         setColorScales(staticColorScales)
       }

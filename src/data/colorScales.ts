@@ -43,6 +43,7 @@ export const colorScales: ColorScale[] = [
       { roleLabel: 'גוון תומך 2', name: 'טאופ חם', hex: '#C8BDAE' },
       { roleLabel: 'גוון דגש', name: 'מרווה מאובקת', hex: '#AEB29B' },
       { roleLabel: 'גוון תומך 3', name: 'בז׳ חם', hex: '#E6DACD' },
+      { roleLabel: 'גוון תומך 4', name: 'פשתן', hex: '#F2E3D0' },
     ],
   },
   {
@@ -68,6 +69,7 @@ export const colorScales: ColorScale[] = [
       { roleLabel: 'גוון תומך 2', name: 'אפור אקליפטוס', hex: '#9BAA9E' },
       { roleLabel: 'גוון תומך 3', name: 'ירוק פיסטוק בהיר', hex: '#C5D89A' },
       { roleLabel: 'גוון דגש', name: 'ירוק יער כהה', hex: '#3D5034' },
+      { roleLabel: 'גוון תומך 4', name: 'כותנה טבעית', hex: '#F2EEE3' },
     ],
   },
   {
@@ -106,6 +108,7 @@ export const colorScales: ColorScale[] = [
       { roleLabel: 'גוון תומך 2', name: 'שמנת ורדרד', hex: '#F5E6E8' },
       { roleLabel: 'גוון תומך 3', name: 'ורוד מעושן', hex: '#C9A0A8' },
       { roleLabel: 'גוון דגש', name: 'ורוד עמוק', hex: '#B87A8A' },
+      { roleLabel: 'גוון תומך 4', name: 'פשתן ורדרד', hex: '#F3E9E0' },
     ],
   },
   {
@@ -122,6 +125,19 @@ export const colorScales: ColorScale[] = [
     ],
   },
 ]
+
+const RENAMED_SHADES: Record<string, string> = { 'שמנת רכה': 'כותנה טבעית' }
+
+/** Six shades in every scale: a scale saved earlier with five gets its sixth from the approved list, and renamed shades use today's name. */
+export function completeColorScale(scale: ColorScale): ColorScale {
+  const colors = scale.colors.map((c) => (RENAMED_SHADES[c.name.trim()] ? { ...c, name: RENAMED_SHADES[c.name.trim()] } : c))
+  const builtIn = colorScales.find((item) => item.id === scale.id)?.colors ?? []
+  for (const swatch of [...builtIn].reverse()) {
+    if (colors.length >= 6) break
+    if (!colors.some((c) => c.name.trim() === swatch.name || c.hex.toUpperCase() === swatch.hex)) colors.push(swatch)
+  }
+  return { ...scale, colors }
+}
 
 export function getColorScaleForPreference(preference: string, scales: ColorScale[] = colorScales): ColorScale {
   if (preference) {

@@ -1,3 +1,4 @@
+import { amountText } from '../../utils/questionnaire'
 import type { ReactNode } from 'react'
 
 /**
@@ -120,7 +121,7 @@ export function BigIls({ value }: { value: number }) {
   return (
     <bdi dir="ltr" style={{ whiteSpace: 'nowrap' }}>
       <span className="small-ils">₪</span>
-      {value.toLocaleString('en-US')}
+      {amountText(value)}
     </bdi>
   )
 }
@@ -128,7 +129,7 @@ export function BigIls({ value }: { value: number }) {
 export function Ils({ value }: { value: number }) {
   return (
     <bdi dir="ltr" style={{ whiteSpace: 'nowrap' }}>
-      ₪ {value.toLocaleString('en-US')}
+      ₪ {amountText(value)}
     </bdi>
   )
 }

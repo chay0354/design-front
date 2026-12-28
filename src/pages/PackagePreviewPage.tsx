@@ -18,7 +18,8 @@ import '../styles/v11/overrides.css'
 import '../styles/renewal.css'
 import { isRenewalOrder } from '../utils/rooms'
 import {
-  INSTALLMENT_COUNT,
+  INSTALLMENTS_NOTE,
+  installmentAmount,
   ROOM_PACKAGE_PRICE,
   RETURNING_ROOM_DISCOUNT_PERCENT,
   UPGRADE_DISCOUNT_PERCENT,
@@ -251,7 +252,7 @@ export function PackagePreviewPage() {
   /** Another room for a family that already bought (5%), as the server priced it. */
   const returning = !renewal && Boolean(quote?.lines?.length && quote.lines.every((line) => line.discountType === 'returning'))
   const member = renewal || returning
-  const monthly = Math.round(total / INSTALLMENT_COUNT)
+  const monthly = installmentAmount(total)
 
   const handlePurchase = () => {
     if (!activeLock || user?.isAdmin) return
@@ -318,6 +319,7 @@ export function PackagePreviewPage() {
                   <br />
                   או <Ils value={total} /> בתשלום אחד
                 </p>
+                <p className="one-time" data-one-time>{INSTALLMENTS_NOTE}</p>
                 {total < listTotal && (
                   <>
                     <p className="was">
@@ -403,6 +405,7 @@ export function PackagePreviewPage() {
               <br />
               או <Ils value={total} /> בתשלום אחד
             </p>
+            <p className="one-time" data-one-time>{INSTALLMENTS_NOTE}</p>
             <p className="price-included">
               {roomCards.length > 1 ? `${roomCards.length} חבילות עיצוב מלאות` : 'חבילת עיצוב מלאה'} וחברות לכל החיים ב־Petite Club, ללא דמי מנוי.
             </p>

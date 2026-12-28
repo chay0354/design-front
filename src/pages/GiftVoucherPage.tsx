@@ -7,7 +7,7 @@ import { GiftFooter } from '../components/GiftFooter'
 import { DEFAULT_GIFT_BLESSING, VOUCHER_VALIDITY, VoucherCard, packagesForRooms, packagesPhrase } from '../components/VoucherCard'
 import { useAuth } from '../contexts/AuthContext'
 import { apiFetch, ApiError } from '../utils/backend'
-import { EXTRA_ROOM_DISCOUNT_PERCENT } from '../utils/questionnaire'
+import { EXTRA_ROOM_DISCOUNT_PERCENT, INSTALLMENTS_NOTE, amountText } from '../utils/questionnaire'
 import { EditableText } from '../components/EditableText'
 import '../styles/gift-v15.css'
 
@@ -592,6 +592,7 @@ export function GiftVoucherPage() {
             <span>{plan === 'six' ? '6 תשלומים של' : 'בתשלום אחד'}</span>
             <strong>{ils(plan === 'six' ? monthly : total)}</strong>
           </div>
+          {plan === 'six' && <p className="checkout-small one-time" data-one-time>{INSTALLMENTS_NOTE}</p>}
           <p className="checkout-small checkout-club-line">חברות ב־Petite Club כלולה במחיר המתנה, ללא דמי מנוי וללא צורך בחידוש.</p>
         </div>
         <p className="checkout-email-note">
@@ -660,6 +661,7 @@ export function GiftVoucherPage() {
               <br />
               או {unit.toLocaleString('he-IL')} ₪ בתשלום אחד
             </p>
+            <p className="one-time" data-one-time>{INSTALLMENTS_NOTE}</p>
           </div>
           <div className="quantity">
             <h2>כמה חבילות עיצוב תרצו להעניק?</h2>
@@ -816,7 +818,7 @@ export function GiftVoucherPage() {
                   <bdi dir="ltr">{ils(total)}</bdi>
                 </strong>
               </div>
-              <p className="support">או 6 תשלומים של {monthly.toLocaleString('he-IL', { maximumFractionDigits: 2 })} ₪</p>
+              <p className="support">או 6 תשלומים של {amountText(monthly)} ₪</p>
               <p className="summary-validity">{VOUCHER_VALIDITY}.</p>
             </div>
             {error && (

@@ -168,8 +168,15 @@ export function roomPackagePrice(basePrice: number, roomIndex: number): number {
 }
 
 export function installmentAmount(total: number): number {
-  return Math.round(total / INSTALLMENT_COUNT)
+  return Math.round((total / INSTALLMENT_COUNT) * 100) / 100
 }
+
+/** "540", "85.50": agorot are shown only when there are any, always with two digits. */
+export const amountText = (value: number) =>
+  value.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 })
+
+/** Shown next to every "per month" price, so six payments are not read as a membership fee. */
+export const INSTALLMENTS_NOTE = `רכישה חד־פעמית ב־${INSTALLMENT_COUNT} תשלומים, לא מינוי חודשי.`
 
 export function parseRoomsParam(raw: string | null): QuestionnaireRoom[] | null {
   if (!raw) return null

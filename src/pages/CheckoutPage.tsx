@@ -27,10 +27,12 @@ import {
   formatRoomNames,
   parseRoomsParam,
   INSTALLMENT_COUNT,
+  INSTALLMENTS_NOTE,
   ROOM_PACKAGE_PRICE,
   EXTRA_ROOM_DISCOUNT_PERCENT,
   RETURNING_ROOM_DISCOUNT_PERCENT,
   UPGRADE_DISCOUNT_PERCENT,
+  amountText,
   installmentAmount,
   roomDesignProfile,
   roomOrderMeta,
@@ -52,7 +54,7 @@ function formatExpiry(value: string) {
 }
 
 /** Shekel amount with a thousands separator, as in the design (₪1,716). */
-const ils = (value: number | string) => `₪${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
+const ils = (value: number | string) => `₪${amountText(Number(value))}`
 
 /** A discount as plain text, shown left to right: "−54 ₪". */
 const minusIls = (value: number) => `−${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })} ₪`
@@ -282,6 +284,8 @@ export function CheckoutPage() {
   const [quoteLoading, setQuoteLoading] = useState(false)
   const roomCount = 1 + additionalChildren.length
   const renewal = isRenewalOrder(rooms, user)
+  /** A family that already has a room with us: no "welcome to the club" wording. */
+  const member = Boolean(memberId)
   /** Saved details: payment and summary only (approved update screens 10–12). */
   const shortFlow = renewal || Boolean(savedContact)
   const roomIdsKey = (rooms ?? []).map((room) => room.roomId ?? '').join(',')
@@ -496,9 +500,10 @@ export function CheckoutPage() {
   const membership = (
     <section className="membership">
       <h2>{roomCount === 1 ? 'חבילת העיצוב המלאה שלכם' : `${roomCount} חבילות העיצוב המלאות שלכם`}</h2>
-      <p>כולל חברות במועדון</p>
+      {!member && <p>כולל חברות במועדון</p>}
       <div className="serif">Petite Club</div>
-      <p>גישה {roomCount === 1 ? 'לחבילה' : 'לחבילות'} ולמועדון ללא הגבלת זמן.</p>
+      {member && <p>החברות במועדון כבר כלולה אצלכם.</p>}
+      <p>גישה {roomCount === 1 ? 'לחבילה' : 'לחבילות'}{!member && ' ולמועדון'} ללא הגבלת זמן.</p>
       <p className="brown">ללא דמי מנוי.</p>
     </section>
   )
@@ -543,10 +548,14 @@ export function CheckoutPage() {
               {orderLines.length > 1 && <p>ועוד {orderLines.length - 1} {orderLines.length === 2 ? 'חדר' : 'חדרים'} בהזמנה</p>}
               <p className="copy">העיצוב המלא וכל הכלים להפוך אותו למציאות כבר מחכים לכם באזור האישי.</p>
             </section>
-            {renewal ? (
-              <section className="welcome renew-done" data-renew-done>
+            {member ? (
+              <section className="welcome renew-done" data-renew-done={renewal ? '' : undefined} data-member-done={renewal ? undefined : ''}>
                 <div className="eyebrow">PETITE CLUB</div>
-                <h2>{orderLines.length === 1 ? 'החדר הבא שלכם כבר כאן.' : 'החדרים הבאים שלכם כבר כאן.'}</h2>
+                <h2>
+                  {renewal
+                    ? orderLines.length === 1 ? 'החדר הבא שלכם כבר כאן.' : 'החדרים הבאים שלכם כבר כאן.'
+                    : orderLines.length === 1 ? 'החדר החדש שלכם כבר כאן.' : 'החדרים החדשים שלכם כבר כאן.'}
+                </h2>
                 <p>{orderLines.length === 1 ? 'החבילה החדשה מחכה באזור האישי.' : 'החבילות החדשות מחכות באזור האישי.'}</p>
                 <p className="quiet">
                   {previousDesigns.length > 0 && (
@@ -555,15 +564,15 @@ export function CheckoutPage() {
                       <br />
                     </>
                   )}
-                  כל הבחירות והתיעוד הקודמים נשמרו.
+                  {renewal ? 'כל הבחירות והתיעוד הקודמים נשמרו.' : 'החדרים הקודמים וכל מה ששמרתם בהם נשארו כפי שהיו.'}
                 </p>
                 <MeetElla variant="mini" />
                 <button
                   className="primary"
                   type="button"
-                  onClick={() => navigate(orderLines.length === 1 ? `/package/${mainPkg.id}?room=${encodeURIComponent(rooms?.[0].roomId ?? '')}` : '/account')}
+                  onClick={() => navigate(renewal && orderLines.length === 1 ? `/package/${mainPkg.id}?room=${encodeURIComponent(rooms?.[0].roomId ?? '')}` : '/account')}
                 >
-                  {orderLines.length === 1 ? 'לחבילת העיצוב החדשה' : 'לאזור האישי'} <span aria-hidden="true">←</span>
+                  {renewal && orderLines.length === 1 ? 'לחבילת העיצוב החדשה' : 'לאזור האישי ולחשיפת העיצוב'} <span aria-hidden="true">←</span>
                 </button>
                 <p className="mail">אישור הרכישה נשלח למייל שלכם.</p>
                 <p className="order-ref">
@@ -696,6 +705,7 @@ export function CheckoutPage() {
                     <input name="plan" type="radio" checked={paymentOption === 'full'} onChange={() => setPaymentOption('full')} />
                     <p>{ilsAfter(total)} בתשלום אחד</p>
                   </label>
+                  {paymentOption === 'installments' && <p className="one-time" data-one-time>{INSTALLMENTS_NOTE}</p>}
                 </div>
               )}
               {discountRows.length > 0 && (!renewal || Boolean(quote?.voucherPackagesUsed)) && (
@@ -871,6 +881,7 @@ export function CheckoutPage() {
                     <span>{ilsAfter(monthlyPayment)}</span>
                   </div>
                 )}
+                {installmentsText && <p className="one-time" data-one-time>{INSTALLMENTS_NOTE}</p>}
                 {!renewal && <p className="access-note muted">מיד לאחר הרכישה, {orderLines.length === 1 ? 'חבילת העיצוב תחכה' : 'חבילות העיצוב יחכו'} לכם באזור האישי.</p>}
               </section>
               {renewal ? (

@@ -141,6 +141,10 @@ export function catalogAgeForSelection(gender:CatalogGender, age:number, themeNa
   return themes.some(t=>!t.hidden)?ageId:'6-10'
 }
 
+/** Whether any 11-17 theme is offered to families (none is built in; the studio adds them in the admin). */
+export const teenThemesPublished = () =>
+  Object.values(THEME_CATALOG).some((byAge) => byAge['11-17'].some((theme) => !theme.hidden))
+
 export function getQuestionnaireThemesForChild(
   gender: CatalogGender,
   age: number,

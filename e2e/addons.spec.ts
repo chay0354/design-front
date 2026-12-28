@@ -3739,3 +3739,29 @@ test('a first purchase keeps three steps and its own success page, even once the
   await expect(page.getByText('איזה כיף שאתם איתנו.')).toBeVisible()
   await expect(page.locator('[data-renew-done]')).toHaveCount(0)
 })
+
+test('an additional room for a family we know: 85.50 × 6 marked as a one-time purchase, and a success page without the first welcome', async ({ page }) => {
+  await signIn(page, {
+    purchased_packages: ['dinosaurs-boy-3-5-warm-natural'],
+    children: [{ name: 'ארד', age: 4, packageId: 'dinosaurs-boy-3-5-warm-natural', theme: 'דינוזאורים', purchaseDate: '2024-06-01T00:00:00Z', gender: 'boy', roomId: '55555555-5555-4555-8555-555555555555' }],
+  })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/api/checkout/contact', (route) => route.fulfill({ json: { name: 'דנה לוי', phone: '0501234123' } }))
+  await page.route('**/api/checkout/quote', (route) => route.fulfill({ json: { roomPrice: 540, subtotal: 540, discountTotal: 27, total: 513, couponApplied: false, couponSavings: 0, voucherPackagesUsed: 0, coupon: null, couponError: null, voucher: null, voucherError: null, lines: [{ index: 0, listPrice: 540, discountType: 'returning', discountAmount: 27, price: 513, paidByVoucher: false }] } }))
+  await page.route('**/api/checkout/orders', (route) => route.fulfill({ status: 201, json: { order: { id: 'o1', orderNumber: 7, total: 513, discountTotal: 27, voucherPackagesUsed: 0 }, items: [] } }))
+  const rooms = [{ children: [{ name: 'נועה', gender: 'girl', age: 4 }], designGender: 'girl', ageChoice: null, theme: 'חד קרן וקשת בענן', colorPreference: '', wallDesignOption: 'paint' }]
+  await page.goto(`/preview/recommended?rooms=${encodeURIComponent(JSON.stringify(rooms))}`)
+  await expect(page.locator('[data-monthly]')).toHaveText('₪85.50')
+  await expect(page.locator('[data-one-time]')).toContainText('לא מינוי חודשי')
+  await page.getByRole('button', { name: /לרכישת חבילת העיצוב/ }).click()
+  await expect(page.locator('.plans')).toContainText('₪ 85.50')
+  await expect(page.locator('[data-one-time]')).toBeVisible()
+  await expect(page.getByText('החברות במועדון כבר כלולה אצלכם.')).toBeVisible()
+  await page.getByRole('button', { name: /המשך לסיכום/ }).click()
+  await expect(page.locator('[data-pay-summary]')).toContainText('₪ 85.50')
+  await page.getByRole('checkbox').nth(0).check()
+  await page.getByRole('checkbox').nth(1).check()
+  await page.getByRole('button', { name: /לתשלום ואישור ההזמנה/ }).click()
+  await expect(page.locator('[data-member-done]')).toContainText('החדר החדש שלכם כבר כאן.')
+  await expect(page.getByText('WELCOME TO')).toHaveCount(0)
+})
