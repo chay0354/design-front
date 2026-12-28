@@ -205,9 +205,8 @@ export default function App() {
             <Route
               path="/gift/voucher/:voucherId"
               element={
-                <RequireUser>
-                  <GiftVoucherViewPage />
-                </RequireUser>
+                // A gift can be bought without an account; the server decides who may open the voucher.
+                <GiftVoucherViewPage />
               }
             />
             <Route

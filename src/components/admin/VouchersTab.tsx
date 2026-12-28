@@ -36,6 +36,8 @@ interface AdminVoucher {
   buyerEmail: string
   pricePaid: number
   createdAt: string
+  validUntil?: string | null
+  problem?: 'cancelled' | 'used' | 'expired' | null
   sentAt: string | null
   redemptions: { orderId: string; packagesUsed: number; createdAt: string }[]
 }
@@ -372,7 +374,9 @@ export function VouchersTab() {
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span dir="ltr" className="font-medium text-[#3C3834]">{v.code}</span>
                   <Badge tone={statusInfo[v.status].tone}>{statusInfo[v.status].label}</Badge>
+                  {v.problem === 'expired' && <Badge tone="bad">פג תוקף</Badge>}
                   <span>{formatDate(v.createdAt)}</span>
+                  {v.validUntil && <span>בתוקף עד {formatDate(v.validUntil)}</span>}
                   <span>
                     {v.packagesCount} חבילות · נותרו {v.packagesRemaining}
                   </span>

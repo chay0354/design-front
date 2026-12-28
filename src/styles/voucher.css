@@ -25,7 +25,7 @@
 .pd-voucher .v-ella-mark{flex:0 0 32%;border-left:1px solid #9A846D;padding-left:13px;direction:ltr}
 .pd-voucher .v-ella-meet{font:300 12px/1.4 Heebo,Arial,sans-serif;letter-spacing:.28em;color:#5A4330}
 .pd-voucher .v-ella-name{font:400 27px/1.15 Georgia,serif;color:#795F46}
-.pd-voucher .v-ella-role{flex:0 0 47%;font:400 16px/1.3 Heebo,Arial,sans-serif;text-align:right;color:#3B3834}
+.pd-voucher .v-ella-role{flex:0 1 auto;white-space:nowrap;font:400 16px/1.3 Heebo,Arial,sans-serif;text-align:right;color:#3B3834}
 .pd-voucher .v-ella-desc{font:330 14.5px/1.55 Heebo,Arial,sans-serif;margin:5px auto 12px;color:#524C44}
 .pd-voucher .v-ella-included{font:400 14px/1.45 Heebo,Arial,sans-serif;color:#795F46;margin:7px 0 5px}
 .pd-voucher .v-code{padding:11px 6px;background:#E9E4DE;margin:12px 0 8px}
@@ -44,7 +44,9 @@
 .pd-voucher-page h1{font-size:25px;font-weight:500;line-height:1.4;margin:0}
 .pd-voucher-page .gv-lead{white-space:pre-line;font-size:15px;margin:5px 0 18px}
 .pd-voucher-page .gv-primary,.pd-voucher-page .gv-secondary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;font:500 17px/1.3 Heebo,Arial,sans-serif;border:1px solid #7A5F44;background:#7A5F44;color:#fff;padding:14px 10px;cursor:pointer;text-decoration:none}
-.pd-voucher-page .gv-secondary{background:#fff;color:#3B3834;border-color:#DAD4CB;margin-top:8px}
+.pd-voucher-page .gv-secondary{background:#fff;color:#3B3834;border-color:#DAD4CB;margin-top:10px}
+.pd-voucher-page .gv-primary,.pd-voucher-page .gv-secondary{box-sizing:border-box;min-height:54px;white-space:nowrap}
+.pd-voucher-page .gv-secondary:disabled{opacity:.6}
 .pd-voucher-page .gv-primary svg,.pd-voucher-page .gv-secondary svg{width:19px;height:19px}
 .pd-voucher-page .gv-link{display:inline-block;font:400 15px/1.3 Heebo,Arial,sans-serif;color:#7A5F44;text-decoration:underline;text-underline-offset:3px;padding:10px;cursor:pointer}
 .pd-voucher-page .gv-link:disabled{opacity:.6}
@@ -52,11 +54,10 @@
 .pd-voucher-page .gv-info{font-size:14px;line-height:1.6;margin:17px 0 0}
 .pd-voucher-page .gv-note{font-size:13px;line-height:1.6;margin:11px 0 0;color:#6B6358}
 .pd-voucher-page .gv-actions{margin-top:22px}
-/* The small footer of the gift pages: the logo and one line of links (gift), or the logo alone (the voucher itself). */
-.pd-gift-footer{max-width:560px;margin:0 auto;padding:24px 20px;text-align:center;background:#F8F6F2}
-.pd-gift-footer img{display:block;width:126px;height:auto;margin:0 auto}
-.pd-gift-footer p{font:400 13px/25px Heebo,Arial,sans-serif;color:#7A5F44;margin:21px 0 0}
-.pd-gift-footer a{color:inherit}
-.pd-gift-footer a:hover{text-decoration:underline;text-underline-offset:3px}
-.pd-gift-footer.is-logo{background:#E9E4DE;padding:21px}
-.pd-gift-footer.is-logo img{width:143px}
+/* One footer for every gift page. */
+.pd-gift-footer{margin:0 auto;padding:24px 20px;text-align:center;background:#E9E4DE}
+.pd-gift-footer img{display:block;width:143px;height:auto;margin:0 auto}
+.pd-gift-footer p{font:400 13px/25px Heebo,Arial,sans-serif;color:#6B4F36;margin:16px 0 0}
+.pd-gift-footer a{color:inherit;display:inline-block;padding:4px 2px}
+@media (hover:hover){.pd-gift-footer a:hover{text-decoration:underline;text-underline-offset:3px}}
+.pd-voucher-page .gv-secondary+.gv-link,.pd-voucher-page div+.gv-link{margin-top:10px}

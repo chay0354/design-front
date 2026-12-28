@@ -17,7 +17,8 @@ function suggestionsFor(pathname: string): string[] {
   if (pathname === '/') return ['איך זה עובד?', 'כמה עולה חבילה?', 'מה מקבלים?', 'אפשר להשאיר את הריהוט הקיים?']
   return ['איך זה עובד?', 'כמה עולה חבילה?', 'איפה החבילה שלי?', 'איך קונים שובר מתנה?']
 }
-const HIDDEN = /^\/(admin|studio|collage)/
+// Not over the voucher itself either: the card, its code and its buttons stay clear (those pages have their own contact link).
+const HIDDEN = /^\/(admin|studio|collage|gift\/(redeem|voucher))/
 
 function load(): Message[] {
   try {

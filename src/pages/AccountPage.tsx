@@ -1,6 +1,7 @@
 import { currentThemeName, themeEnglishName } from '../data/packageCatalog'
 import { sizedImage } from '../utils/sizedImage'
 import { useEffect, useRef, useState } from 'react'
+import { GiftBalance } from '../components/GiftBanner'
 import { supabase } from '../lib/supabase'
 import { ClubMagazine } from '../components/ClubMagazine'
 import { Navigate, useNavigate } from 'react-router-dom'
@@ -493,6 +494,7 @@ export function AccountPage() {
                 <p>כל מה שצריך כדי להפוך את העיצוב למציאות.</p>
                 <TextSignature />
               </section>
+              <GiftBalance />
 
               <section className="stone room-section">
                 <div className="rooms-head">

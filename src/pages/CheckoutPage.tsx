@@ -310,7 +310,10 @@ export function CheckoutPage() {
       },
     })
       .then((result) => {
-        if (!cancelled) setQuote(result)
+        if (cancelled) return
+        setQuote(result)
+        // A gift that can no longer be redeemed is not offered again on the next visit.
+        if (result.voucherError && voucherCode === getPendingVoucher()) setPendingVoucher(null)
       })
       .catch(() => {
         if (!cancelled) setQuote(null)

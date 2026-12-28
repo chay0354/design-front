@@ -20,6 +20,7 @@ interface VoucherStatus {
   recipientNames?: string
   giverName?: string
   personalMessage?: string
+  validUntil?: string | null
 }
 
 const reasons: Record<string, string> = {
@@ -99,13 +100,14 @@ export function GiftRedeemPage() {
                 personalMessage={status.personalMessage || ''}
                 packagesCount={packages}
                 code={status.code}
+                validUntil={status.validUntil}
               />
             </div>
             <div className="gv-actions print:hidden">
               <button type="button" onClick={start} className="gv-primary">
                 העיצוב מתחיל כאן
               </button>
-              <button type="button" onClick={() => void saveCard()} disabled={saving} className="gv-link">
+              <button type="button" onClick={() => void saveCard()} disabled={saving} className="gv-secondary">
                 {saving ? 'שומרים…' : 'שמירת השובר'}
               </button>
               <p className="gv-help">
@@ -131,7 +133,7 @@ export function GiftRedeemPage() {
           </div>
         )}
       </main>
-      <GiftFooter logoOnly />
+      <GiftFooter />
     </div>
   )
 }

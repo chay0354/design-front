@@ -232,9 +232,86 @@ test('redeeming a voucher starts the questionnaire with the voucher remembered',
   await expect(card).toContainText('2 חבילות עיצוב לחדרי ילדים')
   await expect(card).toContainText('PD-7KQ4M9XA')
   await expect(page.getByRole('button', { name: 'שמירת השובר' })).toBeVisible()
+  await expect(page.locator('main')).toContainText('שמירת השובר')
   await page.getByRole('button', { name: 'העיצוב מתחיל כאן' }).click()
   await expect(page).toHaveURL(/\/questionnaire$/)
   expect(await page.evaluate(() => sessionStorage.getItem('pd_redeem_voucher'))).toBe('PD-7KQ4M9XA')
+})
+
+test('gift journey: the voucher is kept across tabs, applied by itself, and a fully covered order asks for no card', async ({ page, context }) => {
+  const gift = { valid: true, reason: null, code: 'PD-7KQ4M9XA', packagesCount: 3, packagesRemaining: 3, recipientNames: 'משפחת כהן', giverName: 'הגר', personalMessage: '', validUntil: '2028-12-28T21:59:59Z' }
+  const setup = async (p: Page) => {
+    await mockSupabase(p)
+    await signIn(p)
+    await p.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+    await p.route('**/api/checkout/freeze', (route) => route.fulfill({ json: { token: 'integration-test-sealed-preview' } }))
+    await p.route('**/api/vouchers/PD-7KQ4M9XA', (route) => route.fulfill({ json: gift }))
+    await p.route('**/api/vouchers/*/qr.png', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.alloc(0) }))
+  }
+  await setup(page)
+  await page.goto('/gift/redeem/PD-7KQ4M9XA')
+  await expect(page.locator('[data-voucher-card]')).toContainText('עד 28.12.2028')
+  await page.getByRole('button', { name: 'העיצוב מתחיל כאן' }).click()
+  await expect(page.locator('[data-gift-banner]')).toContainText('3 חבילות עיצוב מחכות לכם במתנה')
+
+  // A new tab, as after confirming the sign-up email: the voucher is still there.
+  const tab = await context.newPage()
+  await setup(tab)
+  const quotes: { voucherCode?: string }[] = []
+  await tab.route('**/api/checkout/quote', (route) => {
+    quotes.push(route.request().postDataJSON())
+    return route.fulfill({
+      json: {
+        roomPrice: 540, subtotal: 540, discountTotal: 540, total: 0, couponApplied: false, couponSavings: 0, coupon: null, couponError: null, voucherError: null,
+        voucherPackagesUsed: 1, voucher: { code: 'PD-7KQ4M9XA', packagesRemaining: 3, packagesCount: 3 },
+        lines: [{ index: 0, listPrice: 540, discountType: '', discountAmount: 540, price: 0, paidByVoucher: true }],
+      },
+    })
+  })
+  let order: Record<string, unknown> | null = null
+  await tab.route('**/api/checkout/orders', (route) => {
+    order = route.request().postDataJSON()
+    return route.fulfill({ status: 201, json: { order: { id: 'o1', orderNumber: 1001, total: 0, discountTotal: 540, voucherPackagesUsed: 1 }, items: [] } })
+  })
+  const rooms = [{ children: [{ name: 'נועה', gender: 'girl', age: 4 }], designGender: 'girl', ageChoice: null, theme: 'חד קרן וקשת בענן', colorPreference: '', wallDesignOption: 'paint' }]
+  await tab.goto(`/checkout/x?rooms=${encodeURIComponent(JSON.stringify(rooms))}`)
+  await tab.getByLabel('שם פרטי').fill('דנה')
+  await tab.getByLabel('שם משפחה').fill('כהן')
+  await tab.getByLabel('טלפון נייד').fill('0501234567')
+  await tab.getByRole('button', { name: /המשך לתשלום/ }).click()
+  await expect(tab.getByText('השובר מכסה חבילת עיצוב אחת בהזמנה הזו. יישארו בו 2 חבילות למימוש בהמשך.')).toBeVisible()
+  await expect(tab.getByLabel('מספר כרטיס אשראי')).toHaveCount(0)
+  expect(quotes[0].voucherCode).toBe('PD-7KQ4M9XA')
+  await tab.getByRole('button', { name: /המשך לסיכום/ }).click()
+  for (const box of await tab.getByRole('checkbox').all()) await box.check()
+  await tab.getByRole('button', { name: /אישור ההזמנה/ }).click()
+  await expect.poll(() => order).not.toBeNull()
+  expect(order).toMatchObject({ voucherCode: 'PD-7KQ4M9XA' })
+  // Redeemed: the next order does not start with it again.
+  await expect.poll(() => tab.evaluate(() => localStorage.getItem('pd_redeem_voucher'))).toBeNull()
+})
+
+test('personal area: a partly redeemed gift shows what is left and continues to the questionnaire', async ({ page }) => {
+  await signIn(page, { purchased_packages: ['x'] })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/api/vouchers/mine', (route) => route.fulfill({ json: { vouchers: [{ code: 'PD-7KQ4M9XA', packagesCount: 3, packagesRemaining: 2, giverName: 'הגר', validUntil: '2028-12-28T21:59:59Z' }] } }))
+  await page.route('**/api/vouchers/PD-7KQ4M9XA', (route) => route.fulfill({ json: { valid: true, packagesCount: 3, packagesRemaining: 2, giverName: 'הגר' } }))
+  await page.goto('/account')
+  const balance = page.locator('[data-gift-balance]')
+  await expect(balance).toContainText('נותרו לכם 2 חבילות עיצוב במתנה')
+  await expect(balance).toContainText('למימוש עד 28.12.2028')
+  await balance.getByRole('button', { name: 'למימוש החבילה הבאה' }).click()
+  await expect(page).toHaveURL(/\/questionnaire/)
+  await expect(page.locator('[data-gift-banner]')).toContainText('2 חבילות')
+})
+
+test('expired and cancelled vouchers say so and cannot start', async ({ page }) => {
+  for (const [reason, text] of [['expired', 'תוקף השובר הזה הסתיים'], ['cancelled', 'השובר הזה אינו פעיל עוד']]) {
+    await page.route('**/api/vouchers/PD-NOPE2345', (route) => route.fulfill({ json: { valid: false, reason } }))
+    await page.goto('/gift/redeem/PD-NOPE2345')
+    await expect(page.getByText(text)).toBeVisible()
+    await expect(page.locator('main').getByRole('button', { name: 'העיצוב מתחיל כאן' })).toHaveCount(0)
+  }
 })
 
 test('an invalid voucher link explains why', async ({ page }) => {

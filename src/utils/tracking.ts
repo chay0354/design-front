@@ -186,7 +186,22 @@ export function saveQuestionnaireProgress(rooms: unknown[], stepIndex: number) {
 }
 export const clearQuestionnaireProgress = () => write(session(), PROGRESS_KEY, null)
 
-// Gift voucher being redeemed in this browser session (applied automatically at checkout).
+// The gift voucher being redeemed (applied automatically at checkout). Kept in the browser, not only in the tab, so it
+// survives signing up, confirming the email in another tab, or coming back the next day.
 const VOUCHER_KEY = 'pd_redeem_voucher'
-export const getPendingVoucher = () => read(session(), VOUCHER_KEY)
-export const setPendingVoucher = (code: string | null) => write(session(), VOUCHER_KEY, code)
+const VOUCHER_KEEP_DAYS = 30
+export function getPendingVoucher(): string | null {
+  const inTab = read(session(), VOUCHER_KEY)
+  if (inTab) return inTab
+  try {
+    const saved = JSON.parse(read(local(), VOUCHER_KEY) || 'null')
+    if (saved && typeof saved.code === 'string' && Date.now() - Number(saved.savedAt) < VOUCHER_KEEP_DAYS * 86400_000) return saved.code
+  } catch {
+    // an unreadable value is ignored
+  }
+  return null
+}
+export function setPendingVoucher(code: string | null) {
+  write(session(), VOUCHER_KEY, code)
+  write(local(), VOUCHER_KEY, code ? JSON.stringify({ code, savedAt: Date.now() }) : null)
+}

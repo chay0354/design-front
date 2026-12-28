@@ -30,7 +30,18 @@ export function receivedPackagesLine(names: string, count: number): string {
   return `${verb} ${packagesPhrase(count)} לחדרי הילדים`
 }
 
-export const VOUCHER_VALIDITY = 'תוקף למימוש השובר: 5 שנים ממועד הרכישה'
+/** What a voucher bought today gets. An issued voucher always shows the real date from its own record. */
+export const VOUCHER_VALIDITY = 'תוקף למימוש השובר: שנתיים ממועד הרכישה'
+
+/** "28.12.2028", by Israel time. */
+export function voucherDate(validUntil?: string | null) {
+  const date = new Date(validUntil || NaN)
+  if (Number.isNaN(date.getTime())) return ''
+  const part = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(date).map((p) => [p.type, p.value]),
+  )
+  return `${part.day}.${part.month}.${part.year}`
+}
 
 /** "חבילת עיצוב אחת לחדר ילדים" / "3 חבילות עיצוב לחדרי ילדים". */
 export function packagesForRooms(count: number) {
@@ -60,13 +71,16 @@ export function VoucherCard({
   personalMessage,
   packagesCount,
   code,
+  validUntil,
 }: {
   recipientNames: string
   giverName: string
   personalMessage: string
   packagesCount: number
   code?: string
+  validUntil?: string | null
 }) {
+  const until = voucherDate(validUntil)
   return (
     <article data-voucher-card className="pd-voucher">
       <img src="/assets/logo-designed-to-grow.png" alt="Petite Dreams — Designed to Grow" className="v-brand" />
@@ -126,7 +140,7 @@ export function VoucherCard({
           </span>
         </div>
       )}
-      <p className="v-expiry">{VOUCHER_VALIDITY}</p>
+      <p className="v-expiry">{until ? <>תוקף למימוש השובר: עד <bdi dir="ltr">{until}</bdi></> : code ? 'התאריך האחרון למימוש מופיע באישור הרכישה' : VOUCHER_VALIDITY}</p>
       <p className="v-url">petite-dreams.com</p>
     </article>
   )

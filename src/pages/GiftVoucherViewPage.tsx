@@ -28,7 +28,7 @@ export function GiftVoucherViewPage() {
       ) : (
         <p className="py-24 text-center text-[#6F6A64]">לא מצאנו את השובר הזה בחשבון שלך.</p>
       )}
-      <GiftFooter logoOnly />
+      <GiftFooter />
     </div>
   )
 }

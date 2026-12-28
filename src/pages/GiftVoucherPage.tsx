@@ -40,6 +40,7 @@ export interface PurchasedVoucher {
   redeemUrl: string
   shareUrl: string
   whatsappText: string
+  validUntil?: string | null
 }
 
 const emptyDraft: GiftDraft = {
