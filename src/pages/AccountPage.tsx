@@ -26,6 +26,7 @@ import {
   roomKids,
   kidAgeToday,
   type AccountRoom,
+  redesignPath,
 } from '../utils/rooms'
 import { RETURNING_ROOM_DISCOUNT_PERCENT, UPGRADE_DISCOUNT_PERCENT, formatRoomNames, offerPriceText } from '../utils/questionnaire'
 import { isVideoUrl, MediaView } from '../utils/media'
@@ -267,7 +268,7 @@ function ArchiveView({
                   {image ? <img src={image} alt="" /> : <span className="da-img" aria-hidden="true" />}
                   <div className="da-copy">
                     <p className="da-name" dir="ltr" lang="en">
-                      {pkg.englishName || themeEnglishName(child.theme || pkg.name) || (child.theme ? currentThemeName(child.theme) : pkg.name)}
+                      {themeEnglishName(child.theme || pkg.name) || pkg.englishName || (child.theme ? currentThemeName(child.theme) : pkg.name)}
                     </p>
                     <p data-archive-age>גיל בעת הרכישה: {agesAtPurchase(child)}</p>
                     <p>נרכשה בשנת {new Date(child.purchaseDate).getFullYear()}</p>
@@ -399,12 +400,12 @@ export function AccountPage() {
   // A child who outgrew the design: invite to the next stage.
   const roomNote = (room: AccountRoom) =>
     room.kids.some((kid) => getPackageStatusForChild(room.pkg, { ...room.entry, name: kid.name, age: kid.age }).status !== 'active')
-      ? 'הגיע הזמן לשלב הבא — הטבה לעיצוב מחדש'
+      ? 'הגיע הזמן לשלב הבא — הטבה לחידוש החדר'
       : ''
   const cards = [
     ...rooms.map((room) => ({
       note: roomNote(room),
-      collectionEn: room.pkg.englishName || themeEnglishName(packageThemeName(room)),
+      collectionEn: themeEnglishName(packageThemeName(room)) || room.pkg.englishName,
       key: room.key,
       title: `החדר של ${room.names}`,
       collection: packageThemeName(room),
@@ -416,7 +417,7 @@ export function AccountPage() {
     })),
     ...orphanPackages.map((pkg) => ({
       note: '',
-      collectionEn: pkg.englishName || themeEnglishName(pkg.theme || pkg.name),
+      collectionEn: themeEnglishName(pkg.theme || pkg.name) || pkg.englishName,
       key: pkg.id,
       title: pkg.name,
       collection: pkg.theme || pkg.name,
@@ -432,13 +433,13 @@ export function AccountPage() {
   const renewalDue = rooms.some((room) => getYearsSincePurchase(room.entry.purchaseDate) >= 1)
   // A room whose design moved to the archive and has no current design: invite to its next chapter.
   const activeRoomKeys = new Set(rooms.map((room) => room.key))
-  const teasers: { key: string; names: string; image: string }[] = []
+  const teasers: { key: string; names: string; image: string; path: string }[] = []
   for (const { child, pkg } of [...archivedEntries].sort((a, b) => (b.child.archivedAt || '').localeCompare(a.child.archivedAt || ''))) {
     const key = child.roomId || child.name
     // A room the family removed (or emptied) in My Family is not invited back: no "return the room" offer.
     if (child.archivedReason) continue
     if (activeRoomKeys.has(key) || hiddenTeasers.includes(key) || teasers.some((t) => t.key === key)) continue
-    teasers.push({ key, names: formatRoomNames(roomKids(child)), image: imageFor(pkg, child) })
+    teasers.push({ key, names: formatRoomNames(roomKids(child)), image: imageFor(pkg, child), path: child.roomId ? redesignPath([child.roomId]) : '/account/family?view=add' })
   }
   const hideTeaser = (key: string) => {
     const next = [...hiddenTeasers, key]
@@ -560,8 +561,8 @@ export function AccountPage() {
                         <div className="eyebrow next-eyebrow">THE NEXT CHAPTER</div>
                         <h3>החדר הבא של {teaser.names}</h3>
                         <p>סקרנים לגלות איך הוא יכול להיראות?</p>
-                        <p className="next-offer">הטבת שדרוג בלעדית לחברי Petite Club</p>
-                        <button className="cta" type="button" onClick={() => navigate('/account/family?view=add')}>
+                        <p className="next-offer">{UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים, לחברי Petite Club</p>
+                        <button className="cta" type="button" onClick={() => navigate(teaser.path)}>
                           לגלות את העיצוב הבא ←
                         </button>
                       </article>
@@ -745,7 +746,7 @@ export function AccountPage() {
                       <div className="copy">
                         <h3>החדר הבא שלי</h3>
                         <p>לאהבות החדשות של היום. מרענון הסטיילינג ועד עיצוב מחדש.</p>
-                        <p className="offer" data-offer-price>{UPGRADE_DISCOUNT_PERCENT}% הנחה לחברי המועדון - {offerPriceText(UPGRADE_DISCOUNT_PERCENT)}.</p>
+                        <p className="offer" data-offer-price>{UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים - {offerPriceText(UPGRADE_DISCOUNT_PERCENT)}.</p>
                         <button className="link" type="button" onClick={() => navigate('/account/family')}>
                           לגלות את העיצוב הבא ←
                         </button>

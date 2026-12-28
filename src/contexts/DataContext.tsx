@@ -213,7 +213,7 @@ interface DataContextValue {
   customThemes: CustomTheme[]
   saveCustomThemes: (themes: CustomTheme[]) => Promise<void>
   /** Renames a built-in theme everywhere; its earlier names keep matching old purchases. */
-  renameTheme: (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string, name: string) => Promise<void>
+  renameTheme: (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string, name: string, en?: string) => Promise<void>
   /** Saves admin edits without publishing them to customers. */
   savePackageDraft: (pkg: ThemePackage) => Promise<void>
   discardPackageDraft: (id: string) => Promise<void>
@@ -452,7 +452,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   )
 
   const renameTheme = useCallback(
-    async (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string, name: string) => {
+    async (gender: CatalogGender, ageId: PackageAgeGroupId, themeId: string, name: string, en?: string) => {
       const theme = findCatalogTheme(gender, ageId, themeId)
       if (!theme) throw new Error('הנושא לא נמצא')
       const key = `${gender}:${ageId}:${themeId}`
@@ -460,7 +460,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const previous = latestThemeNames[key]
       const names: ThemeNames = {
         ...latestThemeNames,
-        [key]: { name: name.trim(), aliases: [...new Set([...(previous?.aliases ?? []), oldName])].filter((a) => a !== name.trim()) },
+        [key]: {
+          name: name.trim(),
+          ...((en ?? previous?.en)?.trim() ? { en: (en ?? previous?.en)!.trim() } : {}),
+          aliases: [...new Set([...(previous?.aliases ?? []), oldName])].filter((a) => a !== name.trim()),
+        },
       }
       const { error } = await supabase.from('app_packages').upsert({
         id: THEME_NAMES_ROW_ID,
@@ -472,7 +476,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       // The theme's saved packages carry the name too (package name, theme, questionnaire theme).
       const prefix = `${themeId}-${gender}-${ageId}-`
       const legacyIds = theme.legacyBaseId && gender === 'boy' && ageId === '0-2' ? `${theme.legacyBaseId}-boy-` : null
-      const rows = packages
+      const rows = (name.trim() === oldName ? [] : packages)
         .filter((pkg) => pkg.id.startsWith(prefix) || (legacyIds && pkg.id.startsWith(legacyIds)))
         .map((pkg) => ({
           id: pkg.id,

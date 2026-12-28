@@ -12,7 +12,7 @@ import { emptyThemeProducts, newItemId } from '../data/themeProducts'
 import { emptyThemeMedia } from '../data/themeMedia'
 import { themeCatalogKey } from '../data/themeColorScales'
 import { boardPalette, moodboardApproved, PALETTE_SIZE } from './moodboard'
-import { alternatives, limits, categories, amounts, publicationIssues, wallDetails, wallModes, type Asset, type Product, type Board } from './model'
+import { alternatives, limits, categories, amounts, nameApproved, publicationIssues, wallDetails, wallModes, type Asset, type Product, type Board } from './model'
 
 /** Packs from the manufacturer's coverage per pack, for the one wall whose size is known. Partial or
  * perimeter paint needs the real measured area, so no amount is guessed for them. */
@@ -142,7 +142,8 @@ export function Production({
     return p ? [{ ...p, quantity: x.qty, locked: x.locked, optional: !!x.optional }] : []
   })
   const hero = b.assets.find((a) => a.kind === 'render' && a.approved)?.url
-  const teaser = b.assets.find((a) => a.kind === 'teaser' && a.approved)?.url
+  const teaserAsset = b.assets.find((a) => a.kind === 'teaser' && a.approved)
+  const teaser = teaserAsset?.url
   const approved =
     picked.length === b.pieces.length &&
     picked.length > 0 &&
@@ -159,6 +160,7 @@ export function Production({
     approvedAngles < 3 && 'שלוש זוויות מאושרות',
     !teaser && 'טיזר מאושר',
     !b.name.trim() && 'שם חדר',
+    !nameApproved(b) && 'שם קולקציה מאושר בעברית ובאנגלית',
     !b.concept.trim() && 'תיאור העיצוב',
     ...publicationIssues(b,pool)
   ].filter(Boolean)
@@ -259,8 +261,8 @@ export function Production({
         .slice(0, 3),
     }
     media.teasers[b.scale] = teaser
-    media.roomDetails = { [b.scale + ':paint']: { placement: buildPlacementPlan(b, pool), concept:b.concept, palette:boardPalette(b).length===PALETTE_SIZE?boardPalette(b).map(c=>c.hex):scale?.colors.map(c=>c.hex), ...wallDetails(b), midragUrl:'https://www.midrag.co.il/' } }
-    media.builder = structuredClone({ at: new Date().toISOString(), board: b.name, teasers: media.teasers, renders: media.renders, roomDetails: media.roomDetails })
+    media.roomDetails = { [b.scale + ':paint']: { placement: buildPlacementPlan(b, pool), concept:b.concept, ...(boardPalette(b).length===PALETTE_SIZE?{palette:boardPalette(b).map(c=>c.hex),paletteNames:boardPalette(b).map(c=>c.name)}:{}), ...wallDetails(b), midragUrl:'https://www.midrag.co.il/' } }
+    media.builder = structuredClone({ at: new Date().toISOString(), board: b.name, plainTeasers: teaserAsset?.uploaded ? [] : [teaser], teasers: media.teasers, renders: media.renders, roomDetails: media.roomDetails })
     await saveThemeProducts(b.gender, b.age, id, products, b.name)
     await saveThemeMedia(b.gender, b.age, id, media, b.name)
     const settings = await apiFetch<{ themeColorScales?: Record<string, string[]> }>('/api/admin/settings')
@@ -270,7 +272,7 @@ export function Production({
     })
     await saveCustomThemes([
       ...customThemes.filter(t=>t.id!==id),
-      { id, gender: b.gender, ageId: b.age, name: b.name, concept: b.concept, hidden: true },
+      { id, gender: b.gender, ageId: b.age, name: b.name.trim(), nameEn: b.nameEn!.trim(), concept: b.concept, hidden: true },
     ])
     update({ draft: key, draftAt: new Date().toISOString() })
   }

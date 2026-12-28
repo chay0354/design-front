@@ -368,10 +368,20 @@ test('Design Builder: optional accessories, wall decision in the render request 
   await click('הצעות לשם ולתיאור')
   await root.getByRole('button', { name: 'בחירה' }).click()
   await expect(root.getByLabel('שם החדר')).toHaveValue('גן ראטן שקט')
+  // One choice fills both names; the studio still approves them, and any later edit opens the approval again.
+  await expect(root.getByLabel('שם הקולקציה באנגלית')).toHaveValue('Quiet Rattan Garden')
+  const nameState = root.locator('[data-name-state]')
+  await expect(nameState).toHaveAttribute('data-name-state', 'open')
+  await click('אישור שם הקולקציה')
+  await expect(nameState).toHaveAttribute('data-name-state', 'approved')
+  await root.getByLabel('שם הקולקציה באנגלית').fill('Rattan Hideaway')
+  await expect(nameState).toHaveAttribute('data-name-state', 'open')
+  await click('אישור שם הקולקציה')
+  expect(namesBody!.taken).toEqual(expect.arrayContaining(['Game On', 'עולם הגיימינג']))
   expect(namesBody!.items).toEqual(expect.arrayContaining(['מנורת ראטן']))
   await expect(root.getByRole('status')).toContainText('מסונכרן')
   const saved = state.workspace as { boards: { wallMode: string; wallFinish: string; name: string; pieces: { optional?: boolean }[] }[] }
-  expect(saved.boards[0]).toMatchObject({ wallMode: 'perimeter', wallFinish: 'wallpaper', name: 'גן ראטן שקט' })
+  expect(saved.boards[0]).toMatchObject({ wallMode: 'perimeter', wallFinish: 'wallpaper', name: 'גן ראטן שקט', nameEn: 'Rattan Hideaway' })
   expect(saved.boards[0].pieces.filter((p) => p.optional)).toHaveLength(1)
 })
 

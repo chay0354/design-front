@@ -12,6 +12,9 @@ import {
   type CatalogGender,
   type CatalogTheme,
   type PackageAgeGroupId,
+  allCatalogThemeNames,
+  allEnglishNames,
+  englishNameOf,
 } from '../../data/packageCatalog'
 import {
   THEME_COLOR_SCALE_MAP,
@@ -197,6 +200,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
     if (!ref) return []
     const rows = readinessFor(ref)
     const missing: string[] = []
+    if (!theme.nameEn?.trim()) missing.push('שם הקולקציה באנגלית')
     if (rows.some((r) => r.products === 'missing')) missing.push('מוצרים ברשימת המוצרים')
     const noPaint = rows.filter((r) => !r.paint).map((r) => r.scale.name)
     if (noPaint.length) missing.push(`הדמיית צביעה: ${noPaint.join(', ')}`)
@@ -469,7 +473,7 @@ export function PackagesWorkspace({ drafts, onOpenPackage, initialThemeKey, onTh
               onOpenPackage={onOpenPackage}
               productCount={productCountFor(selected)}
               onRename={
-                selected.theme.custom ? undefined : (name) => renameTheme(selected.gender, selected.ageId, selected.theme.id, name)
+                selected.theme.custom ? undefined : (name, en) => renameTheme(selected.gender, selected.ageId, selected.theme.id, name, en)
               }
               onEditProducts={(version) => {
                 setProductsVersion(version)
@@ -530,6 +534,39 @@ interface Variant {
   hasDraft: boolean
 }
 
+/** Name ideas for an existing collection. Nothing is saved until the studio picks one and presses save. */
+function NameIdeas({ themeRef, onPick }: { themeRef: ThemeRef; onPick: (he: string, en: string) => void }) {
+  const [ideas, setIdeas] = useState<{ he: string; en: string; description: string }[]>([])
+  const [state, setState] = useState<'' | 'busy' | string>('')
+  const ask = async () => {
+    if (!confirm('לבקש הצעות לשם ממנוע ה־AI? ייתכן חיוב לפי שימוש.')) return
+    setState('busy')
+    try {
+      const result = await apiFetch<{ names: typeof ideas }>('/api/admin/studio/names', {
+        body: { concept: themeRef.theme.name, age: themeRef.ageId, audience: themeRef.gender, taken: [...allCatalogThemeNames(), ...allEnglishNames()] },
+      })
+      setIdeas(result.names || [])
+      setState(result.names?.length ? '' : 'לא התקבלו הצעות. אפשר לנסות שוב.')
+    } catch (err) {
+      setState(err instanceof Error ? err.message : 'הבקשה נכשלה')
+    }
+  }
+  return (
+    <div className="space-y-1 text-sm" data-name-ideas>
+      <button type="button" className={secondaryButton} disabled={state === 'busy'} onClick={ask}>
+        {state === 'busy' ? 'חושבים...' : 'הצעות לשם'}
+      </button>
+      {state && state !== 'busy' && <p className="text-xs text-[#A05A5A]">{state}</p>}
+      {ideas.map((idea) => (
+        <button key={idea.en + idea.he} type="button" className="block w-full border border-[#E8DED2] bg-white p-2 text-right" onClick={() => onPick(idea.he, idea.en)}>
+          <bdi dir="ltr" lang="en">{idea.en}</bdi> · {idea.he}
+          <small className="block text-[#6F6A64]">{idea.description}</small>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function ThemePanel({
   themeRef,
   mapping,
@@ -551,7 +588,7 @@ function ThemePanel({
 }: {
   onEditMedia: () => void
   readiness: ReadinessRow[]
-  onRename?: (name: string) => Promise<void>
+  onRename?: (name: string, en: string) => Promise<void>
   productCount: number
   onEditProducts: (version?: { scaleId: string; wall: WallType }) => void
   onEditTheme?: () => void
@@ -572,6 +609,7 @@ function ThemePanel({
   const [editingScales, setEditingScales] = useState(false)
   const [showMapping, setShowMapping] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
+  const [renamingEn, setRenamingEn] = useState('')
   const [renameError, setRenameError] = useState('')
   const [renameSaving, setRenameSaving] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -620,8 +658,8 @@ function ThemePanel({
         )}
         <ExtraPickToggle gender={themeRef.gender} ageId={themeRef.ageId} themeId={themeRef.theme.id} />
         {onRename && renaming === null && (
-          <button type="button" className={secondaryButton} onClick={() => setRenaming(themeRef.theme.name)}>
-            <Pencil className="h-3.5 w-3.5" /> שינוי שם הנושא
+          <button type="button" className={secondaryButton} onClick={() => { setRenaming(themeRef.theme.name); setRenamingEn(englishNameOf(themeRef.theme)) }}>
+            <Pencil className="h-3.5 w-3.5" /> שינוי שם הקולקציה
           </button>
         )}
       </header>
@@ -631,6 +669,12 @@ function ThemePanel({
             <span className={labelClass}>שם חדש לנושא — מתעדכן בשאלון, בעמודי החבילה, בתשלום ובאזור האישי</span>
             <input className={inputClass} value={renaming} onChange={(e) => setRenaming(e.target.value)} autoFocus />
           </label>
+          <label className="block">
+            <span className={labelClass}>שם הקולקציה באנגלית — מתעדכן באותם מקומות</span>
+            <input className={inputClass} dir="ltr" lang="en" data-rename-en value={renamingEn} onChange={(e) => setRenamingEn(e.target.value)} />
+          </label>
+          <NameIdeas themeRef={themeRef} onPick={(he, en) => { setRenaming(he); setRenamingEn(en) }} />
+          <p className="text-xs text-[#6F6A64]">בטיזרים שהועלו כתמונה השם מודפס בתוך התמונה, ולכן אחרי שינוי שם צריך להעלות להם טיזר מעודכן.</p>
           {themeRef.theme.aliases && themeRef.theme.aliases.length > 0 && (
             <p className="text-xs text-[#6F6A64]">שמות קודמים (רכישות ישנות ממשיכות להיות מזוהות לפיהם): {themeRef.theme.aliases.join(', ')}</p>
           )}
@@ -639,7 +683,7 @@ function ThemePanel({
             <button
               type="button"
               className={primaryButton}
-              disabled={renameSaving || !renaming.trim() || renaming.trim() === themeRef.theme.name}
+              disabled={renameSaving || !renaming.trim() || !renamingEn.trim() || (renaming.trim() === themeRef.theme.name && renamingEn.trim() === englishNameOf(themeRef.theme))}
               onClick={async () => {
                 const name = renaming.trim()
                 const taken = THEME_CATALOG[themeRef.gender][themeRef.ageId].some((t) => t.id !== themeRef.theme.id && t.name.trim() === name)
@@ -650,7 +694,7 @@ function ThemePanel({
                 setRenameSaving(true)
                 setRenameError('')
                 try {
-                  await onRename(name)
+                  await onRename(name, renamingEn.trim())
                   setRenaming(null)
                 } catch (err) {
                   setRenameError(err instanceof Error ? `השמירה נכשלה: ${err.message}` : 'השמירה נכשלה')

@@ -49,7 +49,7 @@ const statusTone = { paid: 'ok', cancelled: 'bad', refunded: 'warn', pending: 'n
 const statusLabel = { paid: 'שולם', cancelled: 'בוטל', refunded: 'הוחזר', pending: 'ממתין' }
 const discountLabel: Record<string, string> = {
   sibling: 'הנחת חדר נוסף',
-  upgrade: 'הנחת עיצוב מחדש',
+  upgrade: 'הנחת חידוש חדר קיים',
   returning: 'הטבת חדר נוסף (לקוח חוזר)',
   coupon: 'קופון',
   voucher: 'שובר מתנה',

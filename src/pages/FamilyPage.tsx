@@ -156,7 +156,7 @@ export function FamilyPage() {
     ).image
     return teaser ? sizedImage(teaser, 900, 75) : imageOf(pkg, entry)
   }
-  const english = (r: AccountRoom) => r.pkg.englishName || themeEnglishName(packageThemeName(r)) || packageThemeName(r)
+  const english = (r: AccountRoom) => themeEnglishName(packageThemeName(r)) || r.pkg.englishName || packageThemeName(r)
   const archiveFor = (r?: AccountRoom) =>
     r?.roomId ? archivedEntries.filter((e) => e.child.roomId === r.roomId).sort((a, b) => b.child.purchaseDate.localeCompare(a.child.purchaseDate)) : []
 
@@ -199,7 +199,7 @@ export function FamilyPage() {
             <h2>החדר הבא שלי</h2>
             <p>מרענון הסטיילינג ועד עיצוב מחדש</p>
             <hr />
-            <p className="fam-offer" data-offer-price>{UPGRADE_DISCOUNT_PERCENT}% הנחה על חבילה חדשה לחברי המועדון · {offerPriceText(UPGRADE_DISCOUNT_PERCENT)}</p>
+            <p className="fam-offer" data-offer-price>{UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים · {offerPriceText(UPGRADE_DISCOUNT_PERCENT)}</p>
           </section>
         )}
         {rooms.map((r) => {
@@ -298,7 +298,7 @@ export function FamilyPage() {
               <div className="fam-next small">
                 <h2>החדר הבא שלי</h2>
                 <p>עיצוב שמתאים לעולם של {room.kids.length === 2 ? 'שניהם' : 'כולם'}.</p>
-                <p className="fam-offer" data-offer-price>{UPGRADE_DISCOUNT_PERCENT}% הנחה לחברי המועדון על חבילה חדשה · {offerPriceText(UPGRADE_DISCOUNT_PERCENT)}</p>
+                <p className="fam-offer" data-offer-price>{UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים · {offerPriceText(UPGRADE_DISCOUNT_PERCENT)}</p>
                 <button className="fam-cta" type="button" onClick={() => go({ view: 'ready', room: roomParam })}>
                   לגלות את העיצוב הבא <Arrow />
                 </button>
@@ -383,7 +383,7 @@ export function FamilyPage() {
             <div className="fam-split-offer">
               <strong>{UPGRADE_DISCOUNT_PERCENT}%</strong>
               <span dir="ltr">Petite Club</span>
-              <small>הנחה לחברי המועדון על חבילה חדשה</small>
+              <small>הנחה לחידוש חדר קיים</small>
             </div>
           </div>
           {archive.length > 0 && (
@@ -428,7 +428,7 @@ export function FamilyPage() {
             <strong>{UPGRADE_DISCOUNT_PERCENT}%</strong>
             <div>
               <span dir="ltr">Petite Club</span>
-              <small>הנחה על החבילה החדשה</small>
+              <small>הנחה לחידוש חדר קיים</small>
             </div>
           </div>
           <button className="fam-cta" type="button" onClick={() => navigate(room.roomId ? redesignPath([room.roomId]) : '/questionnaire?new=1')}>
@@ -469,7 +469,7 @@ export function FamilyPage() {
                 <figure>
                   <img src={collectionImageOf(picked.pkg, picked.child)} alt="" />
                   <figcaption>
-                    <span dir="ltr">{picked.pkg.englishName || themeEnglishName(picked.child.theme || picked.pkg.name) || picked.pkg.name}</span>
+                    <span dir="ltr">{themeEnglishName(picked.child.theme || picked.pkg.name) || picked.pkg.englishName || picked.pkg.name}</span>
                     <small>העיצוב שנבחר</small>
                   </figcaption>
                 </figure>
@@ -517,7 +517,7 @@ export function FamilyPage() {
                 <div className="fam-room-top">
                   <div className="fam-room-copy">
                     <p className="fam-collection" dir="ltr" lang="en">
-                      {e.pkg.englishName || themeEnglishName(e.child.theme || e.pkg.name) || e.pkg.name}
+                      {themeEnglishName(e.child.theme || e.pkg.name) || e.pkg.englishName || e.pkg.name}
                     </p>
                     <p className="fam-chosen">
                       {kids.length === 1 ? `נרכשה ${isGirl(kids[0]) ? 'כשהייתה בת' : 'כשהיה בן'} ${kids[0].age}` : `נרכשה עבור ${formatRoomNames(kids)}`}

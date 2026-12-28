@@ -54,6 +54,10 @@ export type Material = { id: string; name: string; image: string; productId?: st
 export type Board = {
   id: string
   name: string
+  /** The English collection name: one with a character of its own, chosen by the studio. */
+  nameEn?: string
+  /** Both names as they were when the studio approved them (nameKey); editing either one opens the approval again. */
+  nameApproved?: string
   concept: string
   age: PackageAgeGroupId
   gender: CatalogGender
@@ -90,6 +94,8 @@ export type Board = {
   createdAt?: string
   draftAt?: string
 }
+export const nameKey = (b: Pick<Board, 'name' | 'nameEn'>) => JSON.stringify([b.name.trim(), (b.nameEn || '').trim()])
+export const nameApproved = (b: Board) => !!b.name.trim() && !!b.nameEn?.trim() && b.nameApproved === nameKey(b)
 export type WallMode = 'single' | 'partial' | 'perimeter'
 export type WallFinish = 'paint' | 'paint-stickers' | 'wallpaper'
 export const wallModes: Record<WallMode, string> = { single: 'קיר אחד (ברירת מחדל)', partial: 'צבע חלקי', perimeter: 'צבע היקפי' }

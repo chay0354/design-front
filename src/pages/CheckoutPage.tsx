@@ -1,6 +1,4 @@
-import { SafeImage } from '../components/v11/SafeImage'
 import type { ThemePackage } from '../data/themePackages'
-import { sizedImage } from '../utils/sizedImage'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { OrderRoomRequest } from '../contexts/AuthContext'
 import { apiFetch, ApiError } from '../utils/backend'
@@ -10,6 +8,7 @@ import { TERMS_CONSENT, designModelConsent, useConsultConfig } from '../utils/co
 import { MeetElla } from '../components/MeetElla'
 import { BigIls, CollectionName, Ils, TextSignature } from '../components/v11/V11'
 import { useRoomTeaser, type RoomTeaser } from '../components/v11/teaser'
+import { CollectionTeaser } from '../components/v11/CollectionTeaser'
 import { readPreviewLock } from '../utils/previewLock'
 import { currentThemeName, themeEnglishName, type CatalogGender } from '../data/packageCatalog'
 import '../styles/v11/s07.css'
@@ -367,7 +366,7 @@ export function CheckoutPage() {
     const siblingDiscount = discountOf('sibling')
     if (siblingDiscount > 0) discountRows.push({ label: `הנחת חדר נוסף (${EXTRA_ROOM_DISCOUNT_PERCENT}%)`, value: minusIls(siblingDiscount) })
     const upgradeDiscount = discountOf('upgrade')
-    if (upgradeDiscount > 0) discountRows.push({ label: `${renewal ? 'הנחת חברי Petite Club' : 'עיצוב מחדש לחדר קיים'} (${UPGRADE_DISCOUNT_PERCENT}%)`, value: minusIls(upgradeDiscount) })
+    if (upgradeDiscount > 0) discountRows.push({ label: `הנחה לחידוש חדר קיים (${UPGRADE_DISCOUNT_PERCENT}%)`, value: minusIls(upgradeDiscount) })
     const returningDiscount = discountOf('returning')
     if (returningDiscount > 0) discountRows.push({ label: `הטבת חדר נוסף (${RETURNING_ROOM_DISCOUNT_PERCENT}%)`, value: minusIls(returningDiscount) })
     if (quote.couponApplied && quote.coupon) {
@@ -515,7 +514,7 @@ export function CheckoutPage() {
   const renewOffer = (
     <section className="renew-offer" data-renew-offer>
       <h2>{roomCount === 1 ? 'החבילה החדשה שלכם' : 'החבילות החדשות שלכם'}</h2>
-      <p className="off">{UPGRADE_DISCOUNT_PERCENT}% הנחה לחברי המועדון</p>
+      <p className="off">{UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים</p>
       <div className="serif">Petite Club</div>
       {quote && total < quote.subtotal && (
         <>
@@ -1034,34 +1033,12 @@ interface OrderLineView {
   frozenTeaser?: RoomTeaser
 }
 
-/** Until the studio uploads the collection picture: its name on its own colours, never an empty frame and never a picture of another collection. */
-function CollectionCover({ teaser, className = '' }: { teaser: RoomTeaser; className?: string }) {
-  return (
-    <span className={`collection-cover ${className}`} data-collection-cover role="img" aria-label={teaser.themeName}>
-      <span className="cover-colors" aria-hidden="true">
-        {teaser.colors.slice(0, 6).map((hex, index) => (
-          <i key={`${hex}-${index}`} style={{ background: hex }} />
-        ))}
-      </span>
-      <span className="cover-card" aria-hidden="true">
-        <small dir="ltr">THE COLLECTION</small>
-        <b dir="ltr" lang="en">{teaser.themeNameEn}</b>
-        <span>{teaser.themeName}</span>
-      </span>
-    </span>
-  )
-}
 
 function OrderTeaser({ line, className }: { line: OrderLineView; className?: string }) {
   const liveTeaser = useRoomTeaser({ gender: line.gender, age: line.age, theme: line.theme, colorPreference: line.colorPreference, wall: line.wall, package: line.pkg })
   const teaser = line.frozenTeaser ?? liveTeaser
   return (
-    <SafeImage
-      alt={`${teaser.themeName} – טיזר הקולקציה`}
-      className={className}
-      sources={teaser.image ? [sizedImage(teaser.image, 900, 72), teaser.image] : []}
-      fallback={<CollectionCover teaser={teaser} className={className} />}
-    />
+    <CollectionTeaser teaser={teaser} alt={`${teaser.themeName} – טיזר הקולקציה`} className={className} width={900} />
   )
 }
 
@@ -1071,7 +1048,7 @@ function OrderCollection({ line, price, showPrice }: { line: OrderLineView; pric
   return (
     <section className="collection" data-order-line>
       {/* QA-07: a slow or broken optimised copy falls back to the original file, never an empty frame. */}
-      <SafeImage alt={`${teaser.themeName} – טיזר הקולקציה`} sources={teaser.image ? [sizedImage(teaser.image, 600, 72), teaser.image] : []} fallback={<CollectionCover teaser={teaser} />} />
+      <CollectionTeaser teaser={teaser} alt={`${teaser.themeName} – טיזר הקולקציה`} width={600} />
       <div>
         <CollectionName enClassName="collection-name" en={teaser.themeNameEn} he={teaser.themeName} />
         <p>{line.name ? `החדר של ${line.name}` : 'החדר'}</p>

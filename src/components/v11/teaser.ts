@@ -1,8 +1,8 @@
 import { useData } from '../../contexts/DataContext'
 import { colorScaleDescription, displayColorScaleName, displayPaletteHexes } from '../../data/colorScales'
 import { resolveDesignPackageImagesForSelection } from '../../data/designPackageImages'
-import { catalogAgeForSelection, currentThemeName, themeEnglishName, themeIdForName, type CatalogGender } from '../../data/packageCatalog'
-import { renderKey } from '../../data/themeMedia'
+import { catalogAgeForSelection, currentThemeName, englishNameOf, findCatalogThemeByName, themeEnglishName, themeIdForName, type CatalogGender } from '../../data/packageCatalog'
+import { exactPalette, hasNamePlate, renderKey } from '../../data/themeMedia'
 import { normalizeWall } from '../../data/themeProducts'
 import type { ThemePackage } from '../../data/themePackages'
 
@@ -26,17 +26,20 @@ export function resolveRoomTeaser(input: TeaserInput, { getColorScaleForPreferen
   const themeName = input.theme ? currentThemeName(input.theme) : input.package.theme || input.package.name
   // Before purchase only the teaser is shown — never a room render, even when the teaser is missing.
   const image = design.teaser
-  const themeId = themeIdForName(themeName)
-  const details = themeId
-    ? getThemeMediaFor(input.gender, catalogAgeForSelection(input.gender, input.age, themeName), themeId).roomDetails?.[renderKey(colorScale.id, normalizeWall(input.wall || 'paint'))]
-    : undefined
+  // One source for the whole site: the names from the catalog, the picture and the colours from the theme's own media.
+  const theme = findCatalogThemeByName(input.gender, input.age, themeName)
+  const themeId = theme?.id ?? themeIdForName(themeName)
+  const media = themeId ? getThemeMediaFor(input.gender, catalogAgeForSelection(input.gender, input.age, themeName), themeId) : undefined
+  const details = media?.roomDetails?.[renderKey(colorScale.id, normalizeWall(input.wall || 'paint'))]
   return {
     image,
     themeName,
-    themeNameEn: details?.englishName || input.package.englishName || themeEnglishName(themeName),
+    themeNameEn: englishNameOf(theme) || themeEnglishName(themeName) || input.package.englishName || '',
     scaleName: displayColorScaleName(input.colorPreference) || colorScale.name,
     description: colorScaleDescription(colorScale),
-    colors: displayPaletteHexes(colorScale.id, colorScale.colors.map((color) => color.hex)),
+    colors: exactPalette(details) ?? displayPaletteHexes(colorScale.id, colorScale.colors.map((color) => color.hex)),
+    /** The picture came from the builder without text: the name plate is drawn over it. */
+    namePlate: Boolean(image) && hasNamePlate(media, image),
   }
 }
 

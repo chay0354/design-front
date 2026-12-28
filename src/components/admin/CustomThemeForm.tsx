@@ -28,6 +28,7 @@ export function CustomThemeForm({
   const [gender, setGender] = useState<CatalogGender>(theme?.gender ?? 'boy')
   const [ageId, setAgeId] = useState<PackageAgeGroupId>(theme?.ageId ?? '0-2')
   const [name, setName] = useState(theme?.name ?? '')
+  const [nameEn, setNameEn] = useState(theme?.nameEn ?? '')
   const [concept, setConcept] = useState(theme?.concept ?? '')
   // A new theme starts as a draft: editable here, offered to families only once published.
   const [hidden, setHidden] = useState(theme ? Boolean(theme.hidden) : true)
@@ -56,6 +57,7 @@ export function CustomThemeForm({
       const next: CustomTheme = {
         id: theme?.id ?? newCustomThemeId(),
         name: trimmed,
+        ...(nameEn.trim() ? { nameEn: nameEn.trim() } : {}),
         gender,
         ageId,
         concept: concept.trim(),
@@ -122,6 +124,10 @@ export function CustomThemeForm({
           <label>
             <span className={labelClass}>שם הנושא (כך הוא יופיע בשאלון)</span>
             <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל: חיות הג׳ונגל" />
+          </label>
+          <label>
+            <span className={labelClass}>שם הקולקציה באנגלית (מוצג מעל השם בעברית בכל האתר)</span>
+            <input className={inputClass} dir="ltr" lang="en" value={nameEn} onChange={(e) => setNameEn(e.target.value)} placeholder="Jungle Tales" />
           </label>
           <label>
             <span className={labelClass}>הקונספט העיצובי (מוצג בעמוד החבילה)</span>

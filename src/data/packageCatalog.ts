@@ -3,7 +3,10 @@ export type CatalogGender = 'boy' | 'girl' | 'unisex'
 
 export interface CatalogTheme {
   id: string
+  /** The Hebrew name: this and `nameEn` are the only source of a collection's name across the site. */
   name: string
+  /** The English collection name approved by the studio (built-in themes fall back to THEME_ENGLISH_NAMES). */
+  nameEn?: string
   /** Existing package template id (e.g. animals → ספארי) */
   legacyBaseId?: string
   /** Added by the admin (see customThemes.ts), not built in. */
@@ -44,15 +47,15 @@ export const BOY_THEME_CATALOG: Record<PackageAgeGroupId, CatalogTheme[]> = {
   ],
   '3-5': [
     { id: 'junior-superheroes', name: "גיבורי על ג'וניור" },
-    { id: 'dinosaurs', name: 'דינוזאורים' },
-    { id: 'space', name: 'חלל' },
+    { id: 'dinosaurs', name: 'עולם הדינוזאורים', aliases: ['דינוזאורים'] },
+    { id: 'space', name: 'עולם החלל', aliases: ['חלל'] },
     { id: 'nature-explore', name: 'טבע וחקר' },
   ],
   '6-10': [
-    { id: 'gamers', name: 'גיימרים' },
+    { id: 'gamers', name: 'עולם הגיימינג', aliases: ['גיימרים'] },
     { id: 'superheroes', name: 'גיבורי על' },
     { id: 'science', name: 'מדע וחקר' },
-    { id: 'sports', name: 'כדורגל וספורט' },
+    { id: 'sports', name: 'ספורט וכדורגל', aliases: ['כדורגל וספורט'] },
   ],
   '11-17': [],
 }
@@ -193,21 +196,22 @@ export function themeIdForName(name: string): string | undefined {
  * Admin renames of built-in themes (app_packages row "catalog:theme-names"):
  * "gender:age:themeId" → { name, aliases }. The built-in name always stays an alias.
  */
-export type ThemeNames = Record<string, { name: string; aliases?: string[] }>
+export type ThemeNames = Record<string, { name: string; en?: string; aliases?: string[] }>
 export const THEME_NAMES_ROW_ID = 'catalog:theme-names'
-const BUILT_IN_NAMES = new Map<CatalogTheme, string>()
+const BUILT_IN_NAMES = new Map<CatalogTheme, { name: string; aliases: string[] }>()
 
 export function applyThemeNames(names: ThemeNames | null | undefined) {
   for (const gender of CATALOG_GENDERS) {
     for (const group of PACKAGE_AGE_GROUPS) {
       for (const theme of THEME_CATALOG[gender.id][group.id]) {
         if (theme.custom) continue
-        if (!BUILT_IN_NAMES.has(theme)) BUILT_IN_NAMES.set(theme, theme.name)
+        if (!BUILT_IN_NAMES.has(theme)) BUILT_IN_NAMES.set(theme, { name: theme.name, aliases: theme.aliases ?? [] })
         const builtIn = BUILT_IN_NAMES.get(theme)!
         const rename = names?.[`${gender.id}:${group.id}:${theme.id}`]
         const name = rename?.name?.trim()
-        theme.name = name || builtIn
-        theme.aliases = name ? [...new Set([builtIn, ...(rename?.aliases ?? [])].filter((a) => a && a !== name))] : []
+        theme.name = name || builtIn.name
+        theme.nameEn = rename?.en?.trim() || undefined
+        theme.aliases = [...new Set([builtIn.name, ...builtIn.aliases, ...(rename?.aliases ?? [])].filter((a) => a && a !== theme.name))]
       }
     }
   }
@@ -225,20 +229,20 @@ export function allCatalogThemeNames(): string[] {
   return [...names].sort((a, b) => a.localeCompare(b, 'he'))
 }
 
-/** English collection names (shown in Georgia above the Hebrew name); unknown or custom themes show Hebrew only. */
+/** The built-in English collection names, as printed on the approved teasers. The studio can replace any of them in the admin. */
 const THEME_ENGLISH_NAMES: Record<string, string> = {
   safari: 'Safari',
   adventures: 'Adventures',
-  'sea-ships': 'Sea & Ships',
-  transport: 'On the Move',
+  'sea-ships': 'Sea & Sailing',
+  transport: 'Vintage Transport',
   'junior-superheroes': 'Junior Superheroes',
   dinosaurs: 'Dinosaurs',
-  space: 'Outer Space',
-  'nature-explore': 'Nature Explorers',
-  gamers: 'Gamers',
+  space: 'Space Adventure',
+  'nature-explore': 'Nature Explorer',
+  gamers: 'Game On',
   superheroes: 'Superheroes',
-  science: 'Science Lab',
-  sports: 'Football & Sports',
+  science: 'Science & Exploration',
+  sports: 'Sports & Football',
   'flowers-dream-garden': 'Dreamy Garden',
   'magical-forest-animals': 'Enchanted Forest',
   'moon-stars-sky': 'Moon & Stars',
@@ -265,7 +269,18 @@ const THEME_ENGLISH_NAMES: Record<string, string> = {
   'creation-inspiration': 'Create & Inspire',
 }
 
+export const englishNameOf = (theme: CatalogTheme | undefined): string => theme?.nameEn || (theme && THEME_ENGLISH_NAMES[theme.id]) || ''
+
 export function themeEnglishName(name: string): string {
-  const id = themeIdForName(name)
-  return (id && THEME_ENGLISH_NAMES[id]) || ''
+  for (const byAge of Object.values(THEME_CATALOG)) {
+    for (const themes of Object.values(byAge)) {
+      const theme = themes.find((t) => themeHasName(t, name))
+      if (theme) return englishNameOf(theme)
+    }
+  }
+  return ''
 }
+
+/** Every English collection name in use, so a new one is never a repeat. */
+export const allEnglishNames = (): string[] =>
+  [...new Set(Object.values(THEME_CATALOG).flatMap((byAge) => Object.values(byAge).flat().map(englishNameOf)))].filter(Boolean)

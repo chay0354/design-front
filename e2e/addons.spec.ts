@@ -717,7 +717,7 @@ test('personal area groups several children into one room card', async ({ page }
   await expect(page.getByRole('button', { name: /לגלות את העיצוב הבא/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /לעיצוב חדר ילדים נוסף/ }).first()).toBeVisible()
   // QA-04: each offer shows its price (server prices: 486 / 513 instead of 540).
-  await expect(page.getByText('10% הנחה לחברי המועדון - 486 ₪ במקום 540 ₪.')).toBeVisible()
+  await expect(page.getByText('10% הנחה לחידוש חדר קיים - 486 ₪ במקום 540 ₪.')).toBeVisible()
   await expect(page.getByText('5% הנחה ברכישת חבילת עיצוב נוספת - 513 ₪ במקום 540 ₪.')).toBeVisible()
   await expect(page.locator('[data-meet-ella="full"]')).toBeVisible()
 
@@ -1482,18 +1482,19 @@ test('admin: a built-in theme is renamed everywhere; the old name still matches'
 
   await page.goto('/admin?tab=packages')
   await page.getByRole('button', { name: /^ספארי/ }).first().click()
-  await page.getByRole('button', { name: 'שינוי שם הנושא' }).click()
+  await page.getByRole('button', { name: 'שינוי שם הקולקציה' }).click()
   await page.locator('input[value="ספארי"]').fill('ספארי בטבע')
+  await page.locator('[data-rename-en]').fill('Into the Wild')
   await page.getByRole('button', { name: 'שמירת השם' }).click()
   await expect(page.getByRole('heading', { name: 'ספארי בטבע' })).toBeVisible()
   const names = upserts.find((row) => row.id === 'catalog:theme-names')!.data.names!
-  expect(names['boy:0-2:safari']).toEqual({ name: 'ספארי בטבע', aliases: ['ספארי'] })
+  expect(names['boy:0-2:safari']).toEqual({ name: 'ספארי בטבע', en: 'Into the Wild', aliases: ['ספארי'] })
   await expect(page.getByRole('button', { name: /^ספארי בטבע/ }).first()).toBeVisible()
 })
 
 test('a renamed theme: old purchases show the new name and still open their package', async ({ page }) => {
   await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
-    route.fulfill({ json: [{ id: 'catalog:theme-names', data: { names: { 'boy:3-5:dinosaurs': { name: 'עולם הדינוזאורים', aliases: ['דינוזאורים'] } } } }] }),
+    route.fulfill({ json: [{ id: 'catalog:theme-names', data: { names: { 'boy:3-5:dinosaurs': { name: 'ארץ הדינוזאורים', en: 'Dino Kingdom', aliases: ['עולם הדינוזאורים'] } } } }] }),
   )
   await page.route('**/api/checkout/quote', (route) => route.fulfill({ json: { total: 540 } }))
   await page.addInitScript(() => localStorage.setItem('pd_cookie_consent', 'accepted'))
@@ -1502,7 +1503,49 @@ test('a renamed theme: old purchases show the new name and still open their pack
     { children: [{ name: 'ארד', gender: 'boy', age: 4 }], designGender: 'boy', ageChoice: null, theme: 'דינוזאורים', colorPreference: 'חמים טבעיים', wallDesignOption: 'paint' },
   ]
   await page.goto(`/preview/recommended?rooms=${encodeURIComponent(JSON.stringify(rooms))}`)
-  await expect(page.getByText('חבילת עולם הדינוזאורים לגיל 4')).toBeVisible()
+  await expect(page.getByText('חבילת ארץ הדינוזאורים לגיל 4')).toBeVisible()
+  await expect(page.getByText('Dino Kingdom').first()).toBeVisible()
+})
+
+test('a collection from the builder: names, cover, teaser and six colours come from one source and follow a rename', async ({ page }) => {
+  const palette = ['#F1ECE4', '#D9C7AE', '#B79C7C', '#8A6F52', '#A9B0A2', '#5E6B5A']
+  const teaser = '/studio-icon-512.png'
+  const theme = { id: 'studio1', gender: 'boy', ageId: '3-5', name: 'שביל הכוכבים', nameEn: 'Stardust Trail', concept: 'חדר לילה רך', hidden: false }
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
+    route.fulfill({
+      json: [
+        { id: 'catalog:custom-themes', data: { themes: [theme] } },
+        {
+          id: 'theme-media:boy:3-5:studio1',
+          data: {
+            media: {
+              teasers: { 'warm-natural': teaser },
+              renders: { 'warm-natural:paint': { hero: '/studio-icon-192.png', gallery: [] } },
+              roomDetails: { 'warm-natural:paint': { palette } },
+              builder: { at: '2026-12-28', board: 'x', plainTeasers: [teaser], teasers: {}, renders: {}, roomDetails: {} },
+            },
+          },
+        },
+      ],
+    }),
+  )
+  await page.route('**/api/checkout/quote', (route) => route.fulfill({ json: { total: 540 } }))
+  await page.addInitScript(() => localStorage.setItem('pd_cookie_consent', 'accepted'))
+  const rooms = [{ children: [{ name: 'ארד', gender: 'boy', age: 4 }], designGender: 'boy', ageChoice: null, theme: 'שביל הכוכבים', colorPreference: 'חמים טבעיים', wallDesignOption: 'paint' }]
+  const url = `/preview/recommended?rooms=${encodeURIComponent(JSON.stringify(rooms))}`
+  await page.goto(url)
+  const match = page.locator('[data-room-preview="0"]')
+  await expect(match.locator('[data-name-plate] img')).toHaveAttribute('src', new RegExp('studio-icon-512'))
+  await expect(match.locator('[data-name-plate] .cover-card')).toContainText('Stardust Trail')
+  await expect(match.locator('[data-name-plate] .cover-card')).toContainText('שביל הכוכבים')
+  await expect(match.locator('.preview-collection')).toHaveText('Stardust Trail')
+  const shown = await match.locator('.swatches i, .swatches span').evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor))
+  expect(shown).toEqual(palette.map((hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`))
+  // One change of the name in the admin row: the cover and the headings follow, with the same picture.
+  theme.nameEn = 'Night Riders'
+  await page.goto(url)
+  await expect(match.locator('[data-name-plate] .cover-card')).toContainText('Night Riders')
+  await expect(match.locator('.preview-collection')).toHaveText('Night Riders')
 })
 
 test('visualizations: bulk upload assigns files by name and saves them per color scale and wall type', async ({ page }) => {
@@ -1520,11 +1563,11 @@ test('visualizations: bulk upload assigns files by name and saves them per color
   })
 
   await page.goto('/admin?tab=packages')
-  await page.getByRole('button', { name: /^דינוזאורים/ }).first().click()
+  await page.getByRole('button', { name: /^עולם הדינוזאורים/ }).first().click()
   // The readiness table shows what is missing for each color scale.
   await expect(page.getByRole('heading', { name: /מוכנות לפרסום/ })).toBeVisible()
   await page.getByRole('button', { name: /ניהול הדמיות וטיזרים/ }).click()
-  await expect(page.getByRole('heading', { name: 'הדמיות וטיזרים — דינוזאורים' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'הדמיות וטיזרים — עולם הדינוזאורים' })).toBeVisible()
 
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
   await page.locator('input[type="file"][multiple]').first().setInputFiles([
@@ -1601,7 +1644,7 @@ test('theme products: paste several links, details are read, existing products a
   )
 
   await page.goto('/admin?tab=packages')
-  await page.getByRole('button', { name: /^דינוזאורים/ }).first().click()
+  await page.getByRole('button', { name: /^עולם הדינוזאורים/ }).first().click()
   await page.getByRole('button', { name: /עריכת מוצרים וקישורים/ }).click()
   await page.getByRole('button', { name: 'הדבקת רשימת לינקים' }).click()
   await page.locator('textarea').fill(`https://he.aliexpress.com/item/555.html\n${existing}`)
@@ -1741,7 +1784,7 @@ test('AI visualizations: library paints and coverings, central grid, bulk approv
   page.on('dialog', (dialog) => dialog.accept())
 
   await page.goto('/admin?tab=packages')
-  await page.getByRole('button', { name: /^דינוזאורים/ }).first().click()
+  await page.getByRole('button', { name: /^עולם הדינוזאורים/ }).first().click()
   await page.getByRole('button', { name: /ניהול הדמיות וטיזרים/ }).click()
   await page.getByRole('button', { name: /יצירת הדמיות עם AI/ }).click()
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -1939,7 +1982,7 @@ test('studio on the phone: save a shared product into a package and straight int
   await page.getByPlaceholder('https://…').blur()
   await expect(page.locator('input[value="מנורת דינוזאור"]')).toBeVisible()
   await page.getByPlaceholder('חיפוש חבילה').fill('דינוזאורים')
-  await page.getByRole('button', { name: /^דינוזאורים/ }).click()
+  await page.getByRole('button', { name: /^עולם הדינוזאורים/ }).click()
   await page.getByPlaceholder(/הערה/).fill('הגוון החמים')
   await page.screenshot({ path: '/tmp/claude-0/-home-user/192f08c0-1a59-51a7-9b6f-8aab1e2d3e9b/scratchpad/studio-save.png', fullPage: true })
   await page.getByRole('button', { name: 'שמירה והוספה ישר לרשימת המוצרים' }).click()
@@ -2004,7 +2047,7 @@ test('admin: product images — add from the product gallery and choose the main
     })
   })
   await page.goto('/admin?tab=packages')
-  await page.getByRole('button', { name: /^דינוזאורים/ }).first().click()
+  await page.getByRole('button', { name: /^עולם הדינוזאורים/ }).first().click()
   await expect(page.locator('[data-setup-steps]')).toBeVisible()
   await page.locator('[data-setup-steps]').getByRole('button', { name: /מוצרים וקישורים/ }).click()
   const images = page.locator('[data-product-images]').first()
@@ -2135,7 +2178,7 @@ test('admin: product models from the page, a link that opens the chosen model, a
     })
   })
   await page.goto('/admin?tab=packages')
-  await page.getByRole('button', { name: /^דינוזאורים/ }).first().click()
+  await page.getByRole('button', { name: /^עולם הדינוזאורים/ }).first().click()
   await page.locator('[data-setup-steps]').getByRole('button', { name: /מוצרים וקישורים/ }).click()
   const images = page.locator('[data-product-images]').first()
   await images.getByRole('button', { name: 'מהגלריה' }).click()
@@ -3013,7 +3056,7 @@ test('admin package: the main design media can be a video, uploaded in resumable
     return route.fulfill({ status: 204, headers: { ...cors, 'Upload-Offset': String(received) } })
   })
   await page.goto('/admin?tab=packages')
-  await page.getByRole('button', { name: /^דינוזאורים/ }).first().click()
+  await page.getByRole('button', { name: /^עולם הדינוזאורים/ }).first().click()
   await page.locator('button:has(span.h-16.w-16)').first().click()
   const card = page.locator('div', { has: page.getByRole('heading', { name: 'תמונות וסרטונים של עיצוב החבילה' }) }).last()
   await expect(card.getByText('תמונה או סרטון ראשי')).toBeVisible()
@@ -3317,7 +3360,7 @@ test('My Family V13: rooms, composition through the target room, room removal, a
   await page.goto('/account/rooms')
   await expect(page).toHaveURL(/\/account\/family/)
   await expect(page.getByRole('heading', { name: 'ניהול חדרי הילדים' })).toBeVisible()
-  await expect(page.locator('[data-family-next]')).toContainText('10% הנחה על חבילה חדשה לחברי המועדון')
+  await expect(page.locator('[data-family-next]')).toContainText('10% הנחה לחידוש חדר קיים')
   const ard = page.locator('[data-family-room="' + r1 + '"]')
   await expect(ard.getByRole('heading', { name: 'החדר של ארד' })).toBeVisible()
   await expect(ard).toContainText('נבחרה כשהיה בן')
@@ -3775,7 +3818,7 @@ test('a new design for an owned room: 10% in the preview, saved details, two che
   })
   const rooms = [{ roomId, children: [{ name: 'ארד', gender: 'boy', age: 7 }], designGender: 'boy', ageChoice: { type: 'child', childIndex: 0 }, theme: 'מדע וחקר', colorPreference: '', wallDesignOption: 'paint' }]
   await page.goto(`/preview/recommended?rooms=${encodeURIComponent(JSON.stringify(rooms))}`)
-  await expect(page.locator('[data-member-price]')).toContainText('10% הנחה לחברי המועדון')
+  await expect(page.locator('[data-member-price]')).toContainText('10% הנחה לחידוש חדר קיים')
   await expect(page.locator('[data-monthly]')).toHaveText('₪81')
   expect(quotes.at(-1)?.roomIds).toEqual([roomId])
   await page.getByRole('button', { name: /לרכישת חבילת העיצוב/ }).click()
@@ -3794,7 +3837,7 @@ test('a new design for an owned room: 10% in the preview, saved details, two che
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.getByRole('button', { name: /המשך לסיכום/ }).click()
 
-  await expect(page.locator('[data-pay-summary]')).toContainText('הנחת חברי Petite Club (10%)')
+  await expect(page.locator('[data-pay-summary]')).toContainText('הנחה לחידוש חדר קיים (10%)')
   await expect(page.locator('[data-pay-summary]')).toContainText('−54 ₪')
   await expect(page.getByText('החבילה הקודמת תישמר בארכיון לאחר הרכישה.')).toBeVisible()
   await page.getByRole('checkbox').nth(0).check()

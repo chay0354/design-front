@@ -36,6 +36,7 @@ export interface AiDraft {
 }
 
 export interface RoomEditorialDetails {
+  /** Older rows only: the English name now belongs to the theme itself (packageCatalog, customThemes). */
   englishName?: string
   concept?: string
   video?: string
@@ -43,6 +44,8 @@ export interface RoomEditorialDetails {
   closeups?: string[]
   shoppingImage?: string
   palette?: string[]
+  /** The names of the palette's shades, in the same order. */
+  paletteNames?: string[]
   wallName?: string
   wallCode?: string
   wallSupplier?: string
@@ -85,6 +88,8 @@ export interface ThemeMedia {
 export interface BuilderOrigin {
   at: string
   board: string
+  /** Teasers the builder made without any text in the picture. */
+  plainTeasers?: string[]
   teasers: Record<string, string>
   renders: Record<string, RenderSlot>
   roomDetails: Record<string, RoomEditorialDetails>
@@ -149,6 +154,11 @@ export function normalizeThemeMedia(value: unknown): ThemeMedia {
     ...(raw.builder ? { builder: raw.builder } : {}),
   }
 }
+
+export const hasNamePlate = (m: ThemeMedia | undefined, url: string) => Boolean(m?.builder?.plainTeasers?.includes(url))
+/** The collection's own six colours, when the studio set all of them for this version. */
+export const exactPalette = (details: RoomEditorialDetails | undefined) =>
+  details?.palette?.length === 6 && details.palette.every((hex) => /^#[0-9a-f]{6}$/i.test(hex)) ? details.palette : undefined
 
 /** The teaser for a version: wall-specific if set, otherwise the scale's. */
 export const teaserFor = (m: ThemeMedia | undefined, scaleId: string, wall?: WallType) =>

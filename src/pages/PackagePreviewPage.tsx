@@ -1,4 +1,4 @@
-import { SafeImage } from '../components/v11/SafeImage'
+import { CollectionTeaser } from '../components/v11/CollectionTeaser'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { MeetElla } from '../components/MeetElla'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -58,17 +58,7 @@ function RoomMatch({ card, first }: { card: RoomCard; first: boolean }) {
       <h1>העיצוב שבחרנו ל{card.name || 'חדר'}</h1>
       <p style={{ fontSize: 18 }}>הצצה קטנה לקסם שמחכה {waiting}.</p>
       <TextSignature />
-      <SafeImage
-        alt={teaser.themeName}
-        className="hero"
-        fetchPriority={first ? 'high' : 'auto'}
-        sources={teaser.image ? [sizedImage(teaser.image, 900, 75), teaser.image] : []}
-        fallback={
-          <div className="hero theme-card">
-            <span>{teaser.themeName}</span>
-          </div>
-        }
-      />
+      <CollectionTeaser teaser={teaser} alt={teaser.themeName} className="hero" fetchPriority={first ? 'high' : 'auto'} width={900} quality={75} />
       <CollectionName en={teaser.themeNameEn} he={teaser.themeName} enClassName="preview-collection" />
       <Swatches colors={teaser.colors} />
       <div className="palette-copy">
@@ -190,14 +180,14 @@ export function PackagePreviewPage() {
         previewImage: card.frozenTeaser.image || '', colorPalette: card.frozenTeaser.colors, ageSharedMerged: true,
       } }
     })
-    apiFetch<{ token: string; previews?: {id:string;teaser:string;colors:string[];englishName?:string}[] }>('/api/checkout/freeze', { body: { rooms: selections }, auth: false })
+    apiFetch<{ token: string; previews?: {id:string;teaser:string;colors:string[]}[] }>('/api/checkout/freeze', { body: { rooms: selections }, auth: false })
       .then(({ token, previews }) => {
         if (cancelled) return
         if (!token) throw new Error('Preview lock unavailable')
         const lockedCards=cards.map((card,i)=> {
           const server=previews?.[i]
           if(!server||server.id!==card.package.id)return card
-          return {...card,frozenTeaser:{...card.frozenTeaser,image:server.teaser,colors:server.colors.length?server.colors.slice(0,6):card.frozenTeaser.colors,themeNameEn:server.englishName||card.frozenTeaser.themeNameEn}}
+          return {...card,frozenTeaser:{...card.frozenTeaser,image:server.teaser,colors:server.colors.length?server.colors.slice(0,6):card.frozenTeaser.colors}}
         })
         const lock: PreviewLock = { id: crypto.randomUUID(), token, expiresAt: Date.now() + 7 * 86400000,
           selections: lockedCards.map(card => ({ pkg: { ...card.package, heroImage: '', galleryImages: [], shoppingCategories: [] }, teaser: card.frozenTeaser })) }
@@ -309,7 +299,7 @@ export function PackagePreviewPage() {
               </section>
               <section className="member-price" data-price data-member-price>
                 <h2>{renewal ? 'החדר הבא שלי' : 'חדר נוסף, עולם חדש'}</h2>
-                <p className="off">{renewal ? UPGRADE_DISCOUNT_PERCENT : RETURNING_ROOM_DISCOUNT_PERCENT}% הנחה לחברי המועדון</p>
+                <p className="off">{renewal ? `${UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים` : `${RETURNING_ROOM_DISCOUNT_PERCENT}% הנחה לחדר נוסף`}</p>
                 <div className="serif">Petite Club</div>
                 <div className="amount" data-monthly>
                   <BigIls value={monthly} />

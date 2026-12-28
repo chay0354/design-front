@@ -15,6 +15,8 @@ export const isCatalogRowId = (id: string) => id.startsWith('catalog:')
 export interface CustomTheme {
   id: string
   name: string
+  /** The English collection name, approved in the studio. */
+  nameEn?: string
   gender: CatalogGender
   ageId: PackageAgeGroupId
   /** The design concept shown on the package page. */
@@ -40,7 +42,7 @@ export function applyCustomThemes(themes: CustomTheme[] | null | undefined) {
     const list = THEME_CATALOG[theme.gender]?.[theme.ageId]
     if (!list || list.some((t) => t.id === theme.id)) continue
     // Drafts (hidden) stay in the catalog for the admin; the questionnaire leaves them out.
-    list.push({ id: theme.id, name: theme.name, custom: true, ...(theme.hidden ? { hidden: true } : {}) } satisfies CatalogTheme)
+    list.push({ id: theme.id, name: theme.name, ...(theme.nameEn ? { nameEn: theme.nameEn } : {}), custom: true, ...(theme.hidden ? { hidden: true } : {}) } satisfies CatalogTheme)
   }
 }
 

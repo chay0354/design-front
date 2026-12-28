@@ -4,9 +4,9 @@ import { apiFetch } from '../utils/backend'
 import { useState } from 'react'
 import { ArrowRight, Undo2, Layers, LayoutGrid, PanelsTopLeft, Shuffle, Send } from 'lucide-react'
 import { useData } from '../contexts/DataContext'
-import { PACKAGE_AGE_GROUPS, CATALOG_GENDERS } from '../data/packageCatalog'
+import { PACKAGE_AGE_GROUPS, CATALOG_GENDERS, allCatalogThemeNames, allEnglishNames } from '../data/packageCatalog'
 import type { StudioItem } from '../pages/StudioPage'
-import { blank, classify, wallModes, wallFinishes, type Board, type WallMode, type WallFinish, type Workspace } from './model'
+import { blank, classify, nameApproved, nameKey, wallModes, wallFinishes, type Board, type WallMode, type WallFinish, type Workspace } from './model'
 import { useWorkspace } from './useWorkspace'
 import { Intake, type Add } from './Intake'
 import { Canvas } from './Canvas'
@@ -101,7 +101,7 @@ export function DesignBuilder({
   function create(copy: boolean) {
     if (!doc) return
     const next = {...blank(), roomWidth:preferences.width}
-    if (copy) Object.assign(next, { ...b, id: next.id, name: b.name + ' · גרסה נוספת', moodboard: undefined, assets: [], draft: undefined, draftAt: undefined, createdAt: next.createdAt })
+    if (copy) Object.assign(next, { ...b, id: next.id, name: b.name + ' · גרסה נוספת', nameApproved: undefined, moodboard: undefined, assets: [], draft: undefined, draftAt: undefined, createdAt: next.createdAt })
     change({ ...doc, boards: [next, ...doc.boards] })
     select(next.id)
     open(2)
@@ -122,7 +122,7 @@ export function DesignBuilder({
         if(!chosen)return []
         used.add(chosen.id);return [{...p,id:chosen.id}]
       })
-      return {...blank(),collectionId,name:b.name+' · '+scale.name,age:b.age,gender:b.gender,scale:scale.id,base:b.base,roomWidth:b.roomWidth,roomHeight:b.roomHeight,wallMode:b.wallMode,wallFinish:b.wallFinish,wallLayout:b.wallLayout,composition:b.composition,compositionSize:b.compositionSize,cornice:b.cornice,concept:b.concept,world:b.world,topic:b.topic,style:b.style,inspiration:b.inspiration,pieces,assets:[],options:[]}
+      return {...blank(),collectionId,name:b.name+' · '+scale.name,nameEn:b.nameEn,age:b.age,gender:b.gender,scale:scale.id,base:b.base,roomWidth:b.roomWidth,roomHeight:b.roomHeight,wallMode:b.wallMode,wallFinish:b.wallFinish,wallLayout:b.wallLayout,composition:b.composition,compositionSize:b.compositionSize,cornice:b.cornice,concept:b.concept,world:b.world,topic:b.topic,style:b.style,inspiration:b.inspiration,pieces,assets:[],options:[]}
     })
     if(next.length){change({...doc,boards:[...next,...doc.boards.map(x=>x.id===b.id?{...x,collectionId}:x)]});select(next[0].id);notify('נוצרו '+next.length+' גרסאות בתור העבודה. פריטים בלי וריאציה מאומתת לא הועתקו.');setCollection(false);selectScales([])}
   }
@@ -221,6 +221,10 @@ export function DesignBuilder({
                   <input value={b.name} onChange={(e) => update({ name: e.target.value })} />
                 </label>
                 <label>
+                  שם הקולקציה באנגלית
+                  <input dir="ltr" lang="en" placeholder="Game On" value={b.nameEn || ''} onChange={(e) => update({ nameEn: e.target.value })} />
+                </label>
+                <label>
                   קונספט
                   <input value={b.concept} onChange={(e) => update({ concept: e.target.value })} />
                 </label>
@@ -313,7 +317,7 @@ export function DesignBuilder({
                           age: b.age,
                           audience: b.gender,
                           colors: scale?.name || '',
-                          taken: doc.boards.filter((x) => x.id !== b.id).map((x) => x.name),
+                          taken: [...new Set([...allCatalogThemeNames(), ...allEnglishNames(), ...doc.boards.filter((x) => x.id !== b.id).flatMap((x) => [x.name, x.nameEn || ''])])].filter((n) => n && n !== b.name && n !== b.nameEn),
                           items: b.pieces.map((x) => pool.find((p) => p.id === x.id)?.title || '').filter(Boolean),
                         },
                       })
@@ -324,7 +328,16 @@ export function DesignBuilder({
                 >
                   הצעות לשם ולתיאור
                 </button>
+                <span data-name-state={nameApproved(b) ? 'approved' : 'open'}>
+                  <strong>{b.name}</strong> <bdi dir="ltr" lang="en">{b.nameEn}</bdi> · {nameApproved(b) ? 'השם אושר' : b.nameEn?.trim() ? 'ממתין לאישור הסטודיו' : 'חסר שם באנגלית'}
+                </span>
+                {!nameApproved(b) && (
+                  <button disabled={!b.name.trim() || !b.nameEn?.trim()} onClick={() => update({ nameApproved: nameKey(b) })}>
+                    אישור שם הקולקציה
+                  </button>
+                )}
               </div>
+              <p>השם המאושר בעברית ובאנגלית, ההדמיות, הטיזר וששת הגוונים עוברים יחד לחבילה, וכל האתר נשען עליהם.</p>
               {names.map((n) => (
                 <div className="db-row" key={n.he}>
                   <span>
@@ -333,7 +346,7 @@ export function DesignBuilder({
                   </span>
                   <button
                     onClick={() => {
-                      update({ name: n.he, concept: b.concept.trim() ? b.concept : n.description })
+                      update({ name: n.he, nameEn: n.en, nameApproved: undefined, concept: b.concept.trim() ? b.concept : n.description })
                       setNames([])
                     }}
                   >

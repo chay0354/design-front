@@ -154,10 +154,10 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
 
   const title = kids.length > 0 ? `החדר של ${formatRoomNames(kids)}` : pkg.name
   const themeName = entry?.theme ? currentThemeName(entry.theme) : pkg.theme || pkg.name
-  const themeNameEn = details?.englishName || pkg.englishName || themeEnglishName(themeName)
+  const themeNameEn = themeEnglishName(themeName) || details?.englishName || pkg.englishName || ''
   const scaleName = displayColorScaleName(colorPreference)
   const paletteColors = details?.palette?.length
-    ? details.palette.map((hex) => ({ key: hex, hex, label: '', code: '' }))
+    ? details.palette.map((hex, index) => ({ key: hex, hex, label: details.paletteNames?.[index] || '', code: '' }))
     : snapshot?.frozenAt && pkg.colorPalette?.length ? pkg.colorPalette.map(hex=>({key:hex,hex,label:'',code:''}))
     : PALETTE_DISPLAY[colorScale.id]?.swatches?.length
       ? PALETTE_DISPLAY[colorScale.id].swatches!.map((swatch) => ({ key: swatch.hex, hex: swatch.hex, label: swatch.he, code: '' }))
