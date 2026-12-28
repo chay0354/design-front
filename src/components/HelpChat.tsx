@@ -156,7 +156,7 @@ export function HelpChat() {
           onClick={() => setOpen(true)}
           aria-label="Petite Assistant — פתיחת צ'אט"
           data-help-open
-          className="fixed right-4 bottom-4 z-40 hidden h-14 w-14 items-center justify-center rounded-full border border-[#DCCFBF] bg-[#EEE6DC] text-[#82674F] shadow-[0_6px_20px_rgba(60,56,52,0.16)] transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B6A3E] sm:flex"
+          className="fixed right-4 bottom-4 z-40 hidden h-14 w-14 items-center justify-center rounded-full border border-[#DCCFBF] bg-[#EEE6DC] text-[#82674F] shadow-[0_6px_20px_rgba(60,56,52,0.16)] transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B6A3E] lg:flex"
           style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
         >
           <MessageSquareText className="h-6 w-6" strokeWidth={1.6} />

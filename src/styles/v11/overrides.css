@@ -104,6 +104,8 @@
 .design-archive .da-copy p{font-size:14.5px;margin:2px 0 0;color:#4D4842}
 .design-archive .da-name{font:400 26px/1.2 Georgia,serif!important;color:#7A5F44!important;text-align:right}
 .design-archive .da-swatches{justify-content:flex-start;margin:8px 0 2px}
+.design-archive .da-colors{display:flex;gap:5px;padding-top:8px}
+.design-archive .da-colors i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(74,64,58,.12)}
 .design-archive .da-link{background:none;border:0;color:#7A5F44;font-size:15px;padding:8px 0 0;cursor:pointer}
 .design-archive .da-menu{position:relative;flex-shrink:0}
 .design-archive .da-menu>button{background:none;border:0;color:#7A5F44;width:36px;height:36px;display:flex;align-items:center;justify-content:center}

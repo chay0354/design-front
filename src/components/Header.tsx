@@ -114,10 +114,10 @@ export function Header() {
       </NavLink>
       <NavLink
         to="/questionnaire"
-        className="flex items-center gap-1.5 whitespace-nowrap font-medium text-[#6E7257] transition-colors hover:text-[#585C45] max-sm:font-normal"
+        className="flex items-center gap-1.5 whitespace-nowrap font-medium text-[#6E7257] transition-colors hover:text-[#585C45] max-lg:font-normal"
         onClick={() => setMenuOpen(false)}
       >
-        <WandSparkles className="h-4 w-4 sm:hidden" strokeWidth={1.3} />
+        <WandSparkles className="h-4 w-4 lg:hidden" strokeWidth={1.3} />
         העיצוב מתחיל כאן
       </NavLink>
       <NavLink to="/gift" className={navLink} onClick={() => setMenuOpen(false)}>
@@ -170,7 +170,7 @@ export function Header() {
       <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:h-[68px] sm:px-6 lg:px-8">
         <button
           type="button"
-          className="text-[#4A403A] sm:hidden"
+          className="text-[#4A403A] lg:hidden"
           aria-label={menuOpen ? 'סגירת התפריט' : 'תפריט'}
           aria-expanded={menuOpen}
           onClick={() => {
@@ -184,15 +184,15 @@ export function Header() {
         <Link
           to="/"
           aria-label="PETITE DREAMS"
-          className="absolute left-1/2 shrink-0 -translate-x-1/2 sm:static sm:translate-x-0"
+          className="absolute left-1/2 shrink-0 -translate-x-1/2 lg:static lg:translate-x-0"
         >
           <img src="/assets/logo-designed-to-grow.png" alt="" className="h-12 w-auto sm:h-[52px]" />
         </Link>
 
-        <div className="flex items-center gap-5 sm:hidden">
+        <div className="flex items-center gap-5 lg:hidden">
         <HelpHeaderButton />
         {user ? (
-          <div className="relative sm:hidden">
+          <div className="relative lg:hidden">
             <button
               type="button"
               aria-label="מחובר, תפריט האזור האישי"
@@ -223,13 +223,13 @@ export function Header() {
             )}
           </div>
         ) : (
-          <Link to="/login" aria-label="התחברות לאזור האישי" className="text-[#5A544E] hover:text-[#3C3834] sm:hidden">
+          <Link to="/login" aria-label="התחברות לאזור האישי" className="text-[#5A544E] hover:text-[#3C3834] lg:hidden">
             <User className="h-5 w-5" strokeWidth={1.6} />
           </Link>
         )}
         </div>
 
-        <nav className="hidden items-center gap-7 text-sm sm:flex">
+        <nav className="hidden items-center gap-7 text-sm lg:flex">
           {links}
           {cart}
         </nav>
@@ -239,7 +239,7 @@ export function Header() {
         // Mobile menu: one even column, icons to the right of the text, no dividers.
         <nav
           data-mobile-menu
-          className="relative z-50 flex flex-col items-start gap-6 border-t border-[#EFEAE4] bg-white px-6 pt-6 pb-7 text-[17px] sm:hidden [&_svg]:h-[22px] [&_svg]:w-[22px] [&>a]:gap-3 [&>a:last-child]:mt-1 [&>a:last-child]:px-6 [&>a:last-child]:py-2.5 [&>a:last-child]:text-[16px] [&>button]:mt-1 [&>button]:px-6 [&>button]:py-2.5"
+          className="relative z-50 flex flex-col items-start gap-6 border-t border-[#EFEAE4] bg-white px-6 pt-6 pb-7 text-[17px] lg:hidden [&_svg]:h-[22px] [&_svg]:w-[22px] [&>a]:gap-3 [&>a:last-child]:mt-1 [&>a:last-child]:px-6 [&>a:last-child]:py-2.5 [&>a:last-child]:text-[16px] [&>button]:mt-1 [&>button]:px-6 [&>button]:py-2.5"
         >
           {links}
         </nav>
@@ -251,7 +251,7 @@ export function Header() {
           aria-label="סגירת התפריט"
           tabIndex={-1}
           onClick={closeMenus}
-          className="fixed inset-0 top-16 z-40 cursor-default bg-[#3C3834]/10 sm:hidden"
+          className="fixed inset-0 top-16 sm:top-[68px] z-40 cursor-default bg-[#3C3834]/10 lg:hidden"
         />
       )}
     </header>

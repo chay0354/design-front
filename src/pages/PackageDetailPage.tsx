@@ -172,7 +172,7 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
   // Saved per room on the account (shared with every device); the same scope as before the redesign.
   const roomScope = entry?.orderItemId || room?.key || pkg.id
   const oldRoomScope = !orderItemId ? room?.key : undefined
-  const firstName = kids[0]?.name?.trim() || ''
+  const roomNames = kids.length ? formatRoomNames(kids) : ''
   // The story belongs to the room, not to one package: it carries over when the room gets its next design.
   const storyKey = `room:${entry ? roomKey(entry) : pkg.id}`
   const allItems = content.shoppingCategories.flatMap((category) => category.items)
@@ -537,7 +537,7 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
             <h2>מהעיצוב למציאות</h2>
             <p>
               המדריכים המקצועיים ליישום העיצוב
-              {firstName ? ` של ${firstName}` : ''}.
+              {roomNames ? ` של ${roomNames}` : ''}.
             </p>
             <details className="guide-index">
               <summary className="cta guide-entry">למדריכי היישום של החדר ←</summary>
@@ -581,7 +581,7 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
             </section>
           )}
 
-          <RoomNotes key={`notes:${user.id}:${roomScope}:${notesTab || ''}`} userId={user.id} roomKey={roomScope} previousRoomKey={oldRoomScope} childName={firstName} initialTab={notesTab} onBackToChecklist={notesTab ? () => setView('checklist') : undefined} />
+          <RoomNotes key={`notes:${user.id}:${roomScope}:${notesTab || ''}`} userId={user.id} roomKey={roomScope} previousRoomKey={oldRoomScope} childName={roomNames} initialTab={notesTab} onBackToChecklist={notesTab ? () => setView('checklist') : undefined} />
 
 
           <section className="end center">

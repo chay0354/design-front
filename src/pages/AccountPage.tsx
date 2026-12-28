@@ -214,6 +214,7 @@ function ArchiveView({
   entries,
   imageFor,
   frozenFor,
+  colorsFor,
   restorable,
   currentOf,
   onOpen,
@@ -223,6 +224,8 @@ function ArchiveView({
   entries: { child: ChildInfo; pkg: ThemePackage }[]
   imageFor: (pkg: ThemePackage, child?: ChildInfo) => string
   frozenFor: (child?: ChildInfo) => string | undefined
+  /** The colours of the design as it was purchased. */
+  colorsFor: (pkg: ThemePackage, child: ChildInfo) => string[]
   /** The design can become the room's current one again (also when the room has no current design). */
   restorable: (child: ChildInfo) => boolean
   currentOf: (child: ChildInfo) => ChildInfo
@@ -281,6 +284,7 @@ function ArchiveView({
                     </p>
                     <p data-archive-age>גיל בעת הרכישה: {agesAtPurchase(child)}</p>
                     <p>נרכשה בשנת {new Date(child.purchaseDate).getFullYear()}</p>
+                    <Swatches colors={colorsFor(pkg, child).slice(0, 6)} className="da-colors" />
                     <button type="button" className="da-link" onClick={() => onOpen(pkg, child)}>
                       לחבילת העיצוב ←
                     </button>
@@ -504,7 +508,8 @@ export function AccountPage() {
               <ArchiveView
                 entries={archivedEntries}
                 imageFor={imageFor}
-                frozenFor={frozenFor}
+                colorsFor={colorsFor}
+          frozenFor={frozenFor}
                 currentOf={(child) => (child.roomId && latestEntry(user.children, child.roomId)) || child}
                 restorable={(child) => rooms.some((r) => r.roomId === child.roomId) || waitingKids(user, latestEntry(user.children, child.roomId!) ?? child).length > 0}
                 onRestore={(roomId, pick) => navigate(`/account/family?view=confirm&room=${encodeURIComponent(roomId)}&pick=${encodeURIComponent(pick)}`)}
