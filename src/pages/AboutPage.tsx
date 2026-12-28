@@ -13,8 +13,10 @@ export function AboutPage() {
       <Header />
 
       <main>
+        {/* Its own key per approved version: an image the studio saved for an older design ("about.img")
+            must not cover the newly approved one. The old image stays saved. */}
         <EditableImage
-          k="about.img"
+          k="about.img.v6"
           src="/assets/about-hero-v6.webp"
           alt="קולאז׳ השראה ותהליך עבודה בסטודיו Petite Dreams"
           className="mx-auto block aspect-[16/9] h-auto w-full max-w-[560px] object-contain"
@@ -27,7 +29,7 @@ export function AboutPage() {
           <h1 id="about-title" className="mx-auto mt-0.5 max-w-[350px] text-[28px] leading-[1.35] font-medium [text-wrap:balance]" style={{ color: BRAND.ink }}>
             <EditableText k="about.title">{'עיצוב חדרי ילדים עם חשיבה גדולה על הקטנים.'}</EditableText>
           </h1>
-          <BrandDivider />
+          <BrandDivider className="my-[19px]" />
           <EditableText k="about.intro" as="p" className="mb-[15px] text-[16px] leading-[1.75] text-[#4D4842]">
             {'סטודיו לעיצוב חדרי ילדים, שמביא את הידע, הניסיון והאהבה לעיצוב פנים - אל תוך פתרון פשוט, נגיש ומעורר השראה.'}
           </EditableText>

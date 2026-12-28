@@ -1977,6 +1977,21 @@ test('site texts: customers see the saved text', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'מה בחבילה?' })).toBeVisible()
 })
 
+test('about: an image saved for an older design does not cover the approved V6 collage; a new choice does', async ({ page }) => {
+  let saved: Record<string, string> = { 'about.img': 'https://mock.supabase.co/old-room.png' }
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
+    route.fulfill({ json: [{ id: 'catalog:site-texts', data: { texts: saved } }] }),
+  )
+  await page.goto('/about')
+  const hero = page.locator('main img').first()
+  await expect(hero).toHaveAttribute('src', '/assets/about-hero-v6.webp')
+  await page.reload()
+  await expect(hero).toHaveAttribute('src', '/assets/about-hero-v6.webp')
+  saved = { ...saved, 'about.img.v6': '/assets/logo-designed-to-grow.png' }
+  await page.reload()
+  await expect(hero).toHaveAttribute('src', '/assets/logo-designed-to-grow.png')
+})
+
 test('mobile menus: X closes, outside tap closes without moving the page, user menu and login', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   // Not logged in: the user icon goes straight to login.
