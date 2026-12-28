@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { GIFT_DESIGN_MODEL_CONSENT, TERMS_CONSENT } from '../utils/consultConfig'
 import { Link } from 'react-router-dom'
-import { Check, Copy, MessageCircle } from 'lucide-react'
+import { Check, Copy, Lock, MessageCircle } from 'lucide-react'
 import { Header } from '../components/Header'
-import { Footer } from '../components/Footer'
-import { BrushTitle } from '../components/BrushTitle'
-import { DEFAULT_GIFT_BLESSING, VoucherCard, packagesForRooms, packagesPhrase } from '../components/VoucherCard'
+import { GiftFooter } from '../components/GiftFooter'
+import { DEFAULT_GIFT_BLESSING, VOUCHER_VALIDITY, VoucherCard, packagesForRooms, packagesPhrase } from '../components/VoucherCard'
 import { useAuth } from '../contexts/AuthContext'
 import { apiFetch, ApiError } from '../utils/backend'
 import { EXTRA_ROOM_DISCOUNT_PERCENT } from '../utils/questionnaire'
@@ -95,22 +94,13 @@ export function VoucherShareActions({ voucher }: { voucher: PurchasedVoucher }) 
     }
   }
   return (
-    <div className="mx-auto flex max-w-[380px] flex-col gap-3">
-      <a
-        href={whatsappHref(voucher)}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center justify-center gap-2 bg-[#7A5C45] px-6 py-3.5 text-[17px] text-white hover:opacity-90"
-      >
-        <MessageCircle className="h-4 w-4" />
+    <div>
+      <a href={whatsappHref(voucher)} target="_blank" rel="noreferrer" className="gv-primary">
+        <MessageCircle />
         שיתוף בוואטסאפ
       </a>
-      <button
-        type="button"
-        onClick={copy}
-        className="inline-flex items-center justify-center gap-2 border border-[#D8CFC4] bg-white px-6 py-3.5 text-[17px] text-[#3C3834] hover:bg-[#F8F4EF]"
-      >
-        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+      <button type="button" onClick={copy} className="gv-secondary">
+        {copied ? <Check /> : <Copy />}
         {copied ? 'הקישור הועתק' : 'העתקת הקישור'}
       </button>
     </div>
@@ -149,7 +139,7 @@ export function VoucherConfirmation({
       return 'השובר נוצר, אבל שליחת המייל לא הצליחה כרגע. אפשר לנסות שוב למטה.'
     }
     if (voucher.deliveryMethod === 'email') {
-      return `שובר המתנה נשלח למקבלי המתנה במייל (${voucher.recipientEmail}). אפשר להעביר אותו גם באופן אישי.`
+      return 'שובר המתנה נשלח למקבלי המתנה במייל.\nאפשר גם להעביר אותו באופן אישי.'
     }
     if (voucher.deliveryMethod === 'whatsapp') {
       return delivery?.buyerEmailed
@@ -175,39 +165,27 @@ export function VoucherConfirmation({
   }
 
   return (
-    <div className="mx-auto max-w-xl px-4 py-10 text-center">
-      <p className="text-[12px] tracking-[0.4em] text-[#7E7469] [direction:ltr]">GIFT READY</p>
-      <BrushTitle as="h1">המתנה שלכם מוכנה!</BrushTitle>
-      <p className="mt-4 text-[15px] leading-7 text-[#5F5A54]">
+    <main className="pd-voucher-page">
+      <p className="gv-ey">GIFT READY</p>
+      <h1>המתנה שלכם מוכנה!</h1>
+      <p className="gv-lead">
         {statusText}
         {orderNumber ? ` מספר הזמנה: ${orderNumber}.` : ''}
       </p>
-      <div className="mt-6">
-        <VoucherCard {...voucher} />
-      </div>
-      <div className="mt-6">
+      <VoucherCard {...voucher} />
+      <div className="gv-actions">
         <VoucherShareActions voucher={voucher} />
-      </div>
-      <div className="mt-4">
-        <button
-          type="button"
-          onClick={resendEmail}
-          disabled={resending}
-          className="text-[15px] text-[#7A5C45] underline underline-offset-4 hover:text-[#5E4634] disabled:opacity-60"
-        >
+        <button type="button" onClick={resendEmail} disabled={resending} className="gv-link">
           {resending ? 'שולח מייל...' : 'שליחת השובר במייל מחדש'}
         </button>
-        {resendNote ? <p className="mt-2 text-xs text-[#6F6A64]">{resendNote}</p> : null}
-      </div>
-      <p className="mt-6 text-[14px] leading-7 text-[#6F6A64]">
-        החשבונית תונפק על שמכם.
-        <br />
-        אפשר לחזור לשובר בכל עת דרך הקישור:{' '}
-        <Link to={`/gift/voucher/${voucher.id}`} className="text-[#7A5C45] underline underline-offset-4">
+        {resendNote ? <p className="gv-note">{resendNote}</p> : null}
+        <p className="gv-info">החשבונית תונפק על שמכם.</p>
+        <p className="gv-note">אפשר לחזור לשובר בכל עת דרך הקישור:</p>
+        <Link to={`/gift/voucher/${voucher.id}`} className="gv-link">
           השובר שלי
         </Link>
-      </p>
-    </div>
+      </div>
+    </main>
   )
 }
 
@@ -387,7 +365,7 @@ export function GiftVoucherPage() {
       <main className="gift-v15" data-screen="gift-v15">
         <div className="checkout">{children}</div>
       </main>
-      <Footer />
+      <GiftFooter />
     </div>
   )
 
@@ -396,7 +374,7 @@ export function GiftVoucherPage() {
     const sentDirect = v.deliveryMethod === 'email'
     const recipient = v.recipientNames || 'מקבלי המתנה'
     return page(
-      <div className="checkout-screen checkout-success" data-step="success">
+      <div className="checkout-success" data-step="success">
         <div className="checkout-success-top">
           <div className="checkout-ey">YOUR GIFT IS ON ITS WAY</div>
           <h1>המתנה שלכם בדרך!</h1>
@@ -432,7 +410,7 @@ export function GiftVoucherPage() {
           {!sentDirect && (
             <div className="gift-self-actions" data-gift-self>
               <VoucherCard {...v} code={v.code} />
-              <div className="mt-5">
+              <div className="pd-voucher-page gift-self-share">
                 <VoucherShareActions voucher={v} />
               </div>
             </div>
@@ -640,6 +618,7 @@ export function GiftVoucherPage() {
           onClick={handlePay}
           disabled={submitting || !acceptTerms || !acceptGiftModel}
         >
+          {!submitting && <Lock aria-hidden="true" />}
           {submitting ? 'מעבדים את ההזמנה…' : 'לתשלום ואישור ההזמנה'}
         </button>
         <button type="button" className="checkout-back" onClick={() => go('payment')}>
@@ -830,6 +809,7 @@ export function GiftVoucherPage() {
                 </strong>
               </div>
               <p className="support">או 6 תשלומים של {monthly.toLocaleString('he-IL', { maximumFractionDigits: 2 })} ₪</p>
+              <p className="summary-validity">{VOUCHER_VALIDITY}.</p>
             </div>
             {error && (
               <p className="gift-error" role="alert">
@@ -849,10 +829,10 @@ export function GiftVoucherPage() {
           <p className="ey">Preview</p>
           <h2>תצוגה מקדימה</h2>
           <VoucherCard {...draft} />
-          <p className="support mt-3">קוד השובר וה־QR מוצגים להמחשה. הפעילים יופקו לאחר אישור התשלום.</p>
+          <p className="support preview-note">קוד השובר וה־QR מוצגים להמחשה. הפעילים יופקו לאחר אישור התשלום.</p>
         </section>
       </main>
-      <Footer />
+      <GiftFooter />
     </div>
   )
 }

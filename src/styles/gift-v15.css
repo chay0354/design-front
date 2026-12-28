@@ -327,3 +327,27 @@
 .gift-v15 .counter button:hover:not(:disabled){border-color:#7A5F44}
 .gift-v15 .counter button:disabled{opacity:.45;cursor:default}
 .gift-v15 .counter output{font:300 48px/58px Heebo,Arial,sans-serif}
+/* Gift Journey Visual V6: field text on the right, the order summary and payment note at their approved sizes. */
+.gift-v15 input[type=email]{text-align:right}
+.gift-v15 .order-summary .support{font-size:16px;line-height:25px;text-align:left}
+.gift-v15 .order-summary .summary-validity{font-size:14px;line-height:22px;text-align:center;margin:12px 0 0;color:#3B3834}
+.gift-v15 .gift-payment-note{font-size:16px;line-height:25px}
+.gift-v15 .gift-self-share{padding:16px 0 0}
+/* The voucher inside the purchase preview, at the preview's own approved sizes. */
+.gift-v15 .preview .pd-voucher{margin:20px 10px 12px;padding:19px 20px 13px;overflow:visible}
+.gift-v15 .preview .pd-voucher:before{inset:9px}
+.gift-v15 .preview .v-ribbon{margin:0 -21px -1px}
+.gift-v15 .preview .v-title{font-size:26px;line-height:34px}
+.gift-v15 .preview .v-label{font-size:14px;line-height:22px;margin:13px 0 4px}
+.gift-v15 .preview .v-package{font-size:16px;line-height:25px;margin-top:0}
+.gift-v15 .preview .v-plus{font:300 23px/25px Heebo,Arial,sans-serif;margin:8px auto 5px}
+.gift-v15 .preview .v-club{font-size:26px;line-height:34px}
+.gift-v15 .preview .v-membership{font-size:13px;line-height:20px;color:inherit}
+.gift-v15 .preview .v-copy{font-size:13px;line-height:20px}
+.gift-v15 .preview .v-qr-demo{background:transparent;margin:16px auto 12px}
+.gift-v15 .preview .v-expiry{font-size:14px;line-height:22px;color:inherit}
+.gift-v15 .preview .preview-note{margin:0}
+/* Order confirmation: underlined terms links and the lock on the pay button, as approved. */
+.gift-v15 .checkout .checkout-consent a{text-decoration:underline}
+.gift-v15 .checkout .checkout-confirm svg{width:18px;height:18px;stroke-width:1.5}
+.gift-v15 .checkout .checkout-success-info .checkout-link{display:block;width:max-content;margin:6px auto 0}

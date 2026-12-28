@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Header } from '../components/Header'
-import { Footer } from '../components/Footer'
+import { GiftFooter } from '../components/GiftFooter'
 import { PageLoading } from '../components/PageLoading'
 import { apiFetch } from '../utils/backend'
 import { VoucherConfirmation, type PurchasedVoucher } from './GiftVoucherPage'
@@ -21,14 +21,14 @@ export function GiftVoucherViewPage() {
   if (!voucher && !error) return <PageLoading />
 
   return (
-    <div className="min-h-screen bg-[#F7F4EF]">
+    <div className="min-h-screen bg-[#F8F6F2]">
       <Header />
       {voucher ? (
         <VoucherConfirmation voucher={voucher} />
       ) : (
         <p className="py-24 text-center text-[#6F6A64]">לא מצאנו את השובר הזה בחשבון שלך.</p>
       )}
-      <Footer />
+      <GiftFooter logoOnly />
     </div>
   )
 }

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Header } from '../components/Header'
-import { Footer, readFooterConfig } from '../components/Footer'
 import { GiftLine } from '../components/GiftBanner'
+import { GiftFooter } from '../components/GiftFooter'
+import { readFooterConfig } from '../components/Footer'
 import { PageLoading } from '../components/PageLoading'
 import { BRAND, BrandDivider } from '../components/brand'
-import { VoucherCard } from '../components/VoucherCard'
+import { VoucherCard, VoucherSignature } from '../components/VoucherCard'
 import { useSiteTexts } from '../data/siteTexts'
 import { apiFetch } from '../utils/backend'
 import { setPendingVoucher } from '../utils/tracking'
@@ -55,6 +56,8 @@ export function GiftRedeemPage() {
 
   if (!status) return <PageLoading />
 
+  const packages = status.packagesRemaining || status.packagesCount || 1
+
   const start = () => {
     // The code rides along through the questionnaire to the order, where it is redeemed.
     setPendingVoucher(status.code || code)
@@ -84,39 +87,31 @@ export function GiftRedeemPage() {
     <div className="min-h-screen bg-[#F8F6F2]" style={{ color: BRAND.body }}>
       <Header />
       {status.valid && <div className="print:hidden"><GiftLine gift={status} next="לחצו על ״העיצוב מתחיל כאן״, והשובר יישמר להזמנה." /></div>}
-      <main className="mx-auto max-w-md px-5 pt-8 pb-14 text-center sm:pt-12">
+      <main className="pd-voucher-page">
         {status.valid ? (
           <>
-            <p className="text-[14px] font-light tracking-[0.45em] [word-spacing:0.5em] text-[#6E6A55] [direction:ltr]">
-              JUST FOR YOU
-            </p>
-            <BrandDivider />
-            <div ref={card} className="mt-4 print:mt-0">
+            <p className="gv-ey">JUST FOR YOU</p>
+            <VoucherSignature className="gv-signature" />
+            <div ref={card}>
               <VoucherCard
                 recipientNames={status.recipientNames || ''}
                 giverName={status.giverName || ''}
                 personalMessage={status.personalMessage || ''}
-                packagesCount={status.packagesRemaining || status.packagesCount || 1}
+                packagesCount={packages}
                 code={status.code}
-                showValidity
               />
             </div>
-            <div className="print:hidden">
-              <button
-                type="button"
-                onClick={start}
-                className="mt-8 w-full max-w-[340px] py-3.5 text-[17px] text-white transition-opacity hover:opacity-90"
-                style={{ backgroundColor: BRAND.brown }}
-              >
+            <div className="gv-actions print:hidden">
+              <button type="button" onClick={start} className="gv-primary">
                 העיצוב מתחיל כאן
               </button>
-              <div>
-                <button type="button" onClick={() => void saveCard()} disabled={saving} className="mt-4 text-[15px] underline underline-offset-4 disabled:opacity-60" style={{ color: BRAND.ink }}>
-                  {saving ? 'שומרים…' : 'שמירת השובר'}
-                </button>
-              </div>
-              <p className="mx-auto mt-5 max-w-[340px] text-[14px] leading-7">
-                בחרו את חבילת העיצוב המתאימה לכם והתחילו ליצור לילדים מרחב משלהם.
+              <button type="button" onClick={() => void saveCard()} disabled={saving} className="gv-link">
+                {saving ? 'שומרים…' : 'שמירת השובר'}
+              </button>
+              <p className="gv-help">
+                {packages === 1
+                  ? 'בחרו את חבילת העיצוב המתאימה לכם והתחילו ליצור לילדים מרחב משלהם.'
+                  : 'בחרו את חבילות העיצוב המתאימות לכם והתחילו ליצור לילדים מרחבים משלהם.'}
               </p>
             </div>
           </>
@@ -139,7 +134,7 @@ export function GiftRedeemPage() {
           </div>
         )}
       </main>
-      <Footer />
+      <GiftFooter logoOnly />
     </div>
   )
 }
