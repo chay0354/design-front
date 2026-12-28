@@ -25,6 +25,25 @@ export function ageFromBirthDate(value?: string, today = new Date()): number | n
   return age
 }
 
+const BIRTH_DATES = 'pd-new-kid-birth-dates'
+/** A birth date typed in My Family waits in this tab until the purchase; it is never put in a page address. */
+export function rememberBirthDates(kids: { name: string; birthDate?: string }[]) {
+  try {
+    sessionStorage.setItem(BIRTH_DATES, JSON.stringify(Object.fromEntries(kids.flatMap((k) => (k.birthDate ? [[k.name.trim(), k.birthDate]] : [])))))
+  } catch {
+    // the age still goes with the order
+  }
+}
+/** The remembered birth date of this child, unless the age was changed in the questionnaire. */
+export function rememberedBirthDate(name: string, age: number): { birthDate?: string } {
+  try {
+    const birthDate = JSON.parse(sessionStorage.getItem(BIRTH_DATES) || '{}')[name.trim()]
+    return typeof birthDate === 'string' && ageFromBirthDate(birthDate) === age ? { birthDate } : {}
+  } catch {
+    return {}
+  }
+}
+
 /** One room in the personal area: its children, the package it has now, and the packages it had before. */
 export interface AccountRoom {
   key: string
@@ -54,6 +73,39 @@ export function storyEntry(children: ChildInfo[], key: string): ChildInfo | unde
 export function roomKids(child: ChildInfo): RoomKid[] {
   if (child.roomChildren?.length) return child.roomChildren
   return [{ name: child.name, age: child.age, gender: child.gender || '' }]
+}
+
+/** The child's age on an earlier day (when a package was bought). */
+export function kidAgeAt(kid: RoomKid, iso: string): number {
+  const fromBirth = ageFromBirthDate(kid.birthDate, new Date(iso))
+  if (fromBirth !== null) return fromBirth
+  if (!kid.ageAt || kid.ageAt <= iso) return kid.age
+  return Math.max(0, Math.floor(kid.age - (Date.parse(kid.ageAt) - Date.parse(iso)) / (365 * 24 * 60 * 60 * 1000)))
+}
+
+/** Who the package was bought for, with their ages on that day (never today's children or ages). */
+export function kidsAtPurchase(child: ChildInfo): RoomKid[] {
+  return (child.purchasedFor?.length ? child.purchasedFor : roomKids(child)).map((kid) => ({ ...kid, age: kidAgeAt(kid, child.purchaseDate) }))
+}
+
+/** Same child: by name, and by birth date when both sides know it. */
+export const sameKid = (a: { name: string; birthDate?: string }, b: { name: string; birthDate?: string }) =>
+  a.name.trim() === b.name.trim() && (!a.birthDate || !b.birthDate || a.birthDate === b.birthDate)
+
+/** The room's current purchase, or its last one when all its designs are in the archive. */
+export function latestEntry(children: ChildInfo[], roomId: string): ChildInfo | undefined {
+  const own = children.filter((child) => child.roomId === roomId)
+  return (
+    own.filter((c) => !c.archivedAt).sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate))[0] ??
+    own.sort((a, b) => (b.archivedAt || '').localeCompare(a.archivedAt || '') || b.purchaseDate.localeCompare(a.purchaseDate))[0]
+  )
+}
+
+/** The children a room without an active design is still waiting for: not moved to another room and not removed from management. */
+export function waitingKids(user: User, child: ChildInfo): RoomKid[] {
+  const active = user.children.filter((c) => !c.archivedAt && c.roomId !== child.roomId).flatMap(roomKids)
+  const removed = (user.family || []).filter((m) => m.removedAt)
+  return roomKids(child).filter((kid) => ![...active, ...removed].some((other) => sameKid(other, kid)))
 }
 
 export function kidAgeToday(kid: RoomKid, purchaseDate: string): number {

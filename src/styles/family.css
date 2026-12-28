@@ -161,3 +161,8 @@
 .fam-another small{font-size:13px;font-weight:400}
 .fam-another .fam-cta{justify-content:center;gap:34px;min-height:44px;font-size:16px;margin-top:8px}
 @media(max-width:350px){.fam-another h2{font-size:18px}.fam-another .fam-cta{gap:14px}}
+
+.fam-field .date-field{margin:0}
+.fam-field .date-field input{direction:ltr}
+.fam-removed summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:15px;color:#6B5A48}
+.fam-field .date-field small{display:block;margin-top:4px;font-size:13px;color:#8A3B2E}

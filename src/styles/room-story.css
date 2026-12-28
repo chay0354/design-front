@@ -18,8 +18,8 @@
 .room-story .story-empty{display:grid;gap:5px;text-align:center;color:#7A5F44;font-size:14px}
 .room-story .story-empty b{font-size:32px;font-weight:400;line-height:1}
 .room-story .story-meta{margin:8px 0 6px;display:grid;gap:2px}
-.room-story input[type=date],.room-story textarea{width:100%;min-width:0;max-width:100%;background:#fff;border:1px solid #DAD4CB;border-radius:0;font:400 16px/1.5 Heebo,Arial,sans-serif;padding:8px;box-sizing:border-box;color:#3B3834}
-.room-story input[type=date]{min-height:42px}
+.room-story .date-field input,.room-story textarea{width:100%;min-width:0;max-width:100%;background:#fff;border:1px solid #DAD4CB;border-radius:0;font:400 16px/1.5 Heebo,Arial,sans-serif;padding:8px;box-sizing:border-box;color:#3B3834}
+.room-story .date-field input{min-height:42px}
 .room-story textarea{min-height:86px;resize:vertical;text-align:right}
 .room-story .story-erase,.room-story .story-delete{padding:6px;border:0;color:#7A5F44;background:none;text-decoration:underline;font-size:13px;cursor:pointer}
 .room-story .story-link{padding:6px 0;border:0;background:none;color:#7A5F44;font:500 15px Heebo,Arial,sans-serif;cursor:pointer}
@@ -118,10 +118,8 @@
 .room-story .story-pair-saved{margin-top:4px}
 .room-story .story-pair-saved h4{font-size:18px}
 .room-story .story-note{font-size:12px;color:#68635B}
-.room-story .story-date-he{font-size:12px;color:#68635B}
 /* Date fields stay inside their box on iPhone Safari (its native date control is wider than the column otherwise). */
-.room-story input[type=date]{display:block;-webkit-appearance:none;appearance:none;width:100%;max-width:100%;min-width:0;text-align:right;direction:rtl}
-.room-story input[type=date]::-webkit-date-and-time-value{text-align:right}
+.room-story .date-field input{display:block;-webkit-appearance:none;appearance:none;width:100%;max-width:100%;min-width:0;text-align:right}
 .room-story .story-stage{grid-template-columns:96px minmax(0,1fr)}
 .room-story .story-pdf-ready{display:block;text-align:center;color:#7A5F44;font:500 15px Heebo,Arial,sans-serif;text-decoration:underline;text-underline-offset:3px;padding:6px}
 .room-story .story-secondary:disabled{opacity:.6}
@@ -162,3 +160,5 @@
 .room-story .story-design-line{color:#68635B;margin-top:6px!important}
 .room-story .story-intro h3,.room-story .story-intro p{text-wrap:balance}
 .room-story .story-event>.story-link{display:block;width:auto;margin:0;text-align:right}
+.room-story .date-field{display:block}
+.room-story .date-field small{display:block;margin-top:4px;font-size:12px;color:#8A3B2E}

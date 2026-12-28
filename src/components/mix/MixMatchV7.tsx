@@ -14,7 +14,7 @@ export type MixKey = 'art' | 'rug' | 'lamp'
 export type Shade = { name: string; code?: string; hex: string }
 export type MixCategory = { key: MixKey; label: string; original: ThemeShoppingItem; options: ThemeShoppingItem[] }
 export type MixChoices = Partial<Record<MixKey | 'shade', number>>
-type MixRoom = { choices?: MixChoices; saved?: MixChoices; result?: { id: string; choices: MixChoices; layoutNote?: string } }
+type MixRoom = { /** The saved alternatives in words (read by Ella). */ picked?: string[]; choices?: MixChoices; saved?: MixChoices; result?: { id: string; choices: MixChoices; layoutNote?: string } }
 type MixStore = Record<string, MixRoom>
 
 const MATCH: Record<MixKey, { label: string; test: RegExp }> = {
@@ -123,8 +123,12 @@ export function MixMatchScreen({ userId, roomKey, packageId, collectionEn, hero,
   const chosenShade = shades[choices.shade ?? 0]
   const summary = [...mix.map((c) => chosenItem(c).name), ...(chosenShade ? [chosenShade.name] : [])]
 
+  const pickedNames = (c: MixChoices) => [
+    ...mix.flatMap((m) => (c[m.key] && m.options[c[m.key]!] ? [`${m.label}: ${m.options[c[m.key]!].name}`] : [])),
+    ...(c.shade && shades[c.shade] ? [`גוון לקיר המרכזי: ${shades[c.shade].name}`] : []),
+  ]
   const saveChoices = () => {
-    update({ saved: { ...choices } })
+    update({ saved: { ...choices }, picked: pickedNames(choices) })
     setNotice('הבחירות נשמרו. רשימת הקניות עודכנה.')
   }
 
@@ -170,7 +174,7 @@ export function MixMatchScreen({ userId, roomKey, packageId, collectionEn, hero,
 
   const saveResult = () => {
     if (!pending) return
-    update({ saved: pending.choices, result: { id: pending.id, choices: pending.choices, layoutNote: keepLayout ? '' : layoutNote.trim() } })
+    update({ saved: pending.choices, picked: pickedNames(pending.choices), result: { id: pending.id, choices: pending.choices, layoutNote: keepLayout ? '' : layoutNote.trim() } })
     setResultUrl(pending.url)
     setPending(null)
     setNotice('ההדמיה והבחירות נשמרו. רשימת הקניות עודכנה.')

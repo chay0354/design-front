@@ -16,6 +16,8 @@ export interface ChildInfo {
   orderItemId?: string
   /** Every child in the room, as entered in the questionnaire. */
   roomChildren?: { name: string; age: number; gender: string; birthDate?: string; ageAt?: string }[]
+  /** Who the package was bought for and their ages that day; kept by the server once the room's children change. */
+  purchasedFor?: { name: string; age: number; gender: string; birthDate?: string; ageAt?: string }[]
   /** Set when a newer package replaced this one for the same room. */
   archivedAt?: string
   /** Set by My Family when the room itself left the active rooms ('room-removed' / 'room-emptied'). */
@@ -104,9 +106,11 @@ export function getChildPackageEntries(
 export function getPackageStatusForChild(
   pkg: ThemePackage,
   child: ChildInfo,
+  /** Today's age when it is known from the birth date or a later update. */
+  ageToday?: number,
 ): { status: 'active' | 'expiring' | 'outdated'; message: string } {
   const yearsSincePurchase = getYearsSincePurchase(child.purchaseDate)
-  const currentChildAge = Math.floor(child.age + yearsSincePurchase)
+  const currentChildAge = ageToday ?? Math.floor(child.age + yearsSincePurchase)
   // An old purchase whose package left the catalogue may have no age range: it never counts as outgrown.
   const maxAge = pkg.ageRange?.[1] ?? Infinity
 

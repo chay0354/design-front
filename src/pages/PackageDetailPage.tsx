@@ -34,7 +34,7 @@ import { useData } from '../contexts/DataContext'
 import { hasPurchased } from '../utils/auth'
 import { CollectionName, Ils } from '../components/v11/V11'
 import { formatRoomNames } from '../utils/questionnaire'
-import { getAccountRooms, packagePreviewImage, roomKids, roomKey, roomStoryPath, storyEntry, type RoomKid } from '../utils/rooms'
+import { getAccountRooms, kidsAtPurchase, packagePreviewImage, roomKids, roomKey, roomStoryPath, storyEntry, type RoomKid } from '../utils/rooms'
 
 /** The purchased package of a room, or (storyPage) the room's own My Room Story page. */
 export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }) {
@@ -275,7 +275,7 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
         // A shared room's purchase can be stored once per child: one design, once.
         .filter((child, i, list) => list.findIndex((o) => (child.orderItemId ? o.orderItemId === child.orderItemId : o.purchaseDate === child.purchaseDate)) === i)
         .map((child) => {
-          const ages = roomKids(child)
+          const ages = kidsAtPurchase(child)
           const active = child === entry
           const image = active && roomHero ? roomHero : packagePreviewImage(getPackageContent(child.packageId, { wall: child.wallDesignOption }))
           const name = child.theme ? currentThemeName(child.theme) : ''
@@ -541,7 +541,12 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
             </p>
             <details className="guide-index">
               <summary className="cta guide-entry">למדריכי היישום של החדר ←</summary>
-              {guides.map((guide) => (
+              {guides.map((guide) => guide.id === 'corners' && !hasCorners && !guide.body?.trim() ? (
+                <span key={guide.id} className="guide" data-guide={guide.id}>
+                  <span>{guide.title}</span>
+                  <small>בקרוב</small>
+                </span>
+              ) : (
                 <a
                   key={guide.id}
                   className="guide"

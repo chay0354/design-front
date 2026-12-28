@@ -26,6 +26,9 @@ import {
   packageThemeName,
   roomKids,
   kidAgeToday,
+  kidsAtPurchase,
+  latestEntry,
+  waitingKids,
   type AccountRoom,
   redesignPath,
 } from '../utils/rooms'
@@ -211,7 +214,8 @@ function ArchiveView({
   entries,
   imageFor,
   frozenFor,
-  activeRoomIds,
+  restorable,
+  currentOf,
   onOpen,
   onRestore,
   onBack,
@@ -219,7 +223,9 @@ function ArchiveView({
   entries: { child: ChildInfo; pkg: ThemePackage }[]
   imageFor: (pkg: ThemePackage, child?: ChildInfo) => string
   frozenFor: (child?: ChildInfo) => string | undefined
-  activeRoomIds: string[]
+  /** The design can become the room's current one again (also when the room has no current design). */
+  restorable: (child: ChildInfo) => boolean
+  currentOf: (child: ChildInfo) => ChildInfo
   onOpen: (pkg: ThemePackage, child: ChildInfo) => void
   onRestore: (roomId: string, pick: string) => void
   onBack: () => void
@@ -238,7 +244,7 @@ function ArchiveView({
   }
   // The ages recorded with the purchase itself, never today's age.
   const agesAtPurchase = (child: ChildInfo) => {
-    const kids = child.roomChildren?.length ? child.roomChildren : [{ name: child.name, age: child.age }]
+    const kids = kidsAtPurchase(child)
     return kids.length > 1 ? kids.map((k) => `${k.name} ${k.age}`).join(' · ') : String(kids[0].age)
   }
   const count = (n: number) => (n === 1 ? 'חבילה אחת' : `${n} חבילות`)
@@ -254,7 +260,8 @@ function ArchiveView({
       <h2 className="da-sub">ארכיון חבילות העיצוב שלי</h2>
       <p className="da-intro">העיצובים הקודמים שלכם, זמינים לצפייה בכל עת.</p>
       {[...rooms.entries()].map(([roomKey, roomEntries]) => {
-        const kids = roomKids(roomEntries[0].child)
+        // The room is called by who lives in it now, the same name as in the personal area.
+        const kids = roomKids(currentOf(roomEntries[0].child))
         return (
           <div key={roomKey} className="da-group" data-archive-room={roomKey}>
             <div className="da-group-head">
@@ -263,7 +270,7 @@ function ArchiveView({
             </div>
             {roomEntries.map(({ child, pkg }) => {
               const id = child.orderItemId || `${child.packageId}-${child.purchaseDate}`
-              const canRestore = Boolean(child.roomId && child.orderItemId && activeRoomIds.includes(child.roomId))
+              const canRestore = Boolean(child.roomId && child.orderItemId && restorable(child))
               const image = imageFor(pkg, child)
               return (
                 <article key={id} className="da-card" data-archive-card>
@@ -406,9 +413,10 @@ export function AccountPage() {
     image: TOOLKIT_BY_GUIDE[entry.id] || entry.image || TOOLKIT_IMAGES[index % TOOLKIT_IMAGES.length],
     hasBody: Boolean(entry.body?.trim()),
   }))
+  const checklistRooms = rooms.filter((room) => room.roomId)
   // A child who outgrew the design: invite to the next stage.
   const roomNote = (room: AccountRoom) =>
-    room.kids.some((kid) => getPackageStatusForChild(room.pkg, { ...room.entry, name: kid.name, age: kid.age }).status !== 'active')
+    room.kids.some((kid) => getPackageStatusForChild(room.pkg, { ...room.entry, name: kid.name, age: kid.age }, kidAgeToday(kid, room.entry.purchaseDate)).status !== 'active')
       ? 'הגיע הזמן לשלב הבא — הטבה לחידוש החדר'
       : ''
   const cards = [
@@ -454,7 +462,9 @@ export function AccountPage() {
     // A room the family removed (or emptied) in My Family is not invited back: no "return the room" offer.
     if (child.archivedReason) continue
     if (activeRoomKeys.has(key) || hiddenTeasers.includes(key) || teasers.some((t) => t.key === key)) continue
-    teasers.push({ key, names: formatRoomNames(roomKids(child)), image: imageFor(pkg, child), path: child.roomId ? redesignPath([child.roomId]) : '/account/family?view=add' })
+    const waiting = waitingKids(user, child)
+    if (!waiting.length) continue
+    teasers.push({ key, names: formatRoomNames(waiting), image: imageFor(pkg, child), path: child.roomId ? redesignPath([child.roomId]) : '/account/family?view=add' })
   }
   const hideTeaser = (key: string) => {
     const next = [...hiddenTeasers, key]
@@ -495,7 +505,8 @@ export function AccountPage() {
                 entries={archivedEntries}
                 imageFor={imageFor}
                 frozenFor={frozenFor}
-                activeRoomIds={rooms.flatMap((r) => (r.roomId ? [r.roomId] : []))}
+                currentOf={(child) => (child.roomId && latestEntry(user.children, child.roomId)) || child}
+                restorable={(child) => rooms.some((r) => r.roomId === child.roomId) || waitingKids(user, latestEntry(user.children, child.roomId!) ?? child).length > 0}
                 onRestore={(roomId, pick) => navigate(`/account/family?view=confirm&room=${encodeURIComponent(roomId)}&pick=${encodeURIComponent(pick)}`)}
                 onOpen={(pkg, child) =>
                   navigate(`/package/${pkg.id}${child.orderItemId ? `?item=${encodeURIComponent(child.orderItemId)}` : ''}`)
@@ -667,9 +678,20 @@ export function AccountPage() {
                     <div className="copy">
                       <h3>{guide.title}</h3>
                       <p>{guide.subtitle}</p>
-                      <button className="link" type="button" aria-label={`למדריך: ${guide.title}`} onClick={() => navigate(guide.id === 'center-wall' ? '/guides/main-wall' : guide.hasBody || (guide.id === 'corners' && guidesPayload?.structured?.corners) ? `/guides/${guide.id}` : '/tips')}>
-                        למדריך ←
-                      </button>
+                      {guide.id === 'checklist' && !guide.hasBody && checklistRooms.length ? (
+                        // The checklist belongs to one room and its package: with several rooms the family picks which one.
+                        checklistRooms.map((room) => (
+                          <button key={room.key} className="link" type="button" aria-label={`למדריך: ${guide.title}, החדר של ${room.names}`} onClick={() => navigate(`${packagePath(room)}&view=checklist`)}>
+                            {checklistRooms.length > 1 ? `לחדר של ${room.names} ←` : 'למדריך ←'}
+                          </button>
+                        ))
+                      ) : guide.id === 'center-wall' || guide.hasBody || (guide.id === 'corners' && guidesPayload?.structured?.corners) ? (
+                        <button className="link" type="button" aria-label={`למדריך: ${guide.title}`} onClick={() => navigate(guide.id === 'center-wall' ? '/guides/main-wall' : `/guides/${guide.id}`)}>
+                          למדריך ←
+                        </button>
+                      ) : (
+                        <p className="soon" data-guide-soon={guide.id}>המדריך ייפתח כאן בקרוב.</p>
+                      )}
                     </div>
                   </article>
                 ))}

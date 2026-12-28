@@ -17,7 +17,7 @@ import '../styles/v11/s09.css'
 import '../styles/v11/s10.css'
 import '../styles/v11/overrides.css'
 import '../styles/renewal.css'
-import { isRenewalOrder } from '../utils/rooms'
+import { isRenewalOrder, rememberedBirthDate } from '../utils/rooms'
 import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
 import { useAuth } from '../contexts/AuthContext'
@@ -435,7 +435,7 @@ export function CheckoutPage() {
             return {
               roomId: room.roomId,
               displayName: formatRoomNames(room.children),
-              children: room.children.map((child) => ({ name: child.name, age: child.age, gender: child.gender })),
+              children: room.children.map((child) => ({ name: child.name, age: child.age, gender: child.gender, ...rememberedBirthDate(child.name, child.age) })),
               ...roomOrderMeta(room),
               ageChoice: room.ageChoice,
               packageId: pkg.id,

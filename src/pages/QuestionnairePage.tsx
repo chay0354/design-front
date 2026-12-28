@@ -1,4 +1,4 @@
-import { ageFromBirthDate } from '../utils/rooms'
+import { ageFromBirthDate, latestEntry, roomKids, waitingKids } from '../utils/rooms'
 import { themeHasName, getAgeGroup, catalogAgeForSelection, MAX_CHILD_AGE } from '../data/packageCatalog'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -690,10 +690,11 @@ export function QuestionnairePage() {
   // "New design for these rooms": start from each room's children (ages updated since purchase).
   const redesignRoomIds = (searchParams.get('roomId') || '').split(',').filter(Boolean)
   const redesignEntries = redesignRoomIds.flatMap((roomId) => {
-    const entry = [...(user?.children || [])]
-      .filter((child) => child.roomId === roomId && !child.archivedAt && child.roomChildren?.length)
-      .sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate))[0]
-    return entry ? [entry] : []
+    // A room whose design already moved to the archive is still this room: same children, same 10% renewal.
+    const entry = user && latestEntry(user.children, roomId)
+    if (!user || !entry) return []
+    const kids = entry.archivedAt ? waitingKids(user, entry) : roomKids(entry)
+    return kids.length ? [{ ...entry, roomChildren: kids }] : []
   })
   const roomsFromEntries = (entries: typeof redesignEntries): QuestionnaireRoom[] =>
     entries.map((entry) => {

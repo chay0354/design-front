@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { sizedImage } from '../utils/sizedImage'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Header } from '../components/Header'
+import { DateField } from '../components/DateField'
 import { PageLoading } from '../components/PageLoading'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
@@ -13,7 +14,13 @@ import { RETURNING_ROOM_DISCOUNT_PERCENT, UPGRADE_DISCOUNT_PERCENT, formatRoomNa
 import {
   ageFromBirthDate,
   getAccountRooms,
+  kidAgeAt,
   kidAgeToday,
+  kidsAtPurchase,
+  latestEntry,
+  rememberBirthDates,
+  sameKid,
+  waitingKids,
   roomKids,
   packagePath,
   packagePreviewImage,
@@ -35,18 +42,12 @@ import '../styles/renewal.css'
  */
 
 type Kid = RoomKid
-const sameKid = (a: Kid, b: Kid) => a.name.trim() === b.name.trim() && (!a.birthDate || !b.birthDate || a.birthDate === b.birthDate)
 const kidId = (k: Kid) => `${k.name.trim()}|${k.birthDate || ''}`
 const isGirl = (k: Kid) => k.gender === 'girl'
 const ben = (k: Kid) => (isGirl(k) ? 'בת' : 'בן')
 const todayLine = (k: Kid, purchaseDate = new Date().toISOString()) => `${k.name} · ${ben(k)} ${kidAgeToday(k, purchaseDate)}`
-function ageAt(kid: Kid, iso: string): number {
-  if (kid.birthDate) {
-    const at = ageFromBirthDate(kid.birthDate, new Date(iso))
-    if (at !== null) return at
-  }
-  return kid.age
-}
+/** The age the package was chosen at: kept with the purchase, also after the room's children changed. */
+const chosenAge = (kid: Kid, entry: ChildInfo) => (kidsAtPurchase(entry).find((k) => sameKid(k, kid)) ?? { age: kidAgeAt(kid, entry.purchaseDate) }).age
 
 function Arrow() {
   return <span aria-hidden="true">←</span>
@@ -98,7 +99,7 @@ function NewChildForm({ onDone, onBack }: { onDone: (kid: Kid) => void; onBack: 
       </label>
       <label className="fam-field">
         <span>תאריך לידה *</span>
-        <input type="date" lang="he" value={birthDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setBirthDate(e.target.value)} />
+        <DateField required value={birthDate} max={new Date().toISOString().slice(0, 10)} onChange={setBirthDate} />
       </label>
       {age !== null && <p className="fam-age" data-draft-age>גיל נוכחי: {age} {age === 1 ? 'שנה' : 'שנים'}</p>}
       <fieldset className="fam-gender">
@@ -147,7 +148,17 @@ export function FamilyPage() {
     .filter((m) => !m.removedAt && !rooms.some((r) => r.kids.some((k) => sameKid(k, m))))
     // Moved out before the day of the age was kept: it is the purchase of the last room the child had.
     .map((m) => (m.birthDate || m.ageAt ? m : { ...m, ageAt: user.children.filter((c) => roomKids(c).some((k) => sameKid(k, m))).at(-1)?.purchaseDate }))
-  const room = rooms.find((r) => (r.roomId || r.key) === roomParam)
+  const removed = (user.family || []).filter((m) => m.removedAt && !rooms.some((r) => r.kids.some((k) => sameKid(k, m))))
+  const activeRoom = rooms.find((r) => (r.roomId || r.key) === roomParam)
+  // A room whose designs are all in the archive: one of them can become its current design again.
+  const waitingRoom = (() => {
+    if (activeRoom || !roomParam || !['archive', 'confirm'].includes(view)) return undefined
+    const entry = latestEntry(user.children, roomParam)
+    const found = entry && archivedEntries.find((e) => e.child === entry)
+    const kids = entry ? waitingKids(user, entry) : []
+    return found && kids.length ? { key: roomParam, roomId: roomParam, kids, names: formatRoomNames(kids), pkg: found.pkg, entry: found.child, archived: [] } satisfies AccountRoom : undefined
+  })()
+  const room = activeRoom ?? waitingRoom
   const imageOf = (pkg: ThemePackage, entry?: ChildInfo) =>
     dataLoading ? '' : sizedImage(packagePreviewImage(getPackageContent(pkg.id, { wall: entry?.wallDesignOption })), 900, 72)
   /** The update screens show the collection picture (as approved); a package without one keeps its room picture. */
@@ -229,7 +240,7 @@ export function FamilyPage() {
                   </p>
                   <p className="fam-chosen">
                     {one
-                      ? `נבחרה ${isGirl(one) ? 'כשהייתה בת' : 'כשהיה בן'} ${ageAt(one, r.entry.purchaseDate)}`
+                      ? `נבחרה ${isGirl(one) ? 'כשהייתה בת' : 'כשהיה בן'} ${chosenAge(one, r.entry)}`
                       : `נבחרה ב-${new Date(r.entry.purchaseDate).getFullYear()}`}
                   </p>
                 </div>
@@ -264,6 +275,26 @@ export function FamilyPage() {
             ))}
             <p className="fam-note">אפשר לצרף לחדר קיים דרך ״עדכון הרכב החדר״, או לעצב עבורם חדר נוסף.</p>
           </section>
+        )}
+        {removed.length > 0 && (
+          <details className="fam-unassigned fam-removed" data-family-removed>
+            <summary>פרופילים שהוסרו מהניהול הפעיל</summary>
+            {removed.map((m) => (
+              <div className="fam-kidrow" key={kidId(m)}>
+                <span>{todayLine(m)}</span>
+                <button
+                  className="fam-small"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void call('/api/rooms/family/return-profile', { child: m })}
+                >
+                  החזרה לניהול הפעיל
+                </button>
+              </div>
+            ))}
+            <p className="fam-note">החבילות והתיעוד נשמרו. אחרי ההחזרה אפשר לשייך לחדר קיים או לעצב חדר חדש.</p>
+            {errorLine}
+          </details>
         )}
         <section className="fam-another" data-family-another>
           <img src="/assets/family/open-door.webp" alt="" />
@@ -460,22 +491,26 @@ export function FamilyPage() {
       return (
         <Shell title="עדכון העיצוב" update star>
           <section className="fam-body" data-family-confirm>
-            <h2 className="fam-h2">לאשר את החלפת העיצוב?</h2>
+            <h2 className="fam-h2">{activeRoom ? 'לאשר את החלפת העיצוב?' : 'להחזיר את העיצוב לחדר?'}</h2>
             <div className="fam-card">
               <h3 className="fam-card-title">החדר של {room.names}</h3>
               <p className="fam-note center">{room.kids.map((k) => `היום ${ben(k)} ${kidAgeToday(k, room.entry.purchaseDate)}`).join(' · ')}</p>
               <hr />
               <div className="fam-swap">
-                <figure>
-                  <img src={collectionImageOf(room.pkg, room.entry)} alt="" />
-                  <figcaption>
-                    <span dir="ltr">{english(room)}</span>
-                    <small>העיצוב הנוכחי</small>
-                  </figcaption>
-                </figure>
-                <span className="fam-swap-arrow" aria-hidden="true">
-                  ←
-                </span>
+                {activeRoom && (
+                  <>
+                    <figure>
+                      <img src={collectionImageOf(room.pkg, room.entry)} alt="" />
+                      <figcaption>
+                        <span dir="ltr">{english(room)}</span>
+                        <small>העיצוב הנוכחי</small>
+                      </figcaption>
+                    </figure>
+                    <span className="fam-swap-arrow" aria-hidden="true">
+                      ←
+                    </span>
+                  </>
+                )}
                 <figure>
                   <img src={collectionImageOf(picked.pkg, picked.child)} alt="" />
                   <figcaption>
@@ -486,7 +521,7 @@ export function FamilyPage() {
               </div>
             </div>
             <div className="fam-info">
-              <span>העיצוב הנוכחי יישמר בארכיון.</span>
+              {activeRoom && <span>העיצוב הנוכחי יישמר בארכיון.</span>}
               <span>הבחירות והתיעוד שלכם יישמרו.</span>
               <span>ללא תשלום נוסף.</span>
             </div>
@@ -497,7 +532,7 @@ export function FamilyPage() {
               disabled={busy || !picked.child.orderItemId}
               onClick={async () => {
                 if (await call(`/api/rooms/${encodeURIComponent(room.roomId!)}/restore`, { orderItemId: picked.child.orderItemId })) {
-                  go({ view: 'done', room: roomParam, was: english(room) })
+                  go({ view: 'done', room: roomParam, ...(activeRoom ? { was: english(room) } : {}) })
                 }
               }}
             >
@@ -517,7 +552,7 @@ export function FamilyPage() {
           {archive.length === 0 && <p className="fam-note center">אין עדיין חבילות קודמות לחדר הזה.</p>}
           {archive.map((e) => {
             const id = e.child.orderItemId || e.child.purchaseDate
-            const kids = e.child.roomChildren?.length ? e.child.roomChildren : [{ name: e.child.name, age: e.child.age, gender: e.child.gender || '' }]
+            const kids = kidsAtPurchase(e.child)
             return (
               <div key={id} data-archive-pick={id}>
                 <div className="fam-card">
@@ -549,8 +584,8 @@ export function FamilyPage() {
           <p className="fam-note center">הבחירה אינה כרוכה בתשלום נוסף.
             <br />
             אפשר לצפות בחבילה לפני שמחליפים.</p>
-          <button className="fam-back" type="button" onClick={() => go({ view: 'update', room: roomParam })}>
-            <Arrow /> חזרה לעדכון העיצוב
+          <button className="fam-back" type="button" onClick={() => (activeRoom ? go({ view: 'update', room: roomParam }) : go({}))}>
+            <Arrow /> {activeRoom ? 'חזרה לעדכון העיצוב' : 'חזרה לניהול חדרי הילדים'}
           </button>
         </section>
       </Shell>
@@ -829,7 +864,8 @@ function AddRoom({ ctx }: { ctx: Ctx }) {
     setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]))
   }
   const start = () => {
-    const payload = kids.map((k) => ({ name: k.name, gender: k.gender, age: ageFromBirthDate(k.birthDate) ?? k.age, ...(k.birthDate ? { birthDate: k.birthDate } : {}) }))
+    const payload = kids.map((k) => ({ name: k.name, gender: k.gender, age: Math.min(18, kidAgeToday(k, chosen.find((c) => c.kid === k)?.from?.entry.purchaseDate ?? new Date().toISOString())) }))
+    rememberBirthDates(kids)
     navigate(`/questionnaire?new=1&kids=${encodeURIComponent(JSON.stringify(payload))}`)
   }
   return (
@@ -901,7 +937,7 @@ function RoomCard({ room, image, english, note }: { room: AccountRoom; image: st
           <p className="fam-collection" dir="ltr" lang="en">
             {english}
           </p>
-          {one && <p className="fam-chosen">נבחרה {isGirl(one) ? 'כשהייתה בת' : 'כשהיה בן'} {ageAt(one, room.entry.purchaseDate)}</p>}
+          {one && <p className="fam-chosen">נבחרה {isGirl(one) ? 'כשהייתה בת' : 'כשהיה בן'} {chosenAge(one, room.entry)}</p>}
         </div>
         <img src={image} alt="" />
       </div>

@@ -24,7 +24,7 @@ interface PetiteProfileRow {
 export interface OrderRoomRequest {
   roomId?: string
   displayName: string
-  children: { name: string; age: number; gender: string }[]
+  children: { name: string; age: number; gender: string; birthDate?: string }[]
   designGender: string
   designAge: number
   ageChoice: unknown

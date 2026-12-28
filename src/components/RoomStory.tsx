@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useRoomWorkspace } from '../utils/useRoomWorkspace'
+import { DateField } from './DateField'
 import { StoryChoices, useRoomChoices, type StoryChoicesSource } from './StoryChoices'
 import '../styles/room-story.css'
 
@@ -225,8 +226,7 @@ function PhotoTile({
         <details className="story-photo-details">
           <summary>פרטי התמונה</summary>
           <div className="story-meta">
-            <input aria-label={`תאריך ${he}`} type="date" lang="he" value={photo.date} onChange={(e) => onChange({ date: e.target.value })} />
-            <small className="story-date-he">{photo.date ? new Date(photo.date).toLocaleDateString('he-IL') : ''}</small>
+            <DateField label={`תאריך ${he}`} value={photo.date} onChange={(date) => date && onChange({ date })} />
           </div>
           <textarea
             aria-label={`הערה לתמונת ${he}`}
@@ -708,7 +708,7 @@ export function RoomStory({
             )}
             </div>
             <div className="story-stage-fields">
-              <input type="date" lang="he" aria-label="תאריך הרגע" value={momentDraft.date} onChange={(e) => setMomentDraft({ ...momentDraft, date: e.target.value })} />
+              <DateField label="תאריך הרגע" value={momentDraft.date} onChange={(date) => date && setMomentDraft({ ...momentDraft, date })} />
               <textarea aria-label="תיאור הרגע" placeholder="מה קרה בחדר? (לא חובה)" value={momentDraft.note} onChange={(e) => setMomentDraft({ ...momentDraft, note: e.target.value })} />
               <div className="story-stage-buttons">
                 <button type="button" className="story-link" onClick={saveMoment} disabled={!momentDraft.photo && !momentDraft.note.trim()}>
