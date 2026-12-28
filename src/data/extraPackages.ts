@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { supabase } from '../lib/supabase'
-import { THEME_CATALOG, getAgeGroupIdForAge, themeHasName, type CatalogGender, type CatalogTheme, type PackageAgeGroupId } from './packageCatalog'
+import { THEME_CATALOG, catalogAgeForSelection, themeHasName, type CatalogGender, type CatalogTheme, type PackageAgeGroupId } from './packageCatalog'
 import type { ChildInfo } from '../utils/auth'
 
 /**
@@ -88,7 +88,8 @@ export function extraSuggestions(children: ChildInfo[], kids: { age: number; gen
   const out: ExtraSuggestion[] = []
   const seen = new Set<string>()
   const groups = kids.map((kid) => ({
-    ageId: getAgeGroupIdForAge(kid.age),
+    // Teenagers are offered the 6-10 collections until collections of their own are published.
+    ageId: catalogAgeForSelection(kid.gender === 'boy' || kid.gender === 'girl' ? kid.gender : 'unisex', kid.age),
     genders: (kid.gender === 'boy' || kid.gender === 'girl' ? [kid.gender, 'unisex'] : ['unisex', 'boy', 'girl']) as CatalogGender[],
   }))
   const add = (gender: CatalogGender, ageId: PackageAgeGroupId, theme: CatalogTheme, picked: boolean, note?: string) => {

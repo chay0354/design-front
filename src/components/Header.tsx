@@ -1,3 +1,4 @@
+import { HelpHeaderButton } from './HelpChat'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Check, Gift, Grid3X3, Home, LogOut, Settings, ShoppingBag, User, WandSparkles, X } from 'lucide-react'
@@ -188,6 +189,8 @@ export function Header() {
           <img src="/assets/logo-designed-to-grow.png" alt="" className="h-12 w-auto sm:h-[52px]" />
         </Link>
 
+        <div className="flex items-center gap-5 sm:hidden">
+        <HelpHeaderButton />
         {user ? (
           <div className="relative sm:hidden">
             <button
@@ -224,6 +227,7 @@ export function Header() {
             <User className="h-5 w-5" strokeWidth={1.6} />
           </Link>
         )}
+        </div>
 
         <nav className="hidden items-center gap-7 text-sm sm:flex">
           {links}

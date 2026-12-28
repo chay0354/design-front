@@ -24,7 +24,7 @@ export const PACKAGE_AGE_GROUPS: PackageAgeGroup[] = [
   { id: '0-2', label: 'גילאי 0-2', range: [0, 2] },
   { id: '3-5', label: 'גילאי 3-5', range: [3, 5] },
   { id: '6-10', label: 'גילאי 6-10', range: [6, 10] },
-  { id: '11-17', label: 'גילאי 11-17', range: [11, 17] },
+  { id: '11-17', label: 'גילאי 11-18', range: [11, 18] },
 ]
 
 export const CATALOG_GENDERS: { id: CatalogGender; label: string }[] = [
@@ -132,6 +132,9 @@ export function getAgeGroupIdForAge(age: number): PackageAgeGroupId {
   return '11-17'
 }
 
+/** The questionnaire is for babies up to teenagers (0-18). */
+export const MAX_CHILD_AGE = 18
+
 /** Existing families keep access to the 6–10 collection until 11–17 themes are explicitly published. */
 export function catalogAgeForSelection(gender:CatalogGender, age:number, themeName?:string):PackageAgeGroupId {
   const ageId=getAgeGroupIdForAge(age)
@@ -140,10 +143,6 @@ export function catalogAgeForSelection(gender:CatalogGender, age:number, themeNa
   if(themeName){if(themes.some(t=>themeHasName(t,themeName)))return ageId;if(getCatalogThemes(gender,'6-10').some(t=>themeHasName(t,themeName)))return '6-10'}
   return themes.some(t=>!t.hidden)?ageId:'6-10'
 }
-
-/** Whether any 11-17 theme is offered to families (none is built in; the studio adds them in the admin). */
-export const teenThemesPublished = () =>
-  Object.values(THEME_CATALOG).some((byAge) => byAge['11-17'].some((theme) => !theme.hidden))
 
 export function getQuestionnaireThemesForChild(
   gender: CatalogGender,

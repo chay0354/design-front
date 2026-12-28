@@ -3056,7 +3056,9 @@ test('help bot: Petite Assistant opens from the round button, answers with site 
   await page.screenshot({ path: '/tmp/claude-0/-home-user/192f08c0-1a59-51a7-9b6f-8aab1e2d3e9b/scratchpad/help-mobile.png' })
   await panel.getByRole('button', { name: 'סגירה' }).click()
   await expect(panel).toBeHidden()
-  await expect(page.locator('[data-help-open]')).toBeVisible()
+  // On a phone the chat opens from the header; no floating button covers the page.
+  await expect(page.locator('[data-help-open-header]')).toBeVisible()
+  await expect(page.locator('[data-help-open]')).toBeHidden()
 })
 
 test('help bot: a server error is shown in the chat instead of an answer', async ({ page }) => {
@@ -3141,16 +3143,22 @@ test('My Room Story: from the personal area into the room, before/after upload, 
   await expect(module.getByText('לאיזה חדר תרצו להיכנס?')).toBeVisible()
   await module.getByRole('button', { name: /החדר של יהלי/ }).click()
   // QA-09: the Story is its own depth screen, the same one from every entry (dashboard, package, refresh, back).
-  await expect(page).toHaveURL(/\/package\/.+view=story/)
+  const storyUrl = /\/room-story\/77777777-7777-4777-8777-777777777777$/
+  await expect(page).toHaveURL(storyUrl)
   const story = page.locator('[data-room-story]')
   await expect(story.getByRole('heading', { name: 'My Room Story' })).toBeVisible()
   await expect(page.locator('[data-story-entry]')).toHaveCount(0)
   await page.reload()
   await expect(story.getByRole('heading', { name: 'My Room Story' })).toBeVisible()
   await page.locator('[data-story-back]').click()
+  await expect(page).toHaveURL(/\/account$/)
+  // Links from before the story had its own address still lead to it.
+  await page.goto(`/package/${packageId}?view=story`)
+  await expect(page).toHaveURL(storyUrl)
+  await page.goto(`/package/${packageId}`)
   await expect(page.locator('[data-story-entry]').getByRole('button', { name: 'לסיפור של החדר ←' })).toBeVisible()
   await page.locator('[data-open-story]').click()
-  await expect(page).toHaveURL(/view=story/)
+  await expect(page).toHaveURL(storyUrl)
   await page.goBack()
   await expect(page.locator('[data-story-entry]')).toBeVisible()
   await page.goForward()
@@ -3173,8 +3181,11 @@ test('My Room Story: from the personal area into the room, before/after upload, 
   await expect(story.getByText('הזיכרונות נשמרו בסיפור של החדר.')).toBeVisible()
   const event = story.locator('[data-story-event="reveal"]')
   await expect(event.getByRole('heading', { name: 'Room Reveal' })).toBeVisible()
-  // A saved event has no upload buttons; "להצגת השינוי" opens the comparison.
-  await expect(event.locator('input[type=file]')).toHaveCount(0)
+  // A saved photo can be replaced: the new file takes its place and the pair stays whole.
+  const oldPath = JSON.stringify(saved.at(-1)).match(/"after":\{"path":"([^"]+)"/)![1]
+  await event.getByLabel('החלפת תמונת אחרי').setInputFiles({ name: 'better.png', mimeType: 'image/png', buffer: png })
+  await expect.poll(() => uploads.length).toBe(3)
+  await expect.poll(() => JSON.stringify(saved.at(-1)).includes(oldPath)).toBe(false)
   await event.getByRole('button', { name: 'להצגת השינוי ←' }).click()
   await expect(event.getByRole('slider')).toBeVisible()
 
@@ -3842,4 +3853,29 @@ test('an additional room for a family we know: 85.50 × 6 marked as a one-time p
   await page.getByRole('button', { name: /לתשלום ואישור ההזמנה/ }).click()
   await expect(page.locator('[data-member-done]')).toContainText('החדר החדש שלכם כבר כאן.')
   await expect(page.getByText('WELCOME TO')).toHaveCount(0)
+})
+
+test('Questionnaire: ages up to 18, and a teenager sees the picture of the collection that was chosen', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/questionnaire?new=1')
+  await page.getByLabel('שם ילד 1 בחדר 1').fill('תמר')
+  await page.getByRole('button', { name: /^המשך/ }).click()
+  await expect(page.locator('#age')).toHaveAttribute('max', '18')
+  const room = { children: [{ name: 'תמר', gender: 'boy', age: 18 }], designGender: 'boy', ageChoice: null, theme: 'גיימרים', colorPreference: '', wallDesignOption: 'paint' }
+  await page.goto('/preview/recommended?rooms=' + encodeURIComponent(JSON.stringify([room])))
+  await expect(page.locator('[data-reveal-source=render] img')).toHaveCount(1)
+})
+
+test('Checkout: a collection without a picture shows its own cover, never an empty frame', async ({ page }) => {
+  await signIn(page)
+  await page.route('**/api/checkout/contact', (r) => r.fulfill({ json: { name: '', phone: '' } }))
+  const room = { children: [{ name: 'נועה', gender: 'girl', age: 4 }], designGender: 'girl', ageChoice: null, theme: 'חד קרן וקשת בענן', colorPreference: '', wallDesignOption: 'paint' }
+  await page.goto('/preview/recommended?rooms=' + encodeURIComponent(JSON.stringify([room])))
+  await page.locator('main button.cta').last().click()
+  await page.getByLabel('שם פרטי').fill('דנה')
+  await page.getByLabel('שם משפחה').fill('לוי')
+  await page.getByLabel('טלפון נייד').fill('0501234567')
+  await page.getByRole('button', { name: /המשך לתשלום/ }).click()
+  await page.getByRole('button', { name: /המשך לסיכום/ }).click()
+  await expect(page.locator('[data-collection-cover]')).toContainText('Unicorns & Rainbows')
 })

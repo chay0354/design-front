@@ -1,5 +1,5 @@
 import { ageFromBirthDate } from '../utils/rooms'
-import { themeHasName, getAgeGroup, catalogAgeForSelection, teenThemesPublished } from '../data/packageCatalog'
+import { themeHasName, getAgeGroup, catalogAgeForSelection, MAX_CHILD_AGE } from '../data/packageCatalog'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
@@ -299,8 +299,7 @@ function ageUnit(age: number) {
 
 function ChildStep({ child, onChange, nav }: { child: RoomChild; onChange: (partial: Partial<RoomChild>) => void; nav: ReactNode }) {
   const name = child.name.trim() || 'הילד/ה'
-  // Up to 12 as in the approved screen; up to 17 once a teen theme is published in the admin.
-  const maxAge = teenThemesPublished() ? 17 : Math.max(12, child.age)
+  const maxAge = MAX_CHILD_AGE
   const options = [
     { value: 'boy' as const, en: 'Boy', he: 'בן' },
     { value: 'girl' as const, en: 'Girl', he: 'בת' },

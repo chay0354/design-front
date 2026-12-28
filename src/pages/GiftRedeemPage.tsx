@@ -13,7 +13,7 @@ import { setPendingVoucher } from '../utils/tracking'
 
 interface VoucherStatus {
   valid: boolean
-  reason: 'not_found' | 'cancelled' | 'used' | 'expired' | null
+  reason: 'not_found' | 'cancelled' | 'used' | 'expired' | 'offline' | null
   code?: string
   packagesCount?: number
   packagesRemaining?: number
@@ -28,6 +28,7 @@ const reasons: Record<string, string> = {
   cancelled: 'השובר הזה אינו פעיל עוד.',
   used: 'כל חבילות העיצוב שבשובר הזה כבר מומשו. מקווים שנהניתם מהחדר החדש!',
   expired: 'תוקף השובר הזה הסתיים.',
+  offline: 'לא הצלחנו לטעון את השובר כרגע. כדאי לרענן את העמוד ולנסות שוב.',
 }
 
 /**
@@ -47,7 +48,7 @@ export function GiftRedeemPage() {
     document.title = 'מתנה מחכה לכם | PETITE DREAMS'
     apiFetch<VoucherStatus>(`/api/vouchers/${encodeURIComponent(code)}`, { auth: false })
       .then(setStatus)
-      .catch(() => setStatus({ valid: false, reason: 'not_found' }))
+      .catch(() => setStatus({ valid: false, reason: 'offline' }))
   }, [code])
 
   // The gift opens at the top of the page once it has loaded (the email link must not land mid-page).
@@ -72,7 +73,10 @@ export function GiftRedeemPage() {
     setSaving(true)
     try {
       const { toPng } = await import('html-to-image')
-      const dataUrl = await toPng(node, { pixelRatio: 3, backgroundColor: '#FCFAF6', cacheBust: true })
+      const options = { pixelRatio: 3, backgroundColor: '#FCFAF6', cacheBust: true }
+      // Safari can leave the pictures (the QR among them) out of the first drawing; the second one has them.
+      if (/^((?!chrome|android|crios).)*safari/i.test(navigator.userAgent)) await toPng(node, options)
+      const dataUrl = await toPng(node, options)
       const link = document.createElement('a')
       link.href = dataUrl
       link.download = `petite-dreams-gift-${status.code || code}.png`

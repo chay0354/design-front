@@ -1,7 +1,7 @@
 import { useData } from '../../contexts/DataContext'
 import { colorScaleDescription, displayColorScaleName, displayPaletteHexes } from '../../data/colorScales'
 import { resolveDesignPackageImagesForSelection } from '../../data/designPackageImages'
-import { currentThemeName, getAgeGroupIdForAge, themeEnglishName, themeIdForName, type CatalogGender } from '../../data/packageCatalog'
+import { catalogAgeForSelection, currentThemeName, themeEnglishName, themeIdForName, type CatalogGender } from '../../data/packageCatalog'
 import { renderKey } from '../../data/themeMedia'
 import { normalizeWall } from '../../data/themeProducts'
 import type { ThemePackage } from '../../data/themePackages'
@@ -28,7 +28,7 @@ export function resolveRoomTeaser(input: TeaserInput, { getColorScaleForPreferen
   const image = design.teaser
   const themeId = themeIdForName(themeName)
   const details = themeId
-    ? getThemeMediaFor(input.gender, getAgeGroupIdForAge(input.age), themeId).roomDetails?.[renderKey(colorScale.id, normalizeWall(input.wall || 'paint'))]
+    ? getThemeMediaFor(input.gender, catalogAgeForSelection(input.gender, input.age, themeName), themeId).roomDetails?.[renderKey(colorScale.id, normalizeWall(input.wall || 'paint'))]
     : undefined
   return {
     image,

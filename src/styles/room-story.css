@@ -113,7 +113,7 @@
 }
 /* QA 22.12: a clear X on every uploaded photo (before / after, saved or not, and moments). */
 .room-story .story-photo-wrap{position:relative;min-width:0}
-.room-story .story-x{position:absolute;top:6px;left:6px;z-index:3;width:30px;height:30px;border-radius:50%;border:1px solid #DAD4CB;background:rgba(253,251,248,.94);color:#3B3834;font:400 20px/1 Heebo,Arial,sans-serif;display:grid;place-items:center;cursor:pointer;padding:0}
+.room-story .story-x{min-height:0;position:absolute;top:6px;left:6px;z-index:3;width:30px;height:30px;border-radius:50%;border:1px solid #DAD4CB;background:rgba(253,251,248,.94);color:#3B3834;font:400 20px/1 Heebo,Arial,sans-serif;display:grid;place-items:center;cursor:pointer;padding:0}
 .room-story .story-x:focus-visible{outline:2px solid #7A5F44;outline-offset:2px}
 .room-story .story-pair-saved{margin-top:4px}
 .room-story .story-pair-saved h4{font-size:18px}
@@ -134,3 +134,8 @@
 .room-story .story-choice div{min-width:0}
 .room-story .story-choice strong{display:block;font-weight:500;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
 .room-story .story-choice small{display:block;color:#68635B;font-size:13px;line-height:1.5}
+
+/* A photo can be replaced after it was uploaded, saved or not. */
+.room-story .story-replace{position:relative;display:block;overflow:hidden;margin:6px auto 0;padding:9px 6px;text-align:center;color:#7A5F44;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.room-story .story-replace input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.room-story .story-replace:focus-within{outline:2px solid #7A5F44;outline-offset:-2px}

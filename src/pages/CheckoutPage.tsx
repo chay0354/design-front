@@ -469,8 +469,9 @@ export function CheckoutPage() {
       const result = await submitOrder({
         rooms: orderRooms,
         previewLock: previewLock?.token,
-        couponCode: quote?.coupon ? couponCode : undefined,
-        voucherCode: quote?.voucher ? voucherCode : undefined,
+        // Sent also when the price preview did not load: the server decides, so a gift is never skipped and charged in full.
+        couponCode: couponCode && !quote?.couponError ? couponCode : undefined,
+        voucherCode: voucherCode && !quote?.voucherError ? voucherCode : undefined,
         referral: getActiveReferral(),
         paymentOption,
         sessionId: peekQuestionnaireSessionId(),
@@ -480,7 +481,7 @@ export function CheckoutPage() {
         acceptedTerms: acceptDesignModel && acceptTerms,
         acceptedConsents: [designModelText, TERMS_CONSENT],
       })
-      if (quote?.voucher) setPendingVoucher(null)
+      if (result.order.voucherPackagesUsed > 0) setPendingVoucher(null)
       setCompleted({ orderNumber: result.order.orderNumber, packages: orderRooms.length })
     } catch (err) {
       alert(err instanceof ApiError && err.status === 409 ? err.message : 'התשלום נכשל. נסו שוב.')
@@ -1033,10 +1034,35 @@ interface OrderLineView {
   frozenTeaser?: RoomTeaser
 }
 
+/** Until the studio uploads the collection picture: its name on its own colours, never an empty frame and never a picture of another collection. */
+function CollectionCover({ teaser, className = '' }: { teaser: RoomTeaser; className?: string }) {
+  return (
+    <span className={`collection-cover ${className}`} data-collection-cover role="img" aria-label={teaser.themeName}>
+      <span className="cover-colors" aria-hidden="true">
+        {teaser.colors.slice(0, 6).map((hex, index) => (
+          <i key={`${hex}-${index}`} style={{ background: hex }} />
+        ))}
+      </span>
+      <span className="cover-card" aria-hidden="true">
+        <small dir="ltr">THE COLLECTION</small>
+        <b dir="ltr" lang="en">{teaser.themeNameEn}</b>
+        <span>{teaser.themeName}</span>
+      </span>
+    </span>
+  )
+}
+
 function OrderTeaser({ line, className }: { line: OrderLineView; className?: string }) {
   const liveTeaser = useRoomTeaser({ gender: line.gender, age: line.age, theme: line.theme, colorPreference: line.colorPreference, wall: line.wall, package: line.pkg })
   const teaser = line.frozenTeaser ?? liveTeaser
-  return teaser.image ? <img alt={`${teaser.themeName} – טיזר הקולקציה`} className={className} src={sizedImage(teaser.image, 900, 72)} /> : null
+  return (
+    <SafeImage
+      alt={`${teaser.themeName} – טיזר הקולקציה`}
+      className={className}
+      sources={teaser.image ? [sizedImage(teaser.image, 900, 72), teaser.image] : []}
+      fallback={<CollectionCover teaser={teaser} className={className} />}
+    />
+  )
 }
 
 function OrderCollection({ line, price, showPrice }: { line: OrderLineView; price: ReactNode; showPrice: boolean }) {
@@ -1045,7 +1071,7 @@ function OrderCollection({ line, price, showPrice }: { line: OrderLineView; pric
   return (
     <section className="collection" data-order-line>
       {/* QA-07: a slow or broken optimised copy falls back to the original file, never an empty frame. */}
-      <SafeImage alt={`${teaser.themeName} – טיזר הקולקציה`} sources={teaser.image ? [sizedImage(teaser.image, 600, 72), teaser.image] : []} />
+      <SafeImage alt={`${teaser.themeName} – טיזר הקולקציה`} sources={teaser.image ? [sizedImage(teaser.image, 600, 72), teaser.image] : []} fallback={<CollectionCover teaser={teaser} />} />
       <div>
         <CollectionName enClassName="collection-name" en={teaser.themeNameEn} he={teaser.themeName} />
         <p>{line.name ? `החדר של ${line.name}` : 'החדר'}</p>

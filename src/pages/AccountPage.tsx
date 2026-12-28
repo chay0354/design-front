@@ -20,6 +20,7 @@ import { getChildPackageEntries, getPackageStatusForChild, getYearsSincePurchase
 import {
   getAccountRooms,
   packagePath,
+  roomStoryPath,
   packagePreviewImage,
   packageThemeName,
   roomKids,
@@ -624,7 +625,7 @@ export function AccountPage() {
                   <p className="story-question">לאיזה חדר תרצו להיכנס?</p>
                   <div className="story-room-buttons">
                     {rooms.map((room) => (
-                      <button key={room.key} type="button" className="outline" onClick={() => { const path = packagePath(room); navigate(path + (path.includes('?') ? '&' : '?') + 'view=story') }}>
+                      <button key={room.key} type="button" className="outline" onClick={() => navigate(roomStoryPath(room.key))}>
                         <span>החדר של {room.names}</span>
                         <span aria-hidden="true">←</span>
                       </button>

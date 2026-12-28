@@ -13,12 +13,14 @@ function suggestionsFor(pathname: string): string[] {
   if (/^\/gift/.test(pathname)) return ['איך קונים שובר?', 'איך מממשים שובר?', 'מה כוללת המתנה?', 'השובר לא הגיע']
   if (/^\/(questionnaire|preview|package-preview)/.test(pathname)) return ['מה כוללת החבילה?', 'האם ההדמיה של החדר שלי?', 'איך בוחרים גוונים?', 'השאלון לא מתקדם']
   if (/^\/package\//.test(pathname)) return ['מאיפה מתחילים?', 'איפה קוד הצבע?', 'פריט אזל מהמלאי', 'הקישור לא עובד']
-  if (/^\/account/.test(pathname)) return ['איפה החבילה שלי?', 'איך פותחים את רשימת הקניות?', 'איך מוסיפים חדר?', 'יש לי תקלה']
+  if (/^\/(account|room-story)/.test(pathname)) return ['איפה החבילה שלי?', 'איך פותחים את רשימת הקניות?', 'איך מוסיפים חדר?', 'יש לי תקלה']
   if (pathname === '/') return ['איך זה עובד?', 'כמה עולה חבילה?', 'מה מקבלים?', 'אפשר להשאיר את הריהוט הקיים?']
   return ['איך זה עובד?', 'כמה עולה חבילה?', 'איפה החבילה שלי?', 'איך קונים שובר מתנה?']
 }
 // Not over the voucher itself either: the card, its code and its buttons stay clear (those pages have their own contact link).
 const HIDDEN = /^\/(admin|studio|collage|gift\/(redeem|voucher))/
+
+const OPEN_EVENT = 'petite-help-open'
 
 function load(): Message[] {
   try {
@@ -62,24 +64,32 @@ function Sparkles(props: { 'aria-hidden'?: 'true' }) {
   )
 }
 
+/** Phones: the chat opens from the header, beside the account icon. */
+export function HelpHeaderButton() {
+  const { pathname } = useLocation()
+  if (HIDDEN.test(pathname)) return null
+  return (
+    <button
+      type="button"
+      aria-label="Petite Assistant — פתיחת צ'אט"
+      data-help-open-header
+      onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
+      className="-m-2.5 p-2.5 text-[#82674F] hover:text-[#3C3834]"
+    >
+      <MessageSquareText className="h-5 w-5" strokeWidth={1.6} />
+    </button>
+  )
+}
+
 /** The site's customer-service bot: a round button at the corner, a chat window when opened. */
 export function HelpChat() {
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
-  // QA 22.12 (09): on a phone the round button covered text and actions. It steps aside while the page scrolls down
-  // (reading / reaching a button) and comes back as soon as the page scrolls up or returns to the top.
-  const [tucked, setTucked] = useState(false)
+  // On a phone the button sits in the header (HelpHeaderButton), so it never covers text or payment details.
   useEffect(() => {
-    let last = window.scrollY
-    const onScroll = () => {
-      const y = window.scrollY
-      if (window.innerWidth >= 640 || y < 80) setTucked(false)
-      else if (y > last + 6) setTucked(true)
-      else if (y < last - 6) setTucked(false)
-      last = y
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    const onOpen = () => setOpen(true)
+    window.addEventListener(OPEN_EVENT, onOpen)
+    return () => window.removeEventListener(OPEN_EVENT, onOpen)
   }, [])
   const [messages, setMessages] = useState<Message[]>(load)
   const [input, setInput] = useState('')
@@ -146,9 +156,7 @@ export function HelpChat() {
           onClick={() => setOpen(true)}
           aria-label="Petite Assistant — פתיחת צ'אט"
           data-help-open
-          data-tucked={tucked || undefined}
-          tabIndex={tucked ? -1 : undefined}
-          className={`fixed right-4 bottom-4 z-40 flex h-12 w-12 items-center justify-center rounded-full border border-[#DCCFBF] bg-[#EEE6DC] text-[#82674F] shadow-[0_6px_20px_rgba(60,56,52,0.16)] transition-[transform,opacity] duration-200 hover:scale-105 sm:h-14 sm:w-14 ${tucked ? 'pointer-events-none translate-y-24 opacity-0' : ''} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B6A3E]`}
+          className="fixed right-4 bottom-4 z-40 hidden h-14 w-14 items-center justify-center rounded-full border border-[#DCCFBF] bg-[#EEE6DC] text-[#82674F] shadow-[0_6px_20px_rgba(60,56,52,0.16)] transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B6A3E] sm:flex"
           style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
         >
           <MessageSquareText className="h-6 w-6" strokeWidth={1.6} />

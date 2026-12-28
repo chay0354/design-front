@@ -139,6 +139,26 @@ export function RevealSlider({ before, after, roomTitle }: { before: string; aft
   )
 }
 
+/** "החלפת תמונה": picks another file for a photo that is already there. */
+function ReplacePhoto({ label, busy, onFile, text = 'החלפת תמונה' }: { label: string; busy: boolean; onFile: (file: File) => void; text?: string }) {
+  return (
+    <label className="story-replace">
+      <input
+        type="file"
+        accept="image/*"
+        aria-label={label}
+        disabled={busy}
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (file) onFile(file)
+        }}
+      />
+      {busy ? 'מעלים…' : text}
+    </label>
+  )
+}
+
 function PhotoTile({
   label,
   he,
@@ -158,7 +178,7 @@ function PhotoTile({
   onFile: (file: File) => void
   onChange?: (patch: Partial<StoryPhoto>) => void
   onRemove: () => void
-  /** A photo already saved in the story: no upload over it, and the X asks before deleting. */
+  /** A photo already saved in the story: the X asks before deleting it. */
   saved?: boolean
 }) {
   const remove = () => {
@@ -171,7 +191,7 @@ function PhotoTile({
       <span>{he}</span>
       <div className="story-photo-wrap">
         <label className="story-photo">
-          {!(saved && photo) && (
+          {!photo && (
             <input
               type="file"
               accept="image/*"
@@ -198,6 +218,7 @@ function PhotoTile({
           </button>
         )}
       </div>
+      {photo && <ReplacePhoto label={`החלפת תמונת ${he}`} busy={busy} onFile={onFile} />}
       {photo && onChange && (
         <details className="story-photo-details">
           <summary>פרטי התמונה</summary>
@@ -331,12 +352,18 @@ export function RoomStory({
   const setRevealPhoto = (id: string, side: 'before' | 'after', photo: StoryPhoto | null) => {
     const reveal = state.reveals.find((r) => r.id === id)
     if (!reveal) return
-    if (!photo) removeObject(reveal[side]?.path)
+    removeObject(reveal[side]?.path)
     setStory((prev) => {
       const base = { ...EMPTY, ...prev }
       return { ...base, reveals: base.reveals.map((r) => (r.id === id ? { ...r, [side]: photo } : r)) }
     })
     if (showReveal === id) setShowReveal(null)
+  }
+  const setMomentPhoto = async (moment: MomentEvent, file: File) => {
+    const photo = await upload(file, moment.id)
+    if (!photo) return
+    removeObject(moment.photo?.path)
+    setStory((prev) => ({ ...EMPTY, ...prev, moments: (prev?.moments || []).map((m) => (m.id === moment.id ? { ...m, photo } : m)) }))
   }
   const removeMomentPhoto = (id: string) => {
     const moment = state.moments.find((m) => m.id === id)
@@ -511,6 +538,12 @@ export function RoomStory({
               </button>
             </div>
           )}
+          <ReplacePhoto
+            label={m.photo ? 'החלפת תמונת הרגע' : 'הוספת תמונה לרגע'}
+            text={m.photo ? 'החלפת תמונה' : 'הוספת תמונה'}
+            busy={busy === m.id}
+            onFile={(file) => void setMomentPhoto(m, file)}
+          />
           {m.note && <p>{m.note}</p>}
           <button type="button" className="story-delete" onClick={() => deleteMoment(m.id)}>
             מחיקה

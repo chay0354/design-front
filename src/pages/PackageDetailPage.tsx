@@ -21,7 +21,7 @@ import { supabase } from '../lib/supabase'
 import { PALETTE_DISPLAY, displayColorScaleName } from '../data/colorScales'
 import { visibleShoppingCategories, type ThemePackage, type ThemeShoppingItem } from '../data/themePackages'
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { themeConcept } from '../data/themeConcepts'
 import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
@@ -34,64 +34,31 @@ import { useData } from '../contexts/DataContext'
 import { hasPurchased } from '../utils/auth'
 import { CollectionName, Ils } from '../components/v11/V11'
 import { formatRoomNames } from '../utils/questionnaire'
-import { getAccountRooms, roomKids, roomKey, type RoomKid } from '../utils/rooms'
+import { getAccountRooms, roomKids, roomKey, roomStoryPath, storyEntry, type RoomKid } from '../utils/rooms'
 
-export function PackageDetailPage() {
-  const { packageId } = useParams()
+/** The purchased package of a room, or (storyPage) the room's own My Room Story page. */
+export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }) {
+  const { packageId: packageParam, roomKey: storyRoomKey = '' } = useParams()
+  const { hash } = useLocation()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { user, loading } = useAuth()
   const { packages, getPackageById, getPackageContent, getColorScaleForPreference, getThemeMediaFor, loading: dataLoading } = useData()
   const [zoom, setZoom] = useState<string | null>(null)
-  // My Room Story opens from the entry card, or straight from the personal area (#my-room-story).
-  const [storyOpen, setStoryOpen] = useState(() => typeof window !== 'undefined' && window.location.hash === '#my-room-story')
-  // The page may still be loading its data when it opens from a link, so wait for the section before scrolling to it.
-  useEffect(() => {
-    if (!storyOpen) return
-    let tries = 0
-    let timer = 0
-    const go = () => {
-      const el = document.getElementById('my-room-story')
-      if (el) {
-        el.scrollIntoView({ behavior: 'auto', block: 'start' })
-        // Pictures above it may still be loading and push it down: settle once more unless the visitor scrolled.
-        const y = window.scrollY
-        timer = window.setTimeout(() => {
-          if (Math.abs(window.scrollY - y) < 4) document.getElementById('my-room-story')?.scrollIntoView({ behavior: 'auto', block: 'start' })
-        }, 900)
-        return
-      }
-      if (tries++ < 60) timer = window.setTimeout(go, 100)
-    }
-    timer = window.setTimeout(go, 50)
-    return () => window.clearTimeout(timer)
-  }, [storyOpen])
-  // Older links (#my-room-story) open the Story depth screen.
-  useEffect(() => {
-    if (window.location.hash !== '#my-room-story') return
-    const params = new URLSearchParams(window.location.search)
-    params.set('view', 'story')
-    navigate({ search: params.toString(), hash: '' }, { replace: true })
-    setStoryOpen(false)
-  }, [navigate])
-  // Coming back to an open story (#my-room-story on the address) also works after a client-side navigation.
-  useEffect(() => {
-    const onHash = () => { if (window.location.hash === '#my-room-story') setStoryOpen(true) }
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
-  }, [])
   const applicationGuides = useApplicationGuides()
   const hasCorners = Boolean(useGuidesPayload()?.structured?.corners)
 
-  const orderItemId = searchParams.get('item')
+  const ownStory = storyPage && user ? storyEntry(user.children, storyRoomKey) : undefined
+  const packageId = storyPage ? ownStory?.packageId : packageParam
+  const orderItemId = storyPage ? null : searchParams.get('item')
   const currentPkg = packageId ? getPackageById(packageId) : undefined
   // Which room this page is for: ?room=<key> from the personal area, otherwise the first room with this package.
-  const roomParam = searchParams.get('room')
+  const roomParam = storyPage ? storyRoomKey : searchParams.get('room')
   const accountRooms = user ? getAccountRooms(user, packages, getPackageById) : []
   const archivedEntry = orderItemId ? user?.children.find((child) => child.orderItemId === orderItemId && child.packageId === packageId) : undefined
   const roomsWithPackage = accountRooms.filter((candidate) => candidate.pkg.id === packageId)
   const room = roomParam ? roomsWithPackage.find((candidate) => candidate.key === roomParam) : roomsWithPackage[0]
-  const entry = orderItemId ? archivedEntry : room?.entry ?? user?.children.find(c=>c.packageId===packageId&&!c.archivedAt&&(!roomParam||roomKey(c)===roomParam))
+  const entry = storyPage ? ownStory : orderItemId ? archivedEntry : room?.entry ?? user?.children.find(c=>c.packageId===packageId&&!c.archivedAt&&(!roomParam||roomKey(c)===roomParam))
 
   // The exact order line: the wall that was bought and, for archived packages, the content exactly as bought.
   const exactOrderId = entry?.orderItemId || ''
@@ -146,9 +113,12 @@ export function PackageDetailPage() {
 
   // The admin can preview any package as customers see it (?preview=1&wall=paint|covering), without an order.
   const adminPreview = user.isAdmin && searchParams.get('preview') === '1'
-  if ((!hasPurchased(user, pkg.id) || (roomParam && !entry) || (exactOrderId && !validOrder)) && !adminPreview) {
+  if ((!hasPurchased(user, pkg.id) || (roomParam && !entry) || (exactOrderId && !validOrder)) && !adminPreview && !ownStory) {
     return <Navigate to="/account" replace />
   }
+  // Earlier links opened the story inside the package page: they lead to the room's own story page.
+  if (!storyPage && entry && (searchParams.get('view') === 'story' || hash === '#my-room-story'))
+    return <Navigate to={roomStoryPath(roomKey(entry))} replace />
   if (orderItemId && !adminPreview && (!archivedEntry || archivedEntry.packageId !== pkg.id)) return <Navigate to="/account" replace />
 
   // The products follow the wall the family chose (paint or decorative covering).
@@ -240,6 +210,7 @@ export function PackageDetailPage() {
   // The full shopping list and the budget calculator are depth screens of this page (Shopping / Budget V5).
   const viewParam = searchParams.get('view')
   const view = viewParam === 'shopping' || viewParam === 'budget' || viewParam === 'checklist' || viewParam === 'story' || viewParam === 'main-wall' || viewParam === 'mix' ? viewParam : ''
+  const openStory = () => (entry ? navigate(roomStoryPath(roomKey(entry))) : setView('story'))
   const setView = (next: '' | 'shopping' | 'budget' | 'checklist' | 'story' | 'main-wall' | 'mix', anchor = 'shopping-area') => {
     const params = new URLSearchParams(searchParams)
     if (next) params.set('view', next)
@@ -259,7 +230,7 @@ export function PackageDetailPage() {
     if (link === 'corners') return navigate('/guides/corners')
     const params = new URLSearchParams(searchParams)
     params.delete('view')
-    if (link === 'story') return setView('story')
+    if (link === 'story') return openStory()
     params.set('notes', link)
     navigate({ search: params.toString(), hash: 'my-notes' })
     window.setTimeout(() => document.getElementById('my-notes')?.scrollIntoView({ block: 'start' }), 60)
@@ -300,23 +271,23 @@ export function PackageDetailPage() {
   const story = (
     <RoomStory
       key={`story:${user.id}:${storyKey}`}
-      open={view === 'story' || storyOpen}
+      open
       userId={user.id}
       storyKey={storyKey}
       childName={kids.length ? formatRoomNames(kids) : ''}
       roomTitle={title}
       chapter={{ orderItemId: entry?.orderItemId || pkg.id, label: themeName, purchaseDate: entry?.purchaseDate || '' }}
-      source={{ userId: user.id, roomKey: roomScope, packageId: pkg.id, categories: shoppingWithSwatches, shades: mixShades, onOpen: (next) => setView(next) }}
+      source={{ userId: user.id, roomKey: roomScope, packageId: pkg.id, categories: shoppingWithSwatches, shades: mixShades, onOpen: (next) => (storyPage && entry ? navigate(`/package/${encodeURIComponent(pkg.id)}?${entry.archivedAt && entry.orderItemId ? `item=${entry.orderItemId}` : `room=${encodeURIComponent(roomKey(entry))}`}&view=${next}`) : setView(next)) }}
     />
   )
-  if (view === 'story')
+  if (storyPage || view === 'story')
     return (
       <div className="min-h-screen bg-[#F8F6F2]">
         <Header />
         <div className="v11-s12" data-screen="story-depth">
           <main>
-            <button type="button" className="pd-depth-back" data-story-back onClick={() => setView('', 'top')}>
-              חזרה לחבילת העיצוב →
+            <button type="button" className="pd-depth-back" data-story-back onClick={() => (storyPage ? navigate('/account') : setView('', 'top'))}>
+              {storyPage ? 'חזרה לאזור האישי →' : 'חזרה לחבילת העיצוב →'}
             </button>
             {story}
           </main>
@@ -451,7 +422,7 @@ export function PackageDetailPage() {
             <div>
               <h2 dir="ltr">My Room Story</h2>
               <p>כל הבחירות והפרטים של החדר, במקום אחד.</p>
-              <button type="button" data-open-story onClick={() => setView('story')}>
+              <button type="button" data-open-story onClick={openStory}>
                 לסיפור של החדר ←
               </button>
             </div>
@@ -584,7 +555,6 @@ export function PackageDetailPage() {
 
           <RoomNotes key={`notes:${user.id}:${roomScope}:${notesTab || ''}`} userId={user.id} roomKey={roomScope} previousRoomKey={oldRoomScope} childName={firstName} initialTab={notesTab} onBackToChecklist={notesTab ? () => setView('checklist') : undefined} />
 
-          {storyOpen && story}
 
           <section className="end center">
             <a

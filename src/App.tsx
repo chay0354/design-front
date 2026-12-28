@@ -154,6 +154,15 @@ export default function App() {
                 </RequireAdmin>
               }
             />
+            {/* My Room Story: an address of its own per room, whatever package the room has now. */}
+            <Route
+              path="/room-story/:roomKey"
+              element={
+                <RequireUser>
+                  <PackageDetailPage storyPage />
+                </RequireUser>
+              }
+            />
             <Route
               path="/package/:packageId"
               element={

@@ -113,3 +113,14 @@
 /* QA-07: images keep their box while loading (no jump, no empty hole) */
 img.safe-image { background: #E9E4DE; }
 .v11-s06 .room-match img.hero.safe-image { aspect-ratio: 1; height: auto; }
+
+/* Checkout: a collection whose picture is not uploaded yet shows its name on its own colours (never an empty frame). */
+.collection-cover { position: relative; display: grid; place-items: center; overflow: hidden; width: 112px; aspect-ratio: 1; flex: none; }
+.collection-cover .cover-colors { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; background: #F8F6F2; }
+.collection-cover .cover-card { position: relative; display: block; width: 84%; padding: 8px 4px; background: rgba(248, 244, 238, .95); text-align: center; color: #3B3834; font-size: 10px; line-height: 1.35; }
+.collection-cover .cover-card small { display: block; font-size: 6px; letter-spacing: .16em; }
+.collection-cover .cover-card b { display: block; margin: 2px 0; font: 400 13px/1.15 'Times New Roman', serif; color: #7A5F44; }
+.collection-cover.hero { width: 100%; }
+.collection-cover.hero .cover-card { width: 62%; padding: 22px 12px; font-size: 17px; }
+.collection-cover.hero .cover-card small { font-size: 10px; }
+.collection-cover.hero .cover-card b { margin: 8px 0; font-size: 30px; }

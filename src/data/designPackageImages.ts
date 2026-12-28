@@ -1,5 +1,5 @@
 import type { CatalogGender, PackageAgeGroupId } from './packageCatalog'
-import { findCatalogThemeByName, getAgeGroupIdForAge } from './packageCatalog'
+import { catalogAgeForSelection, findCatalogThemeByName } from './packageCatalog'
 import catalog from './designPackageImages.json'
 import { getThemeMedia, renderFor, teaserFor } from './themeMedia'
 import { normalizeWall } from './themeProducts'
@@ -72,7 +72,8 @@ export function resolveDesignPackageImagesForSelection(
   wall?: string,
 ): DesignPackageImages {
   if (!themeName) return { ...EMPTY, gallery: [] }
-  const ageId = getAgeGroupIdForAge(age)
+  // A teenager may choose from the 6-10 collection, so the pictures follow the collection and not only the age.
+  const ageId = catalogAgeForSelection(gender, age, themeName)
   const theme = findCatalogThemeByName(gender, age, themeName)
   if (!theme) return { ...EMPTY, gallery: [] }
   return resolveDesignPackageImages(gender, ageId, theme.id, colorScaleId, wall)

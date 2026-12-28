@@ -39,6 +39,15 @@ export function roomKey(child: ChildInfo): string {
   return child.roomId || `${child.name}|${child.packageId}|${child.purchaseDate}`
 }
 
+/** The room's own My Room Story page. */
+export const roomStoryPath = (key: string) => `/room-story/${encodeURIComponent(key)}`
+
+/** The purchase a room's story belongs to: the room's current design, or its latest one when all are archived. */
+export function storyEntry(children: ChildInfo[], key: string): ChildInfo | undefined {
+  const own = children.filter((child) => roomKey(child) === key).sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate))
+  return own.find((child) => !child.archivedAt) ?? own[0]
+}
+
 /** Purchases made before the room model stored one child per entry. */
 export function roomKids(child: ChildInfo): RoomKid[] {
   if (child.roomChildren?.length) return child.roomChildren
