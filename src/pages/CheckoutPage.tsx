@@ -52,6 +52,9 @@ function formatExpiry(value: string) {
 /** Shekel amount with a thousands separator, as in the design (₪1,716). */
 const ils = (value: number | string) => `₪${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 
+/** A discount as plain text, shown left to right: "−54 ₪". */
+const minusIls = (value: number) => `−${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })} ₪`
+
 /** An Israeli mobile number (05X-XXXXXXX, also written with +972); the server checks it again. */
 function validPhone(value: string) {
   const compact = value.replace(/[\s\-().]/g, '')
@@ -113,6 +116,14 @@ function LinePrice({
   )
 }
 
+
+/** What the voucher pays for in this order, and what is left on it afterwards (only when something is left). */
+function voucherCoverText(used: number, remainingBefore: number) {
+  const covers = used === 1 ? 'השובר מכסה חבילת עיצוב אחת בהזמנה הזו.' : `השובר מכסה ${used} חבילות עיצוב בהזמנה הזו.`
+  const left = remainingBefore - used
+  if (left <= 0) return covers
+  return `${covers} ${left === 1 ? 'תישאר בו חבילה אחת' : `יישארו בו ${left} חבילות`} למימוש בהמשך.`
+}
 
 export function CheckoutPage() {
   const { packageId } = useParams()
@@ -308,18 +319,18 @@ export function CheckoutPage() {
     const discountOf = (type: string) =>
       quote.lines.filter((line) => line.discountType === type).reduce((sum, line) => sum + line.discountAmount, 0)
     const siblingDiscount = discountOf('sibling')
-    if (siblingDiscount > 0) discountRows.push({ label: `הנחת חדר נוסף (${EXTRA_ROOM_DISCOUNT_PERCENT}%)`, value: `−${ils(siblingDiscount)}` })
+    if (siblingDiscount > 0) discountRows.push({ label: `הנחת חדר נוסף (${EXTRA_ROOM_DISCOUNT_PERCENT}%)`, value: minusIls(siblingDiscount) })
     const upgradeDiscount = discountOf('upgrade')
-    if (upgradeDiscount > 0) discountRows.push({ label: `עיצוב מחדש לחדר קיים (${UPGRADE_DISCOUNT_PERCENT}%)`, value: `−${ils(upgradeDiscount)}` })
+    if (upgradeDiscount > 0) discountRows.push({ label: `עיצוב מחדש לחדר קיים (${UPGRADE_DISCOUNT_PERCENT}%)`, value: minusIls(upgradeDiscount) })
     const returningDiscount = discountOf('returning')
-    if (returningDiscount > 0) discountRows.push({ label: `הטבת חדר נוסף (${RETURNING_ROOM_DISCOUNT_PERCENT}%)`, value: `−${ils(returningDiscount)}` })
+    if (returningDiscount > 0) discountRows.push({ label: `הטבת חדר נוסף (${RETURNING_ROOM_DISCOUNT_PERCENT}%)`, value: minusIls(returningDiscount) })
     if (quote.couponApplied && quote.coupon) {
-      discountRows.push({ label: `הנחת קופון (${quote.coupon.discountPercent}%)`, value: `−${ils(quote.couponSavings)}` })
+      discountRows.push({ label: `הנחת קופון (${quote.coupon.discountPercent}%)`, value: minusIls(quote.couponSavings) })
     }
     const voucherDiscount = quote.lines
       .filter((line) => line.paidByVoucher)
       .reduce((sum, line) => sum + line.discountAmount, 0)
-    if (voucherDiscount > 0) discountRows.push({ label: 'שובר מתנה', value: `−${ils(voucherDiscount)}` })
+    if (voucherDiscount > 0) discountRows.push({ label: 'שובר מתנה', value: minusIls(voucherDiscount) })
   }
 
   const orderLines = [
@@ -627,7 +638,7 @@ export function CheckoutPage() {
                   }}
                   message={
                     quote?.voucher && voucherCode
-                      ? `השובר מכסה ${quote.voucherPackagesUsed} ${quote.voucherPackagesUsed === 1 ? 'חבילה' : 'חבילות'} בהזמנה הזו (נותרו בו ${quote.voucher.packagesRemaining})`
+                      ? voucherCoverText(quote.voucherPackagesUsed, quote.voucher.packagesRemaining)
                       : ''
                   }
                 />
@@ -709,6 +720,12 @@ export function CheckoutPage() {
                     <strong>{ilsAfter(monthlyPayment)}</strong>
                   </div>
                 ) : null}
+                {quote && discountRows.length > 0 && (
+                  <div className="payment-line">
+                    <span>{quote.lines.length === 1 ? 'מחיר החבילה' : 'מחיר החבילות'}</span>
+                    <span>{ilsAfter(quote.subtotal)}</span>
+                  </div>
+                )}
                 {discountRows.map((row) => (
                   <div className="payment-line discount" key={row.label}>
                     <span>{row.label}</span>

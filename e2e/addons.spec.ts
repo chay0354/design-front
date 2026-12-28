@@ -340,6 +340,7 @@ test('checkout: coupon errors, coupon applied, and the order goes to the server'
   await page.getByPlaceholder('קוד הטבה').fill('maya15')
   await page.getByRole('button', { name: 'החלה', exact: true }).first().click()
   await expect(page.getByText('MAYA15', { exact: true })).toBeVisible()
+  await expect(page.getByText('−99 ₪').first()).toBeVisible()
 
   // Step 3: summary, both confirmations, then the order goes to the server.
   await page.getByRole('button', { name: /המשך לסיכום/ }).click()

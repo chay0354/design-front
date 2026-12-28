@@ -28,7 +28,10 @@ export function MeetElla({ variant = 'full' }: { variant?: 'mini' | 'card' | 'fu
           <span>MEET</span>
           <strong>Ella</strong>
         </div>
-        <div className="ella-role">מעצבת הפנים הדיגיטלית שלכם</div>
+        <div className="ella-role">
+          מעצבת הפנים <br />
+          הדיגיטלית שלכם
+        </div>
       </div>
       {variant !== 'mini' && (
         <p>

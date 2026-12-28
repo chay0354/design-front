@@ -5,7 +5,7 @@ import { GiftLine } from '../components/GiftBanner'
 import { GiftFooter } from '../components/GiftFooter'
 import { readFooterConfig } from '../components/Footer'
 import { PageLoading } from '../components/PageLoading'
-import { BRAND, BrandDivider } from '../components/brand'
+import { BRAND } from '../components/brand'
 import { VoucherCard, VoucherSignature } from '../components/VoucherCard'
 import { useSiteTexts } from '../data/siteTexts'
 import { apiFetch } from '../utils/backend'
@@ -71,7 +71,7 @@ export function GiftRedeemPage() {
     setSaving(true)
     try {
       const { toPng } = await import('html-to-image')
-      const dataUrl = await toPng(node, { pixelRatio: 3, backgroundColor: '#F8F6F2', cacheBust: true })
+      const dataUrl = await toPng(node, { pixelRatio: 3, backgroundColor: '#FCFAF6', cacheBust: true })
       const link = document.createElement('a')
       link.href = dataUrl
       link.download = `petite-dreams-gift-${status.code || code}.png`
@@ -116,18 +116,15 @@ export function GiftRedeemPage() {
             </div>
           </>
         ) : (
-          <div className="pt-6">
-            <p className="text-[12px] tracking-[0.4em] text-[#7E7469] [direction:ltr]">GIFT VOUCHER</p>
-            <h1 className="mt-3 text-[1.9rem] font-normal" style={{ color: BRAND.ink }}>
-              שובר מתנה
-            </h1>
-            <BrandDivider />
-            <p className="mt-2 text-[15px] leading-7">{reasons[status.reason || 'not_found']}</p>
-            <p className="mt-4 text-[14px] leading-7">נשמח לעזור בכל שאלה.</p>
+          <div>
+            <p className="gv-ey">GIFT VOUCHER</p>
+            <h1>שובר מתנה</h1>
+            <VoucherSignature className="gv-signature" />
+            <p className="gv-lead">{reasons[status.reason || 'not_found']}</p>
+            <p className="gv-lead">נשמח לעזור בכל שאלה.</p>
             <a
               href={`mailto:${supportEmail}?subject=${encodeURIComponent(`שאלה לגבי שובר מתנה ${status.code || code}`)}`}
-              className="mt-5 inline-block border border-[#3C3834] bg-white/60 px-8 py-3 text-[15px]"
-              style={{ color: BRAND.ink }}
+              className="gv-secondary"
             >
               יצירת קשר
             </a>

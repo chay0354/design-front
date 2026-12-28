@@ -359,11 +359,13 @@ export function GiftVoucherPage() {
     }
   }
 
-  const page = (children: ReactNode) => (
+  /** `after`: content that keeps its own styles, outside the checkout block (the voucher card itself). */
+  const page = (children: ReactNode, after?: ReactNode) => (
     <div className="min-h-screen bg-[#F8F6F2]">
       <Header />
       <main className="gift-v15" data-screen="gift-v15">
         <div className="checkout">{children}</div>
+        {after}
       </main>
       <GiftFooter />
     </div>
@@ -373,6 +375,16 @@ export function GiftVoucherPage() {
     const v = result.voucher
     const sentDirect = v.deliveryMethod === 'email'
     const recipient = v.recipientNames || 'מקבלי המתנה'
+    const links = (
+      <>
+        <Link to={`/gift/voucher/${v.id}`} className="checkout-link gift-voucher-link">
+          השובר שלי
+        </Link>
+        <Link to="/" className="checkout-primary checkout-home">
+          חזרה לדף הבית ←
+        </Link>
+      </>
+    )
     return page(
       <div className="checkout-success" data-step="success">
         <div className="checkout-success-top">
@@ -407,22 +419,18 @@ export function GiftVoucherPage() {
           <p className="checkout-order-id">
             מספר הזמנה: <bdi dir="ltr">#{result.orderNumber}</bdi>
           </p>
-          {!sentDirect && (
-            <div className="gift-self-actions" data-gift-self>
-              <VoucherCard {...v} code={v.code} />
-              <div className="pd-voucher-page gift-self-share">
-                <VoucherShareActions voucher={v} />
-              </div>
-            </div>
-          )}
-          <Link to={`/gift/voucher/${v.id}`} className="checkout-link gift-voucher-link">
-            השובר שלי
-          </Link>
-          <Link to="/" className="checkout-primary checkout-home">
-            חזרה לדף הבית ←
-          </Link>
+          {sentDirect && links}
         </div>
       </div>,
+      !sentDirect && (
+        <div className="gift-self-actions" data-gift-self>
+          <VoucherCard {...v} code={v.code} />
+          <div className="pd-voucher-page gift-self-share">
+            <VoucherShareActions voucher={v} />
+          </div>
+          <div className="checkout">{links}</div>
+        </div>
+      ),
     )
   }
 
