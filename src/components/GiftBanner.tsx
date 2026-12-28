@@ -4,11 +4,12 @@ import { voucherDate } from './VoucherCard'
 import { apiFetch } from '../utils/backend'
 import { getPendingVoucher, setPendingVoucher } from '../utils/tracking'
 
-type Gift = { valid: boolean; packagesCount?: number; packagesRemaining?: number; giverName?: string }
+type Gift = { valid: boolean; packagesCount?: number; packagesRemaining?: number; giverName?: string; validUntil?: string | null }
 
 /** The top line a gift recipient sees: which gift this is and what happens with it. Never a price. */
 export function GiftLine({ gift, next }: { gift: Gift; next: string }) {
   const count = gift.packagesRemaining || gift.packagesCount || 1
+  const until = voucherDate(gift.validUntil)
   return (
     <p role="status" data-gift-banner className="bg-[#7A5F44] px-4 py-3 text-center text-[15px] leading-6 text-white">
       <strong className="font-medium">
@@ -16,6 +17,11 @@ export function GiftLine({ gift, next }: { gift: Gift; next: string }) {
         {gift.giverName ? <> מ<bdi>{/^[א-ת]/.test(gift.giverName) ? '' : '־'}{gift.giverName}</bdi></> : null}
       </strong>
       <span className="block text-[14px]">{next}</span>
+      {until && (
+        <span className="block text-[14px]" data-gift-until>
+          למימוש עד <bdi dir="ltr">{until}</bdi>
+        </span>
+      )}
     </p>
   )
 }

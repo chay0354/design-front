@@ -253,6 +253,7 @@ test('gift journey: the voucher is kept across tabs, applied by itself, and a fu
   await expect(page.locator('[data-voucher-card]')).toContainText('עד 28.12.2028')
   await page.getByRole('button', { name: 'העיצוב מתחיל כאן' }).click()
   await expect(page.locator('[data-gift-banner]')).toContainText('3 חבילות עיצוב מחכות לכם במתנה')
+  await expect(page.locator('[data-gift-banner]')).toContainText('למימוש עד 28.12.2028')
 
   // A new tab, as after confirming the sign-up email: the voucher is still there.
   const tab = await context.newPage()

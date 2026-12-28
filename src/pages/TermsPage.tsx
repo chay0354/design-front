@@ -198,7 +198,7 @@ export function TermsPage() {
           ))}
 
           <section className="rounded-md border border-[#EDE6DE] bg-white px-5 py-5 sm:px-7">
-            <h2 className="mb-3 text-lg font-medium text-[#2F2B28]">16. יצירת קשר</h2>
+            <h2 className="mb-3 text-lg font-medium text-[#2F2B28]">17. יצירת קשר</h2>
             <EditableText k="terms.contact" as="p" className="text-sm leading-7 text-[#4A4540]">
               {'בכל עניין הנוגע לתקנון, לתפעול האתר, לרכישה או לגישה לחבילה שנרכשה, ניתן לפנות אלינו באמצעות פרטי יצירת הקשר המופיעים באתר.'}
             </EditableText>
