@@ -3,7 +3,7 @@ import { sizedImage } from '../utils/sizedImage'
 import type { PlacementPlan } from '../utils/placement'
 import { trackedLink } from '../utils/affiliate'
 import { isVideoUrl } from '../utils/media'
-import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, videoEmbed } from '../utils/guideVideos'
+import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, useGuidesPayload, videoEmbed } from '../utils/guideVideos'
 import { useRoomWorkspace } from '../utils/useRoomWorkspace'
 import { MainWallScreen } from '../components/guides/MainWallScreen'
 import { DesignChecklist, type ChecklistLink } from '../components/checklist/DesignChecklist'
@@ -81,6 +81,7 @@ export function PackageDetailPage() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
   const applicationGuides = useApplicationGuides()
+  const hasCorners = Boolean(useGuidesPayload()?.structured?.corners)
 
   const orderItemId = searchParams.get('item')
   const currentPkg = packageId ? getPackageById(packageId) : undefined
@@ -251,7 +252,7 @@ export function PackageDetailPage() {
   const guideWithBody = (id: string) => guides.find((g) => g.id === id && g.body?.trim() && !g.locked)
   const checklistLinks = new Set<ChecklistLink>(['measures', 'self', 'tasks', 'shopping', 'story'])
   checklistLinks.add('main-wall')
-  if (guideWithBody('corners')) checklistLinks.add('corners')
+  if (hasCorners || guideWithBody('corners')) checklistLinks.add('corners')
   const followChecklist = (link: ChecklistLink) => {
     if (link === 'shopping') return setView('shopping')
     if (link === 'main-wall') return setView('main-wall')
@@ -550,13 +551,13 @@ export function PackageDetailPage() {
                 <a
                   key={guide.id}
                   className="guide"
-                  href={guide.id === 'checklist' ? '?view=checklist' : guide.id === 'center-wall' ? '?view=main-wall' : guide.body?.trim() ? `/guides/${guide.id}` : '/tips'}
+                  href={guide.id === 'checklist' ? '?view=checklist' : guide.id === 'center-wall' ? '?view=main-wall' : guide.body?.trim() || (guide.id === 'corners' && hasCorners) ? `/guides/${guide.id}` : '/tips'}
                   data-guide={guide.id}
                   onClick={(event) => {
                     event.preventDefault()
                     if (guide.id === 'checklist') return setView('checklist')
                     if (guide.id === 'center-wall') return setView('main-wall')
-                    navigate(guide.body?.trim() ? `/guides/${guide.id}` : '/tips')
+                    navigate(guide.body?.trim() || (guide.id === 'corners' && hasCorners) ? `/guides/${guide.id}` : '/tips')
                   }}
                 >
                   <span>{guide.title}</span>

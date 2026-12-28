@@ -522,7 +522,7 @@
 .db-chips span{display:inline-flex;align-items:center;gap:7px}
 .db-chips i{width:26px;height:26px}
 .db-plan{list-style:none;margin:0 0 12px;padding:0}
-.db-plan li{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.db-plan li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
 .db-plan li>span{flex:1}
 .db-plan strong{font-weight:400}
 .db-plan small{letter-spacing:0}

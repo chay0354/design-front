@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Header } from '../components/Header'
 import { Footer, readFooterConfig } from '../components/Footer'
+import { GiftLine } from '../components/GiftBanner'
 import { PageLoading } from '../components/PageLoading'
 import { BRAND, BrandDivider } from '../components/brand'
 import { VoucherCard } from '../components/VoucherCard'
@@ -82,6 +83,7 @@ export function GiftRedeemPage() {
   return (
     <div className="min-h-screen bg-[#F8F6F2]" style={{ color: BRAND.body }}>
       <Header />
+      {status.valid && <div className="print:hidden"><GiftLine gift={status} next="לחצו על ״העיצוב מתחיל כאן״, והשובר יישמר להזמנה." /></div>}
       <main className="mx-auto max-w-md px-5 pt-8 pb-14 text-center sm:pt-12">
         {status.valid ? (
           <>

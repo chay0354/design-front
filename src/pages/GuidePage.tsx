@@ -5,6 +5,7 @@ import { Footer } from '../components/Footer'
 import { BrushTitle } from '../components/BrushTitle'
 import { PageLoading } from '../components/PageLoading'
 import { DEFAULT_APPLICATION_GUIDES, useApplicationGuides, useGuidesPayload } from '../utils/guideVideos'
+import { CornersGuide, type CornersGuideData } from '../components/guides/CornersGuide'
 import { MainWallGuide, type MainWallGuideData } from '../components/guides/MainWallGuide'
 
 /** One application guide from the personal-area toolbox (text edited in the admin). */
@@ -14,7 +15,8 @@ export function GuidePage() {
   const payload = useGuidesPayload()
   if (edited === undefined || payload === undefined) return <PageLoading />
   // Structured guides (live text from the server, private pictures).
-  if (guideId === 'main-wall' || guideId === 'center-wall') {
+  const corners = guideId === 'corners' ? (payload?.structured?.corners as CornersGuideData | undefined) : undefined
+  if (guideId === 'main-wall' || guideId === 'center-wall' || corners) {
     const data = payload?.structured?.['main-wall'] as MainWallGuideData | undefined
     return (
       <div className="flex min-h-screen flex-col bg-[#F8F4EC]">
@@ -24,7 +26,9 @@ export function GuidePage() {
             חזרה לחדרים שלי
             <ChevronLeft className="h-4 w-4" />
           </Link>
-          {data ? (
+          {corners ? (
+            <CornersGuide guide={corners} />
+          ) : data ? (
             <MainWallGuide guide={data} />
           ) : (
             <p className="mx-auto max-w-xl px-4 py-10 text-center text-[#6B6B6B]" data-guide-locked>

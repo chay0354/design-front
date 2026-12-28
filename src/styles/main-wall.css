@@ -22,3 +22,8 @@
 .mw-screen{--mocha:#796657;--taupe:#A8968A;--paper:#F8F4EC;--line:#D9CCBB;background:var(--paper);max-width:720px;margin:0 auto;padding-bottom:30px;direction:rtl;font-family:Heebo,'Noto Sans Hebrew',sans-serif;color:#4E3D30}
 .mw-screen .center{text-align:center}
 .mw-elevation svg{width:100%;height:auto;display:block}
+.mw-jump{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.mw-jump a{min-height:44px;display:inline-flex;align-items:center;color:var(--mocha);font-size:16px;text-decoration:underline;text-underline-offset:4px}
+.mw-guide section[id]{scroll-margin-top:84px}
+.mw-chapter-n{text-align:center;margin-bottom:8px}
+.mw-closing{padding:28px 20px}

@@ -44,6 +44,7 @@ import {
 } from '../../data/themeProducts'
 import { cardClass, inputClass, labelClass, primaryButton, secondaryButton } from './shared'
 import { ProductIntake, inspectLinks } from './ProductIntake'
+import { AliexpressPicker } from './AliexpressPicker'
 import { ProductImages } from './ProductImages'
 import { AssignToThemes } from './AssignToThemes'
 import { productKey } from '../../utils/productKey'
@@ -146,6 +147,7 @@ function ItemFields({
         </div>
       })}
       <button type="button" className="mt-2 text-xs underline" onClick={()=>onChange({...item,alternatives:[...(item.alternatives||[]),{name:'',image:'',link:''}]})}>+ הוספת חלופה</button>
+      <AliexpressPicker query={item.name} taken={[item.link,...(item.alternatives||[]).map(a=>a.link)]} action="הוספה כחלופה" onPick={p=>onChange({...item,alternatives:[...(item.alternatives||[]).filter(a=>a.name||a.link||a.image),{name:p.title,image:p.image,link:p.url,supplier:'AliExpress',...(p.currency==='ILS'&&Number(p.price)>0?{price:Number(p.price)}:{})}]})}/>
     </details>
     <ProductImages item={item} onChange={onChange} onUpload={onUpload} />
     </div>

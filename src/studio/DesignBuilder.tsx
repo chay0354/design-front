@@ -298,7 +298,7 @@ export function DesignBuilder({
               </div>
             </details>
             <WallPanel key={'wall' + b.id} b={b} update={update} />
-            <PlanPanel key={'plan' + b.id} b={b} pool={pool} update={update} />
+            <PlanPanel key={'plan' + b.id} b={b} pool={pool} update={update} add={add} />
             <section className="db-block" data-name-suggestions>
               <div className="db-row">
                 <button

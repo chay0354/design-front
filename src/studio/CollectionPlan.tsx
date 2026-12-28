@@ -1,11 +1,14 @@
 import { useState } from 'react'
+import { AliexpressPicker, type FoundProduct } from '../components/admin/AliexpressPicker'
+import { productKey } from '../utils/productKey'
+import type { Add } from './Intake'
 import { moodboardApproved } from './moodboard'
 import { categories, limits, openPlan, planDone, piece, publicationIssues, shadeIssues, wallIssues, type Board, type PlanItem, type Product } from './model'
 
-type Props = { b: Board; pool: Product[]; update: (v: Partial<Board>) => void }
+type Props = { b: Board; pool: Product[]; update: (v: Partial<Board>) => void; add: Add }
 
 /** What to find for the collection. A line closes only when a real approved product from the library is connected to it. */
-export function PlanPanel({ b, pool, update }: Props) {
+export function PlanPanel({ b, pool, update, add }: Props) {
   const plan = b.plan || []
   const [name, setName] = useState('')
   const [category, setCategory] = useState(categories[0])
@@ -15,6 +18,10 @@ export function PlanPanel({ b, pool, update }: Props) {
     if (item.alt) update({ plan: next, options: b.options.some((o) => o.id === productId) ? b.options : [...b.options, { id: productId, approved: false }] })
     else update({ plan: next, pieces: b.pieces.some((p) => p.id === productId) ? b.pieces : [...b.pieces, piece(productId, b.pieces.length)] })
   }
+  /** A found product goes to the review queue; the line still closes only with an approved one. */
+  const save = (item: PlanItem, p: FoundProduct) =>
+    add({ kind: 'product', title: p.title, url: p.url, productKey: productKey(p.url), supplier: 'AliExpress', image: p.image, price: [p.price, p.currency].filter(Boolean).join(' '), note: [item.name, p.shop].filter(Boolean).join(' · '),
+      facts: { productRating: p.rating, purchases: p.purchases, currency: p.currency, shipping: 'יש משלוח לישראל (לפי AliExpress)', source: 'AliExpress API', checkedAt: new Date().toISOString() } })
   const line = (item: PlanItem) => {
     const done = planDone(b, item)
     const product = pool.find((p) => p.id === item.productId)
@@ -35,6 +42,7 @@ export function PlanPanel({ b, pool, update }: Props) {
           </select>
         ) : <small>אין בספרייה מוצר מאושר בקטגוריה הזו</small>)}
         {!done && <button aria-label={'לא נדרש: ' + item.name} onClick={() => update({ plan: plan.filter((x) => x.id !== item.id) })}>לא נדרש</button>}
+        {!done && (!item.supplier || item.supplier === 'AliExpress') && item.category !== 'צבע קיר' && <AliexpressPicker query={item.name} taken={pool.map((p) => p.url)} action="לתור הבדיקה" onPick={(p) => save(item, p)} />}
       </li>
     )
   }

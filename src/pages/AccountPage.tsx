@@ -324,6 +324,7 @@ export function AccountPage() {
     new URLSearchParams(window.location.search).has('article') ? 'archive' : null,
   )
   const applicationGuides = useApplicationGuides()
+  const guidesPayload = useGuidesPayload()
   const [orderSnapshots,setOrderSnapshots]=useState<{userId:string;byId:Record<string,ThemePackage>}>({userId:'',byId:{}})
   const orderIds=(user?.children||[]).flatMap(c=>c.orderItemId?[c.orderItemId]:[]).join(',')
   useEffect(()=>{
@@ -640,7 +641,7 @@ export function AccountPage() {
                     <div className="copy">
                       <h3>{guide.title}</h3>
                       <p>{guide.subtitle}</p>
-                      <button className="link" type="button" aria-label={`למדריך: ${guide.title}`} onClick={() => navigate(guide.id === 'center-wall' ? '/guides/main-wall' : guide.hasBody ? `/guides/${guide.id}` : '/tips')}>
+                      <button className="link" type="button" aria-label={`למדריך: ${guide.title}`} onClick={() => navigate(guide.id === 'center-wall' ? '/guides/main-wall' : guide.hasBody || (guide.id === 'corners' && guidesPayload?.structured?.corners) ? `/guides/${guide.id}` : '/tips')}>
                         למדריך ←
                       </button>
                     </div>

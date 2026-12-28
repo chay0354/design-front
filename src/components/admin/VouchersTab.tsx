@@ -1,3 +1,4 @@
+import { CornersGuideAdmin } from './CornersGuideAdmin'
 import { MAGAZINE_CATEGORIES, type MagazineArticle } from '../../data/magazine'
 import { useEffect, useState } from 'react'
 import { Download, ExternalLink, Mail, X } from 'lucide-react'
@@ -282,6 +283,8 @@ export function SettingsPanel() {
               })}
             </div>
           </div>
+
+          <CornersGuideAdmin />
 
           <button type="button" className={secondaryButton} disabled={draft.applicationGuides.length>=12} onClick={()=>setDraft({...draft,applicationGuides:[...draft.applicationGuides,{id:crypto.randomUUID(),title:'מדריך חדש',subtitle:'',summary:'',body:''}]})}>הוספת מדריך</button>
           <div className={cardClass}>

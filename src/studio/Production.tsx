@@ -1,3 +1,4 @@
+import { buildCatalogVariantId } from '../utils/packageVariants'
 import { buildPlacementPlan } from '../utils/placement'
 import { PlacementDiagram } from '../components/PlacementDiagram'
 import { FilePicker } from './FilePicker'
@@ -408,9 +409,14 @@ export function Production({
         <button onClick={() => window.print()}>הדפסה / שמירה כ־PDF</button>
       </section>
       {b.draft ? (
+        <>
+        <Link target="_blank" rel="noopener" to={`/package/${buildCatalogVariantId(b.draft.split(':')[2], b.gender, b.age, b.scale)}?preview=1&wall=paint`}>
+          תצוגת הלקוח באתר, עם הנתונים של הטיוטה ←
+        </Link>
         <Link target="_blank" rel="noopener" to={'/admin?tab=packages&theme=' + encodeURIComponent(b.draft)}>
           פתיחת הטיוטה לבדיקה ופרסום במערכת הניהול ←
         </Link>
+        </>
       ) : (
         <>
           <p>

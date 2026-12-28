@@ -10,6 +10,7 @@ import { EditableImage } from '../components/EditableImage'
 import { EditableText } from '../components/EditableText'
 import { useSiteTexts } from '../data/siteTexts'
 import { Atom, Bird, Bone, Car, Cloud, Compass, Crown, Flower2, Gamepad2, Leaf, MoonStar, Mountain, Music, Palette, PawPrint, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Tent, Fish, Star, FerrisWheel, TreePine, Trophy, Waves, type LucideIcon } from 'lucide-react'
+import { GiftBanner } from '../components/GiftBanner'
 import { Header } from '../components/Header'
 import { useData } from '../contexts/DataContext'
 import { PALETTE_DISPLAY, SWATCH_ENGLISH, displayPaletteHexes, colorScaleDescription, getQuestionnaireOptionsForScales } from '../data/colorScales'
@@ -141,6 +142,7 @@ function Screen({ screen, children }: { screen: string; children: ReactNode }) {
   return (
     <div className="min-h-screen bg-[#F8F6F2]">
       <Header />
+      <GiftBanner />
       <div className={`pd-page ${screen}`} data-screen={screen}>
         <main className="pd-main">{children}</main>
       </div>
