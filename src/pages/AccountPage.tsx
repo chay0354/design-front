@@ -21,6 +21,7 @@ import {
   getAccountRooms,
   packagePath,
   roomStoryPath,
+  roomKey,
   packagePreviewImage,
   packageThemeName,
   roomKids,
@@ -29,8 +30,9 @@ import {
   redesignPath,
 } from '../utils/rooms'
 import { RETURNING_ROOM_DISCOUNT_PERCENT, UPGRADE_DISCOUNT_PERCENT, formatRoomNames, offerPriceText } from '../utils/questionnaire'
-import { isVideoUrl, MediaView } from '../utils/media'
+import { isVideoUrl } from '../utils/media'
 import { BrandHebrew, CollectionName, Swatches, TextSignature } from '../components/v11/V11'
+import { RoomCollectionImage } from '../components/v11/RoomCollectionImage'
 import '../styles/v11/s11.css'
 import '../styles/room-story.css'
 import '../styles/v11/overrides.css'
@@ -208,7 +210,7 @@ function RoomBasics() {
 function ArchiveView({
   entries,
   imageFor,
-  colorsFor,
+  frozenFor,
   activeRoomIds,
   onOpen,
   onRestore,
@@ -216,7 +218,7 @@ function ArchiveView({
 }: {
   entries: { child: ChildInfo; pkg: ThemePackage }[]
   imageFor: (pkg: ThemePackage, child?: ChildInfo) => string
-  colorsFor: (pkg: ThemePackage, child?: ChildInfo) => string[]
+  frozenFor: (child?: ChildInfo) => string | undefined
   activeRoomIds: string[]
   onOpen: (pkg: ThemePackage, child: ChildInfo) => void
   onRestore: (roomId: string, pick: string) => void
@@ -244,7 +246,7 @@ function ArchiveView({
   return (
     <section className="design-archive" data-design-archive>
       <button type="button" onClick={onBack} className="da-back">
-        חזרה לאזור האישי →
+        חזרה לאזור האישי <span aria-hidden="true">→</span>
       </button>
       <h1 className="da-title" dir="ltr" lang="en">
         Design Archive
@@ -265,14 +267,13 @@ function ArchiveView({
               const image = imageFor(pkg, child)
               return (
                 <article key={id} className="da-card" data-archive-card>
-                  {image ? <img src={image} alt="" /> : <span className="da-img" aria-hidden="true" />}
+                  <RoomCollectionImage className="da-img" pkg={pkg} entry={child} frozen={frozenFor(child)} fallback={image} />
                   <div className="da-copy">
                     <p className="da-name" dir="ltr" lang="en">
                       {themeEnglishName(child.theme || pkg.name) || pkg.englishName || (child.theme ? currentThemeName(child.theme) : pkg.name)}
                     </p>
                     <p data-archive-age>גיל בעת הרכישה: {agesAtPurchase(child)}</p>
                     <p>נרכשה בשנת {new Date(child.purchaseDate).getFullYear()}</p>
-                    <Swatches colors={colorsFor(pkg, child)} className="swatches da-swatches" />
                     <button type="button" className="da-link" onClick={() => onOpen(pkg, child)}>
                       לחבילת העיצוב ←
                     </button>
@@ -310,7 +311,7 @@ export function AccountPage() {
   const { user, loading, refreshProfile } = useAuth()
   const { saved: siteTexts } = useSiteTexts()
   const [menuFor, setMenuFor] = useState<string | null>(null)
-  const [confirmArchive, setConfirmArchive] = useState<{ title: string; roomId: string; orderItemId: string } | null>(null)
+  const [confirmArchive, setConfirmArchive] = useState<{ names: string; roomId: string; orderItemId: string } | null>(null)
   const [archiving, setArchiving] = useState(false)
   const [archiveError, setArchiveError] = useState('')
   const [hiddenTeasers, setHiddenTeasers] = useState<string[]>(() => {
@@ -358,6 +359,13 @@ export function AccountPage() {
   const orphanPackages = packages.filter(
     (pkg) => hasPurchased(user, pkg.id) && !allEntries.some((entry) => entry.pkg.id === pkg.id),
   )
+  // A room whose designs are all in the archive keeps its story.
+  const storyRooms = [
+    ...rooms.map((room) => ({ key: room.key, names: room.names })),
+    ...archivedEntries
+      .map(({ child }) => ({ key: roomKey(child), names: formatRoomNames(roomKids(child)) }))
+      .filter((room, i, list) => !rooms.some((r) => r.key === room.key) && list.findIndex((o) => o.key === room.key) === i),
+  ]
   const hasAnything = rooms.length > 0 || orphanPackages.length > 0
 
   const colorsFor = (pkg: ThemePackage, child?: ChildInfo) => {
@@ -367,6 +375,7 @@ export function AccountPage() {
     const fromScale = displayPaletteHexes(scale.id, scale.colors.map((c) => c.hex))
     return fromScale.length > 0 ? fromScale : pkg.colorPalette
   }
+  const frozenFor = (child?: ChildInfo) => (child?.orderItemId ? byId[child.orderItemId]?.frozenTeaser : undefined)
   // QA 22.12 (03): a purchased room shows its own purchase image. Until the purchase snapshots arrive, show a quiet placeholder,
   // never the catalog image first and then a swap (that was the flicker between an old image / teaser and the real one).
   const snapshotsReady=orderSnapshots.userId===user.id
@@ -408,8 +417,11 @@ export function AccountPage() {
       collectionEn: themeEnglishName(packageThemeName(room)) || room.pkg.englishName,
       key: room.key,
       title: `החדר של ${room.names}`,
-      collection: packageThemeName(room),
-      scale: displayColorScaleName(room.entry.colorPreference || ''),
+      collection: currentThemeName(packageThemeName(room)),
+      pkg: room.pkg,
+      entry: room.entry as ChildInfo | undefined,
+      names: room.names,
+      scale: displayColorScaleName(room.entry.colorPreference || '') || getColorScaleForPreference('').name,
       image: imageFor(room.pkg,room.entry),
       colors: colorsFor(room.pkg, room.entry).slice(0, 6),
       open: () => navigate(packagePath(room)),
@@ -420,7 +432,10 @@ export function AccountPage() {
       collectionEn: themeEnglishName(pkg.theme || pkg.name) || pkg.englishName,
       key: pkg.id,
       title: pkg.name,
-      collection: pkg.theme || pkg.name,
+      collection: currentThemeName(pkg.theme || pkg.name),
+      pkg,
+      entry: undefined,
+      names: '',
       scale: '',
       image: imageFor(pkg),
       colors: colorsFor(pkg).slice(0, 6),
@@ -479,7 +494,7 @@ export function AccountPage() {
               <ArchiveView
                 entries={archivedEntries}
                 imageFor={imageFor}
-                colorsFor={colorsFor}
+                frozenFor={frozenFor}
                 activeRoomIds={rooms.flatMap((r) => (r.roomId ? [r.roomId] : []))}
                 onRestore={(roomId, pick) => navigate(`/account/family?view=confirm&room=${encodeURIComponent(roomId)}&pick=${encodeURIComponent(pick)}`)}
                 onOpen={(pkg, child) =>
@@ -507,7 +522,7 @@ export function AccountPage() {
                     {cards.map((card) => (
                       <article className="room" key={card.key} data-room-card>
                         <h2>{card.title}</h2>
-                        {card.image && (isVideoUrl(card.image) ? <MediaView src={card.image} alt={card.collection} /> : <img alt={card.collection} src={card.image} />)}
+                        <RoomCollectionImage className="room-collection" pkg={card.pkg} entry={card.entry} frozen={frozenFor(card.entry)} fallback={isVideoUrl(card.image) ? '' : card.image} />
                         <CollectionName enClassName="serif collection" en={card.collectionEn} he={card.collection} />
                         <div className="palette-line">
                           <Swatches colors={card.colors} />
@@ -537,7 +552,7 @@ export function AccountPage() {
                                   onClick={() => {
                                     setMenuFor(null)
                                     setArchiveError('')
-                                    setConfirmArchive({ title: card.title, ...card.archiveTarget! })
+                                    setConfirmArchive({ names: card.names, ...card.archiveTarget! })
                                   }}
                                 >
                                   העברת העיצוב לארכיון
@@ -600,14 +615,21 @@ export function AccountPage() {
                       <button type="button" className="confirm-close" aria-label="ביטול" disabled={archiving} onClick={() => setConfirmArchive(null)}>
                         <X className="h-5 w-5" />
                       </button>
-                      <h3 id="archive-confirm-title">להעביר את העיצוב לארכיון?</h3>
-                      <p>
-                        העיצוב של {confirmArchive.title.replace(/^החדר של /, '')} יעבור לארכיון החדרים שלכם. החבילה והרכישה נשמרות במלואן,
-                        ותמיד אפשר לחזור אליהן מהארכיון.
-                      </p>
+                      <h3 id="archive-confirm-title">מעבירים את העיצוב של {confirmArchive.names} לארכיון?</h3>
+                      <p>חבילת העיצוב שרכשתם תישמר בארכיון, ותוכלו לגשת אליה או להשתמש בה מחדש בכל עת.</p>
                       {archiveError && <p className="confirm-error" role="alert">{archiveError}</p>}
                       <button className="cta" type="button" disabled={archiving} onClick={archiveNow}>
                         {archiving ? 'מעבירים לארכיון…' : 'העברה לארכיון'}
+                      </button>
+                      <hr />
+                      <img src="/assets/qa3/grow-next-room.webp" alt="" />
+                      <div className="eyebrow">GROWING TOGETHER</div>
+                      <h4>החדר הבא שלי</h4>
+                      <p>
+                        הגיע הזמן לעיצוב חדש? גלו את העיצובים שמתאימים ל{confirmArchive.names} היום, ותיהנו מ־{UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים.
+                      </p>
+                      <button className="outline" type="button" disabled={archiving} onClick={() => navigate(redesignPath([confirmArchive.roomId]))}>
+                        לשדרוג החדר של {confirmArchive.names} ←
                       </button>
                       <button className="link" type="button" disabled={archiving} onClick={() => setConfirmArchive(null)}>
                         ביטול
@@ -617,7 +639,7 @@ export function AccountPage() {
                 )}
               </section>
 
-              {rooms.length > 0 && (
+              {storyRooms.length > 0 && (
                 <section className="pd-story" data-story-dashboard>
                   <div className="story-title" dir="ltr">My Room Story</div>
                   <h2>כל הפרטים שעושים את החדר</h2>
@@ -625,7 +647,7 @@ export function AccountPage() {
                   <p>הגוונים, הפריטים, התוספות והתמונות שלכם, נשמרים במקום אחד, גם כשהחדר משתנה.</p>
                   <p className="story-question">לאיזה חדר תרצו להיכנס?</p>
                   <div className="story-room-buttons">
-                    {rooms.map((room) => (
+                    {storyRooms.map((room) => (
                       <button key={room.key} type="button" className="outline" onClick={() => navigate(roomStoryPath(room.key))}>
                         <span>החדר של {room.names}</span>
                         <span aria-hidden="true">←</span>
@@ -700,16 +722,6 @@ export function AccountPage() {
                       >
                         {magazine === 'current' ? 'סגירת המגזין' : 'לכל התכנים ←'}
                       </button>
-                      <button
-                        className="link"
-                        type="button"
-                        onClick={() => {
-                          setShowLessons(false)
-                          setMagazine('archive')
-                        }}
-                      >
-                        לארכיון המגזין ←
-                      </button>
                     </div>
                   </article>
                 </div>
@@ -746,7 +758,7 @@ export function AccountPage() {
                       <div className="copy">
                         <h3>החדר הבא שלי</h3>
                         <p>לאהבות החדשות של היום. מרענון הסטיילינג ועד עיצוב מחדש.</p>
-                        <p className="offer" data-offer-price>{UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים - {offerPriceText(UPGRADE_DISCOUNT_PERCENT)}.</p>
+                        <p className="offer" data-offer-price>{UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים - <span className="nowrap">{offerPriceText(UPGRADE_DISCOUNT_PERCENT)}.</span></p>
                         <button className="link" type="button" onClick={() => navigate('/account/family')}>
                           לגלות את העיצוב הבא ←
                         </button>
@@ -758,7 +770,7 @@ export function AccountPage() {
                     <div className="copy">
                       <h3>חדר נוסף, עולם חדש</h3>
                       <p>לעיצוב חדר נוסף לצד החדרים הקיימים.</p>
-                      {hasAnything && <p className="offer" data-offer-price>{RETURNING_ROOM_DISCOUNT_PERCENT}% הנחה ברכישת חבילת עיצוב נוספת - {offerPriceText(RETURNING_ROOM_DISCOUNT_PERCENT)}.</p>}
+                      {hasAnything && <p className="offer" data-offer-price>{RETURNING_ROOM_DISCOUNT_PERCENT}% הנחה ברכישת חבילת עיצוב נוספת - <span className="nowrap">{offerPriceText(RETURNING_ROOM_DISCOUNT_PERCENT)}.</span></p>}
                       <button className="link" type="button" onClick={() => navigate(hasAnything ? '/account/family?view=add' : '/questionnaire?new=1')}>
                         לעיצוב חדר ילדים נוסף ←
                       </button>

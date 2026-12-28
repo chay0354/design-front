@@ -127,3 +127,37 @@
   .fam-cta,.fam-outline{font-size:15px;padding-inline:6px}
 }
 .fam img[src=""],img[src=""]{visibility:hidden}
+/* Management screens in the same scale and button style as the approved update screens (V13, PD_07 V3). */
+.fam-manage .fam-head{padding:14px 0 16px}
+.fam-manage .fam-serif{font-size:35px;line-height:1.1}
+.fam-manage .fam-head h1{font-size:21px}
+.fam-manage .fam-intro{font-size:15.5px;line-height:1.45;max-width:270px;margin:8px auto 0}
+.fam-manage .fam-intro.small{max-width:none;font-size:14.5px;margin-top:4px;color:#6F665D}
+.fam-manage .fam-room-name{font-size:21px;margin-top:2px}
+.fam-manage .fam-body .fam-cta,.fam-manage .fam-outline.wide{position:relative;font-size:16px;min-height:46px;padding:9px 34px}
+.fam-manage .fam-body .fam-cta>span[aria-hidden],.fam-manage .fam-outline.wide>span[aria-hidden]{position:absolute;left:14px;top:50%;transform:translateY(-50%)}
+.fam-manage .fam-back{flex-direction:row-reverse}
+.fam-manage .fam-room-copy h2{font-size:21px}
+.fam-manage .fam-today{font-size:17.5px}
+.fam-manage .fam-label{font-size:13.5px}
+.fam-manage .fam-collection{font-size:23px}
+.fam-manage .fam-chosen{font-size:14.5px}
+.fam-manage .fam-actions .fam-cta,.fam-manage .fam-actions .fam-outline{font-size:15.5px;min-height:44px}
+.fam-manage .fam-link{font-size:14px}
+.fam-room-top .fam-room-image{width:44%;aspect-ratio:1;object-fit:cover;flex-shrink:0;display:grid}
+.fam-hero.collection-cover{display:grid}
+.fam-next.split{display:flex;align-items:center;padding:16px 10px}
+.fam-next.split>div{flex:1;min-width:0}
+.fam-next.split .fam-next-percent{flex:0 0 31%;border-left:1px solid #B8AA99;margin-left:10px;padding-left:8px;display:flex;flex-direction:column}
+.fam-next-percent strong{font:400 38px/1.1 Georgia,'Times New Roman',serif;color:#7A5F44}
+.fam-next-percent small{font-size:13px;color:#7A5F44}
+.fam-next.split h2{font-size:23px}
+.fam-next.split p{font-size:14.5px;margin-top:2px}
+.fam-next.split .fam-offer{font-size:14px!important}
+.fam-another{flex-direction:row-reverse;padding:6px;gap:12px}
+.fam-another img{width:30%}
+.fam-another h2{font-size:20px;white-space:nowrap}
+.fam-another p{font-size:14px}
+.fam-another small{font-size:13px;font-weight:400}
+.fam-another .fam-cta{justify-content:center;gap:34px;min-height:44px;font-size:16px;margin-top:8px}
+@media(max-width:350px){.fam-another h2{font-size:18px}.fam-another .fam-cta{gap:14px}}

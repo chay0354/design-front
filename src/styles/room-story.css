@@ -139,3 +139,26 @@
 .room-story .story-replace{position:relative;display:block;overflow:hidden;margin:6px auto 0;padding:9px 6px;text-align:center;color:#7A5F44;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .room-story .story-replace input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .room-story .story-replace:focus-within{outline:2px solid #7A5F44;outline-offset:-2px}
+/* The practical file and the timeline (PD_06): one framed box of choices, then the room through the years. */
+.room-story .story-intro h3{font-size:19px;margin-bottom:8px}
+.room-story .story-intro p{color:#68635B}
+.room-story .story-choices{border-top:0;padding-top:0}
+.room-story .story-choices>h3,.room-story .story-years{font-size:20px}
+.room-story .story-years{border-top:1px solid #DAD4CB;padding-top:20px;margin-bottom:12px}
+.room-story .story-box{border:1px solid #DAD4CB;background:#FDFBF8;padding:2px 12px}
+.room-story .story-box>*+*{border-top:1px solid #DAD4CB}
+.room-story .story-row{display:flex;align-items:center;gap:14px;width:100%;padding:13px 0;background:none;border:0;text-align:right;color:#3B3834;font:400 15px/1.5 Heebo,Arial,sans-serif;cursor:pointer;list-style:none}
+.room-story .story-box>button.story-row+*,.room-story .story-box>*+button.story-row{border-top:1px solid #DAD4CB}
+.room-story .story-row::-webkit-details-marker{display:none}
+.room-story .story-row>i,.room-story .story-row>img{flex:0 0 46px;width:46px;height:46px;object-fit:cover;background:#E9E4DE}
+.room-story .story-row>span{flex:1;min-width:0}
+.room-story .story-row strong{display:block;font-weight:500;font-size:16.5px}
+.room-story .story-row small{display:block;color:#68635B;font-size:13.5px}
+.room-story .story-row b{font-weight:400;color:#7A5F44;font-size:18px}
+.room-story .story-row-open[open] .story-row b{transform:rotate(-90deg)}
+.room-story .story-row-open .story-choice:last-child{border-bottom:0}
+.room-story .story-event .story-event-sub{font-size:17px;margin:0 0 6px}
+.room-story .story-design-photo{width:100%;aspect-ratio:2.2;object-fit:cover;display:block}
+.room-story .story-design-line{color:#68635B;margin-top:6px!important}
+.room-story .story-intro h3,.room-story .story-intro p{text-wrap:balance}
+.room-story .story-event>.story-link{display:block;width:auto;margin:0;text-align:right}

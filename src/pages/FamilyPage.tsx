@@ -14,6 +14,7 @@ import {
   ageFromBirthDate,
   getAccountRooms,
   kidAgeToday,
+  roomKids,
   packagePath,
   packagePreviewImage,
   packageThemeName,
@@ -22,6 +23,7 @@ import {
   type RoomKid,
 } from '../utils/rooms'
 import { TextSignature } from '../components/v11/V11'
+import { RoomCollectionImage } from '../components/v11/RoomCollectionImage'
 import { resolveRoomTeaser } from '../components/v11/teaser'
 import '../styles/family.css'
 import '../styles/renewal.css'
@@ -54,7 +56,7 @@ function Shell({ title, sub, update, star, children }: { title: string; sub?: Re
   return (
     <div className="min-h-screen bg-[#F8F6F2]">
       <Header />
-      <main className={`pd-family ${update ? 'fam-upd' : ''}`} data-family-screen>
+      <main className={`pd-family ${update ? 'fam-upd' : 'fam-manage'}`} data-family-screen>
         <header className="fam-head">
           <div className="fam-serif" dir="ltr" lang="en">
             My Family
@@ -89,8 +91,7 @@ function NewChildForm({ onDone, onBack }: { onDone: (kid: Kid) => void; onBack: 
   const valid = name.trim().length > 0 && age !== null && age <= 18
   return (
     <section className="fam-body" data-family-new-child>
-      <h2 className="fam-h2">הוספת ילד חדש</h2>
-      <p className="fam-note">פרטי הילד או הילדה</p>
+      <h2 className="fam-h2">פרטי הילד או הילדה</h2>
       <label className="fam-field">
         <span>שם פרטי *</span>
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="off" />
@@ -142,7 +143,10 @@ export function FamilyPage() {
   if (loading) return <PageLoading />
   if (!user) return <Navigate to="/login" replace />
 
-  const unassigned = (user.family || []).filter((m) => !m.removedAt && !rooms.some((r) => r.kids.some((k) => sameKid(k, m))))
+  const unassigned = (user.family || [])
+    .filter((m) => !m.removedAt && !rooms.some((r) => r.kids.some((k) => sameKid(k, m))))
+    // Moved out before the day of the age was kept: it is the purchase of the last room the child had.
+    .map((m) => (m.birthDate || m.ageAt ? m : { ...m, ageAt: user.children.filter((c) => roomKids(c).some((k) => sameKid(k, m))).at(-1)?.purchaseDate }))
   const room = rooms.find((r) => (r.roomId || r.key) === roomParam)
   const imageOf = (pkg: ThemePackage, entry?: ChildInfo) =>
     dataLoading ? '' : sizedImage(packagePreviewImage(getPackageContent(pkg.id, { wall: entry?.wallDesignOption })), 900, 72)
@@ -195,11 +199,17 @@ export function FamilyPage() {
         sub={<p className="fam-intro">כאן תוכלו לעדכן את הרכב החדרים ואת עיצובם, בהתאם לשינויים במשפחה.</p>}
       >
         {rooms.length > 0 && (
-          <section className="fam-next" data-family-next>
-            <h2>החדר הבא שלי</h2>
-            <p>מרענון הסטיילינג ועד עיצוב מחדש</p>
-            <hr />
-            <p className="fam-offer" data-offer-price>{UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים · {offerPriceText(UPGRADE_DISCOUNT_PERCENT)}</p>
+          <section className="fam-next split" data-family-next>
+            <div className="fam-next-percent">
+              <strong dir="ltr">{UPGRADE_DISCOUNT_PERCENT}%</strong>
+              <small>לחברי המועדון</small>
+            </div>
+            <div>
+              <h2>החדר הבא שלי</h2>
+              <p>מרענון הסטיילינג ועד עיצוב מחדש</p>
+              <p className="fam-offer">הנחה לחידוש חדר קיים</p>
+              <p className="fam-offer" data-offer-price>{offerPriceText(UPGRADE_DISCOUNT_PERCENT)}</p>
+            </div>
           </section>
         )}
         {rooms.map((r) => {
@@ -223,7 +233,7 @@ export function FamilyPage() {
                       : `נבחרה ב-${new Date(r.entry.purchaseDate).getFullYear()}`}
                   </p>
                 </div>
-                <img src={imageOf(r.pkg, r.entry)} alt="" />
+                <RoomCollectionImage className="fam-room-image" pkg={r.pkg} entry={r.entry} fallback={imageOf(r.pkg, r.entry)} />
               </div>
               <div className="fam-actions">
                 <button className="fam-outline" type="button" disabled={!r.roomId} onClick={() => go({ view: 'compose', room: r.roomId || r.key })}>
@@ -260,9 +270,9 @@ export function FamilyPage() {
           <div>
             <h2>חדר נוסף, עולם חדש</h2>
             <p>לעיצוב חדר נוסף לצד החדרים הקיימים.</p>
-            {rooms.length > 0 && <p className="fam-offer strong" data-offer-price>{RETURNING_ROOM_DISCOUNT_PERCENT}% הנחה לחברי המועדון · {offerPriceText(RETURNING_ROOM_DISCOUNT_PERCENT)}</p>}
+            {rooms.length > 0 && <p className="fam-offer strong" data-offer-price>{RETURNING_ROOM_DISCOUNT_PERCENT}% הנחה לחברי המועדון<br /><small>{offerPriceText(RETURNING_ROOM_DISCOUNT_PERCENT)}</small></p>}
             <button className="fam-cta" type="button" onClick={() => go({ view: 'add' })}>
-              <span>הוספת חדר נוסף</span> <span aria-hidden="true">+</span>
+              <span aria-hidden="true">+</span> <span>הוספת חדר נוסף</span>
             </button>
           </div>
         </section>
@@ -283,7 +293,7 @@ export function FamilyPage() {
       <Shell title="הרכב החדר עודכן" sub={<p className="fam-room-name">החדר של {room.names}</p>}>
         <section className="fam-body" data-family-after>
           <p className="fam-note center">{room.kids.map((k) => `${k.name} ${ben(k)} ${kidAgeToday(k, room.entry.purchaseDate)}`).join(' · ')}</p>
-          <img className="fam-hero" src={imageOf(room.pkg, room.entry)} alt="" />
+          <RoomCollectionImage className="fam-hero" pkg={room.pkg} entry={room.entry} fallback={imageOf(room.pkg, room.entry)} />
           <p className="fam-collection center" dir="ltr" lang="en">
             {english(room)}
           </p>
@@ -298,7 +308,7 @@ export function FamilyPage() {
               <div className="fam-next small">
                 <h2>החדר הבא שלי</h2>
                 <p>עיצוב שמתאים לעולם של {room.kids.length === 2 ? 'שניהם' : 'כולם'}.</p>
-                <p className="fam-offer" data-offer-price>{UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים · {offerPriceText(UPGRADE_DISCOUNT_PERCENT)}</p>
+                <p className="fam-offer" data-offer-price>{UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים<br />{offerPriceText(UPGRADE_DISCOUNT_PERCENT)}</p>
                 <button className="fam-cta" type="button" onClick={() => go({ view: 'ready', room: roomParam })}>
                   לגלות את העיצוב הבא <Arrow />
                 </button>
@@ -383,7 +393,7 @@ export function FamilyPage() {
             <div className="fam-split-offer">
               <strong>{UPGRADE_DISCOUNT_PERCENT}%</strong>
               <span dir="ltr">Petite Club</span>
-              <small>הנחה לחידוש חדר קיים</small>
+              <small>הנחה לחידוש<br />חדר קיים</small>
             </div>
           </div>
           {archive.length > 0 && (

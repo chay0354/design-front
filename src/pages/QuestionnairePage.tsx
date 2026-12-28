@@ -697,7 +697,6 @@ export function QuestionnairePage() {
   })
   const roomsFromEntries = (entries: typeof redesignEntries): QuestionnaireRoom[] =>
     entries.map((entry) => {
-      const years = Math.floor(getYearsSincePurchase(entry.purchaseDate))
       return normalizeRoom({
         ...emptyRoom(),
         roomId: entry.roomId,
@@ -705,7 +704,7 @@ export function QuestionnairePage() {
           name: child.name,
           gender: (['boy', 'girl', 'unisex'].includes(child.gender) ? child.gender : '') as RoomChild['gender'],
           // The age bucket follows the birth date when the family saved one.
-          age: Math.min(18, ageFromBirthDate(child.birthDate) ?? child.age + years),
+          age: Math.min(18, ageFromBirthDate(child.birthDate) ?? child.age + Math.floor(getYearsSincePurchase(child.ageAt || entry.purchaseDate))),
         })),
       })
     })

@@ -21,6 +21,8 @@ type Chapter = { orderItemId: string; label: string; purchaseDate: string }
 type RevealEvent = { id: string; before: StoryPhoto | null; after: StoryPhoto | null; savedAt: string; chapter: Chapter }
 type MomentEvent = { id: string; photo: StoryPhoto | null; date: string; note: string; savedAt: string; chapter: Chapter }
 type Consent = { revealId: string; photos: string[]; version: string; givenAt: string; revokedAt?: string }
+/** A design bought for this room, oldest first: the backbone of the timeline. */
+export type StoryDesign = { id: string; at: string; collection: string; ages: string; image: string; archived: boolean; onOpen: () => void }
 export type StoryState = {
   draft: { before: StoryPhoto | null; after: StoryPhoto | null; memory: string }
   reveals: RevealEvent[]
@@ -246,6 +248,7 @@ export function RoomStory({
   chapter,
   open,
   source,
+  designs,
 }: {
   userId: string
   storyKey: string
@@ -254,6 +257,7 @@ export function RoomStory({
   chapter: Chapter
   open: boolean
   source: StoryChoicesSource
+  designs: StoryDesign[]
 }) {
   const choices = useRoomChoices(source)
   const [withChoices, setWithChoices] = useState(false)
@@ -566,13 +570,37 @@ export function RoomStory({
         <h2 className="story-title" dir="ltr">
           My Room Story
         </h2>
-        <h3>{childName ? `החדרים של ${childName}, לאורך השנים` : 'החדר שלכם, לאורך השנים'}</h3>
-        <p>מהחדר הראשון ועד לחדרים שיגדלו איתו. מקום לשמור את הרגעים הקטנים והזיכרונות מכל תקופה.</p>
+        <h3>{childName ? `כל הפרטים שעושים את החדר של ${childName}` : 'כל הפרטים שעושים את החדר'}</h3>
+        <p>
+          הבחירות, הגוונים, הפריטים וההחלטות העיצוביות שלכם, במקום אחד.
+          <br />
+          תמיד נוח לחזור, להיזכר ולהתחדש.
+        </p>
       </div>
 
       <StoryChoices choices={choices} onOpen={source.onOpen} />
 
-      {current.length > 0 && <div className="story-timeline-saved">{current.map(renderItem)}</div>}
+      {(designs.length > 0 || current.length > 0) && (
+        <>
+          <h3 className="story-years">החדר לאורך השנים</h3>
+          <div className="story-timeline-saved">
+            {designs.map((design, index) => (
+              <article className="story-event" key={design.id} data-story-design={design.archived ? 'archived' : 'active'}>
+                <time>{monthYear(design.at)}</time>
+                <p className="story-event-sub">{index === 0 ? 'העיצוב הראשון' : 'החדר מתחדש'}</p>
+                {design.image && <img className="story-design-photo" src={design.image} alt="" loading="lazy" />}
+                <p className="story-design-line">
+                  <bdi>{design.collection}</bdi> · {design.ages}
+                </p>
+                <button type="button" className="story-link" onClick={design.onOpen}>
+                  {design.archived ? 'לחבילה בארכיון ←' : 'לחבילת העיצוב ←'}
+                </button>
+              </article>
+            ))}
+            {current.map(renderItem)}
+          </div>
+        </>
+      )}
 
       <div className="story-chapter-head">
         <h3>{childName ? `החדר של ${childName} היום` : 'החדר היום'}</h3>
@@ -732,14 +760,14 @@ export function RoomStory({
           </label>
         )}
         <button type="button" className="story-secondary" onClick={() => void exportPdf()} disabled={album.state === 'working'} data-story-pdf>
-          {album.state === 'working' ? 'מכינים את האלבום…' : 'הורדת אלבום הזיכרונות (PDF)'}
+          {album.state === 'working' ? 'מכינים את הקובץ…' : 'שמירת התיעוד כ־PDF'}
         </button>
         {album.state === 'ready' && album.url && (
           <a className="story-pdf-ready" href={album.url} download={album.name} target="_blank" rel="noreferrer" data-story-pdf-ready>
-            האלבום מוכן - לפתיחה ושמירה ←
+            הקובץ מוכן - לפתיחה ושמירה ←
           </a>
         )}
-        {album.state === 'error' && <p className="story-result" role="alert">לא הצלחנו להכין את האלבום. כדאי לנסות שוב.</p>}
+        {album.state === 'error' && <p className="story-result" role="alert">לא הצלחנו להכין את הקובץ. כדאי לנסות שוב.</p>}
         <p className="story-result" role="status">
           {result || (syncStatus === 'local' ? 'נשמר במכשיר. הסנכרון לחשבון יתבצע כשהחיבור יחזור.' : '')}
         </p>

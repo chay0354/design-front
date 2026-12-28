@@ -34,7 +34,7 @@ import { useData } from '../contexts/DataContext'
 import { hasPurchased } from '../utils/auth'
 import { CollectionName, Ils } from '../components/v11/V11'
 import { formatRoomNames } from '../utils/questionnaire'
-import { getAccountRooms, roomKids, roomKey, roomStoryPath, storyEntry, type RoomKid } from '../utils/rooms'
+import { getAccountRooms, packagePreviewImage, roomKids, roomKey, roomStoryPath, storyEntry, type RoomKid } from '../utils/rooms'
 
 /** The purchased package of a room, or (storyPage) the room's own My Room Story page. */
 export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }) {
@@ -268,6 +268,28 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
     )}</WithMix>
   )
   // QA-09: My Room Story is its own depth screen (per child/room, with the timeline of earlier packages); every entry opens it.
+  const designs = entry
+    ? user.children
+        .filter((child) => roomKey(child) === roomKey(entry))
+        .sort((a, b) => a.purchaseDate.localeCompare(b.purchaseDate))
+        // A shared room's purchase can be stored once per child: one design, once.
+        .filter((child, i, list) => list.findIndex((o) => (child.orderItemId ? o.orderItemId === child.orderItemId : o.purchaseDate === child.purchaseDate)) === i)
+        .map((child) => {
+          const ages = roomKids(child)
+          const active = child === entry
+          const image = active && roomHero ? roomHero : packagePreviewImage(getPackageContent(child.packageId, { wall: child.wallDesignOption }))
+          const name = child.theme ? currentThemeName(child.theme) : ''
+          return {
+            id: child.orderItemId || child.purchaseDate,
+            at: child.purchaseDate,
+            collection: themeEnglishName(name) || name || getPackageById(child.packageId)?.name || '',
+            ages: ages.length > 1 ? ages.map((k) => `${k.name} ${k.age}`).join(' · ') : `גיל ${ages[0].age}`,
+            image: image && !isVideoUrl(image) ? sizedImage(image, 900, 72) : '',
+            archived: Boolean(child.archivedAt),
+            onOpen: () => navigate(`/package/${encodeURIComponent(child.packageId)}${child.archivedAt && child.orderItemId ? `?item=${encodeURIComponent(child.orderItemId)}` : `?room=${encodeURIComponent(roomKey(child))}`}`),
+          }
+        })
+    : []
   const story = (
     <RoomStory
       key={`story:${user.id}:${storyKey}`}
@@ -277,6 +299,7 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
       childName={kids.length ? formatRoomNames(kids) : ''}
       roomTitle={title}
       chapter={{ orderItemId: entry?.orderItemId || pkg.id, label: themeName, purchaseDate: entry?.purchaseDate || '' }}
+      designs={designs}
       source={{ userId: user.id, roomKey: roomScope, packageId: pkg.id, categories: shoppingWithSwatches, shades: mixShades, onOpen: (next) => (storyPage && entry ? navigate(`/package/${encodeURIComponent(pkg.id)}?${entry.archivedAt && entry.orderItemId ? `item=${entry.orderItemId}` : `room=${encodeURIComponent(roomKey(entry))}`}&view=${next}`) : setView(next)) }}
     />
   )

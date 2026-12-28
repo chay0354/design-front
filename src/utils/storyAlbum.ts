@@ -1,5 +1,5 @@
 /**
- * "הורדת אלבום הזיכרונות (PDF)": a real PDF file, built in the browser.
+ * "שמירת התיעוד כ־PDF": a real PDF file, built in the browser.
  * Hebrew is drawn on a canvas (the browser shapes RTL text correctly) and each A4 page goes into the PDF as an image,
  * so the file opens the same on iPhone Safari, Android and desktop without embedded fonts.
  */

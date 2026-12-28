@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
 import type { ThemeShoppingCategory } from '../data/themePackages'
 import { chosenItems, type ChosenItem } from '../utils/roomChoices'
@@ -46,27 +46,58 @@ export function useRoomChoices({ userId, roomKey, packageId, categories, shades 
   return { shade, shadeAt: shade ? saved.mixAt : undefined, items: chosenItems(buildRows(applyMix(categories, groups, saved.mix), saved.basket), mixed) } satisfies RoomChoices
 }
 
+/** One line of the box: opens its details in place, or leads to where the choice is made when there is none yet. */
+function Row({ title, text, thumb, onOpen, children }: { title: string; text: string; thumb: ReactNode; onOpen?: () => void; children?: ReactNode }) {
+  const line = (
+    <>
+      {thumb}
+      <span>
+        <strong>{title}</strong>
+        <small>{text}</small>
+      </span>
+      <b aria-hidden="true">←</b>
+    </>
+  )
+  if (onOpen) return <button type="button" className="story-row" onClick={onOpen}>{line}</button>
+  return (
+    <details className="story-row-open">
+      <summary className="story-row">{line}</summary>
+      {children}
+    </details>
+  )
+}
+
 export function StoryChoices({ choices, onOpen }: { choices: RoomChoices | 'loading' | 'failed'; onOpen: StoryChoicesSource['onOpen'] }) {
+  const shade = typeof choices === 'string' ? undefined : choices.shade
+  const firstImage = typeof choices === 'string' ? undefined : choices.items.find((item) => item.image)?.image
   return (
     <div className="story-choices" data-story-choices>
       {choices === 'loading' ? <p role="status">טוענים את הבחירות שלכם…</p> : choices === 'failed' ? <p role="alert">לא הצלחנו לטעון את הבחירות. שום דבר לא השתנה, ואפשר לרענן את העמוד.</p> : (
         <>
-          <h3>הגוונים שלי</h3>
-          {choices.shade ? (
-            <div className="story-choice">
-              <i style={{ background: choices.shade.hex }} aria-hidden="true" />
-              <div>
-                <strong>{choices.shade.name}</strong>
-                <small>{['הקיר המרכזי', choices.shade.code ? 'קוד ' + choices.shade.code : '', 'נבחר ב־Mix & Match', choices.shadeAt ? 'עודכן ' + new Date(choices.shadeAt).toLocaleDateString('he-IL') : ''].filter(Boolean).join(' · ')}</small>
-              </div>
-            </div>
-          ) : (
-            <p>עוד לא שמרתם גוון. <button type="button" className="story-link" onClick={() => onOpen('mix')}>לבחירת גוון ←</button></p>
-          )}
-          <h3>הפריטים שבחרתי</h3>
-          {choices.items.length ? (
-            <>
-              <p>פריטים, חלופות ותוספות שבחרתם</p>
+          <h3>הבחירות שלי</h3>
+          <div className="story-box">
+            <Row
+              title="הגוונים שלי"
+              text={shade ? 'פרטי הגוונים שנבחרו וקוד הצבע' : 'עוד לא שמרתם גוון. לבחירת גוון'}
+              thumb={<i style={shade ? { background: shade.hex } : undefined} aria-hidden="true" />}
+              onOpen={shade ? undefined : () => onOpen('mix')}
+            >
+              {shade && (
+                <div className="story-choice">
+                  <i style={{ background: shade.hex }} aria-hidden="true" />
+                  <div>
+                    <strong>{shade.name}</strong>
+                    <small>{['הקיר המרכזי', shade.code ? 'קוד ' + shade.code : '', 'נבחר ב־Mix & Match', choices.shadeAt ? 'עודכן ' + new Date(choices.shadeAt).toLocaleDateString('he-IL') : ''].filter(Boolean).join(' · ')}</small>
+                  </div>
+                </div>
+              )}
+            </Row>
+            <Row
+              title="הפריטים שבחרתי"
+              text={choices.items.length ? 'פריטים, חלופות ותוספות שבחרתם' : 'עוד לא סימנתם פריטים. לרשימת הקניות'}
+              thumb={firstImage ? <img src={firstImage} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <i aria-hidden="true" />}
+              onOpen={choices.items.length ? undefined : () => onOpen('shopping')}
+            >
               {choices.items.map((item, i) => (
                 <div className="story-choice" key={item.name + i} data-story-choice={item.status}>
                   {item.image ? <img src={item.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <i aria-hidden="true" />}
@@ -76,10 +107,8 @@ export function StoryChoices({ choices, onOpen }: { choices: RoomChoices | 'load
                   </div>
                 </div>
               ))}
-            </>
-          ) : (
-            <p>כאן יופיעו פריטים שסימנתם או החלפתם. <button type="button" className="story-link" onClick={() => onOpen('shopping')}>לרשימת הקניות ←</button></p>
-          )}
+            </Row>
+          </div>
         </>
       )}
     </div>

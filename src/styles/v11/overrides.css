@@ -125,3 +125,38 @@ img.safe-image { background: #E9E4DE; }
 .collection-cover.hero .cover-card small { font-size: 10px; }
 .collection-cover.hero .cover-card b { margin: 8px 0; font-size: 30px; }
 .collection-cover.pictured > img { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; object-fit: cover; }
+
+/* Personal area as approved (PD_02 V6, Design Archive V3): stone page, light rooms panel, collection pictures. */
+.v11-s11 .intro{background:#E9E4DE}
+.v11-s11 .room-section{padding:0 16px 24px!important}
+.v11-s11 .room-section::before{content:none}
+.v11-s11 .rooms-head{background:#F8F6F2;margin:0!important;padding:18px 0 4px}
+.v11-s11 .room-section>.rooms{background:#F8F6F2;padding:6px 12px 0}
+.v11-s11 .room-section>.empty-rooms{background:#F8F6F2;padding:6px 16px 18px}
+.v11-s11 .room-section>.rooms-links{background:#F8F6F2;margin:0!important;padding:8px 14px 16px!important;border:0!important}
+.v11-s11 .room-section>.archive-empty{background:#F8F6F2;margin:0;padding:0 14px 14px}
+.v11-s11 .room .room-collection{width:100%;aspect-ratio:1;object-fit:cover;display:grid}
+.room-collection-wait{display:block;background:#EFE9E1}
+.v11-s11 .nowrap,.nowrap{white-space:nowrap}
+.v11-s11 .archive-confirm-backdrop{align-items:flex-start;overflow-y:auto}
+.v11-s11 .archive-confirm{margin:auto;padding:26px 24px 16px}
+.v11-s11 .archive-confirm h3{font-size:23px;font-weight:500;line-height:1.35;padding:0 26px}
+.v11-s11 .archive-confirm .cta{margin-top:14px}
+.v11-s11 .archive-confirm hr{border:0;border-top:1px solid #C8C2B9;margin:18px 0}
+.v11-s11 .archive-confirm img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;margin:0 0 12px}
+.v11-s11 .archive-confirm h4{font-size:22px;font-weight:500;line-height:1.35;margin:0}
+.v11-s11 .archive-confirm .outline{width:100%;margin-top:12px}
+.design-archive{padding:0 0 30px!important}
+.v11-s11 section:has(>.design-archive){padding-top:12px}
+.design-archive .da-back{margin:0 0 0 auto;padding:4px 0;display:flex;gap:8px}
+.design-archive .da-title{font-size:32px;margin-top:4px}
+.design-archive .da-sub{font-size:19px}
+.design-archive .da-intro{font-size:14px;color:#6F665D}
+.design-archive .da-group-head h3{font-size:19px;font-weight:500}
+.design-archive .da-group-head span{font-size:13px}
+.design-archive .da-card .da-img{width:37%;aspect-ratio:1.14;display:grid;font-size:inherit}
+.design-archive .da-name{font-size:22px!important}
+.design-archive .da-card{gap:12px}
+.v11-s11 .club>h2,.v11-s11 .archive-confirm p{text-wrap:balance}
+.design-archive .da-copy p{font-size:14px}
+.v11-s11 .collection-cover .cover-card small{margin:0}

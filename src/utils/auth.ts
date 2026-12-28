@@ -15,7 +15,7 @@ export interface ChildInfo {
   roomId?: string
   orderItemId?: string
   /** Every child in the room, as entered in the questionnaire. */
-  roomChildren?: { name: string; age: number; gender: string; birthDate?: string }[]
+  roomChildren?: { name: string; age: number; gender: string; birthDate?: string; ageAt?: string }[]
   /** Set when a newer package replaced this one for the same room. */
   archivedAt?: string
   /** Set by My Family when the room itself left the active rooms ('room-removed' / 'room-emptied'). */
@@ -28,6 +28,7 @@ export interface FamilyMember {
   age: number
   gender: string
   birthDate?: string
+  ageAt?: string
   unassignedAt?: string
   /** Removed from active management; history stays. */
   removedAt?: string
@@ -106,15 +107,17 @@ export function getPackageStatusForChild(
 ): { status: 'active' | 'expiring' | 'outdated'; message: string } {
   const yearsSincePurchase = getYearsSincePurchase(child.purchaseDate)
   const currentChildAge = Math.floor(child.age + yearsSincePurchase)
+  // An old purchase whose package left the catalogue may have no age range: it never counts as outgrown.
+  const maxAge = pkg.ageRange?.[1] ?? Infinity
 
-  if (currentChildAge > pkg.ageRange[1]) {
+  if (currentChildAge > maxAge) {
     return {
       status: 'outdated',
       message: `${child.name} גדל/ה מחבילה זו (כעת בגיל ${Math.floor(currentChildAge)})`,
     }
   }
 
-  if (currentChildAge > pkg.ageRange[1] - 1) {
+  if (currentChildAge > maxAge - 1) {
     return {
       status: 'expiring',
       message: `${child.name} עומד/ת לגדול מהחבילה (בגיל ${Math.floor(currentChildAge)})`,

@@ -10,6 +10,8 @@ export interface RoomKid {
   gender: string
   /** YYYY-MM-DD; when known, the age is always derived from it (My Family V3). */
   birthDate?: string
+  /** Without a birth date: the day `age` was true, when it is not the day the room was bought. */
+  ageAt?: string
 }
 
 /** Whole years from a YYYY-MM-DD birth date to today, or null when the date is missing or invalid. */
@@ -57,7 +59,7 @@ export function roomKids(child: ChildInfo): RoomKid[] {
 export function kidAgeToday(kid: RoomKid, purchaseDate: string): number {
   const fromBirth = ageFromBirthDate(kid.birthDate)
   if (fromBirth !== null) return fromBirth
-  return Math.floor(kid.age + getYearsSincePurchase(purchaseDate))
+  return Math.floor(kid.age + getYearsSincePurchase(kid.ageAt || purchaseDate))
 }
 
 export function getAccountRooms(
