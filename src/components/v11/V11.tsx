@@ -115,6 +115,16 @@ export function BrandHebrew({ children }: { children: ReactNode }) {
 }
 
 /** A price with the ₪ sign on the left of the number (V12). */
+/** The large price of the renewal screens: the number, then a small shekel sign on its left. */
+export function BigIls({ value }: { value: number }) {
+  return (
+    <bdi dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+      <span className="small-ils">₪</span>
+      {value.toLocaleString('en-US')}
+    </bdi>
+  )
+}
+
 export function Ils({ value }: { value: number }) {
   return (
     <bdi dir="ltr" style={{ whiteSpace: 'nowrap' }}>

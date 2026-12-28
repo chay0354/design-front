@@ -8,7 +8,7 @@ import { getActiveReferral, getPendingVoucher, peekQuestionnaireSessionId, setPe
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { TERMS_CONSENT, designModelConsent, useConsultConfig } from '../utils/consultConfig'
 import { MeetElla } from '../components/MeetElla'
-import { CollectionName, Ils, TextSignature } from '../components/v11/V11'
+import { BigIls, CollectionName, Ils, TextSignature } from '../components/v11/V11'
 import { useRoomTeaser, type RoomTeaser } from '../components/v11/teaser'
 import { readPreviewLock } from '../utils/previewLock'
 import { currentThemeName, themeEnglishName, type CatalogGender } from '../data/packageCatalog'
@@ -17,6 +17,8 @@ import '../styles/v11/s08.css'
 import '../styles/v11/s09.css'
 import '../styles/v11/s10.css'
 import '../styles/v11/overrides.css'
+import '../styles/renewal.css'
+import { isRenewalOrder } from '../utils/rooms'
 import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
 import { useAuth } from '../contexts/AuthContext'
@@ -91,6 +93,13 @@ const STEPS: { id: Step; label: string }[] = [
 
 
 
+
+/** "m•••@example.com" / "05•-••••123": enough to recognise the details, not to read them. */
+const maskEmail = (email: string) => email.replace(/^(.)[^@]*/, '$1•••')
+const maskPhone = (phone: string) => {
+  const digits = phone.replace(/\D/g, '').replace(/^972/, '0')
+  return digits.length < 9 ? '' : `${digits.slice(0, 2)}•-••••${digits.slice(-3)}`
+}
 
 /** Price of one package on the summary: strike-through list price and a discount pill when discounted. */
 function LinePrice({
@@ -227,6 +236,33 @@ export function CheckoutPage() {
     setLastName((current) => current || rest.join(' '))
   }, [user])
   const [contactError, setContactError] = useState('')
+  // A family that already bought: the details of its last order come from the server (only its own), so there is no separate contact step.
+  // Decided once, when the account loads: a first purchase completed here must not turn into the returning flow.
+  const [memberId, setMemberId] = useState<string | null>(null)
+  if (user && memberId === null) setMemberId(user.children.length > 0 ? user.id : '')
+  const [savedContact, setSavedContact] = useState<{ name: string; phone: string } | null>(null)
+  const [contactChecked, setContactChecked] = useState(false)
+  useEffect(() => {
+    if (!memberId) return
+    let cancelled = false
+    apiFetch<{ name?: string; phone?: string }>('/api/checkout/contact')
+      .then((saved) => {
+        if (cancelled || !saved?.phone || !validPhone(saved.phone)) return
+        setSavedContact({ name: saved.name || '', phone: saved.phone })
+        setPhone((current) => current || saved.phone || '')
+        const [first, ...rest] = (saved.name || '').trim().split(/\s+/)
+        if (first && rest.length) {
+          setFirstName(first)
+          setLastName(rest.join(' '))
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => !cancelled && setContactChecked(true))
+    return () => {
+      cancelled = true
+    }
+  }, [memberId])
+  const [previousDesigns, setPreviousDesigns] = useState<string[]>([])
   const [cardNumber, setCardNumber] = useState('')
   const [expiry, setExpiry] = useState('')
   const [cvv, setCvv] = useState('')
@@ -245,6 +281,9 @@ export function CheckoutPage() {
   const [quote, setQuote] = useState<CheckoutQuote | null>(null)
   const [quoteLoading, setQuoteLoading] = useState(false)
   const roomCount = 1 + additionalChildren.length
+  const renewal = isRenewalOrder(rooms, user)
+  /** Saved details: payment and summary only (approved update screens 10–12). */
+  const shortFlow = renewal || Boolean(savedContact)
   const roomIdsKey = (rooms ?? []).map((room) => room.roomId ?? '').join(',')
 
   useEffect(() => {
@@ -287,7 +326,7 @@ export function CheckoutPage() {
     }
   }, [user, loading, packageId, searchParams])
 
-  if (loading || dataLoading) return <PageLoading />
+  if (loading || dataLoading || (memberId && !contactChecked)) return <PageLoading />
   if (!user) return <Navigate to="/login" replace />
 
   if (!mainPkg || (lockId && (!previewLock || previewLock.selections.length !== roomCount || previewLock.selections[0]?.pkg.id !== packageId))) {
@@ -321,7 +360,7 @@ export function CheckoutPage() {
     const siblingDiscount = discountOf('sibling')
     if (siblingDiscount > 0) discountRows.push({ label: `הנחת חדר נוסף (${EXTRA_ROOM_DISCOUNT_PERCENT}%)`, value: minusIls(siblingDiscount) })
     const upgradeDiscount = discountOf('upgrade')
-    if (upgradeDiscount > 0) discountRows.push({ label: `עיצוב מחדש לחדר קיים (${UPGRADE_DISCOUNT_PERCENT}%)`, value: minusIls(upgradeDiscount) })
+    if (upgradeDiscount > 0) discountRows.push({ label: `${renewal ? 'הנחת חברי Petite Club' : 'עיצוב מחדש לחדר קיים'} (${UPGRADE_DISCOUNT_PERCENT}%)`, value: minusIls(upgradeDiscount) })
     const returningDiscount = discountOf('returning')
     if (returningDiscount > 0) discountRows.push({ label: `הטבת חדר נוסף (${RETURNING_ROOM_DISCOUNT_PERCENT}%)`, value: minusIls(returningDiscount) })
     if (quote.couponApplied && quote.coupon) {
@@ -347,6 +386,7 @@ export function CheckoutPage() {
     })),
   ]
 
+  const contactProblem = !firstName.trim() || !lastName.trim() ? 'יש להזין שם מלא' : !validPhone(phone) ? 'יש להזין מספר טלפון נייד ישראלי תקין (לדוגמה 050-1234567)' : ''
   const goToPayment = () => {
     if (!firstName.trim()) {
       setContactError('יש להזין שם פרטי')
@@ -371,6 +411,16 @@ export function CheckoutPage() {
     }
     setTermsError('')
     setProcessing(true)
+    // The designs being replaced, before the refreshed profile moves them to the archive.
+    if (renewal && rooms) {
+      setPreviousDesigns(
+        rooms.flatMap((room) => {
+          const now = user.children.find((child) => child.roomId === room.roomId && !child.archivedAt)
+          const theme = now?.theme || (now ? getPackageById(now.packageId)?.name : '') || ''
+          return theme ? [themeEnglishName(currentThemeName(theme)) || currentThemeName(theme)] : []
+        }),
+      )
+    }
 
     try {
       const orderRooms: OrderRoomRequest[] = rooms
@@ -432,10 +482,11 @@ export function CheckoutPage() {
     }
   }
 
+  const shownStep: Step = shortFlow && step === 1 ? 2 : step
   const steps = (
     <nav className="steps" data-checkout-steps>
-      {STEPS.map((item) => (
-        <span key={item.id} className={item.id <= step ? 'done' : ''} aria-current={item.id === step ? 'step' : undefined}>
+      {STEPS.filter((item) => !shortFlow || item.id > 1).map((item) => (
+        <span key={item.id} className={item.id <= shownStep ? 'done' : ''} aria-current={item.id === shownStep ? 'step' : undefined}>
           {item.label}
         </span>
       ))}
@@ -452,6 +503,23 @@ export function CheckoutPage() {
     </section>
   )
   const ella = <MeetElla variant="mini" />
+  const renewOffer = (
+    <section className="renew-offer" data-renew-offer>
+      <h2>{roomCount === 1 ? 'החבילה החדשה שלכם' : 'החבילות החדשות שלכם'}</h2>
+      <p className="off">{UPGRADE_DISCOUNT_PERCENT}% הנחה לחברי המועדון</p>
+      <div className="serif">Petite Club</div>
+      {quote && total < quote.subtotal && (
+        <>
+          <p className="prices">
+            <s>{ilsAfter(quote.subtotal)}</s>
+            <span aria-hidden="true">←</span>
+            <strong>{ilsAfter(total)}</strong>
+          </p>
+          <p className="done">ההנחה כבר חושבה עבורכם.</p>
+        </>
+      )}
+    </section>
+  )
 
   if (completed) {
     const first = orderLines[0]
@@ -475,6 +543,34 @@ export function CheckoutPage() {
               {orderLines.length > 1 && <p>ועוד {orderLines.length - 1} {orderLines.length === 2 ? 'חדר' : 'חדרים'} בהזמנה</p>}
               <p className="copy">העיצוב המלא וכל הכלים להפוך אותו למציאות כבר מחכים לכם באזור האישי.</p>
             </section>
+            {renewal ? (
+              <section className="welcome renew-done" data-renew-done>
+                <div className="eyebrow">PETITE CLUB</div>
+                <h2>{orderLines.length === 1 ? 'החדר הבא שלכם כבר כאן.' : 'החדרים הבאים שלכם כבר כאן.'}</h2>
+                <p>{orderLines.length === 1 ? 'החבילה החדשה מחכה באזור האישי.' : 'החבילות החדשות מחכות באזור האישי.'}</p>
+                <p className="quiet">
+                  {previousDesigns.length > 0 && (
+                    <>
+                      <span dir="ltr">{previousDesigns.join(', ')}</span> {previousDesigns.length === 1 ? 'נשמרה' : 'נשמרו'} ב־Design Archive.
+                      <br />
+                    </>
+                  )}
+                  כל הבחירות והתיעוד הקודמים נשמרו.
+                </p>
+                <MeetElla variant="mini" />
+                <button
+                  className="primary"
+                  type="button"
+                  onClick={() => navigate(orderLines.length === 1 ? `/package/${mainPkg.id}?room=${encodeURIComponent(rooms?.[0].roomId ?? '')}` : '/account')}
+                >
+                  {orderLines.length === 1 ? 'לחבילת העיצוב החדשה' : 'לאזור האישי'} <span aria-hidden="true">←</span>
+                </button>
+                <p className="mail">אישור הרכישה נשלח למייל שלכם.</p>
+                <p className="order-ref">
+                  מספר הזמנה: <bdi id="order-number">#{completed.orderNumber}</bdi>
+                </p>
+              </section>
+            ) : (
             <section className="welcome">
               <div className="eyebrow">WELCOME TO</div>
               <div className="serif">Petite Club</div>
@@ -493,6 +589,7 @@ export function CheckoutPage() {
                 מספר הזמנה: <bdi id="order-number">#{completed.orderNumber}</bdi>
               </p>
             </section>
+            )}
           </main>
         </div>
       </div>
@@ -503,7 +600,7 @@ export function CheckoutPage() {
     <div className="min-h-screen bg-[#F8F6F2]">
       <Header />
 
-      {step === 1 && (
+      {shownStep === 1 && (
         <div className="v11-s07" data-screen="v11-s07">
           <main>
             <div className="content">
@@ -556,24 +653,40 @@ export function CheckoutPage() {
         </div>
       )}
 
-      {step === 2 && (
-        <div className="v11-s08" data-screen="v11-s08">
+      {shownStep === 2 && (
+        <div className={`v11-s08 ${renewal ? 'renewal' : ''}`} data-screen="v11-s08">
           <main>
             <div className="content">
               {steps}
               <div className="intro">
-                <div className="eyebrow">02 | PAYMENT DETAILS</div>
+                <div className="eyebrow">{shortFlow ? '01 | PAYMENT' : '02 | PAYMENT DETAILS'}</div>
                 <h1>פרטי התשלום</h1>
                 <p>{paidInFull ? 'השובר מכסה את ההזמנה.' : 'בחרו את אופן התשלום הנוח לכם.'}</p>
                 <TextSignature />
               </div>
-              {membership}
+              {shortFlow && (
+                <SavedContact
+                  name={fullName}
+                  email={user.email}
+                  phone={phone}
+                  error={contactError}
+                  open={Boolean(contactProblem)}
+                  onSave={(name, nextPhone) => {
+                    const [first, ...rest] = name.trim().split(/\s+/)
+                    setFirstName(first || '')
+                    setLastName(rest.join(' '))
+                    setPhone(nextPhone.trim())
+                    setContactError('')
+                  }}
+                />
+              )}
+              {renewal ? renewOffer : membership}
               {ella}
               {!paidInFull && (
                 <div className="plans">
                   <label className="plan">
                     <input name="plan" type="radio" checked={paymentOption === 'installments'} onChange={() => setPaymentOption('installments')} />
-                    <div className="amount">{ilsAfter(monthlyPayment)}</div>
+                    <div className="amount">{renewal ? <BigIls value={monthlyPayment} /> : ilsAfter(monthlyPayment)}</div>
                     <p>
                       לחודש לשישה חודשים <u>בלבד</u>
                     </p>
@@ -585,7 +698,7 @@ export function CheckoutPage() {
                   </label>
                 </div>
               )}
-              {discountRows.length > 0 && (
+              {discountRows.length > 0 && (!renewal || Boolean(quote?.voucherPackagesUsed)) && (
                 <div className="discounts" data-discounts>
                   {discountRows.map((row) => (
                     <p key={row.label}>
@@ -596,7 +709,7 @@ export function CheckoutPage() {
                 </div>
               )}
               <div className="extras">
-                <CodeField
+                {!renewal && <CodeField
                   summary="יש לכם קוד הטבה?"
                   note={
                     <p style={{ fontSize: 13, marginTop: 6 }}>
@@ -620,7 +733,7 @@ export function CheckoutPage() {
                       ? 'ההנחה הקיימת בהזמנה גבוהה יותר, לכן הקוד לא שינה את המחיר (אין כפל הטבות).'
                       : ''
                   }
-                />
+                />}
                 <CodeField
                   summary="יש לכם שובר מתנה?"
                   placeholder="קוד שובר"
@@ -684,11 +797,19 @@ export function CheckoutPage() {
                 </section>
               )}
               <div className="nav">
-                <button type="button" onClick={() => setStep(1)}>
-                  חזרה
+                <button type="button" onClick={() => (shortFlow ? navigate(-1) : setStep(1))}>
+                  חזרה{renewal && <span aria-hidden="true">←</span>}
                 </button>
-                <button className="primary" type="button" onClick={() => setStep(3)} disabled={quoteLoading && !quote}>
-                  המשך לסיכום ההזמנה ←
+                <button className="primary" type="button" onClick={() => {
+                    if (contactProblem) {
+                      setContactError(contactProblem)
+                      if (!shortFlow) setStep(1)
+                      window.scrollTo(0, 0)
+                      return
+                    }
+                    setStep(3)
+                  }} disabled={quoteLoading && !quote}>
+                  {renewal ? <>המשך לסיכום ההזמנה<span aria-hidden="true">←</span></> : 'המשך לסיכום ההזמנה ←'}
                 </button>
               </div>
             </div>
@@ -696,13 +817,13 @@ export function CheckoutPage() {
         </div>
       )}
 
-      {step === 3 && (
-        <div className="v11-s09" data-screen="v11-s09">
+      {shownStep === 3 && (
+        <div className={`v11-s09 ${renewal ? 'renewal' : ''}`} data-screen="v11-s09">
           <main>
             <div className="content">
               {steps}
               <div className="intro">
-                <div className="eyebrow">03 | YOUR ORDER</div>
+                <div className="eyebrow">{shortFlow ? '02' : '03'} | YOUR ORDER</div>
                 <h1>סיכום ואישור ההזמנה</h1>
                 <p>עוד רגע, כל הקסם שלכם.</p>
                 <TextSignature />
@@ -710,11 +831,19 @@ export function CheckoutPage() {
               {orderLines.map((line, index) => (
                 <OrderCollection key={`${line.name}-${index}`} line={line} price={<LinePrice line={quote?.lines[index]} fallback={index === 0 ? ROOM_PACKAGE_PRICE : siblingOrders[index - 1]?.price ?? ROOM_PACKAGE_PRICE} />} showPrice={orderLines.length > 1} />
               ))}
-              {membership}
+              {renewal ? (
+                <section className="renew-package">
+                  <h2>{roomCount === 1 ? 'חבילת העיצוב החדשה שלכם' : `${roomCount} חבילות העיצוב החדשות שלכם`}</h2>
+                  <div className="serif">Petite Club</div>
+                  <p>החברות במועדון כבר כלולה.</p>
+                </section>
+              ) : (
+                membership
+              )}
               {ella}
-              <section className="pay" data-pay-summary>
+              <section className={`pay ${renewal ? 'renew' : ''}`} data-pay-summary>
                 <h3>סיכום לתשלום</h3>
-                {installmentsText ? (
+                {installmentsText && !renewal ? (
                   <div className="payment-line">
                     <span>לחודש לשישה חודשים בלבד</span>
                     <strong>{ilsAfter(monthlyPayment)}</strong>
@@ -736,9 +865,19 @@ export function CheckoutPage() {
                   <span>סה״כ לתשלום</span>
                   <span>{ilsAfter(total)}</span>
                 </div>
-                <p className="access-note muted">מיד לאחר הרכישה, {orderLines.length === 1 ? 'חבילת העיצוב תחכה' : 'חבילות העיצוב יחכו'} לכם באזור האישי.</p>
+                {installmentsText && renewal && (
+                  <div className="payment-line">
+                    <span>{INSTALLMENT_COUNT} תשלומים חודשיים של</span>
+                    <span>{ilsAfter(monthlyPayment)}</span>
+                  </div>
+                )}
+                {!renewal && <p className="access-note muted">מיד לאחר הרכישה, {orderLines.length === 1 ? 'חבילת העיצוב תחכה' : 'חבילות העיצוב יחכו'} לכם באזור האישי.</p>}
               </section>
-              <p className="email">אישור הרכישה יישלח לכתובת המייל שלכם.</p>
+              {renewal ? (
+                <p className="archive-note">{roomCount === 1 ? 'החבילה הקודמת תישמר בארכיון לאחר הרכישה.' : 'החבילות הקודמות יישמרו בארכיון לאחר הרכישה.'}</p>
+              ) : (
+                <p className="email">אישור הרכישה יישלח לכתובת המייל שלכם.</p>
+              )}
               <section className="consent">
                 <h3>רגע לפני השלמת הרכישה</h3>
                 <p className="muted">
@@ -763,7 +902,7 @@ export function CheckoutPage() {
                 {processing ? 'מעבדים את ההזמנה…' : paidInFull ? 'מימוש השובר ואישור ההזמנה' : 'לתשלום ואישור ההזמנה'}
               </button>
               <button className="back" id="back" type="button" onClick={() => setStep(2)}>
-                חזרה לפרטי התשלום
+                חזרה לפרטי התשלום{renewal && ' ←'}
               </button>
               <p className="hint" id="status" role="status">
                 {termsError}
@@ -779,6 +918,94 @@ export function CheckoutPage() {
 /** "₪ 540" — V12: the shekel sign on the left of the number. */
 function ilsAfter(value: number) {
   return <Ils value={Math.round(Number(value) * 100) / 100} />
+}
+
+/** "מחוברים לחשבון שלכם": the saved details, masked, with editing in place (approved screens 10–11). */
+function SavedContact({
+  name,
+  email,
+  phone,
+  error,
+  open,
+  onSave,
+}: {
+  name: string
+  email: string
+  phone: string
+  error: string
+  /** Something is missing, so the fields are shown right away. */
+  open: boolean
+  onSave: (name: string, phone: string) => void
+}) {
+  const [editing, setEditing] = useState(open)
+  const [draftName, setDraftName] = useState(name)
+  const [draftPhone, setDraftPhone] = useState(phone)
+  const [problem, setProblem] = useState('')
+  const save = () => {
+    if (draftName.trim().split(/\s+/).length < 2) return setProblem('יש להזין שם פרטי ושם משפחה')
+    if (!validPhone(draftPhone)) return setProblem('יש להזין מספר טלפון נייד ישראלי תקין (לדוגמה 050-1234567)')
+    setProblem('')
+    onSave(draftName, draftPhone)
+    setEditing(false)
+  }
+  return (
+    <section className="saved-contact" data-saved-contact>
+      <div className="on">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true">
+          <circle cx="10" cy="10" r="9" />
+          <path d="m6 10.2 2.7 2.7L14 7.5" />
+        </svg>
+        מחוברים לחשבון שלכם
+      </div>
+      <div className="row">
+        <span>פרטי הקשר השמורים בחשבון</span>
+        {!(editing && open) && (
+          <button
+            type="button"
+            onClick={() => {
+              setDraftName(name)
+              setDraftPhone(phone)
+              setProblem('')
+              setEditing(!editing)
+            }}
+          >
+            {editing ? 'ביטול עדכון' : 'לעדכון פרטים'}
+          </button>
+        )}
+      </div>
+      <p className="masked">{[maskEmail(email), maskPhone(phone)].filter(Boolean).join(' · ')}</p>
+      {editing && (
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault()
+            save()
+          }}
+        >
+          <label>
+            שם מלא
+            <input autoComplete="name" value={draftName} maxLength={120} onChange={(event) => setDraftName(event.target.value)} />
+          </label>
+          <label>
+            כתובת מייל
+            <input type="email" value={email} readOnly dir="ltr" />
+          </label>
+          <label>
+            טלפון נייד
+            <input autoComplete="tel" type="tel" inputMode="tel" dir="ltr" value={draftPhone} onChange={(event) => setDraftPhone(event.target.value)} />
+          </label>
+          <button className="save" type="submit">
+            שמירת הפרטים <span aria-hidden="true">←</span>
+          </button>
+        </form>
+      )}
+      {(problem || error) && (
+        <p className="error" role="alert">
+          {problem || error}
+        </p>
+      )}
+    </section>
+  )
 }
 
 interface OrderLineView {

@@ -8,16 +8,20 @@ import { useData } from '../contexts/DataContext'
 import { getAgeGroup, getAgeGroupIdForAge, type CatalogGender } from '../data/packageCatalog'
 import type { ThemePackage } from '../data/themePackages'
 import { apiFetch } from '../utils/backend'
-import { BrandHebrew, CollectionName, Ils, TextSignature, Swatches } from '../components/v11/V11'
+import { BigIls, BrandHebrew, CollectionName, Ils, TextSignature, Swatches } from '../components/v11/V11'
 import { previewRoomImage, resolveDesignPackageImagesForSelection } from '../data/designPackageImages'
 import { sizedImage } from '../utils/sizedImage'
 import { useRoomTeaser, resolveRoomTeaser, type RoomTeaser } from '../components/v11/teaser'
 import { savePreviewLock, type PreviewLock } from '../utils/previewLock'
 import '../styles/v11/s06.css'
 import '../styles/v11/overrides.css'
+import '../styles/renewal.css'
+import { isRenewalOrder } from '../utils/rooms'
 import {
   INSTALLMENT_COUNT,
   ROOM_PACKAGE_PRICE,
+  RETURNING_ROOM_DISCOUNT_PERCENT,
+  UPGRADE_DISCOUNT_PERCENT,
   formatRoomNames,
   isCrossAgeRoom,
   parseRoomsParam,
@@ -31,6 +35,8 @@ interface RoomCard {
   gender: CatalogGender
   age: number
   ageLabel: string
+  /** The children's own gender when they are all the same (a neutral design does not change it). */
+  childGender?: string
   theme: string
   colorPreference: string
   /** "paint" / "covering": picks the visualization of that wall type. */
@@ -43,7 +49,8 @@ interface RoomCard {
 function RoomMatch({ card, first }: { card: RoomCard; first: boolean }) {
   const liveTeaser = useRoomTeaser({ ...card, wall: card.wall })
   const teaser = card.frozenTeaser ?? liveTeaser
-  const waiting = card.gender === 'girl' ? 'לה' : card.gender === 'boy' ? 'לו' : 'לכם'
+  const who = card.childGender ?? card.gender
+  const waiting = who === 'girl' ? 'לה' : who === 'boy' ? 'לו' : 'לכם'
   return (
     <div className="room-match" data-room-preview={card.index}>
       {first && <div className="eyebrow">YOUR DESIGN MATCH</div>}
@@ -133,6 +140,7 @@ export function PackagePreviewPage() {
         const profile = roomDesignProfile(room)
         return {
           name: formatRoomNames(room.children),
+          childGender: room.children.length === 1 ? room.children[0].gender || profile.gender : '',
           gender: profile.gender,
           age: profile.age,
           ageLabel: ageLabelFor(profile.age, room.children.length === 1, isCrossAgeRoom(room)),
@@ -203,18 +211,25 @@ export function PackagePreviewPage() {
   const roomCards = activeLock?.cards ?? candidates
 
   // Prices come from the server (admin settings); the constants are only a fallback.
-  const [serverTotal, setServerTotal] = useState<number | null>(null)
+  // Signed-in members get their real price here already (10% new design, 5% another room), exactly as in the checkout.
+  const renewal = isRenewalOrder(rooms, user)
+  const [quote, setQuote] = useState<{ total: number; lines?: { discountType: string }[] } | null>(null)
   const roomCount = roomCards.length
+  const roomIdsKey = (rooms ?? []).map((room) => room.roomId ?? '').join(',')
+  const userId = user?.id
   useEffect(() => {
     if (roomCount === 0) return
     let cancelled = false
-    apiFetch<{ total: number }>('/api/checkout/quote', { body: { roomCount }, auth: false })
-      .then((quote) => !cancelled && setServerTotal(quote.total))
+    apiFetch<{ total: number; lines?: { discountType: string }[] }>('/api/checkout/quote', {
+      body: { roomCount, roomIds: roomIdsKey ? roomIdsKey.split(',') : undefined },
+      auth: Boolean(userId),
+    })
+      .then((result) => !cancelled && setQuote(result))
       .catch(() => {})
     return () => {
       cancelled = true
     }
-  }, [roomCount])
+  }, [roomCount, roomIdsKey, userId])
 
   const mainPackage = roomCards[0]?.package
 
@@ -227,8 +242,15 @@ export function PackagePreviewPage() {
     )
   }
 
+  const listTotal = roomCards.length * ROOM_PACKAGE_PRICE
   const total =
-    serverTotal ?? roomCards.reduce((sum, _card, index) => sum + roomPackagePrice(ROOM_PACKAGE_PRICE, index), 0)
+    quote?.total ??
+    (renewal
+      ? roomCards.reduce((sum, _card, index) => sum + (index === 0 ? ROOM_PACKAGE_PRICE * (1 - UPGRADE_DISCOUNT_PERCENT / 100) : roomPackagePrice(ROOM_PACKAGE_PRICE, index)), 0)
+      : roomCards.reduce((sum, _card, index) => sum + roomPackagePrice(ROOM_PACKAGE_PRICE, index), 0))
+  /** Another room for a family that already bought (5%), as the server priced it. */
+  const returning = !renewal && Boolean(quote?.lines?.length && quote.lines.every((line) => line.discountType === 'returning'))
+  const member = renewal || returning
   const monthly = Math.round(total / INSTALLMENT_COUNT)
 
   const handlePurchase = () => {
@@ -259,7 +281,7 @@ export function PackagePreviewPage() {
     <div className="min-h-screen bg-[#F8F6F2]">
       <Header />
       <div className="v11-s06" data-screen="v11-s06">
-        <main>
+        <main className={member ? 'member' : undefined}>
           <section>
             {roomCards.map((card, index) => (
               <RoomMatch key={`${card.name}-${card.index}`} card={card} first={index === 0} />
@@ -269,8 +291,56 @@ export function PackagePreviewPage() {
             <LockedReveal card={roomCards[0]} />
             <div className="eyebrow">MIX &amp; MATCH</div>
             <h2>העיצוב שלנו. הבחירה שלכם.</h2>
-            <p>בחרו את הפריטים שמתאימים לכם מתוך המבחר שאצרנו עבורכם, והעניקו לעיצוב את הטאץ׳ האישי שלכם.</p>
+            {member ? (
+              <p className="mix-copy">בחרו מתוך החלופות שנבחרו במיוחד לחבילה והעניקו לחדר את הנגיעה שלכם.</p>
+            ) : (
+              <p>בחרו את הפריטים שמתאימים לכם מתוך המבחר שאצרנו עבורכם, והעניקו לעיצוב את הטאץ׳ האישי שלכם.</p>
+            )}
           </section>
+          {member && (
+            <>
+              <section className="member-club" data-member-club>
+                <div className="serif">Petite Club</div>
+                <p>החברות במועדון כבר כלולה אצלכם.</p>
+                <hr />
+                <MeetElla variant="mini" />
+                <p className="ella-note">מלווה אתכם במהלך יישום העיצוב.</p>
+              </section>
+              <section className="member-price" data-price data-member-price>
+                <h2>{renewal ? 'החדר הבא שלי' : 'חדר נוסף, עולם חדש'}</h2>
+                <p className="off">{renewal ? UPGRADE_DISCOUNT_PERCENT : RETURNING_ROOM_DISCOUNT_PERCENT}% הנחה לחברי המועדון</p>
+                <div className="serif">Petite Club</div>
+                <div className="amount" data-monthly>
+                  <BigIls value={monthly} />
+                </div>
+                <p className="terms">
+                  לחודש לשישה חודשים בלבד
+                  <br />
+                  או <Ils value={total} /> בתשלום אחד
+                </p>
+                {total < listTotal && (
+                  <>
+                    <p className="was">
+                      <s>במקום <Ils value={listTotal} /></s>
+                    </p>
+                    <p className="included">ההנחה כבר מחושבת במחיר המוצג.</p>
+                  </>
+                )}
+                {freezeError && <p role="alert">{freezeError} <button type="button" onClick={() => setRetryFreeze(n => n + 1)}>ניסיון נוסף</button></p>}
+                <button className="cta" type="button" disabled={!activeLock || user?.isAdmin} onClick={handlePurchase}>
+                  {user?.isAdmin ? 'תצוגת מנהל — ללא רכישה' : roomCards.length > 1 ? 'לרכישת חבילות העיצוב' : 'לרכישת חבילת העיצוב'}
+                  <span aria-hidden="true">←</span>
+                </button>
+                <p className="purchase-scope-note" data-purchase-scope>
+                  הרכישה מתייחסת לחבילת העיצוב המוצגת בהצצה. מעבר לקונספט אחר לאחר קבלתה כרוך ברכישת חבילה נוספת.
+                </p>
+                <button className="back-link" type="button" onClick={() => navigate(-1)}>
+                  חזרה לשאלון <span aria-hidden="true">←</span>
+                </button>
+              </section>
+            </>
+          )}
+          {!member && (<>
           <section className="club">
             <div className="eyebrow">LIFETIME MEMBERSHIP</div>
             <h2 className="serif">Petite Club</h2>
@@ -345,6 +415,7 @@ export function PackagePreviewPage() {
               הרכישה מתייחסת לחבילת העיצוב המוצגת בהצצה. לאחר קבלתה, מעבר לקונספט עיצובי אחר כרוך ברכישת חבילה נוספת.
             </p>
           </section>
+          </>)}
         </main>
       </div>
     </div>

@@ -21,7 +21,10 @@ import {
   type AccountRoom,
   type RoomKid,
 } from '../utils/rooms'
+import { TextSignature } from '../components/v11/V11'
+import { resolveRoomTeaser } from '../components/v11/teaser'
 import '../styles/family.css'
+import '../styles/renewal.css'
 
 /**
  * My Family (approved V13 + PD_07 screens, QA 22.12): one place to manage the children's rooms.
@@ -47,17 +50,18 @@ function Arrow() {
   return <span aria-hidden="true">←</span>
 }
 
-function Shell({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) {
+function Shell({ title, sub, update, star, children }: { title: string; sub?: ReactNode; update?: boolean; star?: boolean; children: ReactNode }) {
   return (
     <div className="min-h-screen bg-[#F8F6F2]">
       <Header />
-      <main className="pd-family" data-family-screen>
+      <main className={`pd-family ${update ? 'fam-upd' : ''}`} data-family-screen>
         <header className="fam-head">
           <div className="fam-serif" dir="ltr" lang="en">
             My Family
           </div>
           <h1>{title}</h1>
           {sub}
+          {star && <TextSignature />}
         </header>
         {children}
       </main>
@@ -121,7 +125,8 @@ function NewChildForm({ onDone, onBack }: { onDone: (kid: Kid) => void; onBack: 
 export function FamilyPage() {
   const navigate = useNavigate()
   const { user, loading, refreshProfile } = useAuth()
-  const { packages, getPackageById, getPackageContent, loading: dataLoading } = useData()
+  const data = useData()
+  const { packages, getPackageById, getPackageContent, loading: dataLoading } = data
   const [params, setParams] = useSearchParams()
   const view = params.get('view') || 'main'
   const roomParam = params.get('room') || ''
@@ -141,6 +146,16 @@ export function FamilyPage() {
   const room = rooms.find((r) => (r.roomId || r.key) === roomParam)
   const imageOf = (pkg: ThemePackage, entry?: ChildInfo) =>
     dataLoading ? '' : sizedImage(packagePreviewImage(getPackageContent(pkg.id, { wall: entry?.wallDesignOption })), 900, 72)
+  /** The update screens show the collection picture (as approved); a package without one keeps its room picture. */
+  const collectionImageOf = (pkg: ThemePackage, entry: ChildInfo) => {
+    if (dataLoading) return ''
+    const gender = (['boy', 'girl', 'unisex'] as const).find((g) => g === pkg.gender) ?? 'unisex'
+    const teaser = resolveRoomTeaser(
+      { gender, age: entry.age, theme: entry.theme || '', colorPreference: entry.colorPreference || '', wall: entry.wallDesignOption, package: pkg },
+      data,
+    ).image
+    return teaser ? sizedImage(teaser, 900, 75) : imageOf(pkg, entry)
+  }
   const english = (r: AccountRoom) => r.pkg.englishName || themeEnglishName(packageThemeName(r)) || packageThemeName(r)
   const archiveFor = (r?: AccountRoom) =>
     r?.roomId ? archivedEntries.filter((e) => e.child.roomId === r.roomId).sort((a, b) => b.child.purchaseDate.localeCompare(a.child.purchaseDate)) : []
@@ -348,15 +363,19 @@ export function FamilyPage() {
   if (view === 'update' && room) {
     const archive = archiveFor(room)
     return (
-      <Shell title="עדכון העיצוב">
+      <Shell title="עדכון העיצוב" update>
         <section className="fam-body" data-family-update>
-          <RoomCard room={room} image={imageOf(room.pkg, room.entry)} english={english(room)} note="העיצוב הקיים נשמר עד לאישור השינוי." />
+          <RoomCard room={room} image={collectionImageOf(room.pkg, room.entry)} english={english(room)} note="העיצוב הקיים נשמר עד לאישור השינוי." />
           <h2 className="fam-h2 big">החדר הבא שלי</h2>
-          <p className="fam-note center">עיצוב לאהבות של היום.</p>
+          <p className="fam-note center dark">עיצוב לאהבות של היום.</p>
           <div className="fam-split">
             <div className="fam-split-copy">
               <h3>עיצוב מחדש</h3>
-              <p>חבילת עיצוב חדשה בהתאמה לחדר של היום.</p>
+              <p>
+                חבילת עיצוב חדשה
+                <br />
+                {room.kids.length === 1 ? `בהתאמה ל${room.kids[0].name} של היום.` : 'בהתאמה לחדר של היום.'}
+              </p>
               <button className="fam-cta" type="button" onClick={() => go({ view: 'ready', room: roomParam })}>
                 להתאמת העיצוב הבא <Arrow />
               </button>
@@ -370,7 +389,7 @@ export function FamilyPage() {
           {archive.length > 0 && (
             <button className="fam-row-link" type="button" onClick={() => go({ view: 'archive', room: roomParam })} data-family-archive-entry>
               <span>
-                <strong>בחירה מחבילות שכבר נרכשו</strong>
+                <strong>בחירה מחבילות שכבר רכשתם</strong>
                 <small>מתוך Design Archive · ללא רכישה נוספת</small>
               </span>
               <Arrow />
@@ -383,7 +402,7 @@ export function FamilyPage() {
   }
   if (view === 'ready' && room) {
     return (
-      <Shell title="החדר הבא שלי">
+      <Shell title="החדר הבא שלי" update star>
         <section className="fam-body" data-family-ready>
           <div className="fam-ready">
             <img src="/assets/family/open-door.webp" alt="" />
@@ -392,7 +411,7 @@ export function FamilyPage() {
               <p>לאהבות של היום.</p>
               <hr />
               <h3>החדר של {room.names}</h3>
-              <p>{room.kids.map((k) => `היום ${k.name} ${ben(k)} ${kidAgeToday(k, room.entry.purchaseDate)}`).join(' · ')}</p>
+              <p>{room.kids.map((k) => (room.kids.length > 1 ? `${k.name} ${kidAgeToday(k, room.entry.purchaseDate)}` : `היום ${ben(k)} ${kidAgeToday(k, room.entry.purchaseDate)}`)).join(' · ')}</p>
               <p>{room.kids.length > 1 ? `${room.kids.length} ילדים בחדר` : 'ילד אחד בחדר'}</p>
               {room.roomId && (
                 <button className="fam-link" type="button" onClick={() => go({ view: 'compose', room: roomParam })}>
@@ -401,7 +420,10 @@ export function FamilyPage() {
               )}
             </div>
           </div>
-          <p className="fam-note center">הפרטים שלכם כבר שמורים. בואו נבחר עיצוב שמתאים לאהבות של היום.</p>
+          <p className="fam-note center">הפרטים שלכם כבר שמורים.</p>
+          <p className="fam-note center dark">
+            {room.kids.length === 1 ? `בואו נבחר עיצוב שמתאים ל${room.kids[0].name} היום.` : 'בואו נבחר עיצוב שמתאים לאהבות של היום.'}
+          </p>
           <div className="fam-club">
             <strong>{UPGRADE_DISCOUNT_PERCENT}%</strong>
             <div>
@@ -426,7 +448,7 @@ export function FamilyPage() {
     const picked = archive.find((e) => (e.child.orderItemId || e.child.purchaseDate) === params.get('pick'))
     if (view === 'confirm' && picked) {
       return (
-        <Shell title="עדכון העיצוב">
+        <Shell title="עדכון העיצוב" update star>
           <section className="fam-body" data-family-confirm>
             <h2 className="fam-h2">לאשר את החלפת העיצוב?</h2>
             <div className="fam-card">
@@ -435,7 +457,7 @@ export function FamilyPage() {
               <hr />
               <div className="fam-swap">
                 <figure>
-                  <img src={imageOf(room.pkg, room.entry)} alt="" />
+                  <img src={collectionImageOf(room.pkg, room.entry)} alt="" />
                   <figcaption>
                     <span dir="ltr">{english(room)}</span>
                     <small>העיצוב הנוכחי</small>
@@ -445,7 +467,7 @@ export function FamilyPage() {
                   ←
                 </span>
                 <figure>
-                  <img src={imageOf(picked.pkg, picked.child)} alt="" />
+                  <img src={collectionImageOf(picked.pkg, picked.child)} alt="" />
                   <figcaption>
                     <span dir="ltr">{picked.pkg.englishName || themeEnglishName(picked.child.theme || picked.pkg.name) || picked.pkg.name}</span>
                     <small>העיצוב שנבחר</small>
@@ -454,11 +476,9 @@ export function FamilyPage() {
               </div>
             </div>
             <div className="fam-info">
-              העיצוב הנוכחי יישמר בארכיון.
-              <br />
-              הבחירות והתיעוד שלכם יישמרו.
-              <br />
-              ללא תשלום נוסף.
+              <span>העיצוב הנוכחי יישמר בארכיון.</span>
+              <span>הבחירות והתיעוד שלכם יישמרו.</span>
+              <span>ללא תשלום נוסף.</span>
             </div>
             {errorLine}
             <button
@@ -481,7 +501,7 @@ export function FamilyPage() {
       )
     }
     return (
-      <Shell title="בחירה מהארכיון">
+      <Shell title="בחירה מהארכיון" update star>
         <section className="fam-body" data-family-archive>
           <p className="fam-note center">החבילות שכבר רכשתם וזמינות לחדר זה.</p>
           {archive.length === 0 && <p className="fam-note center">אין עדיין חבילות קודמות לחדר הזה.</p>}
@@ -489,7 +509,8 @@ export function FamilyPage() {
             const id = e.child.orderItemId || e.child.purchaseDate
             const kids = e.child.roomChildren?.length ? e.child.roomChildren : [{ name: e.child.name, age: e.child.age, gender: e.child.gender || '' }]
             return (
-              <div className="fam-card" key={id} data-archive-pick={id}>
+              <div key={id} data-archive-pick={id}>
+                <div className="fam-card">
                 <h3 className="fam-card-title">החדר של {room.names}</h3>
                 <p className="fam-note center">{room.kids.map((k) => `היום ${ben(k)} ${kidAgeToday(k, room.entry.purchaseDate)}`).join(' · ')}</p>
                 <hr />
@@ -506,7 +527,8 @@ export function FamilyPage() {
                       לצפייה בחבילה <Arrow />
                     </button>
                   </div>
-                  <img src={imageOf(e.pkg, e.child)} alt="" />
+                  <img src={collectionImageOf(e.pkg, e.child)} alt="" />
+                </div>
                 </div>
                 <button className="fam-cta" type="button" disabled={!e.child.orderItemId} onClick={() => go({ view: 'confirm', room: roomParam, pick: id })}>
                   בחירה בחבילה זו <Arrow />
@@ -514,7 +536,9 @@ export function FamilyPage() {
               </div>
             )
           })}
-          <p className="fam-note center">הבחירה אינה כרוכה בתשלום נוסף. אפשר לצפות בחבילה לפני שמחליפים.</p>
+          <p className="fam-note center">הבחירה אינה כרוכה בתשלום נוסף.
+            <br />
+            אפשר לצפות בחבילה לפני שמחליפים.</p>
           <button className="fam-back" type="button" onClick={() => go({ view: 'update', room: roomParam })}>
             <Arrow /> חזרה לעדכון העיצוב
           </button>
@@ -524,13 +548,13 @@ export function FamilyPage() {
   }
   if (view === 'done' && room) {
     return (
-      <Shell title="העיצוב עודכן בהצלחה">
+      <Shell title="העיצוב עודכן בהצלחה" update star>
         <section className="fam-body" data-family-done>
           <div className="fam-card">
             <h3 className="fam-card-title">החדר של {room.names}</h3>
             <p className="fam-note center">{room.kids.map((k) => `היום ${ben(k)} ${kidAgeToday(k, room.entry.purchaseDate)}`).join(' · ')}</p>
             <hr />
-            <img className="fam-hero" src={imageOf(room.pkg, room.entry)} alt="" />
+            <img className="fam-hero" src={collectionImageOf(room.pkg, room.entry)} alt="" />
             <p className="fam-collection center" dir="ltr" lang="en">
               {english(room)}
             </p>

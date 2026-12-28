@@ -34,6 +34,7 @@ import {
 } from '../utils/questionnaire'
 import { themeBought } from '../data/extraPackages'
 import type { CatalogTheme } from '../data/packageCatalog'
+import '../styles/renewal.css'
 import { SignatureSparkle, StageProgress, StepEyebrow, StepNav } from '../components/v11/V11'
 import '../styles/v11/s01.css'
 import '../styles/v11/s02.css'
@@ -125,14 +126,14 @@ function stageOf(step: QuestionnaireStep): number {
 const STAGE_LABELS = ['', 'LET’S GET STARTED', 'A LITTLE ABOUT THEM', 'DESIGN DIRECTION', 'CHOOSE A THEME', 'THE COLOR PALETTE']
 
 /** The common top of a questionnaire screen: progress, eyebrow, title, line, sparkle. */
-function StepHead({ stage, label, title, intro }: { stage: number; label?: string; title: ReactNode; intro?: ReactNode }) {
+function StepHead({ stage, label, title, intro, line }: { stage: number; label?: string; title: ReactNode; intro?: ReactNode; line?: boolean }) {
   return (
     <>
       <StageProgress stage={stage} />
       <StepEyebrow number={stage} label={label ?? STAGE_LABELS[stage]} />
       <h1 className="pd-h1">{title}</h1>
       {intro && <p className="pd-support intro">{intro}</p>}
-      <SignatureSparkle />
+      {line ? <div className="palette-line" aria-hidden="true" /> : <SignatureSparkle />}
     </>
   )
 }
@@ -523,6 +524,7 @@ function ColorPicker({
       <StepHead
         stage={5}
         label="COLOR PALETTE"
+        line
         title={
           <>
             <span className="title-star" aria-hidden="true">✦</span> בחרו את סקאלת הגוונים <span className="title-star" aria-hidden="true">✦</span>
@@ -621,8 +623,9 @@ function themeTitle(room: QuestionnaireRoom) {
   if (isCrossAgeRoom(room)) return `נושאים חוצי גילאים לחדר של ${formatRoomNames(named)}`
   if (named.length === 1) {
     const child = named[0]
-    const verb =
-      room.designGender === 'girl' ? 'אוהבת' : room.designGender === 'boy' ? 'אוהב' : 'אוהב/ת'
+    // The child's own gender first: a neutral design does not change how we speak about the child.
+    const who = child.gender === 'girl' || child.gender === 'boy' ? child.gender : room.designGender
+    const verb = who === 'girl' ? 'אוהבת' : who === 'boy' ? 'אוהב' : 'אוהב/ת'
     return `איזה נושא ${child.name} ${verb}?`
   }
   const verb = named.every((child) => child.gender === 'girl') ? 'אוהבות' : 'אוהבים'
@@ -848,10 +851,14 @@ export function QuestionnairePage() {
     navigate(`/preview/recommended?${queryParams.toString()}`)
   }
 
+  // A new design for one existing room starts at "החדר הבא שלי", so the first step can go back there.
+  const readyPath = redesignRoomIds.length === 1 && knownChildren ? `/account/family?view=ready&room=${encodeURIComponent(redesignRoomIds[0])}` : ''
   const handleBack = () => {
     if (safeIndex > 0) {
       setStepIndex(safeIndex - 1)
       window.scrollTo(0, 0)
+    } else if (readyPath) {
+      navigate(readyPath)
     }
   }
 
@@ -859,7 +866,7 @@ export function QuestionnairePage() {
   const stage = stageOf(current)
   const screen = `v11-s0${stage}`
   const nav = (
-    <StepNav onBack={handleBack} onNext={handleNext} nextDisabled={!canProceed()} backDisabled={safeIndex === 0} />
+    <StepNav onBack={handleBack} onNext={handleNext} nextDisabled={!canProceed()} backDisabled={safeIndex === 0 && !readyPath} />
   )
   const room = current.kind === 'rooms' ? undefined : rooms[current.roomIndex]
   const profile = room ? roomDesignProfile(room) : undefined
@@ -874,7 +881,7 @@ export function QuestionnairePage() {
 
   const knownNote =
     knownChildren && steps[0]?.kind !== 'rooms' && safeIndex === 0 ? (
-      <p className="intro-note known-kids-note" data-known-kids>
+      <p className="redesign-foot" data-known-kids>
         {rooms.map((item) => item.children.map((child) => `${child.name} · ${childAgeLabel(child)}`).join(', ')).join(' | ')}
         {' - '}לפי הפרופיל המשפחתי.{' '}
         <a href="/account/family">לתיקון פרטים</a>
@@ -909,11 +916,10 @@ export function QuestionnairePage() {
 
         {current.kind === 'design-gender' && room && (
           <DesignGenderStep
-            note={<>{knownNote}{knownChildren && safeIndex === 0 ? redesignNote : null}</>}
             room={room}
             value={room.designGender}
             onChange={(designGender) => updateRoom(current.roomIndex, (item) => normalizeRoom({ ...item, designGender }))}
-            nav={nav}
+            nav={<>{nav}{knownNote}</>}
           />
         )}
 

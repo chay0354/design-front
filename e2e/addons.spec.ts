@@ -522,7 +522,8 @@ async function openRoomRedesign(page: Page, ages: [number, number]) {
   })
   await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
   await page.goto(`/questionnaire?roomId=${roomId}`)
-  await expect(page.getByText(/עיצוב חדש לחדר של נועה ואייר/)).toBeVisible()
+  // Screen 03 stays clean as approved; that the old design is kept is said in the order summary.
+  await expect(page.locator('[data-known-kids]')).toBeVisible()
   // QA-03: the children are known from the profile, so their names, genders and ages are not asked again.
   await expect(page.locator('[data-known-kids]')).toContainText('נועה')
   await expect(page.locator('[data-known-kids]')).toContainText('לפי הפרופיל המשפחתי')
@@ -690,7 +691,7 @@ test('personal area groups several children into one room card', async ({ page }
   await expect(page.locator('[data-family-ready]')).toContainText('הפרטים שלכם כבר שמורים')
   await page.getByRole('button', { name: /להתאמת העיצוב הבא/ }).click()
   await expect(page).toHaveURL(new RegExp(`/questionnaire\\?roomId=${roomA}`))
-  await expect(page.getByText(/עיצוב חדש לחדר של אייר וטל/)).toBeVisible()
+  await expect(page.locator('[data-known-kids]')).toContainText('אייר')
 })
 
 test('package preview after the questionnaire matches the new design', async ({ page }) => {
@@ -3656,4 +3657,85 @@ test('Gallery Inline + Main Wall elevation from the studio data: hero with zoom,
   await expect(screen.locator('[data-elevation] svg')).toHaveAttribute('aria-label', /רוחב כולל 116 ס״מ, תחתית 130 ס״מ/)
   await expect(screen.locator('[data-shade]')).toContainText('ירוק מרווה · TEST-1')
   await expect(screen.getByRole('combobox')).toHaveCount(0)
+})
+
+test('a new design for an owned room: 10% in the preview, saved details, two checkout steps, the old design kept (screens 09–13)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const roomId = '55555555-5555-4555-8555-555555555555'
+  const birthDate = `${new Date().getFullYear() - 7}-01-01`
+  await signIn(page, {
+    purchased_packages: ['dinosaurs-boy-3-5-warm-natural'],
+    children: [{ name: 'ארד', age: 4, packageId: 'dinosaurs-boy-3-5-warm-natural', theme: 'דינוזאורים', purchaseDate: '2024-06-01T00:00:00Z', gender: 'boy', roomId, roomChildren: [{ name: 'ארד', age: 4, gender: 'boy', birthDate }] }],
+  })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/api/checkout/contact', (route) => route.fulfill({ json: { name: 'דנה לוי', phone: '0501234123' } }))
+  const quotes: { roomIds?: string[] }[] = []
+  await page.route('**/api/checkout/quote', (route) => {
+    quotes.push(route.request().postDataJSON())
+    return route.fulfill({
+      json: {
+        roomPrice: 540, subtotal: 540, discountTotal: 54, total: 486, couponApplied: false, couponSavings: 0, voucherPackagesUsed: 0, coupon: null, couponError: null, voucher: null, voucherError: null,
+        lines: [{ index: 0, listPrice: 540, discountType: 'upgrade', discountAmount: 54, price: 486, paidByVoucher: false }],
+      },
+    })
+  })
+  let order: Record<string, unknown> | null = null
+  await page.route('**/api/checkout/orders', (route) => {
+    order = route.request().postDataJSON()
+    return route.fulfill({ status: 201, json: { order: { id: 'o1', orderNumber: 10482, total: 486, discountTotal: 54, voucherPackagesUsed: 0 }, items: [] } })
+  })
+  const rooms = [{ roomId, children: [{ name: 'ארד', gender: 'boy', age: 7 }], designGender: 'boy', ageChoice: { type: 'child', childIndex: 0 }, theme: 'מדע וחקר', colorPreference: '', wallDesignOption: 'paint' }]
+  await page.goto(`/preview/recommended?rooms=${encodeURIComponent(JSON.stringify(rooms))}`)
+  await expect(page.locator('[data-member-price]')).toContainText('10% הנחה לחברי המועדון')
+  await expect(page.locator('[data-monthly]')).toHaveText('₪81')
+  expect(quotes.at(-1)?.roomIds).toEqual([roomId])
+  await page.getByRole('button', { name: /לרכישת חבילת העיצוב/ }).click()
+
+  // Payment is the first step; the saved details are masked and editable in place.
+  await expect(page.locator('[data-checkout-steps] span')).toHaveCount(2)
+  await expect(page.locator('[data-saved-contact]')).toContainText('p•••@example.com · 05•-••••123')
+  await expect(page.locator('[data-renew-offer]')).toContainText('₪ 486')
+  await expect(page.getByText('יש לכם קוד הטבה?')).toHaveCount(0)
+  await page.getByRole('button', { name: 'לעדכון פרטים' }).click()
+  await page.getByLabel('טלפון נייד').fill('123')
+  await page.getByRole('button', { name: /שמירת הפרטים/ }).click()
+  await expect(page.getByText(/יש להזין מספר טלפון נייד ישראלי תקין/)).toBeVisible()
+  await page.getByLabel('טלפון נייד').fill('0521112233')
+  await page.getByRole('button', { name: /שמירת הפרטים/ }).click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.getByRole('button', { name: /המשך לסיכום/ }).click()
+
+  await expect(page.locator('[data-pay-summary]')).toContainText('הנחת חברי Petite Club (10%)')
+  await expect(page.locator('[data-pay-summary]')).toContainText('−54 ₪')
+  await expect(page.getByText('החבילה הקודמת תישמר בארכיון לאחר הרכישה.')).toBeVisible()
+  await page.getByRole('checkbox').nth(0).check()
+  await page.getByRole('checkbox').nth(1).check()
+  await page.getByRole('button', { name: /לתשלום ואישור ההזמנה/ }).click()
+  await expect(page.locator('[data-renew-done]')).toContainText('Dinosaurs נשמרה ב־Design Archive.')
+  expect(order).toMatchObject({ fullName: 'דנה לוי', phone: '0521112233' })
+})
+
+test('a first purchase keeps three steps and its own success page, even once the account has a package', async ({ page }) => {
+  const kids: unknown[] = []
+  await signIn(page, { children: kids })
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/api/checkout/contact', (route) => route.fulfill({ json: { name: 'דנה לוי', phone: '0501234123' } }))
+  await page.route('**/api/checkout/quote', (route) => route.fulfill({ json: { roomPrice: 540, subtotal: 540, discountTotal: 0, total: 540, couponApplied: false, couponSavings: 0, voucherPackagesUsed: 0, coupon: null, couponError: null, voucher: null, voucherError: null, lines: [{ index: 0, listPrice: 540, discountType: '', discountAmount: 0, price: 540, paidByVoucher: false }] } }))
+  await page.route('**/api/checkout/orders', (route) => {
+    kids.push({ name: 'נועה', age: 4, packageId: 'dinosaurs-boy-3-5-warm-natural', purchaseDate: new Date().toISOString(), gender: 'girl', roomId: '55555555-5555-4555-8555-555555555555' })
+    return route.fulfill({ status: 201, json: { order: { id: 'o1', orderNumber: 1, total: 540, discountTotal: 0, voucherPackagesUsed: 0 }, items: [] } })
+  })
+  const rooms = [{ children: [{ name: 'נועה', gender: 'girl', age: 4 }], designGender: 'girl', ageChoice: null, theme: 'חד קרן וקשת בענן', colorPreference: '', wallDesignOption: 'paint' }]
+  await page.goto(`/checkout/x?rooms=${encodeURIComponent(JSON.stringify(rooms))}`)
+  await expect(page.locator('[data-checkout-steps] span')).toHaveCount(3)
+  await page.getByLabel('שם פרטי').fill('דנה')
+  await page.getByLabel('שם משפחה').fill('לוי')
+  await page.getByLabel('טלפון נייד').fill('0501234567')
+  await page.getByRole('button', { name: /המשך לתשלום/ }).click()
+  await page.getByRole('button', { name: /המשך לסיכום/ }).click()
+  await page.getByRole('checkbox').nth(0).check()
+  await page.getByRole('checkbox').nth(1).check()
+  await page.getByRole('button', { name: /לתשלום ואישור ההזמנה/ }).click()
+  await expect(page.getByText('איזה כיף שאתם איתנו.')).toBeVisible()
+  await expect(page.locator('[data-renew-done]')).toHaveCount(0)
 })

@@ -78,6 +78,12 @@ export function getAccountRooms(
     })
 }
 
+/** Every room in the order already belongs to this family: a new design for it (10%, saved details, two checkout steps). */
+export function isRenewalOrder(rooms: { roomId?: string }[] | null, user: User | null): boolean {
+  if (!rooms?.length || !user) return false
+  return rooms.every((room) => Boolean(room.roomId) && user.children.some((child) => child.roomId === room.roomId))
+}
+
 export function packageThemeName(room: Pick<AccountRoom, 'entry' | 'pkg'>): string {
   return room.entry.theme || room.pkg.name
 }

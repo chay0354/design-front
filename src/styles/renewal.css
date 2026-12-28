@@ -1,0 +1,122 @@
+/* A new design for a room the family already owns: approved screens 01–13 ("Update Design", 18.12). */
+.fam-upd .fam-head{padding:14px 0 16px}
+.fam-upd .fam-serif{font-size:35px;line-height:1.1}
+.fam-upd .fam-head h1{font-size:21px}
+.fam-upd .pd-signature{margin:10px auto 0}
+.fam-upd .signature{display:flex;align-items:center;justify-content:center;gap:12px;color:#7A5F44;margin:12px auto 0;font-size:15px;line-height:1}
+.fam-upd .signature:before,.fam-upd .signature:after{content:'';width:54px;height:1px;background:#B8AA99}
+.fam-upd .fam-body{padding-top:4px}
+.fam-upd .fam-room-top{flex-direction:row-reverse}
+.fam-upd .fam-room-top img{width:38%;align-self:center}
+.fam-upd .fam-room-copy h2{font-size:21px}
+.fam-upd .fam-room-copy hr{margin:8px 0}
+.fam-upd .fam-today.small{font-size:15px;font-weight:400}
+.fam-upd .fam-label{font-size:14px}
+.fam-upd .fam-collection{font-size:24px;margin:2px 0}
+.fam-upd .fam-chosen{font-size:14px;color:#6F665D}
+.fam-upd .fam-card{margin:0 0 14px;padding:16px 18px}
+.fam-upd .fam-card-title{font-size:21px}
+.fam-upd .fam-h2{font-size:20px;margin:8px 0 16px!important}
+.fam-upd .fam-h2.big{font-size:27px;margin:18px 0 0!important}
+.fam-upd .fam-note{font-size:14.5px}
+.fam-upd .fam-note.dark{color:#3B3834;font-size:16px}
+.fam-upd .fam-split{flex-direction:row-reverse;padding:14px 11px 11px;gap:12px}
+.fam-upd .fam-split-offer{border-right:0;border-left:1px solid #B8AA99;padding:0 0 0 12px;width:35%}
+.fam-upd .fam-split-offer strong{font-size:36px}
+.fam-upd .fam-split-copy h3{font-size:22px}
+.fam-upd .fam-cta{position:relative;font-size:16px;min-height:43px;padding:9px 34px}
+.fam-upd .fam-cta>span[aria-hidden]{position:absolute;left:12px;top:50%;transform:translateY(-50%)}
+.fam-upd .fam-split .fam-cta{font-size:15px;min-height:32px;padding:5px 6px 5px 28px;margin-top:10px}
+.fam-upd .fam-back{flex-direction:row-reverse}
+.fam-upd .fam-row-link strong{font-size:16.5px}
+.fam-upd .fam-row-link{padding-inline:19px 12px}
+.fam-upd .fam-swap{align-items:center}
+.fam-upd .fam-hero{width:59%}
+.fam-upd .fam-info{gap:0;line-height:1.5}
+.fam-upd .fam-info span:first-child{color:#3B3834}.fam-upd .fam-info span{color:#6F665D}.fam-upd .fam-info span:last-child{color:#7A5F44}
+.fam-upd .fam-ready img{width:39.5%;order:2}
+.fam-upd .fam-ready h2{font-size:23px}
+.fam-upd .fam-ready h3{font-size:20px}
+.fam-upd .fam-ready>div{padding:16px 12px 20px}
+.fam-upd .fam-ready .fam-link{margin:14px auto 0}
+.fam-upd .fam-ready+.fam-note{margin-top:16px!important}
+.fam-upd .fam-club{justify-content:space-evenly;padding:10px 14px}
+.fam-upd .fam-club strong{font-size:36px;border:0;padding:0}
+.fam-upd .fam-club div{border-right:1px solid #B8AA99;padding-right:30px;min-height:56px;justify-content:center}
+@media(max-width:350px){.fam-upd .fam-collection{font-size:20px}.fam-upd .fam-split-offer strong{font-size:30px}.fam-upd .fam-club div{padding-right:14px}}
+
+/* 03: notes about the known children sit below the buttons, so the approved screen itself stays clean. */
+.redesign-foot{margin:22px auto 0;max-width:340px;text-align:center;font-size:13px;line-height:1.6;color:#6F665D}
+.redesign-foot a,.redesign-foot button{color:#7A5F44;text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:4px 0;font:inherit;cursor:pointer}
+
+/* 09: preview */
+.v11-s06 section.member-club{background:#E9E4DE;padding:12px 35px 14px}
+.v11-s06 .member-club .serif{font:400 30px/1.2 Georgia,serif;color:#7A5F44;direction:ltr}
+.v11-s06 .member-club p{font-size:15.5px;line-height:1.5;margin:2px 0 0;color:#3B3834}
+.v11-s06 .member-club hr{border:0;border-top:1px solid #CFC6BA;margin:12px 0}
+.v11-s06 .member-club .meet-ella.mini{background:none;padding:0;margin:0}
+.v11-s06 .member-club .ella-note{font-size:14px;color:#6F665D;margin-top:12px}
+.v11-s06 section.member-price{padding:18px 20px 40px}
+.v11-s06 .member-price h2{font-size:24px;font-weight:400;color:#7A5F44}
+.v11-s06 .member-price .off{font-size:15px;color:#7A5F44;margin:2px 0 0}
+.v11-s06 .member-price .serif{font:400 25px/1.2 Georgia,serif;color:#7A5F44;direction:ltr}
+.v11-s06 .member-price .amount{font-size:40px;font-weight:400;line-height:1.1;color:#7A5F44;margin:4px 0 0}
+.v11-s06 .member-price .terms{font-size:16px;line-height:1.75;color:#3B3834;margin:0}
+.v11-s06 .member-price .was{font-size:14px;color:#6F665D;margin:4px 0 0}
+.v11-s06 .member-price .was s{padding:0 8px}
+.v11-s06 .member-price .included{font-size:14px;color:#6F665D;margin:10px 0 0}
+.v11-s06 .member-price .cta{position:relative;margin-top:20px}
+.v11-s06 .member-price .cta>span{position:absolute;left:12px}
+.v11-s06 .member-price .purchase-scope-note{max-width:300px;margin:18px auto 0}
+.v11-s06 .member-price .back-link{display:inline-flex;gap:14px;margin-top:20px;background:none;border:0;color:#7A5F44;font:400 15px Heebo,Arial,sans-serif;min-height:44px;align-items:center;cursor:pointer}
+.small-ils{font-size:.45em;margin-right:4px}
+
+/* 10–12: payment and order */
+.saved-contact{border:1px solid #DAD4CB;background:#FDFCFA;padding:12px 14px;margin-bottom:22px;font-size:14px}
+.saved-contact .on{display:flex;align-items:center;gap:8px;color:#7A5F44;font-size:15.5px;padding-bottom:12px;border-bottom:1px solid #D8CFC4;margin-bottom:9px}
+.saved-contact .row{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#3B3834}
+.v11-s08 .saved-contact .row button{flex:none;width:auto;min-height:32px;border:0;background:none;padding:0;color:#7A5F44;font-size:14px}
+.saved-contact .masked{direction:ltr;text-align:right;color:#6F665D;font-size:13px}
+.saved-contact label{display:block;font-size:14px;color:#6F665D;margin-top:12px}
+.saved-contact input{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:5px;border:1px solid #DAD4CB;background:#FDFDFD;padding:8px 11px;font:400 16px Heebo,Arial,sans-serif;color:#3B3834;text-align:right}
+.saved-contact input[readonly]{color:#6F665D;background:#F6F3EE}
+.v11-s08 .saved-contact .save{position:relative;width:100%;margin-top:12px;background:#7A5F44;color:#fff;border:0;min-height:44px;font-size:15px;cursor:pointer}
+.saved-contact .save span{position:absolute;left:12px}
+.saved-contact .error{color:#A34842;font-size:13px;margin-top:8px}
+.renew-offer{background:#E9E4DE;text-align:center;padding:10px 12px 18px;margin-bottom:17px}
+.v11-s08 .renew-offer h2{font-size:21px;font-weight:400;margin:0 0 4px}
+.v11-s08 .renew-offer .off{color:#7A5F44;font-size:15.5px}
+.v11-s08 .renew-offer .serif{font-size:29px;margin:0}
+.v11-s08 .renew-offer .prices{display:flex;justify-content:center;align-items:center;gap:20px;font-size:21px}
+.renew-offer .prices s{color:#6F665D;padding:0 8px}.renew-offer .prices span{color:#7A5F44;font-size:16px}.renew-offer .prices strong{color:#7A5F44;font-weight:600;font-size:24px}
+.v11-s08 .renew-offer .done{color:#6F665D;font-size:14px;margin-top:6px}
+.v11-s08 .renew-offer+.meet-ella,.v11-s09 .renew-package+.meet-ella{margin-bottom:16px}
+.renew-package{text-align:center;padding:4px 0 10px}
+.v11-s09 .renew-package h2{font-size:20px;font-weight:400;margin:0}
+.v11-s09 .renew-package .serif{font-size:26px;margin:2px 0}
+.v11-s09 .renew-package p{font-size:14px;color:#6F665D}
+.v11-s09 .pay.renew .payment-line{margin-top:9px}
+.v11-s09 .pay.renew .payment-line.discount{color:#7A5F44}
+.archive-note{text-align:center;font-size:14px;color:#6F665D;margin:20px 0 14px!important}
+/* 13: success */
+.v11-s10 .renew-done h2{font-size:23px;font-weight:400;color:#7A5F44;margin:12px 0}
+.v11-s10 .renew-done .quiet{color:#6F665D;font-size:14.5px;margin:0 0 18px}
+.v11-s10 .renew-done .meet-ella{margin:0 0 18px}
+.v11-s10 .renew-done .primary{position:relative}.v11-s10 .renew-done .primary span{position:absolute;left:12px}
+
+/* Final alignment with the approved pictures */
+.fam-upd .fam-split-offer{width:37%}.fam-upd .fam-split-offer small{font-size:12px;line-height:1.45;max-width:100px}
+.fam-upd .fam-ready h2+p,.fam-upd .fam-ready h3+p{color:#7A5F44}.fam-upd .fam-ready h3+p+p{color:#6F665D}
+.fam-upd .fam-ready hr{width:78%;margin:12px auto}
+.fam-upd .fam-row-link+.fam-back{margin-top:4px}
+.fam-upd [data-archive-pick]+.fam-note{margin-top:16px!important}
+.v11-s06 .member .room-theme{display:none}
+.v11-s06 .member .mix-copy{max-width:285px;margin-inline:auto;font-size:15px}
+.renewal .cardfields{border-top:0!important;padding-top:0!important;margin-top:18px!important}
+.v11-s08.renewal .nav button,.v11-s09.renewal .confirm+.back{position:relative}
+.v11-s08.renewal .nav button:first-child{border-color:#7A5F44;color:#7A5F44}
+.v11-s08.renewal .nav button span{position:absolute;left:12px}
+.v11-s09.renewal .back{color:#7A5F44}
+.v11-s09.renewal .archive-note{border-bottom:1px solid #D8CFC4;padding-bottom:16px}
+.pd-family img:not([src]){visibility:hidden}
+.v11-s08.renewal .nav button.primary{padding-left:26px;padding-right:8px;font-size:15px}
