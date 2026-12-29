@@ -1,12 +1,14 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ImagePlus, Minus, Send, X } from 'lucide-react'
+import { ImagePlus, Mic, Minus, Send, Square, Volume2, X } from 'lucide-react'
 import { apiFetch, ApiError } from '../utils/backend'
 import { sizedImage } from '../utils/sizedImage'
+import { canDictate, dictate, hebrewVoice, hush, speak } from '../utils/ellaVoice'
+import { ROOM_NOTE_EVENT } from '../utils/roomNoteEvent'
 import { compressPhoto } from './RoomVisualizer'
 
-export interface EllaRoom { id: string; name: string; children: string[] }
+export interface EllaRoom { id: string; packageId?: string; name: string; children: string[] }
 /** The site screen the conversation was opened from (Ella is told its name). */
 export type EllaScreen = 'club' | 'package' | 'mix' | 'shopping' | 'budget' | 'checklist'
 /** What comes with an answer. Every item was matched on the server to this room's own package. */
@@ -19,7 +21,7 @@ type Message = { role: 'user' | 'assistant'; text: string; photo?: string } & Ex
 
 const STARTERS = ['איך לשלב את הארון הקיים?', 'מתלבטים בגוון?', 'איך למקם את התמונות?', 'מאיפה להתחיל?']
 const MIX_STARTERS = ['איזה גוון קיר מתאים לנו?', 'איך לבחור בין השטיחים?', 'איזה סט תמונות יתאים לקיר?', 'איך לבחור אהיל?']
-const NO_LINK = 'החיבור אבד וההודעה לא נשלחה. אפשר לנסות שוב כשהחיבור חוזר.'
+const NO_LINK = 'ההודעה לא נשלחה. אפשר לנסות שוב כשהחיבור חוזר.'
 
 
 /** The server already dropped every link that is not a known page or one of this room's own products. */
@@ -44,8 +46,73 @@ const Stars = ({ live = false }: { live?: boolean }) => (
   </svg>
 )
 
+/** "+ שמירה לבחירות שלי": a chosen recommendation goes to the room's notes, only on a click and only after it says what is kept and where. */
+function Keep({ room, names }: { room: EllaRoom; names: string[] }) {
+  const [name, setName] = useState(names[0])
+  const [step, setStep] = useState<'closed' | 'ask' | 'busy' | 'done' | 'failed'>('closed')
+  const save = async () => {
+    setStep('busy')
+    try {
+      const { line } = await apiFetch<{ line: string }>('/api/ella/keep', { body: { roomId: room.id, name } })
+      window.dispatchEvent(new CustomEvent(ROOM_NOTE_EVENT, { detail: { roomKey: room.id, line } }))
+      setStep('done')
+    } catch { setStep('failed') }
+  }
+  if (step === 'closed') return <button type="button" className="ella-minor" onClick={() => setStep('ask')}>+ שמירה לבחירות שלי</button>
+  if (step === 'done') return <p className="ella-kept" role="status">״{name}״ נשמר ב״פתק לעצמי״ של {roomName(room)}. החבילה ורשימת הקניות לא השתנו.</p>
+  return (
+    <div className="ella-keep" data-ella-keep>
+      <p>לשמור ב״פתק לעצמי״ של {roomName(room)}?</p>
+      {names.length > 1
+        ? <select value={name} aria-label="מה לשמור" onChange={(e) => setName(e.target.value)}>{names.map((n) => <option key={n}>{n}</option>)}</select>
+        : <strong>{name}</strong>}
+      <small>נשמר כבחירה שלכם, לא כרכישה ולא כשינוי בחבילה.</small>
+      {step === 'failed' && <p role="alert">השמירה לא הצליחה. אפשר לנסות שוב.</p>}
+      <div><button type="button" disabled={step === 'busy'} onClick={() => void save()}>שמירה</button><button type="button" disabled={step === 'busy'} onClick={() => setStep('closed')}>ביטול</button></div>
+    </div>
+  )
+}
+
+/** A picture of the recommended items on the customer's own photo: the same service and daily quota as Mix & Match, only on a click. */
+function Picture({ room, photo, m }: { room: EllaRoom; photo: string; m: Message }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const [url, setUrl] = useState('')
+  const [why, setWhy] = useState('')
+  const products = (m.products ?? []).filter((x) => x.image)
+  const shade = m.shades?.[0]
+  if (!products.length && !shade) return null
+  const make = async () => {
+    setState('busy')
+    try {
+      const made = await apiFetch<{ imageUrl: string }>('/api/rooms/mix-match', {
+        body: { packageId: room.packageId, image: photo, products: products.map((x) => ({ imageUrl: x.image, name: x.name })), ...(shade ? { wallColor: { name: shade.name, hex: shade.hex } } : {}) },
+      })
+      setUrl(made.imageUrl)
+      setState('idle')
+    } catch (err) {
+      setWhy(err instanceof ApiError && err.status === 429 ? err.message : 'לא הצלחנו ליצור המחשה מדויקת כרגע. אפשר לנסות שוב.')
+      setState('failed')
+    }
+  }
+  if (url) return (
+    <figure className="ella-picture" data-ella-picture>
+      <img src={url} alt="המחשה של ההמלצה בצילום החדר שלכם" />
+      <figcaption>המחשה בצילום שלכם, לא מדידה ולא אישור התאמה.</figcaption>
+    </figure>
+  )
+  if (state === 'busy') return <p className="ella-wait" role="status"><Stars live />אנחנו מכינים את ההמחשה שלכם…</p>
+  return (
+    <>
+      <button type="button" className="ella-minor" onClick={() => void make()}>להמחשה בצילום שלכם</button>
+      <small className="ella-fine">תכלול: {[...products.map((x) => x.name), ...(shade ? [`קיר בגוון ${shade.name}`] : [])].join(', ')}</small>
+      {state === 'failed' && <p className="ella-error" role="alert">{why}</p>}
+    </>
+  )
+}
+
 /** The shades, products and next steps under an answer. A link closes to the side: the conversation stays. */
-function AnswerExtras({ m, onLeave }: { m: Message; onLeave: () => void }) {
+function AnswerExtras({ m, room, photo, onLeave }: { m: Message; room?: EllaRoom; photo?: string; onLeave: () => void }) {
+  const names = [...(m.shades ?? []), ...(m.products ?? [])].map((x) => x.name)
   return (
     <>
       {!!m.shades?.length && (
@@ -71,6 +138,8 @@ function AnswerExtras({ m, onLeave }: { m: Message; onLeave: () => void }) {
           </div>
         </article>
       ))}
+      {room && names.length > 0 && <Keep room={room} names={names} />}
+      {room?.packageId && photo && <Picture room={room} photo={photo} m={m} />}
       {!!m.actions?.length && (
         <div className="ella-actions">
           {m.actions.map((x) => x.href.startsWith('/') ? <Link key={x.key} to={x.href} onClick={onLeave}>{x.label}</Link> : <a key={x.key} href={x.href}>{x.label}</a>)}
@@ -84,13 +153,18 @@ function AnswerExtras({ m, onLeave }: { m: Message; onLeave: () => void }) {
  * The conversation with Ella: a bottom sheet on a phone, a side panel on a computer. It is not saved anywhere.
  * Minimised, it waits as it is for the next opening on this page; X ends it.
  */
-export function EllaChat({ rooms, preview = false, photos = false, screen, open = true, onMinimize, onClose }: { rooms: EllaRoom[]; preview?: boolean; photos?: boolean; screen?: EllaScreen; open?: boolean; onMinimize?: () => void; onClose: () => void }) {
+export function EllaChat({ rooms, preview = false, photos = false, voice = false, screen, open = true, onMinimize, onClose }: { rooms: EllaRoom[]; preview?: boolean; photos?: boolean; voice?: boolean; screen?: EllaScreen; open?: boolean; onMinimize?: () => void; onClose: () => void }) {
   const [roomId, setRoomId] = useState(rooms.length === 1 ? rooms[0].id : '')
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
   const [photo, setPhoto] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [listening, setListening] = useState(false)
+  const [heard, setHeard] = useState('')
+  const [speaking, setSpeaking] = useState(-1)
+  const [hebrew, setHebrew] = useState<SpeechSynthesisVoice>()
+  const stopMic = useRef<(() => void) | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const file = useRef<HTMLInputElement>(null)
@@ -119,7 +193,49 @@ export function EllaChat({ rooms, preview = false, photos = false, screen, open 
     box.scrollTo({ top: last ? box.scrollTop + last.getBoundingClientRect().top - box.getBoundingClientRect().top - 8 : box.scrollHeight })
   }, [messages, busy, error, open])
 
+  const quiet = () => {
+    stopMic.current?.()
+    stopMic.current = null
+    setListening(false)
+    hush()
+    setSpeaking(-1)
+  }
+  // Closing, minimising or leaving the tab stops the microphone and the voice.
+  useEffect(() => {
+    if (!voice || !open) return
+    const load = () => setHebrew(hebrewVoice())
+    const away = () => { if (document.hidden) quiet() }
+    load()
+    window.speechSynthesis?.addEventListener?.('voiceschanged', load)
+    document.addEventListener('visibilitychange', away)
+    return () => {
+      window.speechSynthesis?.removeEventListener?.('voiceschanged', load)
+      document.removeEventListener('visibilitychange', away)
+      quiet()
+    }
+  }, [voice, open])
+  const listen = () => {
+    if (listening) return quiet()
+    quiet()
+    setHeard('')
+    const before = input.trim()
+    try {
+      const stop = dictate({
+        text: (t) => { if (stopMic.current === stop) setInput([before, t].filter(Boolean).join(' ').slice(0, 1200)) },
+        end: (failed) => {
+          if (stopMic.current !== stop) return
+          stopMic.current = null
+          setListening(false)
+          setHeard(failed === 'denied' ? 'אין גישה למיקרופון. אפשר להמשיך לכתוב כאן.' : failed ? 'ההכתבה לא הצליחה. אפשר לנסות שוב או לכתוב.' : '')
+        },
+      })
+      stopMic.current = stop
+      setListening(true)
+    } catch { setHeard('ההכתבה לא הצליחה. אפשר לנסות שוב או לכתוב.') }
+  }
+
   const restart = (next: string) => {
+    quiet()
     talk.current++
     setRoomId(next)
     setMessages([])
@@ -159,6 +275,7 @@ export function EllaChat({ rooms, preview = false, photos = false, screen, open 
     if (!value || busy || !ready) return
     const next: Message[] = [...messages, { role: 'user', text: value, ...(photo ? { photo } : {}) }]
     setMessages(next)
+    quiet()
     setInput('')
     setPhoto('')
     void ask(next)
@@ -186,7 +303,7 @@ export function EllaChat({ rooms, preview = false, photos = false, screen, open 
         <div className="ella-msg" data-ella-message="assistant">
           <span className="ella-from" dir="ltr"><Stars />Ella</span>
           <p>{ready
-            ? `היי, אני Ella, המעצבת הדיגיטלית של Petite Dreams. אני כאן כדי לעזור לכם להפוך את חבילת העיצוב שלכם לחדר אמיתי. מה תרצו לדייק?`
+            ? `היי, אני Ella, המעצבת הדיגיטלית של Petite Dreams. אני כאן כדי לעזור לכם להפוך את חבילת העיצוב שלכם לחדר אמיתי.${room ? ` אני רואה שבחרתם ״${room.name}״ עבור ${room.children.length ? `החדר של ${room.children.join(' ו')}` : 'החדר שלכם'}.` : ''} מה תרצו לדייק?`
             : 'היי, אני Ella, המעצבת הדיגיטלית של Petite Dreams. בחרו חדר ונתחיל.'}</p>
         </div>
         {messages.map((m, i) => (
@@ -194,7 +311,12 @@ export function EllaChat({ rooms, preview = false, photos = false, screen, open 
             {m.role === 'assistant' ? <span className="ella-from" dir="ltr"><Stars />Ella</span> : <span className="sr-only">אתם:</span>}
             {m.photo && <img className="ella-sent" src={m.photo} alt="התמונה ששלחתם" />}
             <p>{m.role === 'assistant' ? rich(m.text) : m.text}</p>
-            {m.role === 'assistant' && <AnswerExtras m={m} onLeave={leave} />}
+            {m.role === 'assistant' && voice && hebrew && (
+              <button type="button" className="ella-listen" onClick={() => { if (speaking === i) return quiet(); quiet(); setSpeaking(i); speak(m.text, hebrew, () => setSpeaking((now) => (now === i ? -1 : now))) }}>
+                {speaking === i ? <><Square size={14} aria-hidden />אלה עונה · עצירה</> : <><Volume2 size={16} aria-hidden />השמעה</>}
+              </button>
+            )}
+            {m.role === 'assistant' && <AnswerExtras m={m} room={room} photo={messages.slice(0, i).reverse().find((x) => x.photo)?.photo} onLeave={leave} />}
           </div>
         ))}
         {!messages.length && ready && <div className="ella-starters">{(screen === 'mix' ? MIX_STARTERS : STARTERS).map((s) => <button key={s} type="button" onClick={() => send(s)}>{s}</button>)}</div>}
@@ -211,9 +333,11 @@ export function EllaChat({ rooms, preview = false, photos = false, screen, open 
         <button type="button" className="ella-upload" onClick={() => file.current?.click()}><ImagePlus size={20} aria-hidden /><span>העלאת תמונה<small>החדר, פריט או פינה שתרצו להתייעץ לגביהם</small></span></button>
       ))}
       <input ref={file} type="file" accept="image/*" hidden aria-label="בחירת תמונה להתייעצות" onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = '' }} />
+      {(listening || heard) && <p className="ella-heard" role="status">{listening ? 'אני מקשיבה… הטקסט יופיע כאן ותוכלו לתקן לפני השליחה. זיהוי הדיבור נעשה בשירות של הדפדפן.' : heard}</p>}
       <form onSubmit={(e) => { e.preventDefault(); send(input) }}>
         <textarea rows={1} maxLength={1200} value={input} disabled={!ready} aria-label="הודעה לאלה" placeholder="מה תרצו לדייק בחדר?" onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input) } }} />
+        {voice && canDictate() && <button type="button" className="ella-mic" aria-label={listening ? 'עצירת ההכתבה' : 'הכתבה'} aria-pressed={listening} disabled={!ready} onClick={listen}>{listening ? <Square size={16} /> : <Mic size={20} />}</button>}
         <button type="submit" aria-label="שליחה" disabled={busy || !ready || (!input.trim() && !photo)}><Send size={18} /></button>
       </form>
       <p className="ella-foot">הייעוץ עקרוני ואינו תכנון מדוד או אישור בטיחות. השיחה אינה נשמרת.</p>

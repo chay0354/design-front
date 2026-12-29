@@ -272,8 +272,8 @@ test('Ella: closed for customers by default; when open, a room is chosen and the
   let open = false
   const sent: any[] = []
   let fail = true
-  const rooms = [{ id: 'r1', name: 'יער קסום', children: ['נועה'] }, { id: 'r2', name: 'ספארי', children: ['איתי', 'דן'] }]
-  await page.route('**/api/ella/status', (r) => r.fulfill({ json: { open, photos: open, rooms: open ? rooms : [] } }))
+  const rooms = [{ id: 'r1', name: 'יער קסום', children: ['נועה'] }, { id: 'r2', name: 'ספארי', children: ['איתי', 'דן'], packageId: 'p2' }]
+  await page.route('**/api/ella/status', (r) => r.fulfill({ json: { open, photos: open, voice: open, rooms: open ? rooms : [] } }))
   await page.route('**/api/ella/chat', (r) => {
     sent.push(r.request().postDataJSON())
     if (fail) { fail = false; return r.fulfill({ status: 502, json: { error: 'לא הצלחתי לענות כרגע, נסו שוב' } }) }
@@ -283,6 +283,19 @@ test('Ella: closed for customers by default; when open, a room is chosen and the
       products: [{ name: 'שטיח עגול טבעי', image: '', price: '', note: 'מתוך החבילה', href: '/package/p2?room=r2&view=shopping' }],
       actions: [{ key: 'open_mix_match', label: 'לחלופות ב־Mix & Match', href: '/package/p2?room=r2&view=mix' }],
     } })
+  })
+  let denied = false
+  const kept: any[] = [], pictures: any[] = []
+  await page.route('**/api/ella/keep', (r) => { kept.push(r.request().postDataJSON()); return r.fulfill({ json: { line: 'x' } }) })
+  await page.route('**/api/rooms/mix-match', (r) => { pictures.push(r.request().postDataJSON()); return pictures.length === 1 ? r.fulfill({ status: 502, json: { error: 'x' } }) : r.fulfill({ json: { id: 'v1', imageUrl: '/assets/qa3/club-storage.webp' } }) })
+  await page.exposeFunction('micDenied', () => denied)
+  await page.addInitScript(() => {
+    (window as any).SpeechRecognition = class {
+      onresult: any; onerror: any; onend: any
+      async start() { (window as any).mic = 'on'; if (await (window as any).micDenied()) { this.onerror({ error: 'not-allowed' }); this.onend() } else this.onresult({ results: [[{ transcript: 'איזה שטיח מתאים' }]] }) }
+      abort() { (window as any).mic = 'off' }
+      stop() {}
+    }
   })
   await page.goto('/account')
   const cta = page.getByRole('button', { name: /להתייעצות עם אלה/ })
@@ -306,11 +319,29 @@ test('Ella: closed for customers by default; when open, a room is chosen and the
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/ella-m.png' })
   await page.setViewportSize({ width: 1280, height: 800 })
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/ella-d.png' })
+  // Keeping a recommendation: says what and where, saves only on the second click. No photo yet, so no picture is offered.
+  await expect(chat.getByRole('button', { name: 'להמחשה בצילום שלכם' })).toHaveCount(0)
+  await chat.getByRole('button', { name: '+ שמירה לבחירות שלי' }).click()
+  await expect(chat.locator('[data-ella-keep]')).toContainText('החדר של איתי ודן')
+  expect(kept).toEqual([])
+  await chat.getByLabel('מה לשמור').selectOption('שטיח עגול טבעי')
+  await chat.getByRole('button', { name: 'שמירה', exact: true }).click()
+  await expect(chat.getByText(/נשמר ב״פתק לעצמי״/)).toBeVisible()
+  expect(kept).toEqual([{ roomId: 'r2', name: 'שטיח עגול טבעי' }])
+  // Dictation fills the box and waits for the customer; closing the chat stops the microphone.
+  await chat.getByRole('button', { name: 'הכתבה' }).click()
+  await expect(chat.getByLabel('הודעה לאלה')).toHaveValue('איזה שטיח מתאים')
+  await expect(chat.getByText(/אני מקשיבה/)).toBeVisible()
+  expect(sent).toHaveLength(2)
   // Minimised, the conversation waits; a photo goes with one message only and can be removed before that.
   await chat.getByRole('button', { name: 'מזעור השיחה' }).click()
   await expect(chat).toHaveCount(0)
+  expect(await page.evaluate(() => (window as any).mic)).toBe('off')
   await page.getByRole('button', { name: /להמשך השיחה עם אלה/ }).click()
   await expect(chat.locator('[data-ella-message=user]')).toHaveCount(1)
+  denied = true
+  await chat.getByRole('button', { name: 'הכתבה' }).click()
+  await expect(chat.getByText(/אין גישה למיקרופון/)).toBeVisible()
   const picture = { name: 'room.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') }
   const file = chat.locator('input[type=file]')
   await file.setInputFiles(picture)
@@ -324,6 +355,13 @@ test('Ella: closed for customers by default; when open, a room is chosen and the
   await expect.poll(() => sent.length).toBe(3)
   expect(sent[2].photo).toMatch(/^data:image\/jpeg;base64,/)
   expect(JSON.stringify(sent[2].messages)).not.toContain('base64')
+  // The picture is made only on a click, from the photo that was sent; a failure says so and can be repeated.
+  const draw = chat.getByRole('button', { name: 'להמחשה בצילום שלכם' })
+  await draw.click()
+  await expect(chat.getByText(/לא הצלחנו ליצור המחשה/)).toBeVisible()
+  await draw.click()
+  await expect(chat.locator('[data-ella-picture]')).toContainText('לא מדידה')
+  expect(pictures[1]).toMatchObject({ packageId: 'p2', wallColor: { name: 'מרווה מעושן', hex: '#9A9F80' } })
   await chat.getByLabel('על איזה חדר תרצו להתייעץ?').selectOption('r1')
   await expect(chat.locator('[data-ella-message=user]')).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -358,4 +396,21 @@ test('admin: Ella’s knowledge is approved record by record, and she cannot be 
   expect(bodies).toEqual([{ text: 'נוסח חדש' }, { status: 'approved' }])
   await box.getByRole('button', { name: 'פתיחה ללקוחות' }).click()
   await expect(box).toContainText('פתוחה ללקוחות')
+})
+
+test('admin: the studio’s scenarios run against Ella, failures come first and stay after a reload', async ({ page }) => {
+  await admin(page)
+  await page.route('**/api/ella/knowledge', (r) => r.fulfill({ json: { enabled: false, open: false, photos: true, voice: false, scenarios: 3, missing: [], records: [] } }))
+  await page.route('**/api/ella/scenarios', (r) => r.fulfill({ json: { scenarios: [{ id: 'A', priority: 'P0', given: '', ask: 'שאלה א', expected: 'ציפייה א' }, { id: 'B', priority: 'P0', given: '', ask: 'שאלה ב', expected: 'ציפייה ב' }, { id: 'C', priority: 'P1', given: '', ask: 'שאלה ג', expected: 'ציפייה ג' }] } }))
+  const ran: string[] = []
+  await page.route('**/api/ella/scenarios/*', (r) => { const id = r.request().url().split('/').pop()!; ran.push(id); return r.fulfill({ json: { id, pass: id === 'A', reply: 'תשובה ' + id, reason: 'סיבה' } }) })
+  await page.goto('/admin?tab=studio')
+  const box = page.locator('[data-ella-scenarios]')
+  await box.locator('summary').first().click()
+  await box.getByRole('button', { name: 'הרצת התרחישים הקריטיים' }).click()
+  await expect(box).toContainText('2 מתוך 3 נבדקו · 1 לבדיקה')
+  expect(ran.sort()).toEqual(['A', 'B'])
+  await expect(box.locator('details summary')).toHaveText([/שאלה ב/, /שאלה א/])
+  await page.reload()
+  await expect(box).toContainText('2 מתוך 3 נבדקו')
 })

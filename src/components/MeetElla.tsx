@@ -14,18 +14,20 @@ import '../styles/meet-ella.css'
 export function MeetElla({ variant = 'full', orderItemId, screen, hideClosed = false }: { variant?: 'mini' | 'card' | 'full' | 'line'; orderItemId?: string; screen?: EllaScreen; hideClosed?: boolean }) {
   const [rooms, setRooms] = useState<EllaRoom[]>([])
   const [photos, setPhotos] = useState(false)
+  const [voice, setVoice] = useState(false)
   const [chat, setChat] = useState<'closed' | 'open' | 'min'>('closed')
   const talks = variant === 'full' || variant === 'line'
   useEffect(() => {
     if (!talks) return
     let active = true
     setChat('closed')
-    apiFetch<{ open?: boolean; photos?: boolean; rooms?: EllaRoom[] }>('/api/ella/status')
+    apiFetch<{ open?: boolean; photos?: boolean; voice?: boolean; rooms?: EllaRoom[] }>('/api/ella/status')
       .then((s) => {
         if (!active) return
         const all = s?.open === true && Array.isArray(s.rooms) ? s.rooms : []
         setRooms(orderItemId ? all.filter((r) => r.id === orderItemId) : all)
         setPhotos(s?.photos === true)
+        setVoice(s?.voice === true)
       })
       .catch(() => undefined)
     return () => { active = false }
@@ -34,7 +36,7 @@ export function MeetElla({ variant = 'full', orderItemId, screen, hideClosed = f
   // Inside a room the card names its children, as the studio wrote it.
   const kids = orderItemId ? rooms[0]?.children ?? [] : []
   const mine = kids.length ? `חבילת העיצוב של ${kids.join(' ו')}` : 'חבילות העיצוב שלכם'
-  const dialog = chat !== 'closed' && <EllaChat rooms={rooms} photos={photos} screen={screen} open={chat === 'open'} onMinimize={() => setChat('min')} onClose={() => setChat('closed')} />
+  const dialog = chat !== 'closed' && <EllaChat rooms={rooms} photos={photos} voice={voice} screen={screen} open={chat === 'open'} onMinimize={() => setChat('min')} onClose={() => setChat('closed')} />
   if (hideClosed && !ready) return null
   if (variant === 'line')
     return (

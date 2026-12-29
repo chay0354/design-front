@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { apiFetch } from '../../utils/backend'
 import { EllaChat, type EllaRoom } from '../EllaChat'
+import { EllaScenarios } from './EllaScenarios'
 import { Badge, cardClass, formatDate, inputClass, primaryButton, secondaryButton, useAdminData } from './shared'
 
 type Field = 'text' | 'never' | 'example'
@@ -11,7 +12,7 @@ interface EllaRecord {
   text: string; never: string; example: string; guide?: string; triggers: string[]; ask: string[]; ages: string[]
   core?: boolean; approvedAt: string; approvedBy: string
 }
-interface View { enabled?: boolean; photos?: boolean; open?: boolean; missing?: string[]; records?: EllaRecord[] }
+interface View { enabled?: boolean; photos?: boolean; voice?: boolean; scenarios?: number; open?: boolean; missing?: string[]; records?: EllaRecord[] }
 type Filter = 'all' | 'core' | 'decided' | 'review' | 'approved'
 
 const FILTERS: { id: Filter; label: string; test: (r: EllaRecord) => boolean }[] = [
@@ -78,12 +79,16 @@ export function EllaKnowledge() {
               שיחת ניסיון לצוות
             </button>
           </div>
-          <label className="mt-3 flex min-h-[44px] items-center gap-2 text-sm">
-            <input type="checkbox" checked={data.photos === true} disabled={!!busy} onChange={(e) => { const enabled = e.target.checked; void run('photos', async () => setData(await apiFetch<View>('/api/ella/photos', { body: { enabled } }))) }} />
-            לקוחות יכולים לצרף תמונה לשיחה (בשיחת הניסיון זה תמיד פעיל)
-          </label>
+          {([['photos', 'לקוחות יכולים לצרף תמונה לשיחה'], ['voice', 'הכתבה והשמעה קולית ללקוחות (מומלץ לנסות קודם בטלפון, בשיחת הניסיון)']] as const).map(([key, label]) => (
+            <label key={key} className="mt-2 flex min-h-[44px] items-center gap-2 text-sm">
+              <input type="checkbox" checked={data[key] === true} disabled={!!busy} onChange={(e) => { const body = { [key]: e.target.checked }; void run(key, async () => setData(await apiFetch<View>('/api/ella/gates', { body }))) }} />
+              {label}
+            </label>
+          ))}
           {missing.length > 0 && <p className="mt-2 text-sm text-[#6F6A64]">לפני הפתיחה צריך לאשר: {missing.join(', ')}.</p>}
           {failed && <p role="alert" className="mt-3 text-sm text-red-700">{failed}</p>}
+
+          {!!data.scenarios && <EllaScenarios count={data.scenarios} />}
 
           <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="סינון">
             {FILTERS.map((f) => (
@@ -147,7 +152,7 @@ export function EllaKnowledge() {
           {!shown.length && <p className="mt-4 text-sm text-[#6F6A64]">אין רשומות מתאימות.</p>}
         </>
       )}
-      {preview && <EllaChat rooms={preview} preview photos onClose={() => setPreview(null)} />}
+      {preview && <EllaChat rooms={preview} preview photos voice onClose={() => setPreview(null)} />}
     </section>
   )
 }

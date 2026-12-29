@@ -22,6 +22,7 @@ import { PALETTE_DISPLAY, displayColorScaleName } from '../data/colorScales'
 import { visibleShoppingCategories, type ThemePackage, type ThemeShoppingItem } from '../data/themePackages'
 import { useEffect, useState } from 'react'
 import { MeetElla } from '../components/MeetElla'
+import { ROOM_NOTE_EVENT } from '../utils/roomNoteEvent'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { themeConcept } from '../data/themeConcepts'
 import { Header } from '../components/Header'
@@ -838,6 +839,19 @@ function RoomNotes({ userId, roomKey, previousRoomKey, childName, initialTab, on
     } catch {
       return EMPTY_NOTES
     }
+  })
+  useEffect(() => {
+    const add = (e: Event) => {
+      const { roomKey: key, line } = (e as CustomEvent<{ roomKey: string; line: string }>).detail
+      if (key !== roomKey) return
+      setNotes((current) => {
+        if (current.self.includes(line)) return current
+        const free = current.self.findIndex((x) => !x.trim())
+        return { ...current, self: free < 0 ? [...current.self, line] : current.self.map((x, i) => (i === free ? line : x)) }
+      })
+    }
+    window.addEventListener(ROOM_NOTE_EVENT, add)
+    return () => window.removeEventListener(ROOM_NOTE_EVENT, add)
   })
   const meta = NOTE_TABS[tab]
   const lines: NoteTask[] =
