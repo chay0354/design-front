@@ -261,7 +261,7 @@ export function MixMatchScreen({ userId, roomKey, packageId, collectionEn, hero,
               <small>ראו את הבחירות בהדמיה. לאחר שמירה, הפריטים יעודכנו ברשימת הקניות שלכם.</small>
             </section>
           )}
-          <MeetElla variant="full" />
+          <MeetElla variant="full" orderItemId={roomKey} screen="mix" />
           <button type="button" className="cta primary" disabled={!summary.length} onClick={() => setStep('room')}>
             להמחשת העיצוב בחדר שלי
           </button>

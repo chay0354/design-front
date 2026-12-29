@@ -273,11 +273,16 @@ test('Ella: closed for customers by default; when open, a room is chosen and the
   const sent: any[] = []
   let fail = true
   const rooms = [{ id: 'r1', name: 'יער קסום', children: ['נועה'] }, { id: 'r2', name: 'ספארי', children: ['איתי', 'דן'] }]
-  await page.route('**/api/ella/status', (r) => r.fulfill({ json: { open, rooms: open ? rooms : [] } }))
+  await page.route('**/api/ella/status', (r) => r.fulfill({ json: { open, photos: open, rooms: open ? rooms : [] } }))
   await page.route('**/api/ella/chat', (r) => {
     sent.push(r.request().postDataJSON())
     if (fail) { fail = false; return r.fulfill({ status: 502, json: { error: 'לא הצלחתי לענות כרגע, נסו שוב' } }) }
-    return r.fulfill({ json: { reply: 'הייתי מתחילה בשטיח, כי הוא מחבר בין המיטות. [למדריך](/guides/main-wall) [רע](javascript:alert(1))' } })
+    return r.fulfill({ json: {
+      reply: 'הייתי מתחילה בגוון מרווה מעושן, כי הוא מתחבר היטב לעץ ולטקסטיל. [למדריך](/guides/main-wall) [רע](javascript:alert(1))',
+      shades: [{ name: 'מרווה מעושן', code: '', hex: '#9A9F80', note: 'בחירת הסטודיו' }, { name: 'בז׳ חם', code: '', hex: '#CBBDA8', note: 'חלופת הסטודיו' }],
+      products: [{ name: 'שטיח עגול טבעי', image: '', price: '', note: 'מתוך החבילה', href: '/package/p2?room=r2&view=shopping' }],
+      actions: [{ key: 'open_mix_match', label: 'לחלופות ב־Mix & Match', href: '/package/p2?room=r2&view=mix' }],
+    } })
   })
   await page.goto('/account')
   const cta = page.getByRole('button', { name: /להתייעצות עם אלה/ })
@@ -287,30 +292,51 @@ test('Ella: closed for customers by default; when open, a room is chosen and the
   await cta.click()
   const chat = page.getByRole('dialog', { name: 'שיחה עם Ella' })
   await expect(chat.getByLabel('הודעה לאלה')).toBeDisabled()
-  await chat.getByLabel('על איזה חדר מדברים?').selectOption('r2')
-  await chat.getByRole('button', { name: 'שני ילדים בחדר אחד, איך מעמידים?' }).click()
+  await chat.getByLabel('על איזה חדר תרצו להתייעץ?').selectOption('r2')
+  await chat.getByRole('button', { name: 'מתלבטים בגוון?' }).click()
   await expect(chat.getByRole('alert')).toContainText('לא הצלחתי לענות')
   await chat.getByRole('button', { name: 'ניסיון חוזר' }).click()
-  await expect(chat.locator('[data-ella-message=assistant]').last()).toContainText('הייתי מתחילה בשטיח')
+  await expect(chat.locator('[data-ella-message=assistant]').last()).toContainText('הייתי מתחילה בגוון')
   await expect(chat.locator('[data-ella-message=user]')).toHaveCount(1)
-  await expect(chat.getByRole('link')).toHaveCount(1)
-  expect(sent[1]).toEqual({ messages: [{ role: 'user', text: 'שני ילדים בחדר אחד, איך מעמידים?' }], roomId: 'r2' })
+  await expect(chat.getByRole('link')).toHaveText(['למדריך', 'לפריט ברשימת הקניות', 'לחלופות ב־Mix & Match'])
+  await expect(chat.locator('[data-ella-shades] figure')).toHaveCount(2)
+  expect(sent[1]).toEqual({ messages: [{ role: 'user', text: 'מתלבטים בגוון?' }], roomId: 'r2', screen: 'club' })
   const box = (role: string) => chat.locator(`[data-ella-message=${role}]`).last().evaluate((e) => { const b = e.getBoundingClientRect(); return b.left < innerWidth - b.right ? 'left' : 'right' })
   expect([await box('assistant'), await box('user')]).toEqual(['left', 'right'])
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/ella-m.png' })
   await page.setViewportSize({ width: 1280, height: 800 })
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/ella-d.png' })
-  await chat.getByLabel('על איזה חדר מדברים?').selectOption('r1')
+  // Minimised, the conversation waits; a photo goes with one message only and can be removed before that.
+  await chat.getByRole('button', { name: 'מזעור השיחה' }).click()
+  await expect(chat).toHaveCount(0)
+  await page.getByRole('button', { name: /להמשך השיחה עם אלה/ }).click()
+  await expect(chat.locator('[data-ella-message=user]')).toHaveCount(1)
+  const picture = { name: 'room.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') }
+  const file = chat.locator('input[type=file]')
+  await file.setInputFiles(picture)
+  await chat.getByRole('button', { name: 'הסרת התמונה' }).click()
+  await expect(chat.locator('[data-ella-photo]')).toHaveCount(0)
+  await file.setInputFiles(picture)
+  await expect(chat.locator('[data-ella-photo]')).toBeVisible()
+  await chat.getByLabel('הודעה לאלה').fill('זה הקיר שלנו')
+  await chat.getByRole('button', { name: 'שליחה' }).click()
+  await expect(chat.locator('[data-ella-message=user]')).toHaveCount(2)
+  await expect.poll(() => sent.length).toBe(3)
+  expect(sent[2].photo).toMatch(/^data:image\/jpeg;base64,/)
+  expect(JSON.stringify(sent[2].messages)).not.toContain('base64')
+  await chat.getByLabel('על איזה חדר תרצו להתייעץ?').selectOption('r1')
   await expect(chat.locator('[data-ella-message=user]')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(chat).toHaveCount(0)
-  await cta.click()
+  await page.getByRole('button', { name: /להמשך השיחה עם אלה/ }).click()
   await expect(chat).toBeVisible()
+  await chat.getByRole('button', { name: 'סגירה' }).click()
+  await expect(cta).toBeVisible()
 })
 
 test('admin: Ella’s knowledge is approved record by record, and she cannot be opened before the core is approved', async ({ page }) => {
   await admin(page)
-  const record = { id: 'ELLA-SAFETY', topic: 'בטיחות', source: 'DELTA', revision: '1.0', status: 'draft', text: 'נוסח', core: true, approvedAt: '', approvedBy: '' }
+  const record = { id: 'ELLA-SAFETY', domain: '13_safety', domainName: 'בטיחות ותחזוקה', kind: 'decided', topic: 'בטיחות', source: 'S01', revision: '1.0', status: 'draft', text: 'נוסח', never: 'אסור', example: 'דוגמה', triggers: ['קומתיים'], ask: [], ages: ['all'], core: true, approvedAt: '', approvedBy: '' }
   const view = (o = {}, v = {}) => ({ enabled: false, open: false, missing: ['בטיחות'], records: [{ ...record, ...o }], ...v })
   const bodies: any[] = []
   await page.route('**/api/ella/knowledge', (r) => r.fulfill({ json: view() }))
@@ -324,7 +350,7 @@ test('admin: Ella’s knowledge is approved record by record, and she cannot be 
   const box = page.locator('[data-ella-knowledge]')
   await expect(box.getByRole('button', { name: 'פתיחה ללקוחות' })).toBeDisabled()
   await box.locator('summary').click()
-  await box.getByLabel('נוסח: בטיחות').fill('נוסח חדש')
+  await box.getByLabel('העמדה המקצועית: בטיחות').fill('נוסח חדש')
   await expect(box.getByRole('button', { name: 'אישור הידע' })).toHaveCount(0)
   await box.getByRole('button', { name: 'שמירת הנוסח כטיוטה' }).click()
   await box.getByRole('button', { name: 'אישור הידע' }).click()

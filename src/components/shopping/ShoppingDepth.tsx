@@ -5,6 +5,7 @@ import { trackedLink } from '../../utils/affiliate'
 import { NIRLAT, isPaintItem, paintPlan, type KitName, type WallLayout } from '../../utils/paint'
 import { sizedImage } from '../../utils/sizedImage'
 import { GROUPS, budgetTotals, ils, inBudget, isBought, priceOf, supplierOf, type Row } from './model'
+import { MeetElla } from '../MeetElla'
 import '../../styles/shopping-depth.css'
 
 /**
@@ -99,7 +100,7 @@ function PaintDetails({ row, ctx }: { row: Row; ctx: DepthContext }) {
             </a>
             .
           </p>
-          <p className="sd-ella">מתלבטים בכמות? התייעצו עם Ella</p>
+          <MeetElla variant="line" orderItemId={ctx.roomKey} screen="shopping" />
         </div>
       )}
     </div>

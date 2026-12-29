@@ -21,6 +21,7 @@ import { supabase } from '../lib/supabase'
 import { PALETTE_DISPLAY, displayColorScaleName } from '../data/colorScales'
 import { visibleShoppingCategories, type ThemePackage, type ThemeShoppingItem } from '../data/themePackages'
 import { useEffect, useState } from 'react'
+import { MeetElla } from '../components/MeetElla'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { themeConcept } from '../data/themeConcepts'
 import { Header } from '../components/Header'
@@ -531,6 +532,9 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
               </a>
             </section>
           )}
+
+          {/* Room Package V5: Ella between the budget and the guides, once she is open for this room. */}
+          {entry?.orderItemId && !entry.archivedAt && <MeetElla variant="full" orderItemId={entry.orderItemId} screen="package" hideClosed />}
 
           <section className="implementation" id="implementation">
             <div className="ey">THE IMPLEMENTATION GUIDE</div>

@@ -711,7 +711,7 @@ export function AccountPage() {
                 <BrandHebrew>מועדון החברים שלנו</BrandHebrew>
                 <h2>ההשראה ממשיכה גם אחרי שהחדר מוכן.</h2>
                 <p>ידע מקצועי, השראות מתחדשות, המלצות והטבות בלעדיות, בהתאמה לחבילות העיצוב שרכשתם, לגיל העדכני של ילדיכם ולצורכיהם המשתנים לאורך השנים.</p>
-                <MeetElla variant="full" />
+                <MeetElla variant="full" screen="club" />
                 <div className="club-editorial">
                   <article className="article master-row">
                     <img alt="" src="/assets/qa3/club-storage.webp" />

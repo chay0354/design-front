@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../utils/backend'
-import { EllaChat, type EllaRoom } from './EllaChat'
+import { EllaChat, type EllaRoom, type EllaScreen } from './EllaChat'
 import '../styles/meet-ella.css'
 
 /**
@@ -8,19 +8,41 @@ import '../styles/meet-ella.css'
  * - "mini": the purchase screens' banner (name and role only)
  * - "card": with her description (package preview)
  * - "full": with the consult action (Petite Club). The action opens only when the server says she is open to this account.
+ * - "line": one sentence with a link, where a question may come up
+ * `orderItemId`: inside a room the conversation is about that room only. `hideClosed`: nothing is shown until she can answer.
  */
-export function MeetElla({ variant = 'full' }: { variant?: 'mini' | 'card' | 'full' }) {
+export function MeetElla({ variant = 'full', orderItemId, screen, hideClosed = false }: { variant?: 'mini' | 'card' | 'full' | 'line'; orderItemId?: string; screen?: EllaScreen; hideClosed?: boolean }) {
   const [rooms, setRooms] = useState<EllaRoom[]>([])
-  const [chat, setChat] = useState(false)
+  const [photos, setPhotos] = useState(false)
+  const [chat, setChat] = useState<'closed' | 'open' | 'min'>('closed')
+  const talks = variant === 'full' || variant === 'line'
   useEffect(() => {
-    if (variant !== 'full') return
+    if (!talks) return
     let active = true
-    apiFetch<{ open?: boolean; rooms?: EllaRoom[] }>('/api/ella/status')
-      .then((s) => { if (active) setRooms(s?.open === true && Array.isArray(s.rooms) ? s.rooms : []) })
+    setChat('closed')
+    apiFetch<{ open?: boolean; photos?: boolean; rooms?: EllaRoom[] }>('/api/ella/status')
+      .then((s) => {
+        if (!active) return
+        const all = s?.open === true && Array.isArray(s.rooms) ? s.rooms : []
+        setRooms(orderItemId ? all.filter((r) => r.id === orderItemId) : all)
+        setPhotos(s?.photos === true)
+      })
       .catch(() => undefined)
     return () => { active = false }
-  }, [variant])
+  }, [talks, orderItemId])
   const ready = rooms.length > 0
+  // Inside a room the card names its children, as the studio wrote it.
+  const kids = orderItemId ? rooms[0]?.children ?? [] : []
+  const mine = kids.length ? `חבילת העיצוב של ${kids.join(' ו')}` : 'חבילות העיצוב שלכם'
+  const dialog = chat !== 'closed' && <EllaChat rooms={rooms} photos={photos} screen={screen} open={chat === 'open'} onMinimize={() => setChat('min')} onClose={() => setChat('closed')} />
+  if (hideClosed && !ready) return null
+  if (variant === 'line')
+    return (
+      <p className="sd-ella">
+        מתלבטים בכמות? {ready ? <button type="button" onClick={() => setChat('open')}>התייעצו עם Ella</button> : 'התייעצו עם Ella'}
+        {dialog}
+      </p>
+    )
   return (
     <div className={`meet-ella ${variant}`} data-meet-ella={variant}>
       <div className="ella-head">
@@ -35,21 +57,21 @@ export function MeetElla({ variant = 'full' }: { variant?: 'mini' | 'card' | 'fu
       </div>
       {variant !== 'mini' && (
         <p>
-          מכירה את חבילות העיצוב שלכם ומלווה אתכם לאורך תהליך יישום העיצוב, עונה על שאלות ומייעצת מתוך הידע והניסיון המקצועי של
+          מכירה את {mine} ומלווה אתכם לאורך תהליך יישום העיצוב, עונה על שאלות ומייעצת מתוך הידע והניסיון המקצועי של
           הסטודיו.
         </p>
       )}
       {variant === 'full' && (
         <>
-          <button className="ella-cta" type="button" disabled={!ready} onClick={() => setChat(true)} aria-describedby={ready ? undefined : 'ella-soon'}>
-            להתייעצות עם אלה ←
+          <button className="ella-cta" type="button" disabled={!ready} onClick={() => setChat('open')} aria-describedby={ready ? undefined : 'ella-soon'}>
+            {chat === 'min' ? 'להמשך השיחה עם אלה ←' : 'להתייעצות עם אלה ←'}
           </button>
           {!ready && (
             <span id="ella-soon" className="ella-soon">
               בקרוב
             </span>
           )}
-          {chat && <EllaChat rooms={rooms} onClose={() => setChat(false)} />}
+          {dialog}
         </>
       )}
     </div>

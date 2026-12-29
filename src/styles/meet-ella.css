@@ -19,9 +19,11 @@
 .ella-chat{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:none;height:min(92dvh,760px);max-height:none;border:0;padding:0;background:#F5F2ED;color:#3B3834;border-radius:14px 14px 0 0;font-size:16px}
 .ella-chat[open]{display:flex;flex-direction:column}
 .ella-chat::backdrop{background:rgba(60,52,44,.4)}
-.ella-chat header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #D5CDC0}
-.ella-chat header p{flex:1;margin:0;font-size:14px;line-height:1.4;color:#5F564D}
-.ella-chat .ella-logo{display:flex;flex-direction:column;align-items:center;line-height:1}
+.ella-grip{flex:none;width:44px;height:4px;margin:8px auto 0;background:#B5A999}
+.ella-chat header{display:grid;grid-template-columns:44px auto auto 44px;align-items:center;justify-content:space-between;gap:14px;padding:8px 14px 12px;margin:0;border-bottom:1px solid #D5CDC0}
+.ella-chat header p{margin:0;padding-right:16px;border-right:1px solid #A08670;font-size:16px;line-height:1.4;color:#3B3834;justify-self:start}
+.ella-chat .ella-where{flex:none;margin:0;padding:10px 16px 0;text-align:center;font-size:14px;color:#6F6458}
+.ella-chat .ella-logo{justify-self:end;display:flex;flex-direction:column;align-items:center;line-height:1}
 .ella-chat .ella-logo span{font-size:10px;letter-spacing:3px}
 .ella-chat .ella-logo strong{font:400 28px/1 Georgia,serif;color:#7A5F44}
 .ella-chat header button{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;background:none;color:#5F564D}
@@ -34,10 +36,10 @@
 .ella-msg[data-ella-message=user]{align-self:flex-start}
 .ella-msg[data-ella-message=user] p{background:#CFC1AE;border-color:#CFC1AE;border-radius:12px 12px 3px 12px;color:#332C25}
 .ella-msg a{color:#6B4F35;text-decoration:underline;text-underline-offset:3px}
-.ella-from{display:block;text-align:left;font:400 15px/1.5 Georgia,serif;color:#7A5F44}
+.ella-from{display:flex;align-items:center;gap:6px;font:400 15px/1.5 Georgia,serif;color:#7A5F44}
 .ella-starters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ella-starters button{min-height:48px;padding:8px 10px;border:1px solid #D5CDC0;background:#fff;font-size:14px;line-height:1.45;text-align:right}
-.ella-wait{margin:0;font-size:14px;color:#6F6458;align-self:flex-end}
+.ella-wait{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;color:#6F6458;align-self:flex-end}
 .ella-error{margin:0;font-size:14px;color:#8A3B32}
 .ella-error button{border:0;background:none;text-decoration:underline;min-height:44px;color:inherit}
 .ella-chat form{display:flex;gap:8px;align-items:flex-end;margin:0 16px;border:1px solid #D5CDC0;background:#fff;padding:5px}
@@ -48,4 +50,33 @@
 .ella-chat form button svg{transform:scaleX(-1)}
 .ella-chat button:disabled{opacity:.45}
 .ella-foot{margin:0;padding:8px 16px max(10px,env(safe-area-inset-bottom));font-size:12px;line-height:1.5;color:#6F6458;text-align:center}
-@media(min-width:760px){.ella-chat{inset:0 auto 0 0;width:440px;height:100dvh;border-radius:0}}
+.ella-stars{width:26px;height:14px;flex:none;fill:#7A5F44}
+.ella-stars path:not(:first-child){fill:#B99A72}
+.ella-stars.live{width:36px;height:20px}
+.ella-stars.live path{transform-box:fill-box;transform-origin:center;animation:ella-breathe 2.4s ease-in-out infinite}
+.ella-stars.live path:nth-child(2){animation-delay:.35s}
+.ella-stars.live path:nth-child(3){animation-delay:.7s}
+@keyframes ella-breathe{0%,100%{opacity:.65;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}
+.ella-shades{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:8px}
+.ella-shades figure{margin:0;border:1px solid #D5CDC0;background:#fff;text-align:center}
+.ella-shades figure>span{display:block;height:64px}
+.ella-shades figcaption{padding:8px 6px;font-size:15px;line-height:1.4}
+.ella-shades bdi,.ella-shades small{display:block;font-size:13px;color:#7A5F44}
+.ella-fine{display:block;margin-top:4px;font-size:12px;color:#6F6458}
+.ella-product{display:flex;gap:12px;margin-top:8px;border:1px solid #D5CDC0;background:#fff;padding:8px}
+.ella-product img{width:92px;height:92px;flex:none;object-fit:contain}
+.ella-product div{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.ella-product strong{font-weight:400;line-height:1.4;overflow-wrap:anywhere}
+.ella-product small{font-size:13px;color:#6F6458}
+.ella-product a{align-self:start;min-height:44px;display:flex;align-items:center;font-size:14px}
+.ella-actions{display:grid;gap:8px;margin-top:8px}
+.ella-msg .ella-actions a{display:grid;place-items:center;min-height:46px;padding:6px 12px;border:1px solid #7A5F44;background:#F8F6F2;text-decoration:none;text-align:center;font-size:15px}
+.ella-sent{display:block;max-width:180px;max-height:180px;margin:0 0 6px}
+.ella-upload,.ella-photo{flex:none;display:flex;align-items:center;gap:10px;margin:0 16px 8px;padding:8px 12px;min-height:52px;border:1px solid #D5CDC0;background:#F8F6F2;color:#7A5F44;font-size:15px;text-align:right}
+.ella-upload small{display:block;font-size:12.5px;line-height:1.4;color:#6F6458}
+.ella-photo img{width:52px;height:52px;object-fit:cover}
+.ella-photo span{flex:1;font-size:13px;line-height:1.4;color:#5F564D}
+.ella-photo button{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;background:none;color:#5F564D}
+.sd-ella button{border:0;background:none;padding:6px 0;min-height:44px;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px}
+@media(prefers-reduced-motion:reduce){.ella-stars.live path{animation:none}}
+@media(min-width:760px){.ella-chat{inset:0 auto 0 0;width:440px;height:100dvh;border-radius:0}.ella-grip{display:none}}
