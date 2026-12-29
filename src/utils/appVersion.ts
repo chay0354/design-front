@@ -24,12 +24,18 @@ async function check() {
   return stale
 }
 
+/** The old version is never drawn on the way to the new one. */
+function reload() {
+  document.documentElement.style.visibility = 'hidden'
+  window.location.reload()
+}
+
 const safeToReload = () => Object.keys(getPendingTexts()).length === 0
 
 /** Called on every page change: loads the new version of the page being opened. */
 export function onRouteChange() {
   if (stale && safeToReload()) {
-    window.location.reload()
+    reload()
     return
   }
   void check()
@@ -40,7 +46,7 @@ export function watchAppVersion() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return
     void check().then((isStale) => {
-      if (isStale && safeToReload()) window.location.reload()
+      if (isStale && safeToReload()) reload()
     })
   })
   window.setInterval(() => void check(), 10 * 60_000)

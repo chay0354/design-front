@@ -1,7 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blank, categories, limits, publicationIssues, alternatives, wallDetails, wallInstruction, legalCompositions } from '../src/studio/model.ts'
-const product = (id, category, patch = {}) => ({id, title: id, category, status:'approved',url:'https://supplier.example/'+id,image:'/item.png',price:'₪ 10',width:'20',size:'20 cm',guide:'Verified manufacturer guide',facts:{availability:'in'},supplier:'supplier',tags:'',note:'',...patch})
+import { blank, categories, limits, publicationIssues, alternatives, wallDetails, wallInstruction, legalCompositions, isHoop } from '../src/studio/model.ts'
+import { lightingMissing, lightingLine, warmLightNote } from '../src/studio/lighting.ts'
+const LAMP = {voltage:'AC 90-260V',frequency:'50/60Hz',connector:'E27',colorTemp:'2700-3000K',israelFit:'כן'}
+const product = (id, category, patch = {}) => ({id, title: id, category, status:'approved',url:'https://supplier.example/'+id,image:'/item.png',price:'₪ 10',width:'20',size:'20 cm',guide:'Verified manufacturer guide',facts:{availability:'in',...(category===categories[0]?LAMP:{})},supplier:'supplier',tags:'',note:'',...patch})
 const piece = (id,qty=1) => ({id,qty,x:0,y:0,w:10,locked:false})
 function fixture() {
   const b=blank(), pool=[]
@@ -72,4 +74,32 @@ test('moulding only on request and only on the 120 cm line; six pictures never o
   assert.match(wallInstruction({wallLayout:'PD-W01'}),/No cornices/)
   assert.match(wallInstruction({wallLayout:'PD-W05',cornice:true}),/No cornices/)
   assert.equal(legalCompositions('PD-W01').some(c=>c.id==='C06'),false)
+})
+
+test('lighting: a lamp without a full checked specification stays for checking and blocks publication',()=>{
+  const lamp=(facts)=>product('l',categories[0],{facts})
+  assert.deepEqual(lightingMissing(lamp(LAMP)),[])
+  assert.match(lightingLine(lamp(LAMP)),/E27.*חשמלאי בעל רישיון/)
+  assert.deepEqual(lightingMissing(lamp({})),['סוג חיבור','מתח','תדר','אישור התאמה לישראל'])
+  assert.equal(lightingLine(lamp({...LAMP,israelFit:''})),'')
+  assert.match(lightingMissing(lamp({...LAMP,voltage:'110V'})).join(),/230V/)
+  assert.match(lightingMissing(lamp({...LAMP,frequency:'60Hz'})).join(),/50Hz/)
+  assert.match(lightingMissing(lamp({...LAMP,israelFit:'לא'})).join(),/ישראל/)
+  assert.deepEqual(lightingMissing(lamp({connector:'USB',voltage:'5V',israelFit:'כן'})),[])
+  assert.equal(warmLightNote(lamp(LAMP)),'')
+  assert.match(warmLightNote(lamp({...LAMP,colorTemp:'6500K'})),/2700/)
+  const {b,pool}=fixture()
+  pool.find(p=>p.id==='a01').facts={availability:'in'}
+  assert.ok(publicationIssues(b,pool).some(x=>x.startsWith('תאורה לבדיקה: a01')))
+})
+test('a basketball hoop needs a height decided for this room; other items may have one',()=>{
+  const {b,pool}=fixture()
+  pool.push(product('hoop','אביזרים',{title:'סל כדורסל לקיר'}))
+  b.pieces.push(piece('hoop'))
+  assert.ok(publicationIssues(b,pool).includes('גובה התקנה לפי גיל, מוצר וחדר: סל כדורסל לקיר'))
+  b.pieces.at(-1).mountCm=210
+  assert.deepEqual(publicationIssues(b,pool),[])
+  b.pieces.at(-1).mountCm=240
+  assert.match(publicationIssues(b,pool).join(),/מעל התקרה/)
+  for(const title of ['פוסטר כדורסל','סל כביסה','כדור כדורסל'])assert.equal(isHoop({title,tags:''}),false,title)
 })

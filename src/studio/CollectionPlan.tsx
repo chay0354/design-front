@@ -18,6 +18,24 @@ export function PlanPanel({ b, pool, update, add }: Props) {
     if (item.alt) update({ plan: next, options: b.options.some((o) => o.id === productId) ? b.options : [...b.options, { id: productId, approved: false }] })
     else update({ plan: next, pieces: b.pieces.some((p) => p.id === productId) ? b.pieces : [...b.pieces, piece(productId, b.pieces.length)] })
   }
+  /** Another approved product in the same place; the line stays closed with the new one. */
+  function replace(item: PlanItem, productId: string) {
+    const old = item.productId!
+    update({
+      plan: plan.map((x) => (x.id === item.id ? { ...x, productId } : x)),
+      ...(item.alt
+        ? { options: b.options.map((o) => (o.id === old ? { ...o, id: productId, approved: false } : o)) }
+        : { pieces: b.pieces.map((p) => (p.id === old ? { ...p, id: productId, mountCm: undefined } : p)) }),
+    })
+  }
+  /** Out of the collection: the line and its product on this board. The product itself stays in the library. */
+  function remove(item: PlanItem) {
+    if (!window.confirm('להסיר את ״' + item.name + '״ מהקולקציה? המוצר נשאר בספרייה.')) return
+    update({
+      plan: plan.filter((x) => x.id !== item.id),
+      ...(item.alt ? { options: b.options.filter((o) => o.id !== item.productId) } : { pieces: b.pieces.filter((p) => p.id !== item.productId) }),
+    })
+  }
   /** A found product goes to the review queue; the line still closes only with an approved one. */
   const save = (item: PlanItem, p: FoundProduct) =>
     add({ kind: 'product', title: p.title, url: p.url, productKey: productKey(p.url), supplier: 'AliExpress', image: p.image, price: [p.price, p.currency].filter(Boolean).join(' '), note: [item.name, p.shop].filter(Boolean).join(' · '),
@@ -41,6 +59,13 @@ export function PlanPanel({ b, pool, update, add }: Props) {
             {choices.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
           </select>
         ) : <small>אין בספרייה מוצר מאושר בקטגוריה הזו</small>)}
+        {done && choices.length > 0 && (
+          <select aria-label={'החלפת מוצר: ' + item.name} value="" onChange={(e) => replace(item, e.target.value)}>
+            <option value="" disabled>החלפה במוצר אחר</option>
+            {choices.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+          </select>
+        )}
+        {done && <button aria-label={'הסרה: ' + item.name} onClick={() => remove(item)}>הסרה</button>}
         {!done && <button aria-label={'לא נדרש: ' + item.name} onClick={() => update({ plan: plan.filter((x) => x.id !== item.id) })}>לא נדרש</button>}
         {!done && (!item.supplier || item.supplier === 'AliExpress') && item.category !== 'צבע קיר' && <AliexpressPicker query={item.name} taken={pool.map((p) => p.url)} action="לתור הבדיקה" onPick={(p) => save(item, p)} />}
       </li>

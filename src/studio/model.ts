@@ -3,6 +3,7 @@ import type { StudioItem } from '../pages/StudioPage'
 import type { SectionId } from '../data/themeProducts'
 import type { RoomEditorialDetails } from '../data/themeMedia'
 import { isWallLayout, type WallLayout } from '../utils/paint.ts'
+import { lightingMissing } from './lighting.ts'
 import { COMPOSITIONS, matrixStatus } from '../components/guides/mainWallEngine.ts'
 
 export const categories = ['מנורה', 'שטיח', 'תמונות', 'צבע קיר', 'מיטה', 'מדף', 'וילון', 'ריהוט', 'אביזרים']
@@ -14,6 +15,7 @@ export const factFields = [
   ['material','חומר'], ['pack','כמות באריזה'], ['coverage','כיסוי לאריזה במ״ר לפי יצרן'], ['productRating','דירוג מוצר'], ['storeRating','דירוג חנות (מתוך 100)'],
   ['storeYear','שנת פתיחת חנות'], ['purchases','רכישות'], ['reviews','מספר ביקורות'], ['shipping','משלוח לישראל'],
   ['shippingCost','עלות משלוח במטבע המקור'], ['variantPrice','מחיר וריאציה מאומת'], ['transparency','שקיפות בד'],
+  ['voltage','מתח (V)'], ['frequency','תדר (Hz)'], ['connector','סוג חיבור (E27, GU10, USB…)'], ['colorTemp','גוון האור (K)'], ['israelFit','מתאים לישראל? (כן / לא, אחרי בדיקה)'],
   ['source','מקור / שם קטלוג'], ['checkedAt','תאריך בדיקה']
 ] as const
 export type ProductFacts = Partial<Record<typeof factFields[number][0] | 'width' | 'dimensions' | 'variants' | 'availability' | 'currency' | 'originalTitle' | VariantFact, string>>
@@ -40,7 +42,7 @@ export type Review = {
   materialTags?: string
 }
 export type Product = StudioItem & Review
-export type Piece = { id: string; x: number; y: number; w: number; locked: boolean; qty: number; optional?: boolean }
+export type Piece = { id: string; x: number; y: number; w: number; locked: boolean; qty: number; optional?: boolean; /** Installation height from the floor in cm, set by the studio for this age, product and room. */ mountCm?: number }
 export type Choice = { id: string; approved: boolean; quantity?:number }
 export type Asset = { kind: string; url: string; approved: boolean; at: string; angle?: number; engine?: string; seconds?: number; fix?: boolean; uploaded?: boolean }
 /** A wall shade of the package: the first is the studio's original, the next three are the Mix & Match alternatives. */
@@ -255,11 +257,30 @@ export function publicationIssues(b: Board, pool: Product[]): string[] {
       if(quantities.length!==3||![2,3,6].every(n=>quantities.includes(n)))issues.push('קומפוזיציות של 2 / 3 / 6 תמונות')
     }
   }
+  for (const id of new Set([...b.pieces, ...approvedOptions].map((x) => x.id))) {
+    const p = pool.find((x) => x.id === id)
+    const open = p ? lightingMissing(p) : []
+    if (open.length) issues.push('תאורה לבדיקה: ' + p!.title + ' (' + open.join(', ') + ')')
+  }
+  issues.push(...mountIssues(b, pool))
   if(b.pieces.some(x=>{const p=pool.find(y=>y.id===x.id);return p&&Number(p.width)>b.roomWidth}))issues.push('מוצר ראשי רחב מהקיר')
   issues.push(...wallIssues(b, pool))
   const open=openPlan(b)
   if(open.length)issues.push('פריטים פתוחים ברשימת הקולקציה: '+open.length)
   return issues
+}
+
+/** A basketball hoop: its height is always a decision for this age, product and room, never a fixed number. */
+export const isHoop = (p?: Pick<Product, 'title' | 'tags'>) => !!p && /(סל|לוח|חישוק|טבעת|מתקן)[^,·]{0,12}כדורסל|כדורסל[^,·]{0,12}(סל|לוח|חישוק|טבעת)|סל קליעה|basketball (hoop|rim|net|board)|\bhoop\b/i.test(p.title + ' ' + p.tags)
+export function mountIssues(b: Board, pool: Product[]) {
+  const out: string[] = []
+  for (const piece of b.pieces) {
+    const p = pool.find((x) => x.id === piece.id)
+    if (!p) continue
+    if (isHoop(p) && !piece.mountCm) out.push('גובה התקנה לפי גיל, מוצר וחדר: ' + p.title)
+    else if (piece.mountCm && piece.mountCm >= (b.roomHeight || 240)) out.push('גובה התקנה מעל התקרה: ' + p.title)
+  }
+  return out
 }
 
 export const isHex = (value: string) => /^#[0-9a-f]{6}$/i.test(value)

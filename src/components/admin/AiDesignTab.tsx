@@ -11,7 +11,7 @@ const PAGES: { label: string; path: string }[] = [
   { label: 'השאלון', path: '/questionnaire' },
   { label: 'שאלות נפוצות', path: '/faq' },
   { label: 'אודות', path: '/about' },
-  { label: 'טיפים ליישום', path: '/tips' },
+  { label: 'כל מדריכי היישום', path: '/tips' },
   { label: 'שובר מתנה', path: '/gift' },
   { label: 'תקנון', path: '/terms' },
   { label: 'מדיניות פרטיות', path: '/privacy' },

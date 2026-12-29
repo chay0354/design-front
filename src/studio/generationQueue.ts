@@ -1,4 +1,5 @@
 import { apiFetch } from '../utils/backend'
+import { PACKAGE_AGE_GROUPS } from '../data/packageCatalog'
 import { wallInstruction, type Board, type Product } from './model'
 import type { ColorScale } from '../data/colorScales'
 export type GenerationKind = 'render'|'angle'|'teaser'|'fix'
@@ -12,6 +13,12 @@ export function boardFingerprint(b:Board,pool:Product[],source:string) {
 }
 export function generationReady(b:Board,pool:Product[],source:string){
   return !!source&&b.pieces.length>0&&b.pieces.length<=12&&b.pieces.every(x=>pool.some(p=>p.id===x.id&&p.status==='approved'&&p.facts?.availability!=='out'&&!!p.image&&/^https?:\/\//.test(p.url)))
+}
+/** The age of the room, so a teen room is not drawn with nursery furniture and the other way round. */
+function ageInstruction(b: Board) {
+  const range = PACKAGE_AGE_GROUPS.find((g) => g.id === b.age)?.range
+  if (!range) return ''
+  return 'The room is for ages ' + range[0] + '-' + range[1] + (b.age === '11-17' ? ': a teenager\'s room, mature styling and full-size furniture, no toys or nursery items. ' : '. ')
 }
 export async function generationJob(b:Board,pool:Product[],scale:ColorScale | undefined,kind:GenerationKind,source:string,prompt='',angle=1){
   if(!scale||!generationReady(b,pool,source))throw new Error('נדרשים מקור, סקלה ומוצרים מאושרים עם תמונה וקישור.')
@@ -29,7 +36,7 @@ export async function generationJob(b:Board,pool:Product[],scale:ColorScale | un
     mode:kind==='teaser'?'studio-teaser':kind==='render'?'studio-render':kind==='angle'?'studio-angle':'touchup',
     sourceUrl:source,themeName:b.name,themeNote:b.concept,scale,
     refs:{extra:refs,studio:true,labels:picked.map(p=>[p.title,p.variant,p.size,'quantity '+p.position.qty,p.position.optional?'optional':'required'].filter(Boolean).join(' · '))},
-    prompt:[kind==='render'?'Furnish the supplied room with the referenced products. Keep centered window, 2.4m ceiling, natural Roman shade, bed in corner and realistic proportions. '+wallInstruction(b)+' Items marked required must appear; items marked optional accessory may be left out if the space is too tight.':kind==='angle'?'Show this exact approved room from '+(['','an angle facing the bed','an angle facing the window','an angle from the opposite corner'][angle])+', keeping every object fixed.':kind==='teaser'?'Square collage using only the approved products.':'Only correct the requested detail.',prompt,...picked.map(p=>[p.title,'quantity '+p.position.qty,p.variant,p.size,p.position.locked?'locked':'',p.position.optional?'optional accessory':'required',p.position.x+'%',p.position.y+'%'].join(' '))].join('\n').slice(0,2000),
+    prompt:[kind==='render'?'Furnish the supplied room with the referenced products. Keep centered window, 2.4m ceiling, natural Roman shade, bed in corner and realistic proportions. '+ageInstruction(b)+wallInstruction(b)+' Items marked required must appear; items marked optional accessory may be left out if the space is too tight.':kind==='angle'?'Show this exact approved room from '+(['','an angle facing the bed','an angle facing the window','an angle from the opposite corner'][angle])+', keeping every object fixed.':kind==='teaser'?'Square collage using only the approved products.':'Only correct the requested detail.',prompt,...picked.map(p=>[p.title,'quantity '+p.position.qty,p.variant,p.size,p.position.locked?'locked':'',p.position.optional?'optional accessory':'required',p.position.mountCm?'mounted '+p.position.mountCm+' cm from the floor':'',p.position.x+'%',p.position.y+'%'].join(' '))].join('\n').slice(0,2000),
   }
   return {boardId:b.id,fingerprint:boardFingerprint(b,pool,source),input:body,angle:kind==='angle'?angle:undefined}
 }

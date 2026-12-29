@@ -4,6 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 import { GiftBalance } from '../components/GiftBanner'
 import { supabase } from '../lib/supabase'
 import { ClubMagazine } from '../components/ClubMagazine'
+import { PetiteFriends } from '../components/PetiteFriends'
+import { SupplierBenefits } from '../components/SupplierBenefits'
+import { ToolkitGuides } from '../components/ToolkitGuides'
+import { useLiveFeatures } from '../data/liveFeatures'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Lock, MoreHorizontal, Play, X } from 'lucide-react'
 import { apiFetch } from '../utils/backend'
@@ -42,13 +46,6 @@ import '../styles/v11/overrides.css'
 
 const CARD = 'rounded-[26px] border border-[#EFE6DC] bg-white shadow-[0_6px_24px_rgba(120,95,70,0.07)]'
 
-const TOOLKIT_IMAGES = ['/assets/qa3/toolkit-checklist.webp', '/assets/qa3/toolkit-styled-corners.webp', '/assets/qa3/toolkit-focal-wall.webp']
-// The approved image for each built-in guide (PD_04 Visual Asset Map V3).
-const TOOLKIT_BY_GUIDE: Record<string, string> = {
-  checklist: '/assets/qa3/toolkit-checklist.webp',
-  corners: '/assets/qa3/toolkit-styled-corners.webp',
-  'center-wall': '/assets/qa3/toolkit-focal-wall.webp',
-}
 
 const DEFAULT_LESSONS = [
   {
@@ -317,6 +314,9 @@ function ArchiveView({
   )
 }
 
+/** The purchases as last loaded in this visit: coming back to the personal area shows them at once, and they refresh quietly. */
+let lastSnapshots:{userId:string;byId:Record<string,ThemePackage>}={userId:'',byId:{}}
+
 export function AccountPage() {
   const navigate = useNavigate()
   const { user, loading, refreshProfile } = useAuth()
@@ -339,8 +339,9 @@ export function AccountPage() {
     new URLSearchParams(window.location.search).has('article') ? 'archive' : null,
   )
   const applicationGuides = useApplicationGuides()
+  const live = useLiveFeatures()
   const guidesPayload = useGuidesPayload()
-  const [orderSnapshots,setOrderSnapshots]=useState<{userId:string;byId:Record<string,ThemePackage>}>({userId:'',byId:{}})
+  const [orderSnapshots,setOrderSnapshots]=useState<{userId:string;byId:Record<string,ThemePackage>}>(lastSnapshots)
   const orderIds=(user?.children||[]).flatMap(c=>c.orderItemId?[c.orderItemId]:[]).join(',')
   useEffect(()=>{
     if(!user?.id||!orderIds)return
@@ -348,7 +349,8 @@ export function AccountPage() {
     supabase.from('order_items').select('id,package_id,package_snapshot').eq('user_id',user.id).in('id',orderIds.split(',')).then(({data})=>{
       if(!alive)return
       // Mark as loaded even on an error, so cards fall back to the catalog image instead of waiting forever.
-      setOrderSnapshots({userId:user.id,byId:Array.isArray(data)?Object.fromEntries(data.filter(r=>r.package_snapshot?.id===r.package_id).map(r=>[r.id,r.package_snapshot as ThemePackage])):{}})
+      lastSnapshots={userId:user.id,byId:Array.isArray(data)?Object.fromEntries(data.filter(r=>r.package_snapshot?.id===r.package_id).map(r=>[r.id,r.package_snapshot as ThemePackage])):{}}
+      setOrderSnapshots(lastSnapshots)
     },()=>{if(alive)setOrderSnapshots({userId:user.id,byId:{}})})
     return()=>{alive=false}
   },[user?.id,orderIds])
@@ -360,6 +362,8 @@ export function AccountPage() {
   if (!user) {
     return <Navigate to="/login" replace />
   }
+  // The rooms are drawn once, complete: catalogue and purchases together (no empty state or old names first).
+  if (dataLoading || (orderIds && orderSnapshots.userId !== user.id)) return <PageLoading />
 
   const byId=orderSnapshots.userId===user.id?orderSnapshots.byId:{}
   const resolveBought=(id:string)=>getPackageById(id)||Object.values(byId).find(p=>p.id===id)
@@ -412,12 +416,6 @@ export function AccountPage() {
           }),
         ) || orphanPackages.some((pkg) => guideMatches(guide, { packageId: pkg.id, ages: [] })),
     )
-    .map((entry, index) => ({
-    ...entry,
-    image: TOOLKIT_BY_GUIDE[entry.id] || entry.image || TOOLKIT_IMAGES[index % TOOLKIT_IMAGES.length],
-    hasBody: Boolean(entry.body?.trim()),
-  }))
-  const checklistRooms = rooms.filter((room) => room.roomId)
   // A child who outgrew the design: invite to the next stage.
   const roomNote = (room: AccountRoom) =>
     room.kids.some((kid) => getPackageStatusForChild(room.pkg, { ...room.entry, name: kid.name, age: kid.age }, kidAgeToday(kid, room.entry.purchaseDate)).status !== 'active')
@@ -677,29 +675,9 @@ export function AccountPage() {
                 <div className="eyebrow">THE DESIGN TOOLKIT</div>
                 <h2>ארגז כלים לביצוע מושלם</h2>
                 <p>כל הידע והכלים ליישום חבילות העיצוב שלכם, עד לפרט האחרון.</p>
-                {guides.map((guide) => (
-                  <article className="article" style={{ flexDirection: 'row-reverse' }} key={guide.id}>
-                    <img alt="" src={guide.image} />
-                    <div className="copy">
-                      <h3>{guide.title}</h3>
-                      <p>{guide.subtitle}</p>
-                      {guide.id === 'checklist' && !guide.hasBody && checklistRooms.length ? (
-                        // The checklist belongs to one room and its package: with several rooms the family picks which one.
-                        checklistRooms.map((room) => (
-                          <button key={room.key} className="link" type="button" aria-label={`למדריך: ${guide.title}, החדר של ${room.names}`} onClick={() => navigate(`${packagePath(room)}&view=checklist`)}>
-                            {checklistRooms.length > 1 ? `לחדר של ${room.names} ←` : 'למדריך ←'}
-                          </button>
-                        ))
-                      ) : guide.id === 'center-wall' || guide.hasBody || (guide.id === 'corners' && guidesPayload?.structured?.corners) ? (
-                        <button className="link" type="button" aria-label={`למדריך: ${guide.title}`} onClick={() => navigate(guide.id === 'center-wall' ? '/guides/main-wall' : `/guides/${guide.id}`)}>
-                          למדריך ←
-                        </button>
-                      ) : (
-                        <p className="soon" data-guide-soon={guide.id}>המדריך ייפתח כאן בקרוב.</p>
-                      )}
-                    </div>
-                  </article>
-                ))}
+                <div style={applicationGuides === undefined || guidesPayload === undefined ? { visibility: 'hidden' } : undefined}>
+                  <ToolkitGuides guides={guides} rooms={rooms} corners={Boolean(guidesPayload?.structured?.corners)} />
+                </div>
                 <button className="link" type="button" style={{ marginTop: 16 }} onClick={() => navigate('/tips')}>
                   לכל מדריכי היישום ←
                 </button>
@@ -719,6 +697,7 @@ export function AccountPage() {
                       <div className="eyebrow">FURNITURE MASTERCLASS</div>
                       <h3>יסודות החדר</h3>
                       <p>ידע מקצועי לבחירת ריהוט, אחסון וסביבת למידה.</p>
+                      {live.masterclass ? (
                       <button
                         className="link"
                         type="button"
@@ -730,6 +709,7 @@ export function AccountPage() {
                       >
                         {showLessons ? 'סגירת התכנים' : 'לכל התכנים ←'}
                       </button>
+                      ) : <p className="soon" data-soon="masterclass">בקרוב</p>}
                     </div>
                   </article>
                   <article className="article" style={{ flexDirection: 'row' }} data-club-edit>
@@ -738,6 +718,7 @@ export function AccountPage() {
                       <div className="eyebrow">THE PETITE EDIT</div>
                       <h3>מגזין העיצוב שלנו</h3>
                       <p>השראות, קולקציות ורעיונות.</p>
+                      {live.edit ? (
                       <button
                         className="link"
                         type="button"
@@ -749,6 +730,7 @@ export function AccountPage() {
                       >
                         {magazine === 'current' ? 'סגירת המגזין' : 'לכל התכנים ←'}
                       </button>
+                      ) : <p className="soon" data-soon="edit">בקרוב</p>}
                     </div>
                   </article>
                 </div>
@@ -759,13 +741,7 @@ export function AccountPage() {
               <section className="supplier-benefits" data-supplier-benefits>
                 <h2>הטבות אצל ספקים נבחרים</h2>
                 <p>הטבות לחברי המועדון ברכישת פריטים וחומרים.</p>
-                {suppliersUrl ? (
-                  <a className="outline-btn" href={suppliersUrl} target="_blank" rel="noopener noreferrer">
-                    להטבות הספקים ←
-                  </a>
-                ) : (
-                  <p className="soon">ההטבות יפורסמו כאן בקרוב.</p>
-                )}
+                <SupplierBenefits url={suppliersUrl} />
               </section>
 
               <section className="family">
@@ -811,6 +787,7 @@ export function AccountPage() {
                 <BrandHebrew>תוכנית ההמלצות</BrandHebrew>
                 <h3>דברים יפים נועדו לשיתוף</h3>
                 <p>כחברי Petite Club, תיהנו גם מתוכנית ההמלצות שלנו, עם הטבות מיוחדות לכם ולחברים שלכם.</p>
+                <PetiteFriends userId={user.id} />
               </section>
             </>
           )}

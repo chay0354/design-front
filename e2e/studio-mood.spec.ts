@@ -273,7 +273,7 @@ test('Ella: closed for customers by default; when open, a room is chosen and the
   const sent: any[] = []
   let fail = true
   const rooms = [{ id: 'r1', name: 'יער קסום', children: ['נועה'] }, { id: 'r2', name: 'ספארי', children: ['איתי', 'דן'], packageId: 'p2' }]
-  await page.route('**/api/ella/status', (r) => r.fulfill({ json: { open, photos: open, voice: open, rooms: open ? rooms : [] } }))
+  await page.route('**/api/ella/status', (r) => r.fulfill({ json: { open, photos: open, dictation: open, playback: open, rooms: open ? rooms : [] } }))
   await page.route('**/api/ella/chat', (r) => {
     sent.push(r.request().postDataJSON())
     if (fail) { fail = false; return r.fulfill({ status: 502, json: { error: 'לא הצלחתי לענות כרגע, נסו שוב' } }) }
@@ -400,7 +400,7 @@ test('admin: Ella’s knowledge is approved record by record, and she cannot be 
 
 test('admin: the studio’s scenarios run against Ella, failures come first and stay after a reload', async ({ page }) => {
   await admin(page)
-  await page.route('**/api/ella/knowledge', (r) => r.fulfill({ json: { enabled: false, open: false, photos: true, voice: false, scenarios: 3, missing: [], records: [] } }))
+  await page.route('**/api/ella/knowledge', (r) => r.fulfill({ json: { enabled: false, open: false, photos: true, dictation: false, playback: false, scenarios: 3, missing: [], records: [] } }))
   await page.route('**/api/ella/scenarios', (r) => r.fulfill({ json: { scenarios: [{ id: 'A', priority: 'P0', given: '', ask: 'שאלה א', expected: 'ציפייה א' }, { id: 'B', priority: 'P0', given: '', ask: 'שאלה ב', expected: 'ציפייה ב' }, { id: 'C', priority: 'P1', given: '', ask: 'שאלה ג', expected: 'ציפייה ג' }] } }))
   const ran: string[] = []
   await page.route('**/api/ella/scenarios/*', (r) => { const id = r.request().url().split('/').pop()!; ran.push(id); return r.fulfill({ json: { id, pass: id === 'A', reply: 'תשובה ' + id, reason: 'סיבה' } }) })

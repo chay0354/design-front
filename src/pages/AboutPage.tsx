@@ -3,32 +3,7 @@ import { Header } from '../components/Header'
 import { EditableText } from '../components/EditableText'
 import { EditableImage } from '../components/EditableImage'
 import { BRAND } from '../components/brand'
-
-/** The star and two hairlines at the exact V6 sizes (64px lines, 14px star). */
-function AboutDivider() {
-  return (
-    <div className="my-[19px] flex items-center justify-center gap-2.5" aria-hidden="true">
-      <span className="h-px w-16 bg-[#A9AA99]" />
-      <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="#866B44">
-        <path d="M10 0Q11 8 20 10Q11 12 10 20Q9 12 0 10Q9 8 10 0" />
-      </svg>
-      <span className="h-px w-16 bg-[#A9AA99]" />
-    </div>
-  )
-}
-
-/** The short footer approved in V6 for this page only: small logo and two links. */
-function AboutFooter() {
-  return (
-    <footer className="mx-auto max-w-[560px] bg-[#F8F6F2] px-5 pt-[31px] pb-6 text-center">
-      <img src="/assets/logo-designed-to-grow.png" alt="Petite dreams — Designed to Grow" className="mx-auto h-auto w-[120px]" />
-      <nav aria-label="קישורים" className="mt-[25px] flex justify-center gap-4 text-[13px] text-[#7A5F44] underline">
-        <Link to="/faq">שאלות ותשובות</Link>
-        <Link to="/gift">שובר מתנה</Link>
-      </nav>
-    </footer>
-  )
-}
+import { ShortFooter, StarDivider } from '../components/pageFrame'
 
 /** About the studio, About V6 (approved 22.12): the soft studio collage shown whole (16:9, never cropped), regular hyphens. */
 export function AboutPage() {
@@ -53,7 +28,7 @@ export function AboutPage() {
           <h1 id="about-title" className="mx-auto mt-0.5 max-w-[350px] text-[28px] leading-[1.35] font-medium [text-wrap:balance]" style={{ color: BRAND.ink }}>
             <EditableText k="about.title">{'עיצוב חדרי ילדים עם חשיבה גדולה על הקטנים.'}</EditableText>
           </h1>
-          <AboutDivider />
+          <StarDivider />
           <EditableText k="about.intro" as="p" className="mb-[15px] text-[16px] leading-[1.75] text-[#4D4842]">
             {'סטודיו לעיצוב חדרי ילדים, שמביא את הידע, הניסיון והאהבה לעיצוב פנים - אל תוך פתרון פשוט, נגיש ומעורר השראה.'}
           </EditableText>
@@ -79,7 +54,7 @@ export function AboutPage() {
         </section>
       </main>
 
-      <AboutFooter />
+      <ShortFooter links={[{ to: '/faq', label: 'שאלות ותשובות' }, { to: '/gift', label: 'שובר מתנה' }]} />
     </div>
   )
 }

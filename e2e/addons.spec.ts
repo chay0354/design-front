@@ -1801,7 +1801,7 @@ test('orders: search by customer or child name, and mark a test order', async ({
   await expect(page.getByText('ילדים: יואב')).toBeVisible()
   await page.getByPlaceholder('שם המזמין, שם הילד, מייל או מספר הזמנה').fill('יואב')
   await expect.poll(() => queries.at(-1)).toBe('יואב')
-  await page.getByRole('button', { name: /#1042/ }).click()
+  await page.getByRole('button', { name: /PD-1042/ }).click()
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'סימון כהזמנת ניסיון' }).click()
   await expect.poll(() => testCall).toEqual({ isTest: true })
@@ -2153,7 +2153,7 @@ test('admin: site texts are edited on the page itself and customers see them', a
 
 test('site texts: customers see the saved text', async ({ page }) => {
   await page.route('https://mock.supabase.co/rest/v1/app_packages**', (route) =>
-    route.fulfill({ json: [{ id: 'catalog:site-texts', data: { texts: { 'about.intro': 'טקסט חדש מהאדמין', 'faq.package.0.q': 'מה בחבילה?' } } }] }),
+    route.fulfill({ json: [{ id: 'catalog:site-texts', data: { texts: { 'about.intro': 'טקסט חדש מהאדמין', 'faq2.package.included.q': 'מה בחבילה?' } } }] }),
   )
   await page.goto('/about')
   await expect(page.getByText('טקסט חדש מהאדמין')).toBeVisible()
@@ -2381,15 +2381,18 @@ test('round 6: mobile menu order with icons, Instagram and Facebook icons always
   await expect(menu.locator('a').nth(1).locator('svg')).toHaveCount(1)
   await page.getByRole('button', { name: 'סגירת התפריט' }).first().click()
 
+  // The approved FAQ page closes with the short footer; the social icons are on the pages with the full one.
+  await page.goto('/privacy')
   // No social links saved → Instagram and Facebook icons still show (not linked yet), no TikTok.
   const social = page.locator('[data-social-icons]')
   await expect(social.getByRole('img', { name: 'אינסטגרם' })).toBeVisible()
   await expect(social.getByRole('img', { name: 'פייסבוק' })).toBeVisible()
   await expect(social.getByLabel('טיקטוק')).toHaveCount(0)
 
-  await expect(page.getByRole('heading', { name: 'שאלות ותשובות.' })).toBeVisible()
-  await expect(page.locator('[data-faq-section="purchase"] h2')).toContainText('02')
-  const first = page.getByRole('button', { name: 'מה בעצם מקבלים בחבילת העיצוב?' })
+  await page.goto('/faq')
+  await expect(page.getByRole('heading', { name: 'לפני שרוכשים' })).toBeVisible()
+  await expect(page.locator('[data-faq-section]')).toHaveCount(4)
+  const first = page.locator('[data-faq-section] button[aria-expanded]').first()
   await first.click()
   await expect(first).toHaveAttribute('aria-expanded', 'true')
 
@@ -3140,7 +3143,7 @@ test('help bot: Petite Assistant opens from the round button, answers with site 
     await route.fulfill({ json: { reply: 'החבילה ששילמתם עליה נמצאת ב[אזור האישי](/account). לשאלות: studio@petite-dreams.com\n[שליחת מייל לסטודיו](mailto:studio@petite-dreams.com)' } })
   })
   await page.goto('/faq')
-  await page.getByRole('button', { name: /Petite Assistant/ }).click()
+  await page.locator('[data-help-open-header]').click()
   const panel = page.getByRole('dialog', { name: 'Petite Assistant' })
   await expect(panel).toBeVisible()
   await expect(panel.locator('[data-help-message="assistant"]').first()).toContainText('חבילות העיצוב, המתנות והאזור האישי')
@@ -3989,4 +3992,74 @@ test('Checkout: a collection without a picture shows its own cover, never an emp
   await page.getByRole('button', { name: /המשך לתשלום/ }).click()
   await page.getByRole('button', { name: /המשך לסיכום/ }).click()
   await expect(page.locator('[data-collection-cover]')).toContainText('Unicorns & Rainbows')
+})
+
+test('Hagar 29.12: the approved FAQ page; texts about Ella and the Masterclass appear only while they are open', async ({ page }) => {
+  let live = { ella: false, masterclass: false, edit: false, corners: false }
+  await page.route('**/api/help/live', (r) => r.fulfill({ json: live }))
+  await page.goto('/faq')
+  await expect(page.getByRole('heading', { name: 'לפני שרוכשים' })).toBeVisible()
+  await expect(page.locator('main img')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'מי זאת אלה?' })).toHaveCount(0)
+  live = { ...live, ella: true }
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'מי זאת אלה?' })).toBeVisible()
+  await page.getByRole('link', { name: /העיצוב מתחיל כאן/ }).last().click()
+  await expect(page).toHaveURL(/\/questionnaire/)
+})
+
+test('Hagar 29.12: a returning visitor never sees the texts of the last visit before the current ones', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('pd-site-texts', JSON.stringify({ 'about.intro': 'טקסט ישן' }))
+    const seen: string[] = ((window as unknown as { seen: string[] }).seen = [])
+    const look = () => {
+      if (document.body?.innerText.includes('טקסט ישן')) seen.push('old')
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  await page.route('https://mock.supabase.co/rest/v1/app_packages**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await route.fulfill({ json: [{ id: 'catalog:site-texts', data: { texts: { 'about.intro': 'טקסט חדש' } } }] })
+  })
+  await page.goto('/about')
+  await expect(page.getByText('טקסט חדש')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([])
+})
+
+test('Hagar 29.12: all the implementation guides on one page, reached from the personal area; closed content says בקרוב', async ({ page }) => {
+  await signIn(page, { purchased_packages: ['dinosaurs-boy-3-5-warm-natural'] })
+  await page.route('**/api/**', (r) => r.fulfill({ json: {} }))
+  await page.route('**/api/rooms/guides', (r) => r.fulfill({ json: { entitled: true, ageGroups: ['3-5'], guides: [], videos: [] } }))
+  await page.route('**/api/rooms/benefits', (r) => r.fulfill({ json: { benefits: [] } }))
+  await page.goto('/account')
+  await expect(page.locator('[data-soon="masterclass"]')).toHaveText('בקרוב')
+  await expect(page.locator('[data-soon="edit"]')).toHaveText('בקרוב')
+  await expect(page.locator('[data-benefits-soon]')).toHaveText('בקרוב')
+  await page.getByRole('button', { name: 'לכל מדריכי היישום ←' }).click()
+  await expect(page.getByRole('heading', { name: 'כל מדריכי היישום' })).toBeVisible()
+  await expect(page.locator('[data-toolkit-guide]')).toHaveCount(3)
+  await expect(page.locator('[data-guide-soon="corners"]')).toBeVisible()
+  await page.getByRole('button', { name: 'למדריך: הקיר המרכזי' }).click()
+  await expect(page).toHaveURL(/\/guides\/main-wall/)
+})
+
+test('Hagar 29.12: the studio gives packages for free from the admin and gets a code to pass on', async ({ page }) => {
+  await signIn(page, { is_admin: true })
+  let sent: Record<string, unknown> | null = null
+  await page.route('**/api/**', (r) => r.fulfill({ json: {} }))
+  await page.route('**/api/admin/vouchers**', (r) => r.fulfill({ json: { vouchers: [] } }))
+  await page.route('**/api/admin/vouchers/studio-gift', async (r) => {
+    sent = r.request().postDataJSON()
+    await r.fulfill({ status: 201, json: { voucher: { code: 'PD-GIFT2345', redeemUrl: 'https://www.petite-dreams.com/gift/redeem/PD-GIFT2345' }, emailed: false } })
+  })
+  await page.goto('/admin?tab=vouchers')
+  const card = page.locator('[data-studio-gift]')
+  await card.getByRole('button', { name: 'מתנה חדשה' }).click()
+  await card.getByLabel('שם מקבלי המתנה').fill('משפחת כהן')
+  await card.getByLabel('מספר חבילות').fill('2')
+  await card.getByLabel(/הערה פנימית/).fill('לקוחת בטא')
+  await card.getByRole('button', { name: /יצירת|הנפקת|שמירה|הענקה/ }).click()
+  await expect(page.locator('[data-studio-gift-issued]')).toContainText('PD-GIFT2345')
+  expect(sent).toMatchObject({ packagesCount: 2, recipientNames: 'משפחת כהן', internalNote: 'לקוחת בטא' })
 })

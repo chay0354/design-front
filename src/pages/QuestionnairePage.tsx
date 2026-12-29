@@ -11,6 +11,7 @@ import { EditableText } from '../components/EditableText'
 import { useSiteTexts } from '../data/siteTexts'
 import { Atom, Bird, Bone, Car, Cloud, Compass, Crown, Flower2, Gamepad2, Leaf, MoonStar, Mountain, Music, Palette, PawPrint, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Tent, Fish, Star, FerrisWheel, TreePine, Trophy, Waves, type LucideIcon } from 'lucide-react'
 import { GiftBanner } from '../components/GiftBanner'
+import { PageLoading } from '../components/PageLoading'
 import { Header } from '../components/Header'
 import { useData } from '../contexts/DataContext'
 import { PALETTE_DISPLAY, SWATCH_ENGLISH, displayPaletteHexes, colorScaleDescription, getQuestionnaireOptionsForScales } from '../data/colorScales'
@@ -676,8 +677,8 @@ function roomPhrase(room: QuestionnaireRoom, prefix: 'et' | 'le' | 'be' = 'et') 
 
 export function QuestionnairePage() {
   const navigate = useNavigate()
-  const { colorScales } = useData()
-  const { user } = useAuth()
+  const { colorScales, loading: catalogLoading } = useData()
+  const { user, loading: authLoading } = useAuth()
   const [searchParams] = useSearchParams()
   // Admin › טקסטים באתר opens the wall step directly, with a sample room, to replace its images.
   const wallPreview = searchParams.get('editWall') === '1'
@@ -891,6 +892,9 @@ export function QuestionnairePage() {
         </button>
       </p>
     ) : undefined
+
+  // Themes, scales and wall pictures come from the studio's catalogue: wait for it instead of showing the built-in ones first.
+  if ((catalogLoading && ['theme', 'color', 'wall'].includes(current.kind)) || (authLoading && redesignRoomIds.length > 0 && redesignEntries.length === 0)) return <PageLoading />
 
   return (
     <Screen screen={screen}>

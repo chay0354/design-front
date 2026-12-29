@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { supabase } from '../lib/supabase'
 import type { ChildInfo, FamilyMember, User } from '../utils/auth'
+import { rememberAdmin } from '../utils/session'
 import { apiFetch } from '../utils/backend'
 
 interface PetiteProfileRow {
@@ -81,6 +82,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 function mapProfile(row: PetiteProfileRow): User {
+  rememberAdmin(row.is_admin ?? false)
   return {
     id: row.id,
     email: row.email,

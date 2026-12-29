@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { compressPhoto } from '../RoomVisualizer'
 import type { RoomKid } from '../../utils/rooms'
+import { useLiveFeatures } from '../../data/liveFeatures'
 import { SaveError } from './MixMatchScreen'
 import type { BedType, RoomProfile, Scenario, useDesign } from './useDesign'
 
@@ -63,6 +64,7 @@ function Choice({ name, checked, label, hint, onChange }: { name: string; checke
 export function RoomStep({ design, kids, onCreate, onChoices }: { design: ReturnType<typeof useDesign>; kids: RoomKid[]; onCreate: () => void; onChoices: () => void }) {
   const state = design.state!
   const { profile, photo } = state
+  const live = useLiveFeatures()
   const people = kids.length ? kids : [{ name: 'הילד/ה', age: 5, gender: '' }]
   const ages = people.map((k) => (Number.isFinite(k.age) ? k.age : 5))
   const recommended = recommendedSample(profile, ages)
@@ -93,7 +95,7 @@ export function RoomStep({ design, kids, onCreate, onChoices }: { design: Return
       <div className="yr-note">
         <strong>הקסם הוא בסטיילינג.</strong>
         <p>
-          החבילה שלכם כוללת את פריטי הסטיילינג. מיטות וארונות שנציג הם רעיונות להשראה בלבד, ואת הריהוט הבסיסי בוחרים ורוכשים בנפרד. המלצות לבחירה נכונה מחכות לכם ב־<bdi>Furniture Masterclass</bdi>.
+          החבילה שלכם כוללת את פריטי הסטיילינג. מיטות וארונות שנציג הם רעיונות להשראה בלבד, ואת הריהוט הבסיסי בוחרים ורוכשים בנפרד.{live.masterclass && <> המלצות לבחירה נכונה מחכות לכם ב־<bdi>Furniture Masterclass</bdi>.</>}
         </p>
       </div>
       <fieldset className="yr-group" data-room-scenario>

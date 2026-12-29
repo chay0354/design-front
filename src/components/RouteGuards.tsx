@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { PageLoading } from './PageLoading'
 import { useAuth } from '../contexts/AuthContext'
+import { isAdminHere } from '../utils/session'
 import { useSiteTexts } from '../data/siteTexts'
 
 /** Customer-facing routes — logged-in admins are sent to the admin panel. */
@@ -15,6 +16,7 @@ export function BlockAdmin({ children, allowAdminPreview = false }: { children: 
   const params = new URLSearchParams(window.location.search)
   const snapshot = params.has('agentSnapshot')
   const adminPreview = allowAdminPreview && params.get('preview') === '1'
+  if (loading && !editing && !aiDesign && !snapshot && !adminPreview && isAdminHere()) return <PageLoading />
   // Admins see customer pages only while editing the site texts, working with the site agent, or being read by it.
   if (!loading && user?.isAdmin && !editing && !aiDesign && !snapshot && !adminPreview) {
     return <Navigate to="/admin" replace />

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { getSiteTexts, saveSiteText, useSiteTexts } from './siteTexts'
 
@@ -80,23 +80,18 @@ export function TextReplacementsLayer() {
   const { pathname } = useLocation()
   const { saved } = useSiteTexts()
   const raw = saved[REPLACEMENTS_KEY]
-  useEffect(() => {
+  // Before the browser draws: an observer callback also runs before the next frame, so the original text is never seen.
+  useLayoutEffect(() => {
     const list = forPath(parseReplacements(raw), pathname).filter((r) => r.find !== r.replace)
     if (!list.length) return
-    let frame = 0
-    const run = () => {
-      frame = 0
-      applyTo(document.body, list)
-    }
-    run()
+    applyTo(document.body, list)
     const observer = new MutationObserver(() => {
-      if (!frame) frame = requestAnimationFrame(run)
+      applyTo(document.body, list)
+      // Our own changes must not wake the observer again.
+      observer.takeRecords()
     })
     observer.observe(document.body, { childList: true, subtree: true, characterData: true })
-    return () => {
-      observer.disconnect()
-      if (frame) cancelAnimationFrame(frame)
-    }
+    return () => observer.disconnect()
   }, [raw, pathname])
   return null
 }

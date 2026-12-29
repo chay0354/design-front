@@ -141,7 +141,7 @@ export function FamilyPage() {
     () => (user ? getChildPackageEntries(user, packages, getPackageById).filter((e) => e.child.archivedAt) : []),
     [user, packages, getPackageById],
   )
-  if (loading) return <PageLoading />
+  if (loading || (user && dataLoading)) return <PageLoading />
   if (!user) return <Navigate to="/login" replace />
 
   const unassigned = (user.family || [])

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Facebook, Instagram } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { hasStoredSession } from '../utils/session'
 import { useSiteTexts } from '../data/siteTexts'
 import { BRAND } from './brand'
 
@@ -108,7 +109,8 @@ function FooterAnchor({ link }: { link: FooterLink }) {
 
 /** The site footer (same on every page): logo, links, contact, social icons. */
 export function Footer() {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
+  const pending = loading && !user && hasStoredSession()
   const { saved } = useSiteTexts()
   const config = readFooterConfig(saved)
   return (
@@ -123,7 +125,7 @@ export function Footer() {
             האזור האישי
           </Link>
         ) : (
-          <Link to="/login" className="hover:underline">
+          <Link style={pending ? { visibility: 'hidden' } : undefined} to="/login" className="hover:underline">
             התחברות לאזור האישי
           </Link>
         )}

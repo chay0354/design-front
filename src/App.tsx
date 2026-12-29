@@ -1,5 +1,5 @@
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { useEffect, useLayoutEffect, type ReactNode } from 'react'
+import { useLayoutEffect, type ReactNode } from 'react'
 import { onRouteChange } from './utils/appVersion'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
@@ -22,6 +22,7 @@ import { TermsPage } from './pages/TermsPage'
 import { TipsPage } from './pages/TipsPage'
 import { SiteTextsBar } from './components/SiteTextsBar'
 import { AiDesignAssistant, AiStylesLayer } from './components/AiDesignAssistant'
+import { useSiteTexts } from './data/siteTexts'
 import { TextReplacementsLayer } from './data/textReplacements'
 import { BlockAdmin, RequireAdmin, RequireUser } from './components/RouteGuards'
 import { ConsentBanner } from './components/ConsentBanner'
@@ -32,9 +33,10 @@ import { GiftVoucherViewPage } from './pages/GiftVoucherViewPage'
 import { GiftRedeemPage } from './pages/GiftRedeemPage'
 import { GuidePage } from './pages/GuidePage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
-import { captureReferralFromUrl } from './utils/tracking'
+import { captureFriendCodeFromUrl, captureReferralFromUrl } from './utils/tracking'
 
 captureReferralFromUrl()
+captureFriendCodeFromUrl()
 // A link opened from an email or WhatsApp starts at the top of its page; the browser must not restore an old scroll position (QA-05).
 if (typeof history !== 'undefined' && 'scrollRestoration' in history) history.scrollRestoration = 'manual'
 
@@ -43,10 +45,16 @@ function ScrollToTop() {
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname, search])
-  useEffect(() => {
+  useLayoutEffect(() => {
     onRouteChange()
   }, [pathname])
   return null
+}
+
+/** Holds the drawing (not the loading) of the site until the studio's saved texts and styles are known. */
+function SiteFrame({ children }: { children: ReactNode }) {
+  const { ready } = useSiteTexts()
+  return <div className={`min-h-screen bg-[#FDFCFB] text-[#4A4A4A] ${ready ? '' : 'pd-site-waiting'}`}>{children}</div>
 }
 
 function RouteErrorBoundary({ children }: { children: ReactNode }) {
@@ -64,7 +72,7 @@ export default function App() {
           <AiStylesLayer />
           <TextReplacementsLayer />
           <AiDesignAssistant />
-          <div className="min-h-screen bg-[#FDFCFB] text-[#4A4A4A]">
+          <SiteFrame>
             <RouteErrorBoundary>
             <Routes>
             <Route
@@ -241,7 +249,7 @@ export default function App() {
             <ConsentBanner />
             <HelpChat />
             <UploadTray />
-          </div>
+          </SiteFrame>
         </BrowserRouter>
       </DataProvider>
     </AuthProvider>

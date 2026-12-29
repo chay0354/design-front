@@ -14,8 +14,13 @@ export type SiteTexts = Record<string, string>
 
 const CACHE_KEY = 'pd-site-texts'
 let texts: SiteTexts = readCache() ?? {}
-/** True once the saved texts are known (from this device's last visit or from the server). */
-let ready = readCache() !== null
+/**
+ * True once the saved texts are known from the server. The copy of the last visit is only a fallback for a slow or
+ * missing connection: showing it first meant an older version for a moment, and then a swap.
+ */
+let ready = false
+const WAIT_CACHED = 1500
+const WAIT_FIRST = 4000
 let pending: SiteTexts = {}
 /** Changes the site agent suggested, shown only in the admin's browser until she publishes them. */
 let agentDraft: SiteTexts = {}
@@ -83,6 +88,12 @@ async function fetchSavedTexts(): Promise<SiteTexts> {
  */
 let loading: Promise<void> | null = null
 export function loadSiteTexts(): Promise<void> {
+  if (!ready && !loading)
+    setTimeout(() => {
+      if (ready) return
+      ready = true
+      notify()
+    }, readCache() ? WAIT_CACHED : WAIT_FIRST)
   loading ??= fetchSavedTexts()
     .then((value) => applySiteTexts(value))
     .catch(() => {

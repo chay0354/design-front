@@ -12,6 +12,8 @@ interface Stats {
     totalPurchases: number
     packageOrders: number
     voucherOrders: number
+    studioGiftOrders?: number
+    studioGiftPackages?: number
     uniqueBuyers: number
     revenue: number
     voucherRevenue: number
@@ -192,6 +194,7 @@ export function DashboardTab({
                 <StatCard label="הכנסות מחבילות חדשות" value={data.sales.newPackageRevenue} previous={prev?.sales.newPackageRevenue} format={money} />
                 <StatCard label="הכנסות משדרוגים" value={data.sales.upgradeRevenue} previous={prev?.sales.upgradeRevenue} format={money} />
                 <StatCard label="שוברי מתנה שנמכרו" value={data.sales.voucherOrders} previous={prev?.sales.voucherOrders} />
+                <StatCard label="חבילות שניתנו במתנת סטודיו (לא נספרות במכירות)" value={data.sales.studioGiftPackages ?? 0} previous={prev?.sales.studioGiftPackages} />
               </div>
 
               <div className={`${cardClass} mt-4`}>

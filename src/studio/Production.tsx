@@ -12,6 +12,7 @@ import { emptyThemeProducts, newItemId } from '../data/themeProducts'
 import { emptyThemeMedia } from '../data/themeMedia'
 import { themeCatalogKey } from '../data/themeColorScales'
 import { boardPalette, moodboardApproved, PALETTE_SIZE } from './moodboard'
+import { lightingLine } from './lighting'
 import { alternatives, limits, categories, amounts, nameApproved, publicationIssues, wallDetails, wallModes, type Asset, type Product, type Board } from './model'
 
 /** Packs from the manufacturer's coverage per pack, for the one wall whose size is known. Partial or
@@ -24,6 +25,12 @@ export function packsNeeded(b: Board, p: Product) {
   }
   if (b.wallMode && b.wallMode !== 'single') return null
   return Math.ceil((b.roomWidth * (b.roomHeight || 240)) / 10000 / Number(p.facts?.coverage))
+}
+
+/** The height the studio set for this room. It never replaces the manufacturer's installation and safety instructions. */
+export function mountLine(b: Board, p: Product) {
+  const cm = b.pieces.find((x) => x.id === p.id)?.mountCm
+  return cm ? 'גובה התקנה מומלץ לחדר הזה: ' + cm + ' ס״מ מהרצפה. ההתקנה לפי הוראות היצרן והבטיחות של המוצר' : ''
 }
 
 export function Options({ b, pool, update }: Props) {
@@ -94,6 +101,7 @@ export function Options({ b, pool, update }: Props) {
                     </div>
                   )
                 })}
+                {selected.length < limit - 1 && !free.length && <p>אין בספרייה עוד מוצר מאושר בקטגוריה. חסרות {limit - 1 - selected.length} חלופות.</p>}
                 {selected.length < limit - 1 && free.length > 0 && (
                   <select
                     value=""
@@ -222,7 +230,7 @@ export function Production({
     price: p.price,
     supplier: p.supplier,
     dimensions: p.size || p.facts?.dimensions || [p.width&&'רוחב '+p.width,p.facts?.height&&'גובה '+p.facts.height,p.facts?.depth&&(['שטיח','מיטה'].includes(p.category)?'אורך ':'עומק ')+p.facts.depth].filter(Boolean).join(' · '),
-    notes: [b.pieces.find((x) => x.id === p.id)?.optional ? 'אקססוריז אופציונלי' : '', p.facts?.skuId ? '' : p.variant, p.facts?.code, p.note, p.guide, p.shipping].filter(Boolean).join(' · '),
+    notes: [lightingLine(p), mountLine(b, p), b.pieces.find((x) => x.id === p.id)?.optional ? 'אקססוריז אופציונלי' : '', p.facts?.skuId ? '' : p.variant, p.facts?.code, p.note, p.guide, p.shipping].filter(Boolean).join(' · '),
     // The exact model (variant picker): SKU link, the instruction in the shopping list, both photos and the affiliate link.
     ...(p.facts?.skuId || p.facts?.variantName
       ? { variant: { name: p.facts.variantName || p.variant || '', skuId: p.facts.skuId || '', color: p.facts.variantColor || '', size: p.facts.variantSize || '', image: p.facts.variantImage || p.facts.originalImage || '', linkKeepsVariant: p.facts.linkKeepsVariant === 'yes' } }

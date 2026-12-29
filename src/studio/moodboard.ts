@@ -75,7 +75,7 @@ export const moodboardApproved = (b: Board) => !!b.moodboard && b.moodboard === 
 
 /** Facts to show first for a kind of product; the rest stay under "more fields". */
 export const FACTS_BY_CATEGORY: Record<string, string[]> = {
-  מנורה: ['diameter', 'height', 'material'],
+  מנורה: ['voltage', 'frequency', 'connector', 'colorTemp', 'israelFit', 'diameter', 'height', 'material'],
   שטיח: ['depth', 'diameter', 'material'],
   תמונות: ['height', 'pack', 'material'],
   'צבע קיר': ['code', 'coverage', 'source'],

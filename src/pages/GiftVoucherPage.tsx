@@ -1,3 +1,4 @@
+import { orderRef } from '../utils/orderRef'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { GIFT_DESIGN_MODEL_CONSENT, TERMS_CONSENT } from '../utils/consultConfig'
 import { Link } from 'react-router-dom'
@@ -171,7 +172,7 @@ export function VoucherConfirmation({
       <h1>המתנה שלכם מוכנה!</h1>
       <p className="gv-lead">
         {statusText}
-        {orderNumber ? ` מספר הזמנה: ${orderNumber}.` : ''}
+        {orderNumber ? ` מספר הזמנה: ${orderRef(orderNumber)}.` : ''}
       </p>
       <VoucherCard {...voucher} />
       <div className="gv-actions">
@@ -269,6 +270,7 @@ export function GiftVoucherPage() {
   const { user } = useAuth()
   const [draft, setDraft] = useState<GiftDraft>(loadDraft)
   const [prices, setPrices] = useState<Record<string, number>>({})
+  const [pricesKnown, setPricesKnown] = useState(false)
   const [maxPackages, setMaxPackages] = useState(5)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -287,6 +289,7 @@ export function GiftVoucherPage() {
         setMaxPackages(data.maxPackages)
       })
       .catch(() => {})
+      .finally(() => setPricesKnown(true))
   }, [])
 
   useEffect(() => {
@@ -418,7 +421,7 @@ export function GiftVoucherPage() {
           <p className="checkout-small">אישור הרכישה והחשבונית יישלחו לכתובת המייל של הרוכש:</p>
           <p className="checkout-mail">{buyerEmail}</p>
           <p className="checkout-order-id">
-            מספר הזמנה: <bdi dir="ltr">#{result.orderNumber}</bdi>
+            מספר הזמנה: <bdi dir="ltr">{orderRef(result.orderNumber)}</bdi>
           </p>
           {sentDirect && links}
         </div>
@@ -452,18 +455,18 @@ export function GiftVoucherPage() {
         <div className="checkout-plans" role="radiogroup" aria-label="אופן התשלום">
           <label className="checkout-plan">
             <input type="radio" name="giftPayPlan" checked={plan === 'six'} onChange={() => setPlan('six')} />
-            <div className="checkout-amount">{ils(monthly)}</div>
+            <div className="checkout-amount" data-price>{ils(monthly)}</div>
             <p>
               לחודש לשישה חודשים <u>בלבד</u>
             </p>
             <p className="checkout-small">
-              סה״כ <bdi>{ils(total)}</bdi>
+              סה״כ <bdi data-price>{ils(total)}</bdi>
             </p>
           </label>
           <label className="checkout-plan checkout-once">
             <input type="radio" name="giftPayPlan" checked={plan === 'one'} onChange={() => setPlan('one')} />
             <span>
-              <bdi>{ils(total)}</bdi> בתשלום אחד
+              <bdi data-price>{ils(total)}</bdi> בתשלום אחד
             </span>
           </label>
         </div>
@@ -577,7 +580,7 @@ export function GiftVoucherPage() {
           <h3>סיכום לתשלום</h3>
           <div className="checkout-line">
             <span>{packagesPhrase(n)}</span>
-            <bdi dir="ltr">{ils(subtotal)}</bdi>
+            <bdi dir="ltr" data-price>{ils(subtotal)}</bdi>
           </div>
           {discount > 0 && (
             <div className="checkout-line checkout-discount-line">
@@ -587,11 +590,11 @@ export function GiftVoucherPage() {
           )}
           <div className="checkout-line checkout-total">
             <span>סה״כ לתשלום</span>
-            <strong>{ils(total)}</strong>
+            <strong data-price>{ils(total)}</strong>
           </div>
           <div className="checkout-line checkout-plan-summary">
             <span>{plan === 'six' ? '6 תשלומים של' : 'בתשלום אחד'}</span>
-            <strong>{ils(plan === 'six' ? monthly : total)}</strong>
+            <strong data-price>{ils(plan === 'six' ? monthly : total)}</strong>
           </div>
           {plan === 'six' && <p className="checkout-small one-time" data-one-time>{INSTALLMENTS_NOTE}</p>}
           <p className="checkout-small checkout-club-line">חברות ב־Petite Club כלולה במחיר המתנה, ללא דמי מנוי וללא צורך בחידוש.</p>
@@ -639,7 +642,7 @@ export function GiftVoucherPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F6F2]">
+    <div className="min-h-screen bg-[#F8F6F2]" data-prices-pending={pricesKnown ? undefined : true}>
       <Header />
       <main className="gift-v15" data-screen="gift-v15">
         <section className="gift-intro">
@@ -655,12 +658,12 @@ export function GiftVoucherPage() {
           <div className="unit-price">
             <p className="unit-label">לחבילת עיצוב אחת</p>
             <span className="price">
-              <bdi dir="ltr">{ils(Math.round((unit / 6) * 100) / 100)}</bdi>
+              <bdi dir="ltr" data-price>{ils(Math.round((unit / 6) * 100) / 100)}</bdi>
             </span>
             <p>
               לחודש לשישה חודשים <u>בלבד</u>
               <br />
-              או {unit.toLocaleString('he-IL')} ₪ בתשלום אחד
+              או <span data-price>{unit.toLocaleString('he-IL')}</span> ₪ בתשלום אחד
             </p>
             <p className="one-time" data-one-time>{INSTALLMENTS_NOTE}</p>
           </div>
@@ -802,7 +805,7 @@ export function GiftVoucherPage() {
                   <span>{packagesPhrase(n)}</span>
                   {n > 1 && <small>{`${n} × ${unit} ₪`}</small>}
                 </div>
-                <bdi dir="ltr">{ils(subtotal)}</bdi>
+                <bdi dir="ltr" data-price>{ils(subtotal)}</bdi>
               </div>
               {discount > 0 && (
                 <div className="summary-line">
@@ -816,10 +819,10 @@ export function GiftVoucherPage() {
               <div className="summary-total">
                 <span>סה״כ לתשלום</span>
                 <strong data-gift-total>
-                  <bdi dir="ltr">{ils(total)}</bdi>
+                  <bdi dir="ltr" data-price>{ils(total)}</bdi>
                 </strong>
               </div>
-              <p className="support">או 6 תשלומים של {amountText(monthly)} ₪</p>
+              <p className="support" data-price>או 6 תשלומים של {amountText(monthly)} ₪</p>
               <p className="summary-validity">{VOUCHER_VALIDITY}.</p>
             </div>
             {error && (

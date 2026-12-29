@@ -103,5 +103,8 @@
 @media(max-width:340px){.v11-s11 .rooms.multi{grid-template-columns:minmax(0,1fr)}}
 .v11-s11 .rooms .next-chapter>.cta{margin-top:auto!important}
 .v11-s11 .rooms.multi .next-chapter{padding-bottom:36px}
-.v11-s11 .toolkit .copy .soon{font-size:12px;color:#8A7F75}
+.v11-s11 .toolkit .copy .soon,.v11-s11 .club-editorial .soon{font-size:12px;color:#8A7F75}
 .v11-s11 .toolkit .copy .link + .link{display:block}
+.v11-s11 .friends-code{margin-top:14px}.v11-s11 .friends-label{font-size:13px;margin-top:16px}.v11-s11 .friends-value{font-size:22px;letter-spacing:.12em;color:#7A5F44;font-weight:500;user-select:all}.v11-s11 .friends-actions{display:flex;gap:10px;justify-content:center;margin-top:10px}.v11-s11 .friends-actions button{flex:1;max-width:190px;min-height:44px;border:1px solid #7A5F44;background:none;color:#7A5F44;font:inherit;font-size:14px;cursor:pointer}.v11-s11 .friends-note{min-height:21px;font-size:13px}.v11-s11 .friends-reward{background:#F8F6F2;padding:10px 12px;font-size:14px}.v11-s11 .friends-terms{font-size:12px;margin-top:8px}
+.v11-s11 .benefit-list{list-style:none;margin:16px 0 0;padding:0}.v11-s11 .benefit-list li{border-top:1px solid #C8C2B9;padding:16px 0}.v11-s11 .benefit-list img{display:block;max-width:150px;max-height:80px;object-fit:contain;margin:0 auto 8px}.v11-s11 .benefit-list h3{font-size:17px}.v11-s11 .benefit-list bdi{font-weight:500;letter-spacing:.06em}
+.v11-s11 .friends-waiting{min-height:252px}

@@ -64,6 +64,8 @@ function Sparkles(props: { 'aria-hidden'?: 'true' }) {
   )
 }
 
+export const openHelpChat = () => window.dispatchEvent(new Event(OPEN_EVENT))
+
 /** Phones: the chat opens from the header, beside the account icon. */
 export function HelpHeaderButton() {
   const { pathname } = useLocation()
@@ -73,7 +75,7 @@ export function HelpHeaderButton() {
       type="button"
       aria-label="Petite Assistant — פתיחת צ'אט"
       data-help-open-header
-      onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
+      onClick={openHelpChat}
       className="-m-2.5 p-2.5 text-[#82674F] hover:text-[#3C3834]"
     >
       <MessageSquareText className="h-5 w-5" strokeWidth={1.6} />

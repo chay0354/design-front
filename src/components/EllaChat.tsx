@@ -153,7 +153,7 @@ function AnswerExtras({ m, room, photo, onLeave }: { m: Message; room?: EllaRoom
  * The conversation with Ella: a bottom sheet on a phone, a side panel on a computer. It is not saved anywhere.
  * Minimised, it waits as it is for the next opening on this page; X ends it.
  */
-export function EllaChat({ rooms, preview = false, photos = false, voice = false, screen, open = true, onMinimize, onClose }: { rooms: EllaRoom[]; preview?: boolean; photos?: boolean; voice?: boolean; screen?: EllaScreen; open?: boolean; onMinimize?: () => void; onClose: () => void }) {
+export function EllaChat({ rooms, preview = false, photos = false, dictation = false, playback = false, screen, open = true, onMinimize, onClose }: { rooms: EllaRoom[]; preview?: boolean; photos?: boolean; dictation?: boolean; playback?: boolean; screen?: EllaScreen; open?: boolean; onMinimize?: () => void; onClose: () => void }) {
   const [roomId, setRoomId] = useState(rooms.length === 1 ? rooms[0].id : '')
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
@@ -202,8 +202,8 @@ export function EllaChat({ rooms, preview = false, photos = false, voice = false
   }
   // Closing, minimising or leaving the tab stops the microphone and the voice.
   useEffect(() => {
-    if (!voice || !open) return
-    const load = () => setHebrew(hebrewVoice())
+    if (!(dictation || playback) || !open) return
+    const load = () => setHebrew(playback ? hebrewVoice() : undefined)
     const away = () => { if (document.hidden) quiet() }
     load()
     window.speechSynthesis?.addEventListener?.('voiceschanged', load)
@@ -213,7 +213,7 @@ export function EllaChat({ rooms, preview = false, photos = false, voice = false
       document.removeEventListener('visibilitychange', away)
       quiet()
     }
-  }, [voice, open])
+  }, [dictation, playback, open])
   const listen = () => {
     if (listening) return quiet()
     quiet()
@@ -311,7 +311,7 @@ export function EllaChat({ rooms, preview = false, photos = false, voice = false
             {m.role === 'assistant' ? <span className="ella-from" dir="ltr"><Stars />Ella</span> : <span className="sr-only">אתם:</span>}
             {m.photo && <img className="ella-sent" src={m.photo} alt="התמונה ששלחתם" />}
             <p>{m.role === 'assistant' ? rich(m.text) : m.text}</p>
-            {m.role === 'assistant' && voice && hebrew && (
+            {m.role === 'assistant' && playback && hebrew && (
               <button type="button" className="ella-listen" onClick={() => { if (speaking === i) return quiet(); quiet(); setSpeaking(i); speak(m.text, hebrew, () => setSpeaking((now) => (now === i ? -1 : now))) }}>
                 {speaking === i ? <><Square size={14} aria-hidden />אלה עונה · עצירה</> : <><Volume2 size={16} aria-hidden />השמעה</>}
               </button>
@@ -337,7 +337,7 @@ export function EllaChat({ rooms, preview = false, photos = false, voice = false
       <form onSubmit={(e) => { e.preventDefault(); send(input) }}>
         <textarea rows={1} maxLength={1200} value={input} disabled={!ready} aria-label="הודעה לאלה" placeholder="מה תרצו לדייק בחדר?" onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input) } }} />
-        {voice && canDictate() && <button type="button" className="ella-mic" aria-label={listening ? 'עצירת ההכתבה' : 'הכתבה'} aria-pressed={listening} disabled={!ready} onClick={listen}>{listening ? <Square size={16} /> : <Mic size={20} />}</button>}
+        {dictation && canDictate() && <button type="button" className="ella-mic" aria-label={listening ? 'עצירת ההכתבה' : 'הכתבה'} aria-pressed={listening} disabled={!ready} onClick={listen}>{listening ? <Square size={16} /> : <Mic size={20} />}</button>}
         <button type="submit" aria-label="שליחה" disabled={busy || !ready || (!input.trim() && !photo)}><Send size={18} /></button>
       </form>
       <p className="ella-foot">הייעוץ עקרוני ואינו תכנון מדוד או אישור בטיחות. השיחה אינה נשמרת.</p>

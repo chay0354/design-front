@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, Download, X } from 'lucide-react'
 import { apiFetch, downloadFile } from '../../utils/backend'
+import { orderRef } from '../../utils/orderRef'
 import { Badge, LoadingState, cardClass, formatDate, inputClass, secondaryButton, shekel, useAdminData, readSharedRange, saveSharedRange } from './shared'
 
 export interface OrdersFilter {
@@ -31,6 +32,7 @@ interface Order {
   email: string
   customer_name?: string | null
   is_test?: boolean
+  studio_gift?: boolean
   kind: 'packages' | 'gift_voucher'
   status: 'paid' | 'cancelled' | 'refunded' | 'pending'
   subtotal: number
@@ -53,6 +55,8 @@ const discountLabel: Record<string, string> = {
   returning: 'הטבת חדר נוסף (לקוח חוזר)',
   coupon: 'קופון',
   voucher: 'שובר מתנה',
+  friend: 'קוד Petite Friends',
+  friend_reward: 'הטבת Petite Friends לממליצים',
 }
 
 export function OrdersTab({ filter, onClearFilter }: { filter: OrdersFilter; onClearFilter: () => void }) {
@@ -85,13 +89,13 @@ export function OrdersTab({ filter, onClearFilter }: { filter: OrdersFilter; onC
   const changeStatus = async (order: Order, next: 'cancelled' | 'refunded' | 'paid') => {
     const messages = {
       cancelled:
-        `לבטל את הזמנה #${order.order_number}?\n\n` +
+        `לבטל את הזמנה ${orderRef(order.order_number)}?\n\n` +
         '• הלקוח יאבד את הגישה לחבילות שבהזמנה.\n• ההזמנה תצא מנתוני המכירות ומעמלת המשפיענית.\n• חבילות שמומשו משובר יחזרו לשובר.\n\n' +
         'שימו לב: הביטול כאן לא מחזיר כסף ללקוח. החזר כספי מבצעים במערכת הסליקה, ואז מסמנים כאן "החזר כספי".',
       refunded:
-        `לסמן את הזמנה #${order.order_number} כהחזר כספי?\n\n` +
+        `לסמן את הזמנה ${orderRef(order.order_number)} כהחזר כספי?\n\n` +
         'מסמנים רק אחרי שההחזר בוצע בפועל במערכת הסליקה. הגישה לחבילות תיסגר וההזמנה תצא מהמכירות ומהעמלות.',
-      paid: `להחזיר את הזמנה #${order.order_number} לסטטוס שולם? הגישה, המכירות והעמלה יחזרו.`,
+      paid: `להחזיר את הזמנה ${orderRef(order.order_number)} לסטטוס שולם? הגישה, המכירות והעמלה יחזרו.`,
     }
     if (!confirm(messages[next])) return
     try {
@@ -104,7 +108,7 @@ export function OrdersTab({ filter, onClearFilter }: { filter: OrdersFilter; onC
 
   const toggleTest = async (order: Order) => {
     const next = !order.is_test
-    if (!confirm(next ? `לסמן את #${order.order_number} כהזמנת ניסיון? היא תצא מהמכירות, מההכנסות, מהסטטיסטיקות ומעמלות המשפיעניות.` : `לבטל את סימון הניסיון של #${order.order_number}?`)) return
+    if (!confirm(next ? `לסמן את ${orderRef(order.order_number)} כהזמנת ניסיון? היא תצא מהמכירות, מההכנסות, מהסטטיסטיקות ומעמלות המשפיעניות.` : `לבטל את סימון הניסיון של ${orderRef(order.order_number)}?`)) return
     try {
       await apiFetch(`/api/admin/orders/${order.id}/test`, { method: 'PATCH', body: { isTest: next } })
       await reload()
@@ -183,13 +187,14 @@ export function OrdersTab({ filter, onClearFilter }: { filter: OrdersFilter; onC
                 onClick={() => setOpen(open === order.id ? null : order.id)}
                 className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 p-4 text-right text-sm"
               >
-                <span className="font-medium text-[#3C3834]">#{order.order_number}</span>
+                <span className="font-medium text-[#3C3834]">{orderRef(order.order_number)}</span>
                 <span className="text-[#6F6A64]">{formatDate(order.created_at)}</span>
                 {order.customer_name && <span className="text-[#3C3834]">{order.customer_name}</span>}
                 <span className="truncate text-[#6B6B6B]">{order.email}</span>
                 {order.kind === 'packages' && order.items.length > 0 && (
                   <span className="text-xs text-[#6F6A64]">ילדים: {[...new Set(order.items.flatMap((i) => i.children.map((c) => c.name)))].join(', ')}</span>
                 )}
+                {order.studio_gift && <Badge tone="ok">מתנת סטודיו</Badge>}
                 {order.is_test && <Badge tone="warn">הזמנת ניסיון</Badge>}
                 <Badge tone={statusTone[order.status]}>{statusLabel[order.status]}</Badge>
                 {order.kind === 'gift_voucher' ? <Badge>שובר מתנה</Badge> : <span>{order.items.length} חבילות</span>}

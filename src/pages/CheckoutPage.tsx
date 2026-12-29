@@ -2,7 +2,7 @@ import type { ThemePackage } from '../data/themePackages'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { OrderRoomRequest } from '../contexts/AuthContext'
 import { apiFetch, ApiError } from '../utils/backend'
-import { getActiveReferral, getPendingVoucher, peekQuestionnaireSessionId, setPendingVoucher, trackQuestionnaire } from '../utils/tracking'
+import { getActiveReferral, getPendingVoucher, getPendingFriendCode, setPendingFriendCode, peekQuestionnaireSessionId, setPendingVoucher, trackQuestionnaire } from '../utils/tracking'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { TERMS_CONSENT, designModelConsent, useConsultConfig } from '../utils/consultConfig'
 import { MeetElla } from '../components/MeetElla'
@@ -16,6 +16,7 @@ import '../styles/v11/s08.css'
 import '../styles/v11/s09.css'
 import '../styles/v11/s10.css'
 import '../styles/v11/overrides.css'
+import { orderRef } from '../utils/orderRef'
 import '../styles/renewal.css'
 import { isRenewalOrder, rememberedBirthDate } from '../utils/rooms'
 import { Header } from '../components/Header'
@@ -76,7 +77,7 @@ interface CheckoutQuote {
   couponApplied: boolean
   couponSavings: number
   voucherPackagesUsed: number
-  coupon: { code: string; discountPercent: number } | null
+  coupon: { code: string; discountPercent: number; friend?: boolean } | null
   couponError: { code: string; message: string } | null
   voucher: { code: string; packagesRemaining: number; packagesCount: number } | null
   voucherError: { code: string; message: string } | null
@@ -275,8 +276,8 @@ export function CheckoutPage() {
   const [termsError, setTermsError] = useState('')
   const [processing, setProcessing] = useState(false)
   const [paymentOption, setPaymentOption] = useState<'full' | 'installments'>('installments')
-  const [couponInput, setCouponInput] = useState('')
-  const [couponCode, setCouponCode] = useState('')
+  const [couponInput, setCouponInput] = useState(() => getPendingFriendCode() || '')
+  const [couponCode, setCouponCode] = useState(() => getPendingFriendCode() || '')
   const [voucherInput, setVoucherInput] = useState(() => getPendingVoucher() || '')
   const [voucherCode, setVoucherCode] = useState(() => getPendingVoucher() || '')
   const [quote, setQuote] = useState<CheckoutQuote | null>(null)
@@ -312,6 +313,12 @@ export function CheckoutPage() {
         if (cancelled) return
         setQuote(result)
         // A gift that can no longer be redeemed is not offered again on the next visit.
+        // A shared friend code that does not fit this buyer (not a first purchase, or the member's own) steps aside quietly.
+        if (result.couponError && couponCode === getPendingFriendCode()) {
+          setPendingFriendCode(null)
+          setCouponCode('')
+          setCouponInput('')
+        }
         if (result.voucherError && voucherCode === getPendingVoucher()) setPendingVoucher(null)
       })
       .catch(() => {
@@ -370,8 +377,10 @@ export function CheckoutPage() {
     const returningDiscount = discountOf('returning')
     if (returningDiscount > 0) discountRows.push({ label: `הטבת חדר נוסף (${RETURNING_ROOM_DISCOUNT_PERCENT}%)`, value: minusIls(returningDiscount) })
     if (quote.couponApplied && quote.coupon) {
-      discountRows.push({ label: `הנחת קופון (${quote.coupon.discountPercent}%)`, value: minusIls(quote.couponSavings) })
+      discountRows.push({ label: `${quote.coupon.friend ? 'הטבת Petite Friends' : 'הנחת קופון'} (${quote.coupon.discountPercent}%)`, value: minusIls(quote.couponSavings) })
     }
+    const friendReward = discountOf('friend_reward')
+    if (friendReward > 0) discountRows.push({ label: `הטבת Petite Friends (${FRIEND_REWARD_PERCENT}%)`, value: minusIls(friendReward) })
     const voucherDiscount = quote.lines
       .filter((line) => line.paidByVoucher)
       .reduce((sum, line) => sum + line.discountAmount, 0)
@@ -481,6 +490,7 @@ export function CheckoutPage() {
         acceptedConsents: [designModelText, TERMS_CONSENT],
       })
       if (result.order.voucherPackagesUsed > 0) setPendingVoucher(null)
+      setPendingFriendCode(null)
       setCompleted({ orderNumber: result.order.orderNumber, packages: orderRooms.length })
     } catch (err) {
       alert(err instanceof ApiError && err.status === 409 ? err.message : 'התשלום נכשל. נסו שוב.')
@@ -514,7 +524,7 @@ export function CheckoutPage() {
   const renewOffer = (
     <section className="renew-offer" data-renew-offer>
       <h2>{roomCount === 1 ? 'החבילה החדשה שלכם' : 'החבילות החדשות שלכם'}</h2>
-      <p className="off">{UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים</p>
+      <p className="off">{quote?.lines.some((l) => l.discountType === 'friend_reward') ? `${FRIEND_REWARD_PERCENT}% הנחה, הטבת Petite Friends` : `${UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים`}</p>
       <div className="serif">Petite Club</div>
       {quote && total < quote.subtotal && (
         <>
@@ -579,7 +589,7 @@ export function CheckoutPage() {
                 </button>
                 <p className="mail">אישור הרכישה נשלח למייל שלכם.</p>
                 <p className="order-ref">
-                  מספר הזמנה: <bdi id="order-number">#{completed.orderNumber}</bdi>
+                  מספר הזמנה: <bdi id="order-number">{orderRef(completed.orderNumber)}</bdi>
                 </p>
               </section>
             ) : (
@@ -598,7 +608,7 @@ export function CheckoutPage() {
               </button>
               <p className="mail">אישור הרכישה ופרטי ההזמנה נשלחו למייל שלכם.</p>
               <p className="order-ref">
-                מספר הזמנה: <bdi id="order-number">#{completed.orderNumber}</bdi>
+                מספר הזמנה: <bdi id="order-number">{orderRef(completed.orderNumber)}</bdi>
               </p>
             </section>
             )}
@@ -738,6 +748,7 @@ export function CheckoutPage() {
                   loading={quoteLoading && couponInput.trim().toUpperCase() === couponCode}
                   onApply={() => setCouponCode(couponInput.trim().toUpperCase())}
                   onRemove={() => {
+                    setPendingFriendCode(null)
                     setCouponCode('')
                     setCouponInput('')
                   }}
@@ -1063,6 +1074,9 @@ function OrderCollection({ line, price, showPrice }: { line: OrderLineView; pric
     </section>
   )
 }
+
+/** What the server gives a member for a friend's first purchase (design-back lib/friends.js). */
+const FRIEND_REWARD_PERCENT = 15
 
 function CodeField({
   summary,

@@ -10,7 +10,7 @@ export const SITE_PAGES: { path: string; url?: string; label: string }[] = [
   { path: '/', label: 'עמוד הבית' },
   { path: '/about', label: 'אודות' },
   { path: '/faq', label: 'שאלות נפוצות' },
-  { path: '/tips', label: 'טיפים ליישום' },
+  { path: '/tips', label: 'כל מדריכי היישום' },
   { path: '/gift', label: 'שובר מתנה' },
   { path: '/questionnaire', url: '/questionnaire?editWall=1', label: 'השאלון' },
   { path: '/terms', label: 'תקנון' },

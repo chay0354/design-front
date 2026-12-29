@@ -201,6 +201,28 @@ export function getPendingVoucher(): string | null {
   }
   return null
 }
+/** A Petite Friends code from a shared link (/?friend=PF-XXXXXX), offered at checkout for 30 days. */
+const FRIEND_KEY = 'pd_friend_code'
+export function captureFriendCodeFromUrl() {
+  if (typeof window === 'undefined') return
+  const url = new URL(window.location.href)
+  const code = url.searchParams.get('friend')?.trim().toUpperCase()
+  if (!code) return
+  url.searchParams.delete('friend')
+  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+  if (/^PF-[A-Z0-9]{6}$/.test(code)) setPendingFriendCode(code)
+}
+export function getPendingFriendCode(): string | null {
+  try {
+    const saved = JSON.parse(read(local(), FRIEND_KEY) || 'null')
+    return saved && typeof saved.code === 'string' && Date.now() - Number(saved.savedAt) < VOUCHER_KEEP_DAYS * 86400_000 ? saved.code : null
+  } catch {
+    return null
+  }
+}
+export function setPendingFriendCode(code: string | null) {
+  write(local(), FRIEND_KEY, code ? JSON.stringify({ code, savedAt: Date.now() }) : null)
+}
 export function setPendingVoucher(code: string | null) {
   write(session(), VOUCHER_KEY, code)
   write(local(), VOUCHER_KEY, code ? JSON.stringify({ code, savedAt: Date.now() }) : null)

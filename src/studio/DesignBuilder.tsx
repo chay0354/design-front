@@ -81,7 +81,7 @@ export function DesignBuilder({
       v.base || v.roomHeight || v.roomWidth || v.concept !== undefined || v.wallMode || v.wallFinish || 'wallLayout' in v || 'cornice' in v || (v.shades && v.shades[0]?.hex !== b.shades?.[0]?.hex) ||
       v.pieces?.some(
         (p, i) =>
-          p.id !== b.pieces[i]?.id || p.qty !== b.pieces[i]?.qty || p.w !== b.pieces[i]?.w || p.x !== b.pieces[i]?.x || p.y !== b.pieces[i]?.y,
+          p.id !== b.pieces[i]?.id || p.qty !== b.pieces[i]?.qty || p.w !== b.pieces[i]?.w || p.x !== b.pieces[i]?.x || p.y !== b.pieces[i]?.y || p.mountCm !== b.pieces[i]?.mountCm,
       ) ||
       (v.pieces && v.pieces.length !== b.pieces.length)
     const assets = invalidate ? b.assets.map((x) => ({ ...x, approved: false })) : b.assets
@@ -242,10 +242,8 @@ export function DesignBuilder({
                 </label>
                 <label>
                   סגנון
-                  <select value={b.style || ''} onChange={(e) => update({ style: e.target.value || undefined })}>
-                    <option value="">לא נבחר</option>
-                    {STYLES.map((x) => <option key={x}>{x}</option>)}
-                  </select>
+                  <input list="db-styles" placeholder="בחירה או סגנון חדש" value={b.style || ''} onChange={(e) => update({ style: e.target.value || undefined })} />
+                  <datalist id="db-styles">{STYLES.map((x) => <option key={x} value={x} />)}</datalist>
                 </label>
                 <label>
                   גיל

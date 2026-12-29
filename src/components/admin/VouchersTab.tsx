@@ -1,4 +1,5 @@
 import { CornersGuideAdmin } from './CornersGuideAdmin'
+import { MediaField } from './MediaField'
 import { MAGAZINE_CATEGORIES, type MagazineArticle } from '../../data/magazine'
 import { useEffect, useState } from 'react'
 import { Download, ExternalLink, Mail, X } from 'lucide-react'
@@ -37,6 +38,8 @@ interface AdminVoucher {
   pricePaid: number
   createdAt: string
   validUntil?: string | null
+  source?: 'studio' | 'purchase'
+  internalNote?: string
   problem?: 'cancelled' | 'used' | 'expired' | null
   sentAt: string | null
   redemptions: { orderId: string; packagesUsed: number; createdAt: string }[]
@@ -59,9 +62,12 @@ interface Settings {
   guideVideos: GuideVideo[]
   applicationGuides: ApplicationGuide[]
   magazineArticles: MagazineArticle[]
+  supplierBenefits: SupplierBenefit[]
   emailConfigured: boolean
   paymentProvider: string
 }
+
+interface SupplierBenefit { id: string; supplier: string; text: string; code: string; image: string; url: string; published: boolean }
 
 export interface GuideVideo {
   id: string
@@ -69,6 +75,9 @@ export interface GuideVideo {
   description: string
   image: string
   videoUrl: string
+  /** A lesson with a link can wait as a draft. */
+  published?: boolean
+  ageGroups?: string[]
 }
 
 export const DEFAULT_GUIDE_VIDEOS: GuideVideo[] = [
@@ -158,6 +167,7 @@ export function SettingsPanel() {
       setDraft({
         ...data,
         magazineArticles: data.magazineArticles ?? [],
+        supplierBenefits: data.supplierBenefits ?? [],
         guideVideos: data.guideVideos?.length ? data.guideVideos : DEFAULT_GUIDE_VIDEOS,
         applicationGuides: data.applicationGuides?.length ? data.applicationGuides : DEFAULT_APPLICATION_GUIDES,
       })
@@ -177,6 +187,7 @@ export function SettingsPanel() {
           guideVideos: draft.guideVideos,
           applicationGuides: draft.applicationGuides,
           magazineArticles: draft.magazineArticles,
+          supplierBenefits: draft.supplierBenefits,
         },
       })
       setSaved(true)
@@ -226,7 +237,7 @@ export function SettingsPanel() {
 
           <div className={cardClass}>
             <h3 className="mb-1 text-lg font-normal text-[#4A4A4A]">סרטוני הדרכה באזור האישי (Masterclass)</h3>
-            <p className="mb-3 text-xs text-[#6F6A64]">קישור YouTube, Vimeo או קובץ וידאו (https). בלי קישור יוצג "בקרוב".</p>
+            <p className="mb-3 text-xs text-[#6F6A64]">קישור YouTube או Vimeo, או העלאת קובץ וידאו. עד שיש שיעור אחד מפורסם, באזור האישי מופיע ״בקרוב״ וכל האזכורים של ה-Masterclass בתוך החבילות, בשאלות ותשובות ואצל Ella מוסתרים. הם חוזרים לבד עם הפרסום.</p>
             <div className="space-y-4">
               {draft.guideVideos.map((video, index) => {
                 const set = (partial: Partial<GuideVideo>) => {
@@ -237,20 +248,52 @@ export function SettingsPanel() {
                 return (
                   <div key={video.id} className="grid gap-2 rounded-sm bg-[#F9F7F4] p-3 sm:grid-cols-2">
                     <input className={inputClass} placeholder="כותרת" value={video.title} onChange={(e) => set({ title: e.target.value })} />
-                    <input className={inputClass} dir="ltr" placeholder="https://youtube.com/..." value={video.videoUrl} onChange={(e) => set({ videoUrl: e.target.value })} />
+                    <MediaField accept="video/mp4,video/webm,video/quicktime" placeholder="https://youtube.com/..." value={video.videoUrl} onChange={(videoUrl) => set({ videoUrl })} />
                     <input className={inputClass} placeholder="תיאור" value={video.description} onChange={(e) => set({ description: e.target.value })} />
-                    <input className={inputClass} dir="ltr" placeholder="תמונה" value={video.image} onChange={(e) => set({ image: e.target.value })} />
+                    <MediaField placeholder="תמונה" value={video.image} onChange={(image) => set({ image })} />
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:col-span-2">
+                      <label className="flex items-center gap-1.5"><input type="checkbox" checked={video.published !== false} onChange={(e) => set({ published: e.target.checked })} /> מפורסם</label>
+                      <span className="text-[#6F6A64]">לקבוצות גיל (בלי סימון = כולן):</span>
+                      {['0-2', '3-5', '6-10', '11-17'].map((age) => (
+                        <label key={age} className="flex items-center gap-1.5"><input type="checkbox" checked={video.ageGroups?.includes(age) ?? false} onChange={(e) => set({ ageGroups: e.target.checked ? [...(video.ageGroups ?? []), age] : (video.ageGroups ?? []).filter((x) => x !== age) })} /><bdi>{age}</bdi></label>
+                      ))}
+                      <button type="button" className="ms-auto underline" onClick={() => confirm(`למחוק את השיעור ״${video.title}״?`) && setDraft({ ...draft, guideVideos: draft.guideVideos.filter((_, i) => i !== index) })}>מחיקה</button>
+                    </div>
                   </div>
                 )
               })}
             </div>
+            <button type="button" className={`${secondaryButton} mt-3`} disabled={draft.guideVideos.length >= 12} onClick={() => setDraft({ ...draft, guideVideos: [...draft.guideVideos, { id: crypto.randomUUID(), title: 'שיעור חדש', description: '', image: '', videoUrl: '', published: false }] })}>הוספת שיעור</button>
+          </div>
+
+          <div className={cardClass} data-benefits-admin>
+            <h3 className="mb-1 text-lg font-normal text-[#4A4A4A]">הטבות אצל ספקים</h3>
+            <p className="mb-3 text-xs text-[#6F6A64]">מוצגות לחברי המועדון באזור האישי. עד שיש הטבה מפורסמת אחת, מופיע שם ״בקרוב״.</p>
+            <div className="space-y-4">
+              {draft.supplierBenefits.map((benefit, index) => {
+                const set = (patch: Partial<SupplierBenefit>) => setDraft({ ...draft, supplierBenefits: draft.supplierBenefits.map((b, i) => (i === index ? { ...b, ...patch } : b)) })
+                return (
+                  <div key={benefit.id} className="grid gap-2 rounded-sm bg-[#F9F7F4] p-3 sm:grid-cols-2">
+                    <input className={inputClass} placeholder="שם הספק" value={benefit.supplier} onChange={(e) => set({ supplier: e.target.value })} />
+                    <input className={inputClass} dir="ltr" placeholder="קישור (https://)" value={benefit.url} onChange={(e) => set({ url: e.target.value })} />
+                    <textarea className={inputClass} rows={2} placeholder="מה כוללת ההטבה" value={benefit.text} onChange={(e) => set({ text: e.target.value })} />
+                    <input className={inputClass} dir="ltr" placeholder="קוד הטבה (לא חובה)" value={benefit.code} onChange={(e) => set({ code: e.target.value })} />
+                    <MediaField placeholder="לוגו או תמונה" value={benefit.image} onChange={(image) => set({ image })} />
+                    <div className="flex items-center gap-4 text-xs">
+                      <label className="flex items-center gap-1.5"><input type="checkbox" checked={benefit.published} onChange={(e) => set({ published: e.target.checked })} /> מפורסם</label>
+                      <button type="button" className="ms-auto underline" onClick={() => confirm(`למחוק את ההטבה של ${benefit.supplier}?`) && setDraft({ ...draft, supplierBenefits: draft.supplierBenefits.filter((_, i) => i !== index) })}>מחיקה</button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+            <button type="button" className={`${secondaryButton} mt-3`} onClick={() => setDraft({ ...draft, supplierBenefits: [...draft.supplierBenefits, { id: crypto.randomUUID(), supplier: 'ספק חדש', text: '', code: '', image: '', url: '', published: false }] })}>הוספת הטבה</button>
           </div>
 
           <div className={cardClass}>
             <h3 className="mb-1 text-lg font-normal text-[#4A4A4A]">מדריכי יישום (ארגז הכלים באזור האישי)</h3>
             <p className="mb-3 text-xs text-[#6F6A64]">
-              טקסט המדריך המלא: שורה ריקה מפרידה בין פסקאות, ושורות שמתחילות ב־"- " יוצגו כרשימה. בלי טקסט מלא הכפתור מוביל
-              לעמוד הטיפים.
+              טקסט המדריך המלא: שורה ריקה מפרידה בין פסקאות, ושורות שמתחילות ב־"- " יוצגו כרשימה. בלי טקסט מלא מופיע ״בקרוב״.
             </p>
             <div className="space-y-4">
               {draft.applicationGuides.map((guide, index) => {
@@ -267,7 +310,7 @@ export function SettingsPanel() {
                     </div>
                     <input className={inputClass} placeholder="תקציר לכרטיס" value={guide.summary} onChange={(e) => set({ summary: e.target.value })} />
                     <div className="grid gap-2 sm:grid-cols-2">
-                      <input className={inputClass} placeholder="תמונת מדריך (כתובת)" value={guide.image||''} onChange={e=>set({image:e.target.value})}/>
+                      <MediaField placeholder="תמונת מדריך" value={guide.image||''} onChange={image=>set({image})}/>
                       <input className={inputClass} placeholder="מזהי חבילות, מופרדים בפסיק" value={(guide.packageIds||[]).join(',')} onChange={e=>set({packageIds:e.target.value.split(',').map(x=>x.trim()).filter(Boolean)})}/>
                       <label>סוג קיר <select className={inputClass} value={guide.walls?.length===1?guide.walls[0]:''} onChange={e=>set({walls:e.target.value?[e.target.value]:[]})}><option value="">הכל</option><option value="paint">צביעה</option><option value="covering">חיפוי</option></select></label>
                       <label>גיל מינימלי <input className={inputClass} type="number" min="0" max="18" value={guide.minAge??''} onChange={e=>set({minAge:e.target.value===''?null:Number(e.target.value)})}/></label>
@@ -298,7 +341,7 @@ export function SettingsPanel() {
               return <div key={article.id} className="mt-4 space-y-2 border-t pt-4">
                 <input className={inputClass} value={article.title} onChange={e=>set({title:e.target.value})} placeholder="כותרת"/>
                 <input className={inputClass} value={article.subtitle} onChange={e=>set({subtitle:e.target.value})} placeholder="כותרת משנה"/>
-                <input className={inputClass} value={article.image} onChange={e=>set({image:e.target.value})} placeholder="כתובת תמונת שער"/>
+                <MediaField value={article.image} onChange={image=>set({image})} placeholder="תמונת שער"/>
                 <select className={inputClass} value={article.category} onChange={e=>set({category:e.target.value})}>{MAGAZINE_CATEGORIES.map(c=><option key={c}>{c}</option>)}</select>
                 <select className={inputClass} value={article.status} onChange={e=>set({status:e.target.value as MagazineArticle['status'],publishAt:article.publishAt||new Date().toISOString()})}><option value="draft">טיוטה</option><option value="scheduled">מתוזמן</option><option value="published">פורסם</option></select>
                 <label className="block text-xs">מועד פרסום (זמן מקומי)<input className={inputClass} type="datetime-local" value={article.publishAt?new Date(Date.parse(article.publishAt)-new Date(article.publishAt).getTimezoneOffset()*60000).toISOString().slice(0,16):''} onChange={e=>set({publishAt:e.target.value?new Date(e.target.value).toISOString():null})}/></label>
@@ -317,15 +360,111 @@ export function SettingsPanel() {
   )
 }
 
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [done, setDone] = useState(false)
+  return (
+    <button type="button" className={secondaryButton} onClick={() => void navigator.clipboard.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1800) }, () => prompt('אפשר להעתיק מכאן', text))}>
+      {done ? 'הועתק ✓' : label}
+    </button>
+  )
+}
+
+/** Studio Gift: design packages the studio gives for free. No order and no charge are created; redeeming is the regular gift path. */
+function StudioGiftForm({ onIssued }: { onIssued: () => Promise<void> }) {
+  const empty = { packagesCount: 1, recipientNames: '', recipientEmail: '', personalMessage: '', internalNote: '', validUntil: '' }
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState(empty)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [issued, setIssued] = useState<{ voucher: { code: string; redeemUrl: string }; emailed: boolean; wanted: boolean } | null>(null)
+  const set = (patch: Partial<typeof empty>) => setForm({ ...form, ...patch })
+  const submit = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const result = await apiFetch<{ voucher: { code: string; redeemUrl: string }; emailed: boolean }>('/api/admin/vouchers/studio-gift', {
+        body: { ...form, recipientEmail: form.recipientEmail.trim() || undefined, validUntil: form.validUntil || undefined },
+      })
+      setIssued({ ...result, wanted: Boolean(form.recipientEmail.trim()) })
+      setForm(empty)
+      await onIssued()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'הפעולה נכשלה')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className={cardClass} data-studio-gift>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-light text-[#4A4A4A]">מתנת סטודיו</h2>
+          <p className="mt-1 text-xs text-[#6F6A64]">הענקת חבילות עיצוב ללא תשלום, לחברים, לבני משפחה, ללקוחות ניסיון ולשיתופי פעולה. אין חיוב ואין סליקה.</p>
+        </div>
+        <button type="button" className={open ? secondaryButton : primaryButton} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'סגירה' : 'מתנה חדשה'}
+        </button>
+      </div>
+      {issued && (
+        <div className="mt-4 rounded-sm bg-[#F9F7F4] p-4 text-sm" data-studio-gift-issued>
+          <p>
+            המתנה מוכנה. קוד אישי: <b dir="ltr">{issued.voucher.code}</b>
+          </p>
+          <p className="mt-1 text-xs text-[#6F6A64]">
+            {issued.emailed ? 'השובר נשלח במייל למקבלי המתנה.' : issued.wanted ? 'המייל לא נשלח. אפשר להעתיק את הקישור ולשלוח אותו, או לנסות שוב מהרשימה.' : 'העתיקו את הקישור או את הקוד ומסרו אותם למקבלי המתנה.'}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <CopyButton text={issued.voucher.redeemUrl} label="העתקת הקישור" />
+            <CopyButton text={issued.voucher.code} label="העתקת הקוד" />
+          </div>
+        </div>
+      )}
+      {open && (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label>
+            <span className={labelClass}>שם מקבלי המתנה</span>
+            <input className={inputClass} value={form.recipientNames} onChange={(e) => set({ recipientNames: e.target.value })} />
+          </label>
+          <label>
+            <span className={labelClass}>מספר חבילות</span>
+            <input className={inputClass} type="number" min="1" max="5" value={form.packagesCount} onChange={(e) => set({ packagesCount: Number(e.target.value) })} />
+          </label>
+          <label>
+            <span className={labelClass}>מייל לשליחה (לא חובה, אפשר גם למסור קוד או קישור)</span>
+            <input className={inputClass} type="email" dir="ltr" value={form.recipientEmail} onChange={(e) => set({ recipientEmail: e.target.value })} />
+          </label>
+          <label>
+            <span className={labelClass}>בתוקף עד (ריק = שנתיים)</span>
+            <input className={inputClass} type="date" value={form.validUntil} onChange={(e) => set({ validUntil: e.target.value })} />
+          </label>
+          <label>
+            <span className={labelClass}>ברכה שתופיע בשובר</span>
+            <textarea className={inputClass} rows={2} value={form.personalMessage} onChange={(e) => set({ personalMessage: e.target.value })} />
+          </label>
+          <label>
+            <span className={labelClass}>הערה פנימית (לא מוצגת למקבלי המתנה)</span>
+            <textarea className={inputClass} rows={2} value={form.internalNote} onChange={(e) => set({ internalNote: e.target.value })} />
+          </label>
+          {error && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{error}</p>}
+          <button type="button" className={`${primaryButton} sm:col-span-2`} disabled={busy || !form.recipientNames.trim() || form.packagesCount < 1} onClick={() => void submit()}>
+            {busy ? 'רגע…' : 'יצירת המתנה'}
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function VouchersTab() {
   const { data, loading, error, reload } = useAdminData<{ vouchers: AdminVoucher[] }>('/api/admin/vouchers')
   const [viewing, setViewing] = useState<AdminVoucher | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [filter, setFilter] = useState('')
+  const [source, setSource] = useState('')
 
   const act = async (voucher: AdminVoucher, action: 'resend' | 'cancel') => {
     if (action === 'cancel' && !confirm(`לבטל את השובר ${voucher.code}? הוא לא יהיה ניתן למימוש.`)) return
-    const refundOrder = action === 'cancel' && confirm('לסמן גם את עסקת הרכישה כהחזר כספי?')
+    const refundOrder = action === 'cancel' && voucher.source !== 'studio' && confirm('לסמן גם את עסקת הרכישה כהחזר כספי?')
     setBusy(voucher.id)
     try {
       await apiFetch(`/api/admin/vouchers/${voucher.id}/${action}`, { body: { refundOrder } })
@@ -338,14 +477,20 @@ export function VouchersTab() {
     }
   }
 
-  const vouchers = (data?.vouchers || []).filter((v) => !filter || v.status === filter)
+  const vouchers = (data?.vouchers || []).filter((v) => (!filter || v.status === filter) && (!source || (v.source ?? 'purchase') === source))
 
   return (
     <div className="space-y-8">
+      <StudioGiftForm onIssued={reload} />
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-light text-[#4A4A4A]">שוברי מתנה</h2>
-          <select className={`${inputClass} w-auto`} value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <select aria-label="סוג השובר" className={`${inputClass} me-auto !w-auto`} value={source} onChange={(e) => setSource(e.target.value)}>
+            <option value="">כל השוברים</option>
+            <option value="purchase">שוברים שנרכשו</option>
+            <option value="studio">מתנות סטודיו</option>
+          </select>
+          <select className={`${inputClass} !w-auto`} value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="">כל הסטטוסים</option>
             {Object.entries(statusInfo).map(([key, info]) => (
               <option key={key} value={key}>
@@ -373,6 +518,7 @@ export function VouchersTab() {
               <article key={v.id} className={`${cardClass} text-sm`}>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span dir="ltr" className="font-medium text-[#3C3834]">{v.code}</span>
+                  {v.source === 'studio' && <Badge tone="ok">מתנת סטודיו</Badge>}
                   <Badge tone={statusInfo[v.status].tone}>{statusInfo[v.status].label}</Badge>
                   {v.problem === 'expired' && <Badge tone="bad">פג תוקף</Badge>}
                   <span>{formatDate(v.createdAt)}</span>
@@ -380,10 +526,10 @@ export function VouchersTab() {
                   <span>
                     {v.packagesCount} חבילות · נותרו {v.packagesRemaining}
                   </span>
-                  <span className="ms-auto">{shekel(v.pricePaid)}</span>
+                  <span className="ms-auto">{v.source === 'studio' ? 'ללא תשלום' : shekel(v.pricePaid)}</span>
                 </div>
                 <div className="mt-2 grid gap-1 text-xs text-[#6B6B6B] sm:grid-cols-2">
-                  <p>רוכש: {v.buyerName || '—'} · {v.buyerEmail}</p>
+                  {v.source === 'studio' ? <p>הערה פנימית: {v.internalNote || '—'}</p> : <p>רוכש: {v.buyerName || '—'} · {v.buyerEmail}</p>}
                   <p>
                     מקבל: {v.recipientNames} · {v.recipientEmail || v.recipientPhone || '—'} · {deliveryLabel[v.deliveryMethod]}
                   </p>
@@ -405,11 +551,12 @@ export function VouchersTab() {
                   <a className={secondaryButton} href={v.redeemUrl} target="_blank" rel="noreferrer">
                     <ExternalLink className="h-3.5 w-3.5" /> עמוד המימוש
                   </a>
+                  {v.source === 'studio' && v.status !== 'cancelled' && <CopyButton text={v.redeemUrl} label="העתקת הקישור" />}
                   {v.status !== 'cancelled' && (
                     <>
-                      <button type="button" className={secondaryButton} disabled={busy === v.id} onClick={() => act(v, 'resend')}>
+                      {(v.source !== 'studio' || v.recipientEmail) && <button type="button" className={secondaryButton} disabled={busy === v.id} onClick={() => act(v, 'resend')}>
                         <Mail className="h-3.5 w-3.5" /> שליחה חוזרת
-                      </button>
+                      </button>}
                       <button type="button" className={secondaryButton} disabled={busy === v.id} onClick={() => act(v, 'cancel')}>
                         ביטול שובר
                       </button>

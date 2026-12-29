@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Check, Gift, Grid3X3, Home, LogOut, Settings, ShoppingBag, User, WandSparkles, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { hasStoredSession } from '../utils/session'
 
 function MenuIcon() {
   return (
@@ -17,7 +18,9 @@ function MenuIcon() {
 export function Header() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, logout } = useAuth()
+  const { user, loading, logout } = useAuth()
+  // Signed in on this device, account still loading: keep the place, without "login" turning into the account a moment later.
+  const pending = loading && !user && hasStoredSession()
   const [menuOpen, setMenuOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const closeMenus = () => {
@@ -148,6 +151,7 @@ export function Header() {
         <Link
           to="/login"
           onClick={() => setMenuOpen(false)}
+          style={pending ? { visibility: 'hidden' } : undefined}
           className="whitespace-nowrap rounded-md bg-[#B39A86] px-4 py-1.5 text-sm text-white transition-colors hover:bg-[#A28A76]"
         >
           התחברות לאזור האישי
@@ -223,7 +227,7 @@ export function Header() {
             )}
           </div>
         ) : (
-          <Link to="/login" aria-label="התחברות לאזור האישי" className="text-[#5A544E] hover:text-[#3C3834] lg:hidden">
+          <Link to="/login" aria-label="התחברות לאזור האישי" style={pending ? { visibility: 'hidden' } : undefined} className="text-[#5A544E] hover:text-[#3C3834] lg:hidden">
             <User className="h-5 w-5" strokeWidth={1.6} />
           </Link>
         )}

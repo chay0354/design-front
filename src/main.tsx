@@ -8,6 +8,7 @@ import './index.css'
 // including when installed as a standalone PWA.
 import './studio/builder.css'
 import { loadSiteTexts } from './data/siteTexts'
+import { loadLiveFeatures } from './data/liveFeatures'
 import { reportClientError } from './utils/tracking'
 import { watchAppVersion } from './utils/appVersion'
 
@@ -15,6 +16,8 @@ watchAppVersion()
 
 // Replaced images and texts load first and on their own; refreshed when the visitor returns to the tab.
 if (!studio) void loadSiteTexts()
+// Asked together with them, so a page that depends on what is published opens complete.
+if (!studio) void loadLiveFeatures()
 document.addEventListener('visibilitychange', () => {
   if (!studio && document.visibilityState === 'visible') void loadSiteTexts()
 })

@@ -36,3 +36,11 @@ body {
   outline: 2px solid #7f5e40 !important;
   outline-offset: 2px;
 }
+
+/* A loading screen appears only when the wait is noticeable. */
+@keyframes pd-loading-in { from { opacity: 0 } to { opacity: 1 } }
+.pd-loading-in { animation: pd-loading-in .2s ease-out .25s both }
+@media (prefers-reduced-motion: reduce) { .pd-loading-in { animation-duration: 1ms } }
+/* Nothing is drawn until the studio's saved texts, images and styles are known (data/siteTexts.ts). */
+.pd-site-waiting { visibility: hidden }
+[data-prices-pending] [data-price] { visibility: hidden }

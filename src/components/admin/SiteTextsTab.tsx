@@ -8,8 +8,8 @@ import { readFooterConfig, type FooterConfig, type FooterLink } from '../Footer'
 const PAGES: { prefix: string; label: string; path: string }[] = [
   { prefix: 'home', label: 'עמוד הבית', path: '/' },
   { prefix: 'about', label: 'אודות', path: '/about' },
-  { prefix: 'faq', label: 'שאלות נפוצות', path: '/faq' },
-  { prefix: 'tips', label: 'טיפים ליישום', path: '/tips' },
+  { prefix: 'faq2', label: 'לפני שרוכשים (שאלות ותשובות)', path: '/faq' },
+  { prefix: 'guides', label: 'כל מדריכי היישום', path: '/tips' },
   { prefix: 'gift', label: 'שובר מתנה', path: '/gift' },
   { prefix: 'questionnaire.theme', label: 'שאלון — בחירת נושא', path: '/questionnaire?editTheme=1' },
   { prefix: 'questionnaire', label: 'שאלון (תמונות הקיר המרכזי)', path: '/questionnaire?editWall=1' },

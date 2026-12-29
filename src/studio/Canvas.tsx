@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { StudioPhoto } from './StudioPhoto'
 import { Lock, LockOpen, Trash2 } from 'lucide-react'
 import { ItemAlternatives } from './ItemAlternatives'
-import { piece, suggest, type Board, type Product, type Piece } from './model'
+import { isHoop, piece, suggest, type Board, type Product, type Piece } from './model'
 
 export function Canvas({ b, pool, update }: { b: Board; pool: Product[]; update: (v: Partial<Board>) => void }) {
   const [id, select] = useState('')
@@ -125,6 +125,22 @@ export function Canvas({ b, pool, update }: { b: Board; pool: Product[]; update:
                 <Trash2 size={17} />
               </button>
             </div>
+            <label data-mount>
+              גובה התקנה מהרצפה בס״מ{isHoop(item) ? ' (חובה לסל כדורסל, עד הטבעת)' : ' (לא חובה)'}
+              <input
+                key={id + (current.mountCm || '')}
+                type="number"
+                min={1}
+                max={roomHeight}
+                placeholder="לפי הגיל, המוצר והחדר"
+                defaultValue={current.mountCm || ''}
+                onBlur={(e) => {
+                  const cm = Math.round(+e.target.value) || undefined
+                  if (cm !== current.mountCm) patch({ mountCm: cm && cm > 0 ? cm : undefined })
+                }}
+              />
+              <small>גילאי {b.age} · גובה הקיר {roomHeight} ס״מ{item.facts?.height ? ' · גובה המוצר ' + item.facts.height + ' ס״מ' : ''}. הגובה בהדמיה אינו מחליף את הוראות ההתקנה והבטיחות של המוצר.</small>
+            </label>
             {!current.locked && (
               <>
                 <label>

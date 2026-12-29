@@ -5,6 +5,7 @@ import { Scout } from './Scout'
 import { StudioPhoto } from './StudioPhoto'
 import { productText, localMatches, proposedItems, alternativeMatches, type AlternativeSearch } from './search'
 import { useEffect, useRef, useState } from 'react'
+import { isLighting, lightingMissing, warmLightNote } from './lighting'
 import { FACTS_BY_CATEGORY, FACT_LABEL } from './moodboard'
 import { apiFetch } from '../utils/backend'
 import { VariantPicker } from './VariantPicker'
@@ -146,7 +147,7 @@ export function Intake({
     if (!p) return
     const key = p.productKey || productKey(p.url)
     const twin = pool.find((x) => x.id !== p.id && x.status === 'approved' && key && (x.productKey || productKey(x.url)) === key)
-    const missing = [!p.price && 'מחיר', !(p.width || p.size) && 'מידות', !p.supplier && 'ספק', !p.rating && 'דירוג'].filter(Boolean) as string[]
+    const missing = [!p.price && 'מחיר', !(p.width || p.size) && 'מידות', !p.supplier && 'ספק', !p.rating && 'דירוג', ...lightingMissing(p)].filter(Boolean) as string[]
     const links = Math.max(p.themeKeys?.length || 0, ((key && used.get(key)?.usedIn) || []).length)
     if (twin) {
       notify('המוצר כבר קיים בספרייה (' + twin.title + '). לא נוצרה כפילות.')
@@ -488,6 +489,12 @@ export function Intake({
             <span>{p.facts?.purchases?'רכישות '+p.facts.purchases:'רכישות לא אומתו'}</span>
             <span>{p.facts?.availability==='out'?'אזל מהמלאי':p.facts?.availability==='in'?'במלאי בבדיקה':'מלאי לא אומת'}</span>
           </div>
+          {isLighting(p) && (
+            <p className="db-meta" data-lighting={lightingMissing(p).length ? 'check' : 'ok'}>
+              {lightingMissing(p).length ? 'תאורה · לבדיקה. חסר מהמפרט של המוצר: ' + lightingMissing(p).join(', ') + '. עד שהמפרט ייבדק, החבילה לא תעבור לפרסום.' : 'תאורה · המפרט נבדק ומתאים לישראל.'}
+              {warmLightNote(p) && ' ' + warmLightNote(p) + '.'}
+            </p>
+          )}
           <details>
             <summary>עריכת פרטים, תיוג והוראות</summary>
             <div className="db-fields">
