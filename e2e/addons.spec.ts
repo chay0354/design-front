@@ -23,6 +23,7 @@ interface Profile {
 }
 
 async function signIn(page: Page, profile: Profile = {}) {
+  await page.route('**/api/rooms/design**', (route) => route.fulfill({ json: { revision: 0, choices: {}, profile: { scenario: 'existing', beds: [], wardrobe: 'keep', layout: 'keep', length: null, width: null, skip: false }, photo: null, missing: '', job: null, result: null, approved: null } }))
   const token = fakeJwt()
   const session = {
     access_token: token,
@@ -873,7 +874,7 @@ test('package page: the theme concept, and the visualizer behind the Mix & Match
   await page.goto(`/package/${packageId}`)
   await expect(page.getByRole('heading', { name: 'קונספט העיצוב' })).toBeVisible()
   await expect(page.getByText(/הם גדולים, מסקרנים ואיכשהו ילדים פשוט לא מפסיקים לאהוב אותם/)).toBeVisible()
-  await page.getByText('לבחירת הפריטים והמחשת העיצוב').click()
+  await page.getByRole('button', { name: 'להתאמה אישית ולהדמיה בחדר שלי' }).click()
   await expect(page).toHaveURL(/view=mix/)
   await expect(page.getByRole('heading', { name: 'העיצוב שלנו. הבחירה שלכם.' })).toBeVisible()
 })
@@ -1241,7 +1242,7 @@ test('package page: products in three sections, for the wall the family chose', 
   await expect(page.getByText('מדבקות קיר')).toHaveCount(0)
 })
 
-test('Mix & Match V7: 3/3/3/4 studio choices, save replaces items in the shopping list, photo kept, failure keeps everything, result saved per room', async ({ page }) => {
+test('Mix & Match + Your Room V9.3: choices saved at once and everywhere, one form, photo, visualization, kept only on approval', async ({ page }) => {
   const packageId = 'dinosaurs-boy-3-5-calming-blues'
   await page.setViewportSize({ width: 390, height: 844 })
   await signIn(page, {
@@ -1276,99 +1277,158 @@ test('Mix & Match V7: 3/3/3/4 studio choices, save replaces items in the shoppin
       ],
     }),
   )
-  const saved: { kind: string; payload: unknown }[] = []
-  await page.route('https://mock.supabase.co/rest/v1/room_workspace**', (route) => {
-    const url = route.request().url()
-    if (route.request().method() === 'GET') {
-      const last = [...saved].reverse().find((row) => url.includes(`kind=eq.${row.kind}`))
-      return route.fulfill({ json: last ? { payload: last.payload } : null })
-    }
-    saved.push(route.request().postDataJSON())
-    return route.fulfill({ status: 201, json: [] })
-  })
-  const sent: Record<string, unknown>[] = []
+  // The server's room, in memory (its rules are tested in design-back).
+  let room: Record<string, any> = { revision: 0, choices: {}, profile: { scenario: 'existing', beds: [{ mode: 'keep', type: 'recommend' }], wardrobe: 'keep', layout: 'keep', length: null, width: null, skip: false }, photo: null, job: null, result: null, approved: null }
+  const missing = () => (!room.photo ? 'בחרו תמונה או חדר לדוגמה כדי להמשיך.' : room.photo.source === 'sample' || room.profile.skip || (room.profile.length && room.profile.width) ? '' : 'הזינו מידות או סמנו שתמלאו אותן בהמשך.')
+  const same = (p: Record<string, any> | null) => p && { ...p, current: JSON.stringify(p.choices) === JSON.stringify(room.choices), sameRoom: true }
+  const view = () => ({ ...room, missing: missing(), result: same(room.result), approved: same(room.approved) })
+  const renders: Record<string, unknown>[] = []
+  let conflict = false
   let fail = true
-  await page.route('**/api/rooms/mix-match', async (route) => {
-    sent.push(route.request().postDataJSON())
-    if (fail) { fail = false; return route.fulfill({ status: 502, json: { error: 'לא הצלחנו ליצור את ההדמיה, נסו שוב' } }) }
-    await route.fulfill({ json: { id: '11111111-2222-4333-8444-555555555555', imageUrl: 'https://img.example/mixed-room.png' } })
+  await page.route('**/api/rooms/design**', async (route) => {
+    const request = route.request()
+    if (request.method() === 'GET') return route.fulfill({ json: view() })
+    const body = request.postDataJSON()
+    const path = new URL(request.url()).pathname.split('/design')[1]
+    if (path === '/approve') { room.approved = room.result; return route.fulfill({ json: view() }) }
+    if (conflict || body.revision !== room.revision) {
+      if (conflict) { conflict = false; room = { ...room, revision: room.revision + 1, choices: { ...room.choices, lamp: 2 } } }
+      return route.fulfill({ status: 409, json: { error: 'הבחירות עודכנו בינתיים במכשיר אחר.', details: { conflict: true, state: view() } } })
+    }
+    if (path === '/render') {
+      renders.push(body)
+      await new Promise((r) => setTimeout(r, 400))
+      if (fail) { fail = false; return route.fulfill({ status: 502, json: { error: 'לא הצלחנו ליצור את ההדמיה. התמונה והבחירות שלכם נשמרו, אפשר לנסות שוב.' } }) }
+      room.result = { id: `r${renders.length}`, url: 'https://img.example/result.png', choices: room.choices, sample: '', at: '2026-12-29' }
+      return route.fulfill({ json: view() })
+    }
+    if (path === '/photo') room.photo = body.sample ? { source: 'sample', sample: body.sample, url: '', width: 0, height: 0 } : body.image ? { source: 'personal', sample: '', url: 'https://img.example/photo.png', width: 800, height: 1000 } : null
+    else room = { ...room, ...(body.choices ? { choices: body.choices } : {}), ...(body.profile ? { profile: body.profile } : {}) }
+    room.revision += 1
+    return route.fulfill({ json: view() })
   })
-  await page.route('**/api/rooms/visualization/**', (route) => route.fulfill({ json: { imageUrl: 'https://img.example/mixed-room.png' } }))
+  const written: string[] = []
+  await page.route('https://mock.supabase.co/rest/v1/room_workspace**', (route) => {
+    if (route.request().method() !== 'GET') { written.push(route.request().postDataJSON().kind); return route.fulfill({ status: 201, json: [] }) }
+    const url = route.request().url()
+    const payload = url.includes('kind=eq.mix') ? { [packageId]: { saved: room.choices, approved: room.approved } } : url.includes('kind=eq.basket') ? { [JSON.stringify(['מוצרי בסיס', 'אהיל פשתן', 3])]: { status: 'bought' } } : null
+    return route.fulfill({ json: payload ? { payload } : null })
+  })
+  const noSideScroll = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
 
   await page.goto(`/package/${packageId}`)
+  // The approved order of the page.
+  const order = await page.evaluate(() => ['.concept', '#mix', '[data-closeups]', '[data-story-entry]', '#shopping-area', '[data-budget]', '#implementation', '#my-notes'].map((q) => document.querySelector(q)?.getBoundingClientRect().top ?? -1))
+  expect(order).toEqual([...order].sort((a, b) => a - b))
+  await expect(page.locator('[data-mix-strip] figure')).toHaveCount(4)
   await page.locator('[data-open-mix]').click()
   const screen = page.locator('[data-mix-screen]')
   await expect(screen.getByRole('heading', { name: 'העיצוב שלנו. הבחירה שלכם.' })).toBeVisible()
-  // Four categories only, with the approved counts; the studio original is the default.
-  await expect(screen.locator('[data-mix-cat]')).toHaveCount(4)
   for (const [key, count] of [['art', 3], ['rug', 3], ['lamp', 3], ['shade', 4]] as const) {
-    await expect(screen.locator(`[data-mix-cat="${key}"] input[type=radio]`)).toHaveCount(count)
-    await expect(screen.locator(`[data-mix-cat="${key}"] input[type=radio]`).first()).toBeChecked()
+    await expect(screen.locator(`[data-mix-cat="${key}"] .yr-option`)).toHaveCount(count)
+    await expect(screen.locator(`[data-mix-cat="${key}"] .yr-option`).first()).toHaveAttribute('aria-pressed', 'true')
   }
-  await expect(screen.locator('[data-mix-cat="art"]')).not.toContainText('מדף')
-  await screen.locator('[data-mix-cat="rug"] label', { hasText: 'שטיח פסים' }).click()
-  await screen.locator('[data-mix-cat="shade"] label', { hasText: 'ירוק מרווה' }).click()
-  await expect(screen.locator('[data-mix-cat="rug"] input[type=radio]:checked')).toHaveCount(1)
-  await expect(screen.locator('[data-mix-summary]')).toContainText('סט תמונות דינוזאורים | שטיח פסים | אהיל ראטן טבעי | ירוק מרווה')
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
-  if (process.env.MIX_SHOT) await page.screenshot({ path: process.env.MIX_SHOT, fullPage: true })
+  // The site's header keeps its own look on this screen.
+  expect(await page.locator('header button').first().evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe('0px')
+  // Every pick is saved by itself and shows in the combination.
+  await screen.locator('.yr-option', { hasText: 'שטיח פסים' }).click()
+  await screen.locator('.yr-option', { hasText: 'ירוק מרווה' }).click()
+  await expect(screen.locator('[data-tile="rug"]')).toContainText('שטיח פסים')
+  await expect(screen.getByText('גוון קיר עודכן: ירוק מרווה')).toBeVisible()
+  await expect.poll(() => room.choices).toEqual({ rug: 2, shade: 1 })
+  for (const width of [320, 430, 390]) { await page.setViewportSize({ width, height: 844 }); await noSideScroll() }
 
-  // Save choices only: the alternative replaces the original in the shopping list (no duplicate).
-  await screen.locator('[data-save-choices]').click()
-  await expect(screen.getByText('הבחירות נשמרו. רשימת הקניות עודכנה.').first()).toBeVisible()
-  await expect.poll(() => saved.filter((r) => r.kind === 'mix').length).toBeGreaterThan(0)
+  // Another device changed the lamp: its choice is shown, ours is not forced over it.
+  conflict = true
+  await screen.locator('.yr-option', { hasText: 'איורים בוטניים' }).click()
+  await expect(screen.locator('[data-save-error]')).toContainText('במכשיר אחר')
+  await expect(screen.locator('[data-tile="lamp"]')).toContainText('אהיל קלוע')
+  await expect(screen.locator('[data-tile="art"]')).toContainText('סט תמונות דינוזאורים')
+  // An item already marked as bought is swapped only after asking.
+  await screen.locator('.yr-option', { hasText: 'אהיל פשתן' }).click()
+  await expect.poll(() => room.choices.lamp).toBe(1)
+  await screen.locator('.yr-option', { hasText: 'אהיל ראטן טבעי' }).click()
+  await expect(screen.locator('[data-mix-confirm]')).toContainText('אהיל פשתן')
+  await screen.getByRole('button', { name: 'להשאיר כמו שהוא' }).click()
+  expect(room.choices.lamp).toBe(1)
+
+  // One preparation form: furniture questions only when something changes.
+  await screen.locator('[data-mix-next]').click()
+  await expect(page).toHaveURL(/step=room/)
+  await expect(screen.locator('[data-room-furniture]')).toHaveCount(0)
+  await screen.getByLabel('חדר חדש, התחלה חדשה').check()
+  await expect(screen.locator('[data-bed="0"]')).toContainText('יהלי')
+  await expect(screen.getByText('נשאיר את המיטה הקיימת')).toHaveCount(0)
+  await expect(screen.locator('[data-room-layout]')).toHaveCount(0)
+  await screen.getByLabel('החדר שלנו, עם כמה שינויים').check()
+  await screen.getByLabel('נשמח לראות הצעה למיטה מתאימה, להשראה').check()
+  await screen.getByLabel('סוג מיטה עבור יהלי').selectOption('teen')
+  await expect(screen.locator('[data-room-layout]')).toBeVisible()
+  const create = screen.locator('[data-room-create]')
+  await expect(create).toBeDisabled()
+  await screen.locator('[data-room-sample]').click()
+  await expect(screen.getByLabel('חדר הדוגמה')).toHaveValue('teen')
+  await expect(create).toBeEnabled()
+  await screen.locator('[data-room-gallery]').setInputFiles({ name: 'room.png', mimeType: 'image/png', buffer: png })
+  await expect(screen.getByText('✓ התמונה התקבלה')).toBeVisible()
+  await expect(screen.getByText(/צילום לרוחב או מהפינה/)).toBeVisible()
+  await expect(create).toBeDisabled()
+  await screen.getByLabel('אורך בס״מ').fill('3.5')
+  await screen.getByLabel('רוחב בס״מ').fill('300')
+  await expect(screen.getByText(/3.5 מטר הם 350/)).toBeVisible()
+  await expect(create).toBeDisabled()
+  await screen.getByLabel('אורך בס״מ').fill('350')
+  await expect(create).toBeEnabled()
+  for (const width of [320, 430, 390]) { await page.setViewportSize({ width, height: 844 }); await noSideScroll() }
+
+  // A failure keeps everything; the next try works; nothing is kept in the story by itself.
+  await create.click()
+  await expect(screen.locator('[data-render-pending]')).toBeVisible()
+  await expect(screen.locator('[data-render-error]')).toContainText('נשמרו')
+  await screen.locator('[data-render-error] button').click()
+  await expect(screen.locator('[data-result]')).toBeVisible()
+  expect(renders).toHaveLength(2)
+  expect(room.approved).toBeNull()
+  await expect(screen.locator('[data-result-export]')).toHaveCount(0)
+  await screen.locator('[data-result-approve]').click()
+  await expect(screen.locator('[data-result-kept]')).toBeVisible()
+  await expect(screen.locator('[data-export-download]')).toBeEnabled()
+  const file = page.waitForEvent('download')
+  await screen.locator('[data-export-download]').click()
+  expect((await file).suggestedFilename()).toMatch(/^Petite-Dreams-.*\.jpg$/)
+  await noSideScroll()
+
+  // A different choice makes the picture out of date; the next step goes straight to an updated one.
+  await screen.getByRole('button', { name: 'שינוי פריטים ב־Mix & Match' }).click()
+  await screen.locator('.yr-option', { hasText: 'שטיח כותנה שמנת' }).click()
+  await expect.poll(() => room.choices.rug).toBe(1)
+  await page.goBack()
+  await expect(screen.locator('[data-result-stale]')).toBeVisible()
+  await page.goForward()
+  await screen.locator('[data-mix-next]').click()
+  await expect.poll(() => renders.length).toBe(3)
+  await expect(screen.locator('[data-result-approve]')).toBeVisible()
+  expect(room.approved.id).toBe('r2')
+
+  // The shopping list has the chosen products and the chosen shade, never the originals next to them.
   await page.goto(`/package/${packageId}?view=shopping`)
-  await expect(page.getByText('שטיח פסים').first()).toBeVisible()
+  await expect(page.getByText('שטיח כותנה שמנת').first()).toBeVisible()
   await expect(page.getByText('שטיח יוטה עגול')).toHaveCount(0)
+  await expect(page.getByText('צבע לקיר המרכזי: ירוק מרווה').first()).toBeVisible()
+  await expect(page.getByText('צבע לקיר המרכזי: כותנה טבעית')).toHaveCount(0)
 
-  // My Room Story lists the real choices only (Mix & Match and the list), and opening it saves nothing.
-  const before = saved.filter((r) => r.kind !== 'story').length
+  // The story: the real choices, and the approved visualization apart from the real photos.
   await page.goto(`/package/${packageId}?view=story`)
   const chosen = page.locator('[data-story-choices]')
   await expect(chosen).toContainText('ירוק מרווה')
   await expect(chosen).toContainText('קוד T-2')
-  await expect(chosen.locator('[data-story-choice]')).toHaveCount(1)
-  await expect(chosen.locator('[data-story-choice=chosen]')).toContainText('שטיח פסים')
-  await expect(chosen).not.toContainText('נרכש')
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/story.png' })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
-  expect(saved.filter((r) => r.kind !== 'story')).toHaveLength(before)
-
-  // Visualization: no photo → no visualization; a cancelled picker keeps nothing; a failure keeps photo and choices.
-  await page.goto(`/package/${packageId}?view=mix`)
-  await expect(screen.locator('[data-mix-cat="rug"] input[type=radio]').nth(2)).toBeChecked()
-  await screen.getByRole('button', { name: 'להמחשת העיצוב בחדר שלי' }).click()
-  await expect(screen.getByRole('button', { name: 'המשך' })).toBeDisabled()
-  await screen.locator('[data-mix-gallery]').setInputFiles([])
-  await expect(screen.locator('[data-mix-photo]')).toHaveCount(0)
-  await screen.locator('[data-mix-gallery]').setInputFiles({ name: 'room.png', mimeType: 'image/png', buffer: png })
-  await expect(screen.locator('[data-mix-photo]')).toHaveAttribute('src', /^data:image\/jpeg/)
-  await expect(screen.getByText('להשאיר את הסידור הקיים')).toBeVisible()
-  await screen.locator('[data-mix-generate]').click()
-  await expect(screen.locator('[data-mix-error]')).toBeVisible()
-  await expect(screen.locator('[data-mix-photo]')).toBeVisible()
-  await screen.locator('[data-mix-generate]').click()
-  await expect(screen.locator('[data-mix-result]')).toHaveAttribute('src', 'https://img.example/mixed-room.png')
-  expect(sent[1].products).toEqual([
-    { imageUrl: 'https://img.example/art.png', name: 'סט תמונות דינוזאורים' },
-    { imageUrl: 'https://img.example/rug3.png', name: 'שטיח פסים' },
-    { imageUrl: 'https://img.example/lamp.png', name: 'אהיל ראטן טבעי' },
-  ])
-  expect(sent[1].wallColor).toEqual({ name: 'ירוק מרווה', hex: '#a9ab94' })
-  expect(sent[1].layoutNote).toBe('')
-  await screen.locator('[data-mix-save-result]').click()
-  await expect(screen.getByText('ההדמיה והבחירות נשמרו. רשימת הקניות עודכנה.').first()).toBeVisible()
-  // Update: back to the choices, the photo is kept for an updated visualization without uploading again.
-  await screen.locator('[data-mix-update]').click()
-  await screen.getByRole('button', { name: 'להמחשת העיצוב בחדר שלי' }).click()
-  await expect(screen.locator('[data-mix-photo]')).toBeVisible()
-  // A changed layout goes through Ella's question; nothing is generated without the family's words.
-  await screen.locator('[data-mix-change-layout]').check()
-  await expect(screen.locator('[data-mix-ella]')).toBeVisible()
-  await expect(screen.locator('[data-mix-generate]')).toBeDisabled()
-  // The main-wall screen shows the chosen shade.
-  await page.goto(`/package/${packageId}?view=main-wall`)
-  await expect(page.locator('[data-main-wall-screen] [data-shade]')).toContainText('ירוק מרווה · T-2')
+  const kept = page.locator('[data-story-visualization]')
+  await expect(kept).toContainText('אינה תמונת החדר לאחר הביצוע')
+  await kept.getByRole('button').click()
+  await expect(page).toHaveURL(/view=mix&step=saved/)
+  await expect(page.locator('[data-result="r2"]')).toBeVisible()
+  // The page never writes the choices behind the server's back.
+  expect(written).not.toContain('mix')
 })
 
 test('packages manager: agent answers, proposes a change that runs only after approval; flowchart and route check', async ({ page }) => {
@@ -1453,7 +1513,7 @@ test('admin preview: the package page opens for the admin (no bounce to the admi
   await signIn(page, { is_admin: true })
   await page.goto('/package/dinosaurs-boy-3-5-warm-natural?preview=1&wall=paint')
   await expect(page.getByText(/תצוגה מקדימה למנהלת/)).toBeVisible()
-  await page.getByText('לבחירת הפריטים והמחשת העיצוב').click()
+  await page.getByRole('button', { name: 'להתאמה אישית ולהדמיה בחדר שלי' }).click()
   await expect(page.getByRole('heading', { name: 'העיצוב שלנו. הבחירה שלכם.' })).toBeVisible()
   await page.getByRole('button', { name: 'חזרה לחבילת העיצוב' }).click()
   // Midrag: the professionals the room needs, derived from the package itself (painted wall → painter).

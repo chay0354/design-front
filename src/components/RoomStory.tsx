@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { supabase } from '../lib/supabase'
 import { useRoomWorkspace } from '../utils/useRoomWorkspace'
 import { DateField } from './DateField'
-import { StoryChoices, useRoomChoices, type StoryChoicesSource } from './StoryChoices'
+import { StoryChoices, StoryVisualization, useRoomChoices, type StoryChoicesSource } from './StoryChoices'
 import '../styles/room-story.css'
 
 /**
@@ -579,6 +579,7 @@ export function RoomStory({
       </div>
 
       <StoryChoices choices={choices} onOpen={source.onOpen} />
+      <StoryVisualization source={source} choices={choices} />
 
       {(designs.length > 0 || current.length > 0) && (
         <>

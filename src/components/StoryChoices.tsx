@@ -2,7 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
 import type { ThemeShoppingCategory } from '../data/themePackages'
 import { chosenItems, type ChosenItem } from '../utils/roomChoices'
-import { applyMix, mixCategories, type MixChoices, type Shade } from './mix/MixMatchV7'
+import { apiFetch } from '../utils/backend'
+import { applyMix, fetchMix, mixCategories, type MixChoices, type Shade } from './mix/mix'
+import { designUrl, type DesignState } from './mix/useDesign'
 import { buildRows, type Choices } from './shopping/model'
 
 export type StoryChoicesSource = {
@@ -11,14 +13,13 @@ export type StoryChoicesSource = {
   packageId: string
   categories: ThemeShoppingCategory[]
   shades: Shade[]
-  onOpen: (view: 'shopping' | 'mix') => void
+  onOpen: (view: 'shopping' | 'mix', step?: string) => void
 }
-export type RoomChoices = { shade?: Shade; shadeAt?: string; items: ChosenItem[] }
-type MixStore = Record<string, { saved?: MixChoices }>
+export type RoomChoices = { shade?: Shade; shadeAt?: string; items: ChosenItem[]; /** A visualization the family chose to keep. */ kept: boolean }
 const STATUS = { bought: 'סומן כנרכש', owned: 'כבר ברשותכם', chosen: 'נבחר' }
 
 /** Reads without ever writing: opening the story must not create or change a list. Changes still waiting on this device win. */
-async function read<T>(userId: string, roomKey: string, kind: 'basket' | 'mix', cacheKey: string): Promise<{ value?: T; at?: string; failed?: boolean }> {
+async function read<T>(userId: string, roomKey: string, kind: 'basket', cacheKey: string): Promise<{ value?: T; at?: string; failed?: boolean }> {
   const local = () => { try { return JSON.parse(localStorage.getItem(cacheKey) || 'null') as T | null } catch { return null } }
   if (localStorage.getItem(cacheKey + ':pending')) { const value = local(); if (value) return { value } }
   const { data, error } = await supabase.from('room_workspace').select('payload, updated_at').eq('user_id', userId).eq('room_key', roomKey).eq('kind', kind).maybeSingle()
@@ -27,15 +28,15 @@ async function read<T>(userId: string, roomKey: string, kind: 'basket' | 'mix', 
 }
 
 export function useRoomChoices({ userId, roomKey, packageId, categories, shades }: Omit<StoryChoicesSource, 'onOpen'>) {
-  const [saved, setSaved] = useState<{ basket: Choices; mix?: MixChoices; mixAt?: string } | 'loading' | 'failed'>('loading')
+  const [saved, setSaved] = useState<{ basket: Choices; mix?: MixChoices; mixAt?: string; kept: boolean } | 'loading' | 'failed'>('loading')
   useEffect(() => {
     let active = true
     setSaved('loading')
     Promise.all([
       read<Choices>(userId, roomKey, 'basket', `petite-room-basket:${userId}:${roomKey}`),
-      read<MixStore>(userId, roomKey, 'mix', `pd-mix:${userId}:${roomKey}`),
+      fetchMix(userId, roomKey),
     ])
-      .then(([basket, mix]) => { if (active) setSaved(basket.failed || mix.failed ? 'failed' : { basket: basket.value || {}, mix: mix.value?.[packageId]?.saved, mixAt: mix.at }) })
+      .then(([basket, mix]) => { if (active) setSaved(basket.failed || mix.failed ? 'failed' : { basket: basket.value || {}, mix: mix.store[packageId]?.saved, mixAt: mix.at, kept: Boolean(mix.store[packageId]?.approved) }) })
       .catch(() => { if (active) setSaved('failed') })
     return () => { active = false }
   }, [userId, roomKey, packageId])
@@ -43,7 +44,7 @@ export function useRoomChoices({ userId, roomKey, packageId, categories, shades 
   const groups = mixCategories(categories)
   const mixed = new Set(groups.flatMap((g) => { const pick = saved.mix?.[g.key]; return pick && g.options[pick] ? [g.options[pick].name] : [] }))
   const shade = saved.mix?.shade === undefined ? undefined : shades[saved.mix.shade]
-  return { shade, shadeAt: shade ? saved.mixAt : undefined, items: chosenItems(buildRows(applyMix(categories, groups, saved.mix), saved.basket), mixed) } satisfies RoomChoices
+  return { kept: saved.kept, shade, shadeAt: shade ? saved.mixAt : undefined, items: chosenItems(buildRows(applyMix(categories, groups, saved.mix, shades), saved.basket), mixed) } satisfies RoomChoices
 }
 
 /** One line of the box: opens its details in place, or leads to where the choice is made when there is none yet. */
@@ -111,6 +112,30 @@ export function StoryChoices({ choices, onOpen }: { choices: RoomChoices | 'load
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+/** The visualization the family kept. A design picture, apart from the real before and after photos. */
+export function StoryVisualization({ source, choices }: { source: StoryChoicesSource; choices: RoomChoices | 'loading' | 'failed' }) {
+  const kept = typeof choices !== 'string' && choices.kept
+  const [url, setUrl] = useState('')
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (!kept) return
+    let off = false
+    apiFetch<DesignState>(designUrl(source.roomKey, source.packageId))
+      .then((state) => { if (!off) { setUrl(state.approved?.url || ''); setFailed(!state.approved?.url) } })
+      .catch(() => { if (!off) setFailed(true) })
+    return () => { off = true }
+  }, [kept, source.roomKey, source.packageId])
+  if (!kept) return null
+  return (
+    <div className="story-visualization" data-story-visualization>
+      <h3>ההדמיה שלי</h3>
+      {url ? <img src={url} alt="הדמיית העיצוב בחדר" /> : <p role="status">{failed ? 'לא הצלחנו לטעון את ההדמיה כרגע. היא שמורה, ואפשר לרענן את העמוד.' : 'טוענים את ההדמיה…'}</p>}
+      <small>הדמיית העיצוב · אינה תמונת החדר לאחר הביצוע</small>
+      <button type="button" className="story-visualization-open" onClick={() => source.onOpen('mix', 'saved')}>לצפייה בהדמיה ולייצוא תמונה</button>
     </div>
   )
 }

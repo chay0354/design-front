@@ -29,7 +29,8 @@ import { Header } from '../components/Header'
 import { PageLoading } from '../components/PageLoading'
 import { ProductGallery } from '../components/ProductGallery'
 import { RoomStory } from '../components/RoomStory'
-import { MixMatchScreen, WithMix, type Shade } from '../components/mix/MixMatchV7'
+import { MixMatchScreen } from '../components/mix/MixMatchScreen'
+import { mixGroups, MixStrip, WithMix, type Shade } from '../components/mix/mix'
 import '../styles/mix.css'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
@@ -187,14 +188,6 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
       return hex ? { ...item, swatchHex: hex } : item
     }),
   }))
-  const mixProducts = Array.from(
-    new Map(
-      allItems
-        .map((item) => ({ name: item.name, image: (item.image || '').trim() }))
-        .filter((item) => /^https?:\/\//.test(item.image))
-        .map((item) => [item.image, item] as const),
-    ).values(),
-  )
   // Which professionals the room actually needs, derived from what is in the package (no invented supplier links).
   const workText = [wall || '', ...content.shoppingCategories.map((c) => c.category), ...allItems.map((i) => i.name)].join(' ')
   const workTypes = [
@@ -213,8 +206,10 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
   const viewParam = searchParams.get('view')
   const view = viewParam === 'shopping' || viewParam === 'budget' || viewParam === 'checklist' || viewParam === 'story' || viewParam === 'main-wall' || viewParam === 'mix' ? viewParam : ''
   const openStory = () => (entry ? navigate(roomStoryPath(roomKey(entry))) : setView('story'))
-  const setView = (next: '' | 'shopping' | 'budget' | 'checklist' | 'story' | 'main-wall' | 'mix', anchor = 'shopping-area') => {
+  const setView = (next: '' | 'shopping' | 'budget' | 'checklist' | 'story' | 'main-wall' | 'mix', anchor = 'shopping-area', step = '') => {
     const params = new URLSearchParams(searchParams)
+    params.delete('step')
+    if (step) params.set('step', step)
     if (next) params.set('view', next)
     else params.delete('view')
     params.delete('notes')
@@ -241,9 +236,9 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
   const wallLayout = details?.wallLayout
   // Mix & Match V7: the studio original first, then only the alternative shades the studio entered (verified HEX).
   const originalShadeHex = details?.wallHex || (wallColor?.code ? paletteColors.find((c) => c.code && c.code === wallColor.code)?.hex : undefined)
-  const mixShades: Shade[] = originalShadeHex && wallColor ? [{ name: wallColor.name || wallColor.code, code: wallColor.code || undefined, hex: originalShadeHex }, ...(details?.wallShadeOptions || [])] : []
+  const mixShades: Shade[] = originalShadeHex && wallColor ? [{ name: wallColor.name || wallColor.code, code: wallColor.code || undefined, hex: originalShadeHex }, ...(details?.wallShadeOptions || []).slice(0, 3).filter((s) => s?.name && /^#[0-9a-f]{6}$/i.test(s.hex || ''))] : []
   const basket = (
-    <WithMix userId={user.id} roomKey={roomScope} packageId={pkg.id} categories={shoppingWithSwatches}>{(mixedCategories) => (
+    <WithMix userId={user.id} roomKey={roomScope} packageId={pkg.id} categories={shoppingWithSwatches} shades={mixShades}>{(mixedCategories, shade) => (
     <RoomBasket
       key={`basket:${user.id}:${roomScope}`}
       userId={user.id}
@@ -253,7 +248,7 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
       categories={mixedCategories}
       hero={roomHero}
       placement={details?.placement}
-      palette={paletteColors.map(c=>[c.label,c.code,c.hex].filter(Boolean).join(' · '))}
+      palette={[...(shade ? [`הקיר המרכזי: ${[shade.name, shade.code, shade.hex].filter(Boolean).join(' · ')}`] : []), ...paletteColors.map(c=>[c.label,c.code,c.hex].filter(Boolean).join(' · '))]}
       view={view === 'shopping' || view === 'budget' ? view : ''}
       onView={setView}
       depth={{
@@ -263,7 +258,7 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
         collectionEn: themeNameEn,
         collectionHe: themeName,
         hero: roomHero || undefined,
-        paint: { layout: isWallLayout(wallLayout) ? wallLayout : undefined, shadeName: wallColor?.name, code: wallColor?.code },
+        paint: { layout: isWallLayout(wallLayout) ? wallLayout : undefined, shadeName: shade?.name || wallColor?.name, code: shade ? shade.code : wallColor?.code },
         customerName: user.name,
       }}
     />
@@ -302,7 +297,7 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
       roomTitle={title}
       chapter={{ orderItemId: entry?.orderItemId || pkg.id, label: themeName, purchaseDate: entry?.purchaseDate || '' }}
       designs={designs}
-      source={{ userId: user.id, roomKey: roomScope, packageId: pkg.id, categories: shoppingWithSwatches, shades: mixShades, onOpen: (next) => (storyPage && entry ? navigate(`/package/${encodeURIComponent(pkg.id)}?${entry.archivedAt && entry.orderItemId ? `item=${entry.orderItemId}` : `room=${encodeURIComponent(roomKey(entry))}`}&view=${next}`) : setView(next)) }}
+      source={{ userId: user.id, roomKey: roomScope, packageId: pkg.id, categories: shoppingWithSwatches, shades: mixShades, onOpen: (next, step = '') => (storyPage && entry ? navigate(`/package/${encodeURIComponent(pkg.id)}?${entry.archivedAt && entry.orderItemId ? `item=${entry.orderItemId}` : `room=${encodeURIComponent(roomKey(entry))}`}&view=${next}${step ? `&step=${step}` : ''}`) : setView(next, '', step)) }}
     />
   )
   if (storyPage || view === 'story')
@@ -321,18 +316,23 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
     )
   if (view === 'mix')
     return (
-      <div className="min-h-screen bg-[#F8F4EC] v11-s12">
+      <div className="min-h-screen bg-[#F8F4EC]">
         <Header />
+        <div className="v11-s12">
         <MixMatchScreen
           userId={user.id}
           roomKey={roomScope}
           packageId={pkg.id}
-          collectionEn={themeNameEn}
+          collection={themeNameEn || themeName}
           hero={roomHero || undefined}
+          kids={kids}
           categories={shoppingWithSwatches}
           shades={mixShades}
           onBack={() => setView('', 'mix')}
+          onShopping={() => setView('shopping')}
+          onStory={openStory}
         />
+        </div>
       </div>
     )
   if (view === 'main-wall') {
@@ -340,8 +340,7 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
     return (
       <div className="min-h-screen bg-[#F8F4EC]">
         <Header />
-        <WithMix userId={user.id} roomKey={roomScope} packageId={pkg.id} categories={[]}>{(_c, shadeIndex) => {
-          const shade = shadeIndex ? mixShades[shadeIndex] : undefined
+        <WithMix userId={user.id} roomKey={roomScope} packageId={pkg.id} categories={[]} shades={mixShades}>{(_c, shade) => {
           return (
         <MainWallScreen
           layout={d?.wallLayout}
@@ -440,15 +439,13 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
               </>
             )}
             <CollectionName en={themeNameEn} he={themeName} />
-          </section>
-
-          <section className="pd-story-package" data-story-entry>
-            <img src="/assets/qa3/story-paint-test.webp" alt="בדיקת גוונים וחומרים" loading="lazy" />
-            <div>
-              <h2 dir="ltr">My Room Story</h2>
-              <p>כל הבחירות והפרטים של החדר, במקום אחד.</p>
-              <button type="button" data-open-story onClick={openStory}>
-                לסיפור של החדר ←
+            <div className="pd-quick">
+              <button type="button" onClick={() => document.getElementById('shopping-area')?.scrollIntoView({ behavior: 'smooth' })}>
+                לרשימת הקניות
+              </button>
+              <span aria-hidden="true">·</span>
+              <button type="button" onClick={() => document.getElementById('implementation')?.scrollIntoView({ behavior: 'smooth' })}>
+                למדריכי היישום
               </button>
             </div>
           </section>
@@ -463,6 +460,34 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
               ))}
             </div>
             {scaleName && <small>{scaleName}</small>}
+          </section>
+
+          <section className="mix" id="mix">
+            <div className="mix-card">
+              <div className="ey">MIX &amp; MATCH</div>
+              <h2>העיצוב שלנו. הבחירה שלכם.</h2>
+              <p>בחרנו עבורכם כל פריט בקפידה, כדי ליצור עיצוב שלם והרמוני.</p>
+              <p>רוצים להוסיף את הטאץ׳ האישי שלכם? בחרו מתוך החלופות שאצרנו במיוחד עבור החבילה שלכם, וגלו איך העיצוב ייראה בחדר שלכם.</p>
+              <small>
+                <bdi>Designer’s Choice</bdi> · בחירת הסטודיו
+              </small>
+            </div>
+            <WithMix userId={user.id} roomKey={roomScope} packageId={pkg.id} categories={shoppingWithSwatches} shades={mixShades}>{(_c, _shade, mix) => (
+              <>
+                <MixStrip groups={mixGroups(shoppingWithSwatches, mixShades)} choices={mix.saved || {}} />
+                <button type="button" className="cta primary" data-open-mix onClick={() => setView('mix')}>
+                  להתאמה אישית ולהדמיה בחדר שלי
+                </button>
+                {mix.approved && (
+                  <div className="mix-saved" data-mix-saved>
+                    <h3>ההדמיה שלי</h3>
+                    <button type="button" className="cta" onClick={() => setView('mix', '', 'saved')}>
+                      לצפייה בהדמיית העיצוב שנשמרה
+                    </button>
+                  </div>
+                )}
+              </>
+            )}</WithMix>
           </section>
 
           {(closeups.length > 0 || wallColor) && (
@@ -495,28 +520,15 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
             </section>
           )}
 
-          <section className="mix" id="mix">
-            <div className="mixlead textlead">
-              <div>
-                <div className="ey">MIX &amp; MATCH</div>
-                <h2>העיצוב שלנו. הבחירה שלכם.</h2>
-                <p>בחרו חלופות לפריטים וקבלו הצצה לחדר המעוצב שלכם.</p>
-              </div>
-              {mixProducts.length > 0 && (
-                <div className="mixstrip">
-                  {mixProducts.slice(0, 3).map((product) => (
-                    <figure key={product.image}>
-                      <img alt={product.name} src={product.image} referrerPolicy="no-referrer" />
-                      <figcaption>{product.name}</figcaption>
-                    </figure>
-                  ))}
-                </div>
-              )}
+          <section className="pd-story-package" data-story-entry>
+            <img src="/assets/qa3/story-paint-test.webp" alt="בדיקת גוונים וחומרים" loading="lazy" />
+            <div>
+              <h2 dir="ltr">My Room Story</h2>
+              <p>כל הבחירות והפרטים של החדר, במקום אחד.</p>
+              <button type="button" data-open-story onClick={openStory}>
+                לסיפור של החדר ←
+              </button>
             </div>
-            <button type="button" className="cta primary" data-open-mix onClick={() => setView('mix')}>
-              לבחירת הפריטים והמחשת העיצוב ←
-            </button>
-            <small className="fine">המחשת AI להשראה בלבד.</small>
           </section>
 
           {basket}

@@ -162,3 +162,9 @@
 .room-story .story-event>.story-link{display:block;width:auto;margin:0;text-align:right}
 .room-story .date-field{display:block}
 .room-story .date-field small{display:block;margin-top:4px;font-size:12px;color:#8A3B2E}
+
+.story-visualization{margin:22px 0;text-align:center}
+.story-visualization h3{font-size:19px;font-weight:500;margin:0 0 10px}
+.story-visualization img{display:block;width:100%;height:auto}
+.story-visualization small{display:block;font-size:12px;color:#625B53;margin:8px 0 12px}
+.story-visualization-open{display:block;width:100%;min-height:46px;border:1px solid #7A5F44;background:transparent;color:#7A5F44;font:inherit;font-size:15px;cursor:pointer}
