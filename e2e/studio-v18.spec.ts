@@ -57,8 +57,8 @@ test('V18: a render needs every approval, carries the JPEG drawn at that moment,
   await expect(render.locator('[data-moodboard=open]')).toContainText('אישור המודבורד')
   await expect(go).toBeDisabled()
   // One clean page, X buttons only on the screen.
-  await expect(mood.locator('.mb-art-item')).toHaveCount(2)
-  await expect(mood.locator('.mb-art-sample')).toHaveCount(3)
+  await expect(root.locator('.st-mood > .mb-art .mb-art-item')).toHaveCount(2)
+  await expect(root.locator('.st-mood > .mb-art .mb-art-sample')).toHaveCount(3)
   const [file] = await Promise.all([page.waitForEvent('download'), mood.getByRole('button', { name: 'ייצוא JPEG' }).click()])
   expect(file.suggestedFilename()).toBe('Rattan Garden-warm-natural-moodboard.jpg')
   if (process.env.SHOT) await file.saveAs(process.env.SHOT + '/moodboard.jpg')
@@ -78,7 +78,11 @@ test('V18: a render needs every approval, carries the JPEG drawn at that moment,
   // A failed upload never reaches the paid engine, and any change after the approval asks for it again.
   seen.failUpload = true
   await go.click()
-  await expect(root.getByRole('alert').first()).toBeVisible()
+  const tray = page.locator('[data-upload-tray]')
+  await expect(tray.getByRole('alert')).toBeVisible()
+  expect(seen.renders).toHaveLength(1)
+  await tray.getByRole('button', { name: 'ביטול' }).click()
+  await expect(root.getByRole('alert').first()).toContainText('ההעלאה בוטלה')
   expect(seen.renders).toHaveLength(1)
   await mood.getByRole('button', { name: 'הסרת הדוגמית אגוז מהמודבורד' }).click()
   await expect(go).toBeDisabled()
@@ -91,7 +95,7 @@ test('V18: samples leave the moodboard only, and a wall sample never touches the
   await mood.getByRole('button', { name: 'הסרת הדוגמית שמנת מהמודבורד' }).click()
   await mood.getByRole('button', { name: 'הסרת הדוגמית אגוז מהמודבורד' }).click()
   await mood.getByRole('button', { name: 'הסרת הדוגמית ראטן קלוע מהמודבורד' }).click()
-  await expect(mood.locator('.mb-art-sample')).toHaveCount(0)
+  await expect(root.locator('.st-mood > .mb-art .mb-art-sample')).toHaveCount(0)
   await expect(root.locator('#db-wall [data-shade]')).toContainText('שמנת')
   await expect.poll(() => state.workspace.boards[1].removedPalette?.length).toBe(2)
   const saved = state.workspace.boards[1]
@@ -100,7 +104,7 @@ test('V18: samples leave the moodboard only, and a wall sample never touches the
   expect(saved.pieces[1].locked).toBe(true)
   expect(state.workspace.boards[0].materials).toHaveLength(1)
   await root.getByRole('button', { name: /החזרת הדוגמיות שהוסרו \(2\)/ }).click()
-  await expect(mood.locator('.mb-art-sample')).toHaveCount(2)
+  await expect(root.locator('.st-mood > .mb-art .mb-art-sample')).toHaveCount(2)
   // A locked item has no X.
   await expect(root.locator('[data-item="1"] .st-x')).toHaveCount(0)
 })
@@ -125,7 +129,7 @@ test('V18: a conditional composition counts only after the check, and a change a
 test('V18: the admin opens Petite Studio in one press, and a package opens its own collection', async ({ page }) => {
   const { root } = await studio(page, { draft: 'boy:0-2:studiox1' }, '/studio?builder=1&collection=' + encodeURIComponent('boy:0-2:studiox1'))
   await expect(root.getByLabel('בחירת לוח')).toHaveValue('b1')
-  await page.goto('/admin')
+  await page.goto('/admin?tab=studio')
   await page.getByRole('link', { name: 'Petite Studio', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'בואי ניצור קולקציה' })).toBeVisible()
   for (const width of [320, 390, 768, 1280]) {
