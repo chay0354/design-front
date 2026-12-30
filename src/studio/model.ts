@@ -16,6 +16,7 @@ export const factFields = [
   ['storeYear','שנת פתיחת חנות'], ['purchases','רכישות'], ['reviews','מספר ביקורות'], ['shipping','משלוח לישראל'],
   ['shippingCost','עלות משלוח במטבע המקור'], ['variantPrice','מחיר וריאציה מאומת'], ['transparency','שקיפות בד'],
   ['voltage','מתח (V)'], ['frequency','תדר (Hz)'], ['connector','סוג חיבור (E27, GU10, USB…)'], ['colorTemp','גוון האור (K)'], ['israelFit','מתאים לישראל? (כן / לא, אחרי בדיקה)'],
+  ['lightingKind','סוג תאורה (shade / fixed / plug / usb / bulb)'], ['verifiedModel','דגם או SKU שנבדק'], ['verifiedSource','כתובת מקור של הדגם שנבדק'], ['marketDelivery','משלוח לישראל (verified_match)'], ['marketRequirements','דרישות יבוא/תקינה ישימות (verified_match)'], ['childUse','שימוש בחדר ילדים (verified_match)'], ['manufacturerEvidence','ראיית מפרט יצרן/ספק מדויקת'], ['requirementsEvidence','מקור רשמי / בדיקה מקצועית'], ['fitting','תושבת והתאמה מכאנית'], ['powerSupply','ספק/דרייבר והתאמה'], ['earthing','הארקה/בידוד וסוג תקע לפי היצרן'], ['socketRating','בית נורה והספק מותר לפי היצרן'],
   ['source','מקור / שם קטלוג'], ['checkedAt','תאריך בדיקה']
 ] as const
 export type ProductFacts = Partial<Record<typeof factFields[number][0] | 'width' | 'dimensions' | 'variants' | 'availability' | 'currency' | 'originalTitle' | VariantFact, string>>

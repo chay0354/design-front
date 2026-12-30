@@ -116,7 +116,7 @@ export function renderBrief(b: Board): string {
 
 /** Facts to show first for a kind of product; the rest stay under "more fields". */
 export const FACTS_BY_CATEGORY: Record<string, string[]> = {
-  מנורה: ['voltage', 'frequency', 'connector', 'colorTemp', 'israelFit', 'diameter', 'height', 'material'],
+  מנורה: ['lightingKind','verifiedModel','verifiedSource','marketDelivery','marketRequirements','childUse','manufacturerEvidence','requirementsEvidence','fitting','powerSupply','earthing','socketRating','voltage', 'frequency', 'connector', 'colorTemp', 'israelFit', 'diameter', 'height', 'material'],
   שטיח: ['depth', 'diameter', 'material'],
   תמונות: ['height', 'pack', 'material'],
   'צבע קיר': ['code', 'coverage', 'source'],

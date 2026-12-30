@@ -10,13 +10,14 @@ const BED_TYPES: [BedType, string][] = [
   ['crib', 'מיטת תינוק'],
   ['transition', 'מיטת מעבר'],
   ['child', 'מיטת יחיד לילד/ה'],
-  ['teen', 'מיטת נוער רחבה (כ־140 ס״מ)'],
+  ['teen', 'מיטת נוער רחבה'],
+  ['montessori','מיטת רצפה נמוכה'],['double','מיטה זוגית'],['bunk','מיטת קומותיים'],['trundle','מיטה נפתחת'],['loft','מיטה גבוהה'],
 ]
 const SAMPLES: [string, string][] = [
   ['crib', 'חדר עם מיטת תינוק'],
   ['transition', 'חדר עם מיטת מעבר'],
   ['child', 'חדר עם מיטת יחיד לילד/ה'],
-  ['teen', 'חדר עם מיטת נוער רחבה (כ־140 ס״מ)'],
+  ['teen', 'חדר עם מיטת נוער רחבה'],
   ['two-cribs', 'חדר עם שתי מיטות תינוק'],
   ['crib-child', 'חדר עם מיטת תינוק ומיטת ילדים'],
   ['two-beds', 'חדר עם שתי מיטות ילדים'],
@@ -34,7 +35,7 @@ const MIN_CM = 100
 const MAX_CM = 1500
 const MAX_FILE = 30 * 1024 * 1024
 
-const ageType = (age: number): BedType => (age < 2 ? 'crib' : age < 4 ? 'transition' : age < 11 ? 'child' : 'teen')
+const ageType = (age: number): BedType => (!Number.isFinite(age) ? 'recommend' : age < 2 ? 'crib' : age < 4 ? 'transition' : age < 11 ? 'child' : 'teen')
 /** The neutral sample room that fits the children who sleep in the room. */
 export function recommendedSample(profile: RoomProfile, ages: number[]): string {
   const types = ages.map((age, i) => {
@@ -44,7 +45,7 @@ export function recommendedSample(profile: RoomProfile, ages: number[]): string 
   })
   if (types.length >= 3) return 'three'
   if (types.length === 2) return types.every((t) => t === 'crib') ? 'two-cribs' : types.includes('crib') ? 'crib-child' : 'two-beds'
-  return types[0] || 'child'
+  return types[0]==='bunk'?'bunk':types[0]&&SAMPLES.some(([key])=>key===types[0])?types[0]:'empty'
 }
 export const sampleName = (id: string) => SAMPLES.find(([key]) => key === id)?.[1] || 'חדר לדוגמה'
 const samplePicture = (id: string) => `/assets/rooms/room-${id}.webp`
@@ -65,8 +66,8 @@ export function RoomStep({ design, kids, onCreate, onChoices }: { design: Return
   const state = design.state!
   const { profile, photo } = state
   const live = useLiveFeatures()
-  const people = kids.length ? kids : [{ name: 'הילד/ה', age: 5, gender: '' }]
-  const ages = people.map((k) => (Number.isFinite(k.age) ? k.age : 5))
+  const people = kids.length ? kids : [{ name: 'הילד/ה', age: NaN, gender: '' }]
+  const ages = people.map((k) => (Number.isFinite(k.age) ? k.age : NaN))
   const recommended = recommendedSample(profile, ages)
 
   const change = (patch: Partial<RoomProfile>) => {
@@ -78,11 +79,11 @@ export function RoomStep({ design, kids, onCreate, onChoices }: { design: Return
   }
   const setBed = (index: number, patch: Partial<RoomProfile['beds'][number]>) =>
     change({ beds: people.map((_, i) => ({ ...(profile.beds[i] || { mode: 'keep', type: 'recommend' }), ...(i === index ? patch : {}) })) })
-  const setScenario = (scenario: Scenario) => change({ scenario, layout: 'keep', wardrobe: scenario === 'new' ? 'suggest' : 'keep' })
+  const setScenario = (scenario: Scenario) => change({ scenario, layout: 'keep', wardrobe: 'keep' })
 
   const wardrobes: [RoomProfile['wardrobe'], string][] =
     profile.scenario === 'new'
-      ? [['suggest', 'נשמח לראות הצעה לארון מתאים'], ['none', 'לא מתכננים ארון בחדר']]
+      ? [['keep','לא נוסיף ארון; אם קיים נשאיר אותו'], ['suggest', 'נשמח לראות הצעה לארון מתאים'], ['none', 'לא מתכננים ארון בחדר']]
       : [['keep', 'נשאיר את הארון הקיים'], ['suggest', 'נשמח לראות הצעה לארון אחר'], ['none', 'ללא ארון בחדר']]
 
   return (
@@ -122,7 +123,7 @@ export function RoomStep({ design, kids, onCreate, onChoices }: { design: Return
               <div className="yr-bed" key={i} data-bed={i}>
                 <div className="yr-bed-title">
                   <strong>{kid.name}</strong>
-                  {kids.length > 0 && <span>גיל {kid.age}</span>}
+                  {kids.length > 0 && <span>{Number.isFinite(kid.age)?`גיל ${kid.age}`:'גיל לא ידוע'}</span>}
                 </div>
                 {isNew ? (
                   <>
@@ -147,6 +148,7 @@ export function RoomStep({ design, kids, onCreate, onChoices }: { design: Return
                     </select>
                   </label>
                 )}
+                {(isNew || showType) && <details className="yr-sub"><summary>מידות חיצוניות בפועל (אם ידועות)</summary><div className="grid grid-cols-2 gap-2">{([['width','רוחב'],['length','אורך'],['height','גובה'],['openWidth','רוחב בפתיחה']] as const).filter(([key])=>key!=='openWidth'||bed.type==='trundle').map(([key,label])=><label key={key}>{label} בס״מ<input className="w-full border p-2" type="number" min={1} max={1500} defaultValue={bed.actual?.[key]??''} onBlur={e=>setBed(i,{actual:{...bed.actual,[key]:e.target.value?Number(e.target.value):null}})}/></label>)}</div></details>}
                 {(auto || (!isNew && showType)) && <p className="yr-sub">נשלב הצעה עיצובית להשראה על בסיס תמונת החדר, לפי גיל הילד והשפה של החבילה.</p>}
               </div>
             )
@@ -168,7 +170,7 @@ export function RoomStep({ design, kids, onCreate, onChoices }: { design: Return
       <label className="yr-check">
         <input type="checkbox" checked={profile.skip} data-skip-size onChange={(e) => change({ skip: e.target.checked })} /> אמלא מידות בהמשך
       </label>
-      {profile.skip && <p className="yr-sub">אפשר להמשיך להמחשת הסטיילינג בלבד.</p>}
+      {profile.skip && <p className="yr-sub">אפשר להמשיך להמחשה משוערת אם ניתן להציג שינוי בטוח. היא אינה בדיקת התאמה.</p>}
 
       {profile.scenario === 'changes' && (
         <div data-room-layout>
@@ -179,7 +181,7 @@ export function RoomStep({ design, kids, onCreate, onChoices }: { design: Return
           {profile.layout === 'change' && (
             <p className="yr-hint">
               הצעות העמדה הן המלצה בלבד. יש לוודא מידות, מעברים ופתיחת דלתות בחדר בפועל לפני רכישה או שינוי.
-              {(profile.skip || !profile.length || !profile.width) && ' כדי לבחון סידור אחר צריך את מידות החדר.'}
+              {(profile.skip || !profile.length || !profile.width) && ' ללא מידות ההמחשה משוערת בלבד, בכפוף לבדיקת בטיחות.'}
             </p>
           )}
         </div>
@@ -412,9 +414,9 @@ function Capture({ design, recommended, onCreate }: { design: ReturnType<typeof 
       )}
       <SaveError design={design} />
       <p className="yr-fine" data-room-ready>
-        {state.missing || (sample ? 'בחדר לדוגמה אין צורך להזין מידות.' : '')}
+        {state.renderAvailable===false?'ההדמיות ממתינות לבדיקות קבלה.':state.missing || (sample ? 'בחדר לדוגמה אין צורך להזין מידות.' : '')}
       </p>
-      <button type="button" className="yr-btn primary big" data-room-create disabled={Boolean(state.missing) || uploading || design.pending} onClick={onCreate}>
+      <button type="button" className="yr-btn primary big" data-room-create disabled={state.renderAvailable===false || Boolean(state.missing) || uploading || design.pending} onClick={onCreate}>
         {design.pending ? 'אנחנו מלבישים את החדר שלכם…' : 'ליצירת ההדמיה שלי'} <span aria-hidden="true">✦</span>
       </button>
       <p className="yr-fine">התמונה נשמרת בחשבון שלכם בלבד ואינה מתפרסמת. ליצירת ההדמיה היא נשלחת ל־Gemini של Google. מומלץ לצלם בלי ילדים בתמונה.</p>

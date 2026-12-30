@@ -3,23 +3,25 @@ import { ApiError, apiFetch } from '../../utils/backend'
 import { rememberMix, type MixChoices } from './mix'
 
 export type Scenario = 'existing' | 'changes' | 'new'
-export type BedType = 'recommend' | 'crib' | 'transition' | 'child' | 'teen'
+export type BedType = 'recommend' | 'crib' | 'transition' | 'child' | 'teen' | 'montessori' | 'single' | 'wide_single' | 'double' | 'bunk' | 'trundle' | 'loft'
 export type RoomProfile = {
   scenario: Scenario
-  beds: { mode: 'keep' | 'suggest'; type: BedType }[]
+  beds: { mode: 'keep' | 'suggest'; type: BedType; actual?: {width?:number|null;length?:number|null;height?:number|null;openWidth?:number|null} }[]
   wardrobe: 'keep' | 'suggest' | 'none'
   layout: 'keep' | 'change'
   length: number | null
   width: number | null
   skip: boolean
 }
-export type Picture = { id: string; url: string; choices: MixChoices; sample: string; at: string; current: boolean; sameRoom: boolean }
+export type Picture = { id: string; url: string; choices: MixChoices; sample: string; at: string; current: boolean; sameRoom: boolean; assessment?: string }
 export type DesignState = {
   revision: number
   choices: MixChoices
   profile: RoomProfile
   photo: { source: 'personal' | 'sample'; sample: string; url: string; width: number; height: number } | null
   missing: string
+  renderAvailable?: boolean
+  assessment?: {status:string; message:string}
   job: { status: 'running' | 'failed'; message?: string } | null
   result: Picture | null
   approved: Picture | null

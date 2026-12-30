@@ -1,6 +1,6 @@
 import type { Product } from './model'
 
-type Lamp = Pick<Product, 'category' | 'title' | 'facts'>
+type Lamp = Pick<Product, 'category' | 'title' | 'facts' | 'url' | 'supplier'>
 export const isLighting = (p: Pick<Product, 'category'>) => p.category === 'מנורה'
 const numbers = (value = '') => (value.match(/\d+(?:\.\d+)?/g) || []).map(Number)
 /** A lamp that is not wired to mains electricity: USB, batteries or rechargeable. */
@@ -18,13 +18,27 @@ export function lightingMissing(p: Lamp): string[] {
   if (!isLighting(p)) return []
   const f = p.facts || {}
   const out: string[] = []
+  const kind=f.lightingKind, model=f.skuId||f.code, source=f.sourceUrl||p.url
+  if(!['shade','fixed','plug','usb','bulb'].includes(kind||''))out.push('סיווג סוג התאורה')
+  if(!p.supplier?.trim()||!model||f.verifiedModel!==model)out.push('ספק ודגם/וריאציה מוכחים')
+  if(!/^https:\/\//.test(source||'')||f.verifiedSource!==source||!f.manufacturerEvidence?.trim()||!f.checkedAt||!Number.isFinite(Date.parse(f.checkedAt)))out.push('מקור מפרט מדויק ותאריך אימות')
+  if(f.marketDelivery!=='verified_match')out.push('משלוח מאומת לישראל')
+  if(f.marketRequirements!=='verified_match'||!f.requirementsEvidence?.trim())out.push('דרישות שוק ויבוא מאומתות')
+  if(f.childUse!=='verified_match')out.push('שימוש בחדר ילדים לפי המפרט')
+  if(kind==='shade'){
+    if(!f.fitting?.trim())out.push('התאמה מכאנית ותושבת לפי היצרן')
+    return out
+  }
   if (!f.connector?.trim()) out.push('סוג חיבור')
   if (!numbers(f.voltage).length) out.push('מתח')
-  else if (!offMains(f.connector) && !covers(f.voltage, 230, 10)) out.push('מתח שאינו מתאים לישראל (230V)')
+  else if (!offMains(f.connector) && !covers(f.voltage, 230, 0)) out.push('מתח שאינו מתאים לישראל (230V)')
   if (!offMains(f.connector)) {
     if (!numbers(f.frequency).length) out.push('תדר')
     else if (!covers(f.frequency, 50, 0)) out.push('תדר שאינו מתאים לישראל (50Hz)')
   }
+  if(!f.powerSupply?.trim())out.push('ספק כוח / דרייבר לפי המפרט')
+  if(!f.earthing?.trim())out.push('חיבור, תקע, הארקה ובידוד לפי המפרט')
+  if(!f.socketRating?.trim())out.push('בית נורה והספק לפי המפרט')
   if (!/^(כן|מתאים)/.test(f.israelFit?.trim() || '')) out.push('אישור התאמה לישראל')
   return out
 }
@@ -40,5 +54,6 @@ export function warmLightNote(p: Lamp): string {
 export function lightingLine(p: Lamp): string {
   if (!isLighting(p) || lightingMissing(p).length) return ''
   const f = p.facts || {}
+  if(f.lightingKind==='shade')return 'אהיל לא חשמלי; התאמה מכאנית לפי המפרט שנבדק: '+f.fitting
   return ['מפרט תאורה שנבדק: ' + [f.voltage, f.frequency, f.connector, f.colorTemp].filter(Boolean).join(', '), offMains(f.connector) ? '' : 'התקנה חשמלית רק על ידי חשמלאי בעל רישיון מתאים'].filter(Boolean).join('. ')
 }

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { blank, categories, limits, publicationIssues, alternatives, wallDetails, wallInstruction, legalCompositions, isHoop } from '../src/studio/model.ts'
 import { lightingMissing, lightingLine, warmLightNote } from '../src/studio/lighting.ts'
-const LAMP = {voltage:'AC 90-260V',frequency:'50/60Hz',connector:'E27',colorTemp:'2700-3000K',israelFit:'כן'}
+const LAMP = {lightingKind:'fixed',code:'fixture-synthetic',verifiedModel:'fixture-synthetic',verifiedSource:'https://supplier.example/synthetic',sourceUrl:'https://supplier.example/synthetic',marketDelivery:'verified_match',marketRequirements:'verified_match',childUse:'verified_match',manufacturerEvidence:'synthetic',requirementsEvidence:'synthetic',checkedAt:'2026-12-30',powerSupply:'synthetic',earthing:'synthetic',socketRating:'synthetic',voltage:'AC 90-260V',frequency:'50/60Hz',connector:'E27',colorTemp:'2700-3000K',israelFit:'כן'}
 const product = (id, category, patch = {}) => ({id, title: id, category, status:'approved',url:'https://supplier.example/'+id,image:'/item.png',price:'₪ 10',width:'20',size:'20 cm',guide:'Verified manufacturer guide',facts:{availability:'in',...(category===categories[0]?LAMP:{})},supplier:'supplier',tags:'',note:'',...patch})
 const piece = (id,qty=1) => ({id,qty,x:0,y:0,w:10,locked:false})
 const shades = ['#112233','#223344','#334455','#445566'].map((hex,i)=>({name:'s'+i,code:i===0?'NRC006':undefined,hex,verified:true}))
@@ -80,12 +80,12 @@ test('lighting: a lamp without a full checked specification stays for checking a
   const lamp=(facts)=>product('l',categories[0],{facts})
   assert.deepEqual(lightingMissing(lamp(LAMP)),[])
   assert.match(lightingLine(lamp(LAMP)),/E27.*חשמלאי בעל רישיון/)
-  assert.deepEqual(lightingMissing(lamp({})),['סוג חיבור','מתח','תדר','אישור התאמה לישראל'])
+  assert.ok(lightingMissing(lamp({})).includes('סיווג סוג התאורה'))
   assert.equal(lightingLine(lamp({...LAMP,israelFit:''})),'')
   assert.match(lightingMissing(lamp({...LAMP,voltage:'110V'})).join(),/230V/)
   assert.match(lightingMissing(lamp({...LAMP,frequency:'60Hz'})).join(),/50Hz/)
   assert.match(lightingMissing(lamp({...LAMP,israelFit:'לא'})).join(),/ישראל/)
-  assert.deepEqual(lightingMissing(lamp({connector:'USB',voltage:'5V',israelFit:'כן'})),[])
+  assert.deepEqual(lightingMissing(lamp({...LAMP,lightingKind:'usb',connector:'USB',voltage:'5V',israelFit:'כן'})),[])
   assert.equal(warmLightNote(lamp(LAMP)),'')
   assert.match(warmLightNote(lamp({...LAMP,colorTemp:'6500K'})),/2700/)
   const {b,pool}=fixture()

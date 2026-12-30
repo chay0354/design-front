@@ -249,6 +249,7 @@ export function Production({
   })
   async function draft() {
     if (!valid || !hero || !teaser || !window.confirm('ליצור חבילה חדשה ומוסתרת לבדיקה במערכת הניהול?')) return
+    await apiFetch('/api/admin/studio/validate-lighting',{body:{products:pool.filter(p=>p.category==='מנורה'&&(picked.some(x=>x.id===p.id)||b.options.some(o=>o.id===p.id&&o.approved)))}})
     const id = 'studio'+b.id.replace(/-/g,'').slice(0,30),
       key = themeCatalogKey(b.gender, b.age, id)
     if(customThemes.some(t=>t.id===id && !t.hidden)) throw new Error('הלוח כבר פורסם באתר. יש ליצור לוח חדש לשינויים.')

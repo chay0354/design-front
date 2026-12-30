@@ -47,6 +47,7 @@ export function MixMatchScreen({ userId, roomKey, packageId, collection, hero, k
   }, [step])
 
   const createImage = () => {
+    if(state?.renderAvailable===false){go('room');return}
     go('result')
     void design.render(hero)
   }

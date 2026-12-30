@@ -73,41 +73,10 @@ function Keep({ room, names }: { room: EllaRoom; names: string[] }) {
   )
 }
 
-/** A picture of the recommended items on the customer's own photo: the same service and daily quota as Mix & Match, only on a click. */
-function Picture({ room, photo, m }: { room: EllaRoom; photo: string; m: Message }) {
-  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
-  const [url, setUrl] = useState('')
-  const [why, setWhy] = useState('')
-  const products = (m.products ?? []).filter((x) => x.image)
-  const shade = m.shades?.[0]
-  if (!products.length && !shade) return null
-  const make = async () => {
-    setState('busy')
-    try {
-      const made = await apiFetch<{ imageUrl: string }>('/api/rooms/mix-match', {
-        body: { packageId: room.packageId, image: photo, products: products.map((x) => ({ imageUrl: x.image, name: x.name })), ...(shade ? { wallColor: { name: shade.name, hex: shade.hex } } : {}) },
-      })
-      setUrl(made.imageUrl)
-      setState('idle')
-    } catch (err) {
-      setWhy(err instanceof ApiError && err.status === 429 ? err.message : 'לא הצלחנו ליצור המחשה מדויקת כרגע. אפשר לנסות שוב.')
-      setState('failed')
-    }
-  }
-  if (url) return (
-    <figure className="ella-picture" data-ella-picture>
-      <img src={url} alt="המחשה של ההמלצה בצילום החדר שלכם" />
-      <figcaption>המחשה בצילום שלכם, לא מדידה ולא אישור התאמה.</figcaption>
-    </figure>
-  )
-  if (state === 'busy') return <p className="ella-wait" role="status"><Stars live />אנחנו מכינים את ההמחשה שלכם…</p>
-  return (
-    <>
-      <button type="button" className="ella-minor" onClick={() => void make()}>להמחשה בצילום שלכם</button>
-      <small className="ella-fine">תכלול: {[...products.map((x) => x.name), ...(shade ? [`קיר בגוון ${shade.name}`] : [])].join(', ')}</small>
-      {state === 'failed' && <p className="ella-error" role="alert">{why}</p>}
-    </>
-  )
+/** Route to the existing Your Room flow with the current room entitlement. */
+function Picture({ room, m, onLeave }: { room: EllaRoom; m: Message; onLeave:()=>void }) {
+  if(!(m.products?.length||m.shades?.length)||!room.packageId)return null
+  return <Link className="ella-minor" to={`/package/${encodeURIComponent(room.packageId)}?${new URLSearchParams({item:room.id,view:'mix',step:'room'})}`} onClick={onLeave}>להמחשה בחדר שלכם ב־Your Room</Link>
 }
 
 /** The shades, products and next steps under an answer. A link closes to the side: the conversation stays. */
@@ -139,7 +108,7 @@ function AnswerExtras({ m, room, photo, onLeave }: { m: Message; room?: EllaRoom
         </article>
       ))}
       {room && names.length > 0 && <Keep room={room} names={names} />}
-      {room?.packageId && photo && <Picture room={room} photo={photo} m={m} />}
+      {room?.packageId && photo && <Picture room={room} m={m} onLeave={onLeave} />}
       {!!m.actions?.length && (
         <div className="ella-actions">
           {m.actions.map((x) => x.href.startsWith('/') ? <Link key={x.key} to={x.href} onClick={onLeave}>{x.label}</Link> : <a key={x.key} href={x.href}>{x.label}</a>)}

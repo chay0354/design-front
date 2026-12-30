@@ -69,6 +69,7 @@ export function ResultStep({ saved, design, groups, collection, onUpdate, onChoi
             </button>
             <img src={picture.url} alt="ההדמיה בגודל מלא" />
           </dialog>
+          <p className="yr-box center">{picture.assessment==='MEASURED_INPUT_CHECKED'?'בוצעה בדיקת התנגשויות בסיסית לנתונים שסופקו.':'המחשה משוערת להשראה בלבד.'} אין זו תוכנית מדודה או אישור התאמה ובטיחות; יש לבדוק מידות בפועל.</p>
           {picture.sample && <p className="yr-box center">ההדמיה על בסיס חדר לדוגמה. העמדת הריהוט היא הצעה בלבד, ויש לוודא את המידות וההתאמה לחדר שלכם בפועל.</p>}
           {!picture.current && !pending && (
             <div className="yr-box center" data-result-stale>

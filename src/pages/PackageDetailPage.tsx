@@ -320,6 +320,7 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
         <Header />
         <div className="v11-s12">
         <MixMatchScreen
+          key={`${user.id}:${roomScope}:${pkg.id}`}
           userId={user.id}
           roomKey={roomScope}
           packageId={pkg.id}
