@@ -17,7 +17,7 @@ interface Extras {
   shades?: { name: string; code?: string; hex: string; note: string }[]
   actions?: { key: string; label: string; href: string }[]
 }
-type Message = { role: 'user' | 'assistant'; text: string; photo?: string } & Extras
+type Message = { eventId?:string; role: 'user' | 'assistant'; text: string; photo?: string } & Extras
 
 const STARTERS = ['איך לשלב את הארון הקיים?', 'מתלבטים בגוון?', 'איך למקם את התמונות?', 'מאיפה להתחיל?']
 const MIX_STARTERS = ['איזה גוון קיר מתאים לנו?', 'איך לבחור בין השטיחים?', 'איזה סט תמונות יתאים לקיר?', 'איך לבחור אהיל?']
@@ -230,7 +230,7 @@ export function EllaChat({ rooms, preview = false, photos = false, dictation = f
     try {
       const last = history[history.length - 1]
       const { reply, ...extras } = await apiFetch<{ reply: string } & Extras>('/api/ella/chat', {
-        body: { messages: history.map(({ role, text }) => ({ role, text })), ...(roomId ? { roomId } : {}), ...(last.photo ? { photo: last.photo } : {}), ...(screen ? { screen } : {}), ...(preview ? { preview: true } : {}) },
+        body: { eventId:last.eventId, messages: history.map(({ role, text }) => ({ role, text })), ...(roomId ? { roomId } : {}), ...(last.photo ? { photo: last.photo } : {}), ...(screen ? { screen } : {}), ...(preview ? { preview: true } : {}) },
       })
       if (mine === talk.current) setMessages([...history, { role: 'assistant', text: reply, ...extras }])
     } catch (err) {
@@ -242,7 +242,7 @@ export function EllaChat({ rooms, preview = false, photos = false, dictation = f
   const send = (text: string) => {
     const value = text.trim() || (photo ? 'מה דעתך על מה שרואים בתמונה?' : '')
     if (!value || busy || !ready) return
-    const next: Message[] = [...messages, { role: 'user', text: value, ...(photo ? { photo } : {}) }]
+    const next: Message[] = [...messages, { eventId:crypto.randomUUID(), role: 'user', text: value, ...(photo ? { photo } : {}) }]
     setMessages(next)
     quiet()
     setInput('')

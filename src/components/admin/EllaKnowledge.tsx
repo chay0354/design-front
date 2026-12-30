@@ -1,3 +1,4 @@
+import {EllaReport,type Report} from './EllaReport'
 import { useState } from 'react'
 import { apiFetch } from '../../utils/backend'
 import { EllaChat, type EllaRoom } from '../EllaChat'
@@ -12,8 +13,8 @@ interface EllaRecord {
   text: string; never: string; example: string; ageBands?: string; searchTerms?: string; guide?: string; triggers: string[]; ask: string[]; ages: string[]
   core?: boolean; approvedAt: string; approvedBy: string; publishedRevision?: string; canRollback?: boolean; qa?: {pass:boolean; evidence:string; at:string}
 }
-interface Gap {gap_id:string; sanitized_question:string; category:string; reason_code:string; priority:string; route:string; period:string; aggregate_occurrence_count:number; status:string; linkedRecord?:string; referenced_knowledge_ids:string[]}
-interface View { canApprove?: boolean; releaseReady?: boolean; missingPublished?: string[]; gaps?: Gap[]; improvement?: boolean; testReply?: string; testRecordId?: string; enabled?: boolean; photos?: boolean; dictation?: boolean; playback?: boolean; scenarios?: number; open?: boolean; missing?: string[]; records?: EllaRecord[] }
+interface Gap { history?:{reason:string;revision:string;evidence?:{checkedAt:string}}[];gap_id:string; sanitized_question:string; category:string; reason_code:string; priority:string; route:string; period:string; aggregate_occurrence_count:number; status:string; linkedRecord?:string; referenced_knowledge_ids:string[]}
+interface View { report?:Report; canApprove?: boolean; releaseReady?: boolean; missingPublished?: string[]; gaps?: Gap[]; improvement?: boolean; testReply?: string; testRecordId?: string; enabled?: boolean; photos?: boolean; dictation?: boolean; playback?: boolean; scenarios?: number; open?: boolean; missing?: string[]; records?: EllaRecord[] }
 type Filter = 'all' | 'core' | 'decided' | 'review' | 'approved'
 
 const FILTERS: { id: Filter; label: string; test: (r: EllaRecord) => boolean }[] = [
@@ -98,24 +99,30 @@ export function EllaKnowledge() {
             <h3 className="text-base">שיפור מתמיד / שאלות להשלמה</h3>
             <label className="flex items-center gap-2 text-sm mt-2"><input type="checkbox" checked={data.improvement===true} disabled={!!busy||!data.releaseReady} onChange={e=>void run('improvement',async()=>setData(await apiFetch<View>('/api/ella/gates',{body:{improvement:e.target.checked}})))}/> רישום מצטבר אנונימי של פערים</label>
             <p className="text-sm mt-2">חדשים: {(data.gaps??[]).filter(g=>g.status==='new').length} · בטיפול: {(data.gaps??[]).filter(g=>!['new','resolved','dismissed'].includes(g.status)).length} · סגורים: {(data.gaps??[]).filter(g=>['resolved','dismissed'].includes(g.status)).length}</p>
+            <EllaReport report={data.report} gaps={data.gaps??[]} />
             {!(data.gaps??[]).length && <p className="text-sm mt-2">אין פערים מתועדים.</p>}
             {(data.gaps??[]).map(g=>{
-              const linked=links[g.gap_id]??g.linkedRecord??''
-              const update=(status:string,reason?:string)=>void run(g.gap_id,async()=>setData(await apiFetch<View>(`/api/ella/gaps/${g.gap_id}`,{body:{status,linkedRecord:linked,reason}})))
+              const professional=['design','safety'].includes(g.category)
+              const linked=professional?(links[g.gap_id]??(g.linkedRecord||g.referenced_knowledge_ids[0]||'')):''
+              const verification=({catalog:'BUILDER_VERIFIED',service:'SERVICE_VERIFIED',qa:'RENDER_VERIFIED'} as Record<string,string>)[g.category]
+              const update=(status:string,reason?:string)=>void run(g.gap_id,async()=>setData(await apiFetch<View>(`/api/ella/gaps/${g.gap_id}`,{body:{status,linkedRecord:linked,reason,verified:!!verification&&reason===verification,revision:records.find(r=>r.id===linked)?.revision}})))
               return <details key={g.gap_id} className="mt-3 border-t border-[#E8DED2] pt-2">
                 <summary className="cursor-pointer py-2 text-sm">{g.sanitized_question} · {g.aggregate_occurrence_count} · {g.status}</summary>
                 <p className="text-sm">{g.category} · {g.route} · {g.reason_code} · {g.period} · {g.priority}</p>
-                <label className="block text-sm">רשומת ידע קשורה<select className={inputClass} value={linked} onChange={e=>setLinks(v=>({...v,[g.gap_id]:e.target.value}))}><option value="">לא נבחרה</option>{records.map(r=><option key={r.id} value={r.id}>{r.topic}</option>)}</select></label>
+                {professional && <><p>כללים שזוהו · {g.referenced_knowledge_ids.join(', ')||'אין'}</p></>}
+                {g.history?.filter(h=>h.reason).map((h,i)=><p key={i}>{h.reason==='VERIFIED_PUBLICATION'?'שימוש בגרסה שפורסמה אומת':h.reason.endsWith('_VERIFIED')?'אימות ידני של התיקון במקור':h.reason==='ALREADY_COVERED'?'כבר מכוסה':'אינו פער ידע'} · {h.revision} {h.evidence?.checkedAt && formatDate(h.evidence.checkedAt)}</p>)}
+                {professional && <label className="block text-sm">רשומת ידע קשורה<select className={inputClass} value={linked} onChange={e=>setLinks(v=>({...v,[g.gap_id]:e.target.value}))}><option value="">לא נבחרה</option>{records.map(r=><option key={r.id} value={r.id}>{r.topic}</option>)}</select></label>}
                 <div className="flex flex-wrap gap-2 mt-2">
                   <button className={secondaryButton} disabled={!!busy} onClick={()=>update('triaged')}>סיווג</button>
                   <button className={secondaryButton} disabled={!!busy} onClick={()=>update('routed_to_owner')}>העברה לתפקיד המתאים</button>
-                  <button className={secondaryButton} disabled={!!busy||!linked} onClick={()=>{update('linked_to_existing');setFilter('all');setQuery(records.find(r=>r.id===linked)?.topic??'')}}>פתיחת כלל קיים</button>
+                {professional && <button className={secondaryButton} disabled={!!busy||!linked} onClick={()=>{update('linked_to_existing');setFilter('all');setQuery(records.find(r=>r.id===linked)?.topic??'')}}>פתיחת כלל קיים</button>}
                   {['design','safety'].includes(g.category) && !g.referenced_knowledge_ids.length && !g.linkedRecord && <button className={secondaryButton} disabled={!!busy||!data.canApprove} onClick={()=>void run(g.gap_id,async()=>{setData(await apiFetch<View>(`/api/ella/gaps/${g.gap_id}/draft`,{body:{}}));setFilter('all');setQuery(g.sanitized_question)})}>יצירת טיוטת ידע חדשה</button>}
-                  <button className={secondaryButton} disabled={!!busy||!linked} onClick={()=>{update('draft_new_or_update');setFilter('all');setQuery(records.find(r=>r.id===linked)?.topic??'')}}>טיוטה / תיקון</button>
+                {professional && <button className={secondaryButton} disabled={!!busy||!linked} onClick={()=>{update('draft_new_or_update');setFilter('all');setQuery(records.find(r=>r.id===linked)?.topic??'')}}>טיוטה / תיקון</button>}
                   {['design','safety'].includes(g.category)&&g.linkedRecord&&data.canApprove && <button className={secondaryButton} disabled={!!busy} onClick={()=>{const r=records.find(x=>x.id===g.linkedRecord);if(!r||!window.confirm('הצעת טיוטה סינתטית דורשת קריאת AI בתשלום. לא יתפרסם דבר. להמשיך?'))return;void run(g.gap_id,async()=>{const suggestion=await apiFetch<{id:string;revision:string;draft:Partial<Record<Field,string>>}>(`/api/ella/gaps/${g.gap_id}/suggest`,{body:{revision:r.revision}});setDrafts(v=>({...v,[suggestion.id]:{...v[suggestion.id],...suggestion.draft}}));setFilter('all');setQuery(r.topic)})}}>הציעי תשובה כטיוטה</button>}
-                  <button className={secondaryButton} disabled={!!busy||!linked} onClick={()=>update('QA_pending')}>ממתין ל-QA</button>
-                  <button className={secondaryButton} disabled={!!busy||!linked||!data.canApprove} onClick={()=>update('resolved')}>סגירת פער לאחר פרסום</button>
-                  <button className={secondaryButton} disabled={!!busy||!linked||!data.canApprove} onClick={()=>update('dismissed','ALREADY_COVERED')}>סגור – כבר מכוסה</button>
+                {professional && <button className={secondaryButton} disabled={!!busy||!linked} onClick={()=>update('QA_pending')}>ממתין ל-QA</button>}
+                {professional && <button className={secondaryButton} disabled={!!busy||!linked||!data.canApprove} onClick={()=>update('resolved','VERIFIED_PUBLICATION')}>סגירת פער לאחר פרסום</button>}
+                {professional && <button className={secondaryButton} disabled={!!busy||!linked||!data.canApprove} onClick={()=>update('dismissed','ALREADY_COVERED')}>סגור – כבר מכוסה</button>}
+                  {verification && g.status==='routed_to_owner' && data.canApprove && <button className={secondaryButton} disabled={!!busy} onClick={()=>{if(window.confirm('האם הגורם האחראי בדק את התיקון במקור ואישר שהוא עובד? יירשם אישור ידני.'))update('resolved',verification)}}>אישור ידני של תיקון במקור</button>}
                   <button className={secondaryButton} disabled={!!busy||!data.canApprove} onClick={()=>update('dismissed','NOT_A_KNOWLEDGE_GAP')}>אינו פער ידע</button>
                 </div>
               </details>
