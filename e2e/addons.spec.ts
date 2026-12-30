@@ -2036,6 +2036,7 @@ test('studio on the phone: save a shared product into a package and straight int
   })
 
   await page.goto('/studio')
+  await page.getByRole('button', { name: 'סטודיו', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'הסטודיו שלי' })).toBeVisible()
   await expect(page.getByText('1 במאגר', { exact: false }).first()).toBeVisible()
   await page.screenshot({ path: '/tmp/claude-0/-home-user/192f08c0-1a59-51a7-9b6f-8aab1e2d3e9b/scratchpad/studio-home.png' })

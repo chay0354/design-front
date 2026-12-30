@@ -138,7 +138,7 @@ export function StudioPage() {
   const { getThemeProducts, saveThemeProducts, getThemeMediaFor, saveThemeMedia, uploadImage, colorScales, customThemes, saveCustomThemes, packages } = useData()
   const [preferences, configure] = useState(defaults)
   const initial = useRef(!params.has('shared') && !params.has('setup') && !params.has('builder'))
-  const [firstTab, setFirstTab] = useState(0)
+  const [firstTab, setFirstTab] = useState(2)
   const [items, setItems] = useState<StudioItem[]>([])
   const [folders, setFolders] = useState<Folder[]>([])
   const [loading, setLoading] = useState(true)
@@ -160,7 +160,7 @@ export function StudioPage() {
       configure(state.preferences ?? defaults)
       if (initial.current) {
         initial.current = false
-        const index = destinations.indexOf(state.preferences?.landing ?? 'home')
+        const index = destinations.indexOf(state.preferences?.landing ?? defaults.landing)
         if (index > 0) { setFirstTab(index - 1); setView('builder') }
       }
     } catch (err) {
@@ -273,7 +273,7 @@ export function StudioPage() {
         {error && <p className="mb-3 rounded-2xl bg-[#FCF2F1] px-4 py-3 text-sm text-[#A05A5A]">{error}</p>}
 
         {loading && <p>טוען את הסטודיו…</p>}
-        {view === 'builder' && !loading && <DesignBuilder preferences={preferences} firstTab={firstTab} items={items} refresh={load} add={addItem} patch={updateItem} close={() => go('home')} />}
+        {view === 'builder' && !loading && <DesignBuilder preferences={preferences} firstTab={firstTab} openKey={params.get('collection') || ''} items={items} refresh={load} add={addItem} patch={updateItem} close={() => go('home')} />}
         {view === 'home' && (
           <>
             <div className="studio-masthead">

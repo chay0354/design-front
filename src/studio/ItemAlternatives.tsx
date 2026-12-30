@@ -14,7 +14,7 @@ export function ItemAlternatives({ b, item, pool, update, select }: { b: Board; 
   return (
     <section className="db-alts" aria-label={'חלופות ל' + item.title}>
       <h4>חלופות לפריט: {item.title}</h4>
-      {!ordered.length && <p>אין בספרייה מוצר מאושר נוסף בקטגוריה {item.category}. אפשר להוסיף דרך ״סינון״.</p>}
+      {!ordered.length && <p>אין בספרייה מוצר מאושר נוסף בקטגוריה {item.category}. אפשר להוסיף דרך ״הצעות AI״.</p>}
       <div>
         {ordered.map((p) => {
           const option = taken.some((o) => o.id === p.id)

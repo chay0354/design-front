@@ -596,3 +596,126 @@
  .mb-edit li small{grid-column:2;grid-row:2}
  .db-source-head{align-items:flex-start;flex-direction:column}
 }
+
+/* Petite Studio, one continuous create page (approved sketch, V18.1) */
+@font-face{font-family:Caveat;src:url('/fonts/caveat.woff2') format('woff2');font-weight:400 700;font-display:swap}
+.db.st{--ink:#45372e;--line:#e1d3c4;--head:#634630;--primary:#8a6045;max-width:1240px;color:var(--ink)}
+.st small{letter-spacing:0;font:400 13px/1.5 Heebo,Arial,sans-serif}
+.db.st h2,.db.st h3,.db.st h4{color:var(--head);letter-spacing:0;text-transform:none;font-weight:400}
+.db.st h3{font:400 clamp(20px,2.2vw,25px)/1.35 'Frank Ruhl Libre',Georgia,serif;margin:0}
+.db.st h4{font-size:17px;margin:14px 0 8px}
+.db.st button{border-color:#dac7b6;border-radius:2px;color:#5d4636}
+.db.st button[aria-pressed=true]{background:#f1e6d9;color:var(--head);border-color:var(--primary)}
+.db.st button.dark{background:var(--primary);border-color:var(--primary);color:#fff}
+.db.st :is(input,select,textarea){border-color:#decfbe;border-radius:2px;background:#fffdf9;color:var(--ink)}
+.st-top{display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--line);padding:2px 0 8px;margin-bottom:8px}
+.st-top img{width:118px;height:auto;mix-blend-mode:multiply}
+.db.st .st-top>button{border:0;padding:4px 0;font-size:13px;flex:none}
+.db.st nav{flex:1;border:0;margin:0;justify-content:center;gap:4px}
+.db.st nav button{flex:none;border:0;padding:10px 14px;font-size:15px;color:#6d5a4b;gap:7px;position:relative;background:none}
+.db.st nav button[aria-pressed=true]{color:var(--head);box-shadow:inset 0 -2px var(--primary)}
+.st nav i{font:500 11px/18px Arial;min-width:18px;border-radius:9px;background:var(--primary);color:#fff;text-align:center;padding:0 4px}
+.st-toolmenu{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;background:#f7f3ed;border:1px solid var(--line);padding:10px;margin-bottom:8px}
+.db.st .st-status{margin:0 0 8px;font-size:12px}
+.st-hello{text-align:center;margin:14px 0 18px}
+.st-hello p{margin:0;font:400 14px/1.5 Georgia,serif;color:#8a6f59}
+.db.st .st-hello h2{font:400 clamp(30px,4.4vw,46px)/1.25 'Frank Ruhl Libre',Georgia,serif;margin:0}
+.db.st .db-boards{background:none;border:0;padding:0}
+.st-card,.st-direction{border:1px solid var(--line);background:#fffdf9;padding:clamp(14px,2vw,24px);margin:0 0 18px;scroll-margin-top:14px;border-radius:2px}
+.st-direction{background:#f3ebe0}
+.st-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.st-actions{display:flex;gap:6px;flex-wrap:wrap}
+.db.st .st-actions button{font-size:13px;min-height:40px;padding:6px 12px}
+.st-fields{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0}
+.st-fields.two{grid-template-columns:1fr 1fr}
+.st-direction .st-fields label{background:#fffdf9;border:1px solid var(--line);padding:9px 11px 5px}
+.db.st .st-direction .st-fields :is(input,select){border:0;padding:4px 0;min-height:38px;background:none}
+.st-families{background:#fffdf9;border:1px solid var(--line);padding:12px;margin-bottom:10px}
+.st-families strong{display:block;font-weight:400;font-size:13px;color:#706357;margin-bottom:8px}
+.st-families>div:not(.st-strip){display:flex;flex-wrap:wrap;gap:6px}
+.db.st .st-families button{border-radius:22px;font-size:13px;padding:5px 12px 5px 14px;min-height:42px}
+.db.st .st-families button[aria-pressed=true]{background:#f1e6d9;color:var(--head);border-color:var(--primary)}
+.st-families button i{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%);border:1px solid #fff;box-shadow:0 0 0 1px #dac7b6}
+.st-strip{display:flex;height:16px;margin-top:10px}
+.st-strip span{flex:1}
+.st-names>label{margin-bottom:8px}
+.st-inspiration{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.st-inspiration figure{margin:0;width:84px;text-align:center;font-size:12px}
+.st-inspiration img{width:84px;height:84px;object-fit:cover}
+.db.st .st-inspiration .db-pick{background:#fffdf9;margin:0}
+.st-title{text-align:center;margin:26px 0 16px}
+.st-title strong{display:block;font:400 clamp(34px,5vw,54px)/1.15 Caveat,'Frank Ruhl Libre',Georgia,serif;color:#66503b}
+.st-title span{font-size:14px;color:#7a6552}
+.st-work{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;align-items:start}
+.st-products{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0;padding:0}
+.st-items ul.st-products{max-height:1240px;overflow:auto}
+.st-products li{position:relative;border:1px solid var(--line);background:#fff}
+.st-products li[data-selected]{box-shadow:inset 0 0 0 2px var(--primary)}
+.db.st .st-products button:not(.st-x){flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:right;width:100%;border:0;padding:8px;font-size:13px;line-height:1.4;gap:4px;background:none;color:var(--ink)}
+.st-products :is(img,.studio-photo-empty){width:100%;aspect-ratio:1;object-fit:contain}
+.st-products span:not(.st-lock){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.st-products small{font-size:12px}
+.st-add{background:#f7f3ed;border:1px solid var(--line);padding:10px;margin-bottom:10px}
+.st-add .st-products{grid-template-columns:repeat(3,1fr);max-height:330px;overflow:auto;margin-top:8px}
+.db.st .st-add .st-products button{background:#fff;border:1px solid var(--line)}
+.st-suggest{margin-bottom:10px}.st-suggest button{width:100%}
+.st-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+.db.st .st-chips button{flex:none;font-size:13px;min-height:38px;padding:4px 12px;border-radius:20px}
+.db.st .st-chips button[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:#fff}
+.db.st button.st-x{position:absolute;top:-1px;inset-inline-end:-1px;width:36px;height:36px;min-height:0;padding:0;border:0;background:none;z-index:2}
+.db.st button.st-x svg{background:#fffdf9;border:1px solid #dac7b6;border-radius:50%;padding:3px;width:22px;height:22px;box-sizing:border-box}
+.st-lock{position:absolute;top:7px;inset-inline-end:7px;background:#fffdf9;border:1px solid #dac7b6;border-radius:50%;width:24px;height:24px;display:grid;place-items:center}
+.mb-art{position:relative;width:100%;background:#f5eee3;container-type:inline-size;overflow:hidden}
+.mb-art>*{position:absolute}
+.mb-art-title{inset:1.4cqw 0 auto;text-align:center}
+.db.st .mb-art h4{font:400 6.6cqw/1.2 Caveat,'Amatic SC',Georgia,serif;margin:0;color:#66503b}
+.db .mb-art-title p{font-size:max(2cqw,9px);line-height:1.4;margin:0;color:#7a6552}
+.mb-art-canvas{background:#f7f1e7;border:1px solid #e1d5c5}
+.db.st .mb-art-item{display:block;padding:0;border:0;min-height:0;background:none;border-radius:0}
+.db.st .mb-art button.mb-art-item[aria-pressed=true]{outline:2px solid var(--primary)}
+.mb-art-item :is(img,.studio-photo-empty){display:block;width:100%;height:100%;object-fit:contain}
+.db.st .mb-art-item:not(.pin){mix-blend-mode:multiply}
+.db.st .mb-art-item.pin{background:#fffdf9;padding:.9%;box-shadow:0 .8cqw 1.4cqw rgba(87,69,52,.22)}
+.mb-art-item.pin:before{content:'';position:absolute;top:-.7cqw;left:calc(50% - .7cqw);width:1.4cqw;height:1.4cqw;border-radius:50%;background:#a5835b}
+.mb-art-story{background:#f9f5ed;text-align:center}
+.mb-art-story h5{font:400 3cqw/1.2 Georgia,serif;margin:2cqw 0 0;color:#5c4836}
+.mb-art figure{margin:0}
+.mb-art figure i,.mb-art figure .mb-swatch{display:block;width:100%;height:100%}
+.mb-art figcaption{font-size:max(1.9cqw,9px);line-height:1.5;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#5d5245;margin-top:.4cqw}
+.mb-empty{background:#f5eee3;text-align:center;padding:80px 20px}
+.st-approve{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:12px}
+.st-approve [data-moodboard]{color:#5f7355;font-size:15px}
+.st-approve p{flex:1 1 220px;margin:0}.st-approve .db-check{flex-basis:100%}
+.st-swatches,.st-materials{list-style:none;margin:10px 0;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+:is(.st-swatches,.st-materials)>li{position:relative;border:1px solid var(--line);background:#fff;padding:6px;font-size:14px}
+.st-swatches i{display:block;height:84px;margin-bottom:6px}
+.db.st .st-swatches input{border:0;border-bottom:1px solid var(--line);padding:2px 0;min-height:32px;font-size:16px}
+.st-materials .mb-swatch{width:100%;height:auto;aspect-ratio:1.3;margin-bottom:6px}
+.st-materials strong{font-weight:400;display:block}
+.db.st .st-catalogue>button{flex-direction:column;align-items:stretch;padding:6px;background:#fff;font-size:13px}
+.st-tools{justify-content:flex-start}
+.db.st .st-tools input[type=color]{width:54px;padding:4px}
+.st-stages{border-block:1px solid var(--line);margin-bottom:16px}
+.st-stages summary{gap:12px}.st-stages summary span{margin-inline-start:auto;font-size:13px;color:#7a6552}
+.st-stages .db-stages{border:0;margin:0 0 8px;flex-wrap:wrap}
+.db.st #db-wall .db-walls button{font-size:14px}
+.st #db-render.db-production{max-width:none}
+.st-wall-library{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:14px 0}
+.st-wall-library article{border:1px solid var(--line);background:#fffdf9;padding:10px;display:flex;flex-direction:column;gap:6px}
+.st-wall-library article>img{width:100%;height:auto}.st-wall-library p{flex:1;margin:0}.st-wall-library strong{font-weight:400;font-size:17px;color:var(--head)}
+.st-layout{width:min(760px,94vw);padding:14px!important}.st-layout img{width:100%;height:auto}
+@media(max-width:1000px){.st-fields{grid-template-columns:repeat(3,1fr)}.st-wall-library{grid-template-columns:1fr 1fr}.st-swatches,.st-materials{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:760px){
+ .st-top{justify-content:space-between}
+ .db.st nav{position:fixed;justify-content:stretch;background:#fffdf9;border-top:1px solid var(--line);gap:0}
+ .db.st nav button{flex:1;padding:8px 0;font-size:11.5px;gap:3px}
+ .db.st nav button[aria-pressed=true]{box-shadow:inset 0 2px var(--primary);background:#f7f3ed}
+ .st nav i{position:absolute;top:4px;inset-inline-start:calc(50% + 6px)}
+ .st-work{grid-template-columns:minmax(0,1fr)}
+ .st-fields,.st-fields.two{grid-template-columns:1fr 1fr;gap:8px}
+ .st-card,.st-direction{padding:12px;margin-bottom:14px}
+ .st-items ul.st-products{max-height:none;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:44%;overflow-x:auto}
+ .st-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ .st-approve>button{width:100%}
+}
+@media(max-width:480px){.st-wall-library{grid-template-columns:1fr}.st-fields.two{grid-template-columns:1fr}.st-swatches,.st-materials{grid-template-columns:1fr 1fr}.st-add .st-products{grid-template-columns:1fr 1fr}}

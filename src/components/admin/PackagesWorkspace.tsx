@@ -651,6 +651,9 @@ function ThemePanel({
           </p>
           <h3 className="text-2xl font-light text-[#3C3834]">{themeRef.theme.name}</h3>
         </div>
+        {/^studio/.test(themeRef.theme.id) && (
+          <a className={secondaryButton} href={'/studio?builder=1&collection=' + encodeURIComponent([themeRef.gender, themeRef.ageId, themeRef.theme.id].join(':'))}>עריכה ב־Petite Studio</a>
+        )}
         {onEditTheme && (
           <button type="button" className={secondaryButton} onClick={onEditTheme}>
             <Pencil className="h-3.5 w-3.5" /> שם, קונספט ופרסום

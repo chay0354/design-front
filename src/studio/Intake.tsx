@@ -310,7 +310,7 @@ export function Intake({
       {approval && approval.id !== p?.id && (
         <p className="db-approval" aria-live="polite" data-approval={approval.phase}>
           {pool.find((x) => x.id === approval.id)?.title}:{' '}
-          {approval.phase === 'saving' ? 'שומר בספרייה…' : approval.phase === 'saved' ? 'אושר ונשמר בספרייה (לשונית ״ספרייה״)' + (approval.missing.length ? ' · חסר: ' + approval.missing.join(', ') : '') + '.' : 'השמירה נכשלה, האישור לא נשמר.'}
+          {approval.phase === 'saving' ? 'שומר בספרייה…' : approval.phase === 'saved' ? 'אושר ונשמר בספרייה (מסך ״ספרייה״)' + (approval.missing.length ? ' · חסר: ' + approval.missing.join(', ') : '') + '.' : 'השמירה נכשלה, האישור לא נשמר.'}
           {approval.phase === 'failed' && (
             <button type="button" onClick={() => { startSaving(approval); retrySave?.() }}>ניסיון חוזר</button>
           )}

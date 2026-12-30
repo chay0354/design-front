@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { renderElevation } from '../components/guides/mainWallEngine'
 import { paintPlan, WALL_LAYOUTS, type WallLayout } from '../utils/paint'
-import { canHaveCornice, isHex, legalCompositions, type Board, type WallShade } from './model'
+import { canHaveCornice, compositionIssues, compositionKey, isHex, legalCompositions, NO_PICTURES, type Board, type WallShade } from './model'
+import { PrivateImage } from '../components/guides/PrivateImage'
+import { X } from 'lucide-react'
 import { FAN, familyShades, findShade } from './nirlatFan'
 
 const layouts = Object.keys(WALL_LAYOUTS) as WallLayout[]
@@ -12,6 +14,28 @@ const sketch = (layout: WallLayout, hex: string, composition?: string, size?: nu
   return (renderElevation({ treatment: layout.replace('PD-', ''), composition: id, size: size || [40, 50], shadeHex: hex }) as { svg: string }).svg
 }
 const NEUTRAL = '#CDBCA6'
+export const wallCode = (layout: WallLayout) => layout.replace('PD-', '')
+
+/** The approved drawing of a treatment, from the studio's private Main Wall files. */
+export function ApprovedLayout({ layout }: { layout: WallLayout }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [open, show] = useState(false)
+  return (
+    <>
+      <button onClick={() => { show(true); dialog.current?.showModal() }}>פתיחת הפריסה המאושרת · <bdi dir="ltr">{wallCode(layout)}</bdi></button>
+      <dialog ref={dialog} className="mb-full st-layout" aria-label={'הפריסה המאושרת: ' + WALL_LAYOUTS[layout].name} onClose={() => show(false)}>
+        <button aria-label="סגירה" onClick={() => dialog.current?.close()}><X size={20} /></button>
+        <h4>{WALL_LAYOUTS[layout].name}</h4>
+        {open && <PrivateImage guide="main-wall" name={wallCode(layout)} alt={WALL_LAYOUTS[layout].name} />}
+        <p>{WALL_LAYOUTS[layout].description}</p>
+        <ul>
+          {legalCompositions(layout).map((c) => <li key={c.id}>{c.name}{c.status === 'conditional' ? ' · בתנאי שמתאים למקום הפנוי' : ''}</li>)}
+          <li>ללא תמונות</li>
+        </ul>
+      </dialog>
+    </>
+  )
+}
 
 /** The main wall: treatment, legal composition, moulding and the four shades. Everything here travels to the package draft. */
 export function WallPanel({ b, update }: { b: Board; update: (v: Partial<Board>) => void }) {
@@ -20,6 +44,7 @@ export function WallPanel({ b, update }: { b: Board; update: (v: Partial<Board>)
   const hex = shades[0]?.hex || NEUTRAL
   const legal = b.wallLayout ? legalCompositions(b.wallLayout) : []
   const composition = legal.find((c) => c.id === b.composition)
+  const open = b.wallLayout ? compositionIssues(b) : []
   const room = { H: (b.roomHeight || 240) / 100, L: b.roomWidth / 100, W: 3.5, P: 2 * (b.roomWidth / 100 + 3.5) }
   const paint = b.wallLayout ? paintPlan(b.wallLayout, room) : null
   const suggested = familyShades(b.scale)
@@ -28,7 +53,7 @@ export function WallPanel({ b, update }: { b: Board; update: (v: Partial<Board>)
     edit(null)
   }
   function chooseLayout(layout?: WallLayout) {
-    const keep = layout && legalCompositions(layout).some((c) => c.id === b.composition)
+    const keep = layout && (b.composition === NO_PICTURES || legalCompositions(layout).some((c) => c.id === b.composition))
     update({
       wallLayout: layout,
       composition: keep ? b.composition : undefined,
@@ -37,9 +62,9 @@ export function WallPanel({ b, update }: { b: Board; update: (v: Partial<Board>)
     })
   }
   return (
-    <details className="db-block" id="db-wall">
-      <summary>הקיר המרכזי וגווני הקיר</summary>
-      <h3>טיפול הקיר</h3>
+    <section className="st-card" id="db-wall" aria-label="הקיר המרכזי וגווני הקיר">
+      <div className="st-head"><h3>הקיר המרכזי וטיפולי קיר</h3>{b.wallLayout && <ApprovedLayout layout={b.wallLayout} />}</div>
+      <p>שמונה טיפולי הקיר המאושרים. הבחירה נעשית כאן בלבד, והלקוחות מקבלים את מה שנקבע.</p>
       <div className="db-walls" role="group" aria-label="טיפול הקיר">
         {layouts.map((k) => (
           <button key={k} aria-pressed={b.wallLayout === k} onClick={() => chooseLayout(b.wallLayout === k ? undefined : k)}>
@@ -54,11 +79,12 @@ export function WallPanel({ b, update }: { b: Board; update: (v: Partial<Board>)
           <div className="db-fields">
             <label>
               קומפוזיציית תמונות
-              <select value={composition?.id || ''} onChange={(e) => update({ composition: e.target.value || undefined, compositionSize: undefined })}>
+              <select value={composition?.id || (b.composition === NO_PICTURES ? NO_PICTURES : '')} onChange={(e) => update({ composition: e.target.value || undefined, compositionSize: undefined })}>
                 <option value="">לא נקבע</option>
                 {legal.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}{c.status === 'conditional' ? ' (בתנאי שמתאים למקום הפנוי)' : ''}</option>
                 ))}
+                <option value={NO_PICTURES}>ללא תמונות</option>
               </select>
             </label>
             {composition && composition.sizes.length > 1 && (
@@ -71,6 +97,13 @@ export function WallPanel({ b, update }: { b: Board; update: (v: Partial<Board>)
               </label>
             )}
           </div>
+          {composition?.status === 'conditional' && (
+            <label className="db-check" data-composition-check>
+              <input type="checkbox" checked={!open.length} onChange={(e) => update({ compositionReviewed: e.target.checked ? compositionKey(b) : undefined })} />
+              בדקתי התאמת מידות, מקום פנוי, בטיחות ועומס חזותי
+            </label>
+          )}
+          {composition && <p>תחתית הקומפוזיציה ב־{/^(C02|C03)$/.test(composition.id) ? 140 : 130} ס״מ מהרצפה, 10 ס״מ בין המסגרות, במרכז המקטע הפנוי. מידות החוץ לפי המוצר שנבחר.</p>}
           {canHaveCornice(b.wallLayout) && (
             <label className="db-check">
               <input type="checkbox" checked={!!b.cornice} onChange={(e) => update({ cornice: e.target.checked || undefined })} />
@@ -115,7 +148,7 @@ export function WallPanel({ b, update }: { b: Board; update: (v: Partial<Board>)
       {editing !== null && editing <= shades.length && (
         <ShadeForm key={editing} value={shades[editing]} taken={shades.filter((_, j) => j !== editing)} save={(s) => save(editing, s)} />
       )}
-    </details>
+    </section>
   )
 }
 

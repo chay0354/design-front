@@ -11,9 +11,10 @@ import { apiFetch } from '../utils/backend'
 import { emptyThemeProducts, newItemId } from '../data/themeProducts'
 import { emptyThemeMedia } from '../data/themeMedia'
 import { themeCatalogKey } from '../data/themeColorScales'
-import { boardPalette, moodboardApproved, PALETTE_SIZE } from './moodboard'
+import { boardPalette, PALETTE_SIZE, renderBlockers } from './moodboard'
+import { snapshotMoodboard } from './moodArt'
 import { lightingLine } from './lighting'
-import { alternatives, limits, categories, amounts, nameApproved, publicationIssues, wallDetails, wallModes, type Asset, type Product, type Board } from './model'
+import { alternatives, limits, categories, amounts, nameApproved, publicationIssues, wallDetails, wallModes, type Asset, type MoodImage, type Product, type Board } from './model'
 
 /** Packs from the manufacturer's coverage per pack, for the one wall whose size is known. Partial or
  * perimeter paint needs the real measured area, so no amount is guessed for them. */
@@ -37,7 +38,7 @@ export function Options({ b, pool, update }: Props) {
   return (
     <>
       <div className="db-row db-suggest">
-        <h3>חלופות לבחירת המעצב</h3>
+        <h3 dir="ltr">Mix &amp; Match</h3>
         <button className="dark" onClick={() => update({ options: alternatives(b, pool) })}>
           הצעת חלופות מהספרייה
         </button>
@@ -48,7 +49,7 @@ export function Options({ b, pool, update }: Props) {
             <section key={i} className="db-block">
               <h3>{categories[i]} · <bdi dir="ltr">{b.shades.length} / {limit}</bdi></h3>
               <div className="db-chips">{b.shades.map((s) => <span key={s.hex}><i style={{ background: s.hex }} />{s.name || s.code || s.hex}</span>)}</div>
-              <p>הגוונים נבחרים ב״הקיר המרכזי וגווני הקיר״.</p>
+              <p>הגוונים נבחרים בהמשך העמוד, ב״הקיר המרכזי וטיפולי קיר״.</p>
             </section>
           )
         const group = pool.filter((p) => p.category === categories[i] && p.status === 'approved' && p.facts?.availability!=='out')
@@ -61,7 +62,7 @@ export function Options({ b, pool, update }: Props) {
               {categories[i]} · <bdi dir="ltr">{primary ? selected.length + 1 : 0} / {limit}</bdi>
             </h3>
             {!primary ? (
-              <p>יש להוסיף מוצר ראשי ללוח העיצוב</p>
+              <p>יש להוסיף מוצר ראשי למודבורד</p>
             ) : (
               <div className="db-grid">
                 <div>
@@ -177,13 +178,18 @@ export function Production({
   
   const source = kind === 'render' ? b.base : hero
   const asset = (url: string, extra: Partial<Asset> = {}): Asset => ({ kind: kind === 'fix' ? 'render' : kind, url, approved: false, at: new Date().toISOString(), ...(kind==='angle'?{angle}:{}), ...(kind==='fix'?{fix:true}:{}), ...extra })
-  const append = (url: string, extra: Partial<Asset> = {}) => update({ assets: [asset(url, extra), ...b.assets] })
+  const append = (url: string, extra: Partial<Asset> = {}, board: Partial<Board> = {}) => update({ assets: [asset(url, extra), ...b.assets], ...board })
+  // A main render is paid for only on approved decisions, and the moodboard JPEG is drawn at that very moment.
+  const keepSiteMark = (image: MoodImage): MoodImage => ({ ...image, ...(b.moodImage?.forSite && b.moodImage.key === image.key ? { forSite: true } : {}) })
+  const blockers = kind === 'render' ? renderBlockers(b) : []
+  const snapshot = async () => (kind === 'render' ? (await snapshotMoodboard(b, picked, (f) => uploadImage(f, 'package-gallery'))).image : undefined)
   async function generate() {
     if (!source || (kind!=='teaser' && !window.confirm('לשלוח בקשה למנוע ההדמיה? הפעולה עשויה לחייב את חשבון הסטודיו.'))) return
-    const job=await generationJob(b,pool,scale,kind,source,prompt,angle)
+    const mood=await snapshot()
+    const job=await generationJob(b,pool,scale,kind,source,prompt,angle,mood)
     const started=performance.now()
     const result=await apiFetch<{url:string;model?:string}>('/api/admin/ai/generate',{body:job.input})
-    append(result.url,{engine:result.model,seconds:Math.round((performance.now()-started)/1000)})
+    append(result.url,{engine:result.model,seconds:Math.round((performance.now()-started)/1000),...(mood?{moodboard:mood.url}:{})},mood?{moodImage:keepSiteMark(mood)}:{})
   }
   const [engines,setEngines]=useState<{engines:string[];costPerImage:number}|null>(null)
   const [compareWith,setCompareWith]=useState<string[]>([])
@@ -192,13 +198,14 @@ export function Production({
     if (!source || compareWith.length < 2) return
     const cost = (engines?.costPerImage || 0) * compareWith.length
     if (!window.confirm('להריץ את אותה בקשה על '+compareWith.length+' מנועים? אומדן $'+cost.toFixed(2)+' USD.')) return
-    const job=await generationJob(b,pool,scale,kind,source,prompt,angle)
+    const mood=await snapshot()
+    const job=await generationJob(b,pool,scale,kind,source,prompt,angle,mood)
     const made: Asset[] = [], failed: string[] = []
     for (const engine of compareWith) {
       const started=performance.now()
       try {
         const result=await apiFetch<{url:string;model?:string}>('/api/admin/ai/generate',{body:{...job.input,engine}})
-        made.push(asset(result.url,{engine:result.model||engine,seconds:Math.round((performance.now()-started)/1000)}))
+        made.push(asset(result.url,{engine:result.model||engine,seconds:Math.round((performance.now()-started)/1000),...(mood?{moodboard:mood.url}:{})}))
       } catch (e) { failed.push(engine+': '+String(e)) }
     }
     if (made.length) update({ assets: [...made, ...b.assets] })
@@ -213,8 +220,10 @@ export function Production({
     const status=await apiFetch<QueueStatus>('/api/admin/studio/queue')
     const cost=kind==='teaser'?0:status.estimatedUsd
     if(!confirm('להוסיף משימה אחת לרקע? אומדן עלות: $'+cost.toFixed(2)+' USD. לא תתבצע הרצה חוזרת ללא אישור.'))return
-    const job=await generationJob(b,pool,scale,kind,source,prompt,angle)
+    const mood=await snapshot()
+    const job=await generationJob(b,pool,scale,kind,source,prompt,angle,mood)
     await apiFetch('/api/admin/studio/queue',{body:{jobs:[job],confirmed:true,maxEstimatedUsd:cost}})
+    if(mood)update({moodImage:keepSiteMark(mood)})
     setQueueOpen(true);await refreshQueue()
   }
   async function attach(job:QueueJob){
@@ -286,9 +295,10 @@ export function Production({
   }
   return (
     <>
-      <section className="db-production">
-      <h3>הדמיה וטיזר</h3>
-      {!moodboardApproved(b)&&<p data-moodboard="open">המודבורד עוד לא אושר. מומלץ לאשר אותו לפני הפקת הדמיות, כדי לא לשלם על הדמיה שתשתנה.</p>}
+      <section className="st-card db-production" id="db-render" aria-label="הדמיות הקולקציה">
+      <h3>הדמיות הקולקציה</h3>
+      {!!blockers.length&&<p data-moodboard="open">לפני הפקת הדמיה ראשית חסר: {blockers.join(', ')}. כך לא משלמים על הדמיה שתשתנה.</p>}
+      {kind==='render'&&!blockers.length&&<p data-moodboard="ready">המודבורד, הקיר והגוון אושרו. תמונת המודבורד העדכנית תצורף אוטומטית לבקשת ההדמיה.</p>}
       <div className="db-fields">
         <label>
           תמונת החדר המקורית
@@ -326,7 +336,7 @@ export function Production({
             !source ||
             !approved ||
             !ready ||
-            picked.filter((p) => p.image).length > 12 ||
+            !!blockers.length ||
             picked.some((p) => !p.image)
           }
           onClick={() => run(generate)}
@@ -350,19 +360,18 @@ export function Production({
         <p>בוחרים 2–3 מנועים, משווים דיוק מוצרים, עקביות ואיכות סטייל, ומאשרים את התוצר הטוב. הזמן והמנוע נשמרים בדוח הפיילוט.</p>
         {engines?.engines.map(e=><label key={e} className="db-check"><input type="checkbox" checked={compareWith.includes(e)} onChange={ev=>setCompareWith(old=>ev.target.checked?[...old,e].slice(0,3):old.filter(x=>x!==e))}/><bdi dir="ltr">{e}</bdi></label>)}
         {engines&&!engines.engines.length&&<p>אין מנועי תמונה זמינים למפתח בשרת.</p>}
-        <button disabled={busy||!source||!approved||!ready||kind==='teaser'||compareWith.length<2||picked.some(p=>!p.image)} onClick={()=>run(compareEngines)}>הרצת ההשוואה</button>
+        <button disabled={busy||!source||!approved||!ready||!!blockers.length||kind==='teaser'||compareWith.length<2||picked.some(p=>!p.image)} onClick={()=>run(compareEngines)}>הרצת ההשוואה</button>
       </details>
-      <div className="db-row"><button disabled={busy||!source||!approved||!ready||picked.length>12||picked.some(p=>!p.image)} onClick={()=>run(enqueue)}>הוספה לתור הפקה ברקע</button><button onClick={()=>setQueueOpen(!queueOpen)} aria-expanded={queueOpen}>תור הפקות שמור</button></div>
+      <div className="db-row"><button disabled={busy||!source||!approved||!ready||!!blockers.length||picked.some(p=>!p.image)} onClick={()=>run(enqueue)}>הוספה לתור הפקה ברקע</button><button onClick={()=>setQueueOpen(!queueOpen)} aria-expanded={queueOpen}>תור הפקות שמור</button></div>
       {queueOpen&&<section className="db-block db-panel"><h3>תור הפקות</h3><p>משימות מאושרות נשמרות בשרת ומבוצעות גם כשהאפליקציה סגורה. הרצה יומית, או הרצה מיידית ידנית של המשימה הבאה. התוצרים ממתינים לאישור.</p>
       {queueError&&<p role="alert">{queueError}</p>}
       <div className="db-row"><button onClick={()=>void refreshQueue()}>רענון</button><button disabled={busy||!queue?.jobs.some(j=>j.status==='queued')} onClick={()=>run(async()=>{await apiFetch('/api/admin/studio/queue/run',{body:{}});await refreshQueue()})}>הרצת המשימה הבאה כעת</button></div>
       {queue?.jobs.slice().reverse().map(j=><div key={j.id} className="db-block"><strong>{j.input.themeName} · {({render:'הדמיה',angle:'זווית',teaser:'טיזר',touchup:'תיקון'})[j.kind]} {j.angle||''}</strong><p>{({queued:'ממתינה',running:'בהרצה',done:'מוכנה לבדיקה',failed:'נכשלה',cancelled:'בוטלה'})[j.status]} · אומדן ${j.estimatedUsd.toFixed(2)}</p>{j.error&&<p>{j.error}</p>}{j.status==='queued'&&<button onClick={()=>run(async()=>{await apiFetch('/api/admin/studio/queue/'+j.id+'/cancel',{body:{}});await refreshQueue()})}>ביטול משימה</button>}{j.status==='done'&&j.url&&j.boardId===b.id&&<div className="db-row"><a href={j.url} target="_blank" rel="noreferrer">צפייה בתוצר</a><button disabled={b.assets.some(a=>a.url===j.url)} onClick={()=>run(()=>attach(j))}>הוספה ללוח לבדיקה</button></div>}</div>)}
       {!queue?.jobs.length&&<p>אין משימות בתור.</p>}</section>}
       <p>
-        ליצירת הדמיה יש לבחור עד 12 מוצרים מאושרים עם תמונות וקישורים. לתיקון, זוויות וטיזר נדרשת הדמיה מאושרת. הטיזר מורכב מתצלומי המוצרים ותקריבים בלבד.
+        ליצירת הדמיה כל המוצרים צריכים להיות מאושרים, עם תמונה וקישור. עד 12 מוצרים נשלחים גם כתמונות נפרדות (פריטי החובה קודם), והשאר מופיעים במודבורד וברשימה. לתיקון, זוויות וטיזר נדרשת הדמיה מאושרת. הטיזר מורכב מתצלומי המוצרים ותקריבים בלבד.
       </p>
-      </section>
-      <div className="db-grid">
+      <div className="db-grid" data-assets>
         {b.assets.map((a) => (
           <div key={a.at}>
             <a href={a.url} target="_blank" rel="noreferrer">
@@ -388,17 +397,19 @@ export function Production({
           </div>
         ))}
       </div>
-      <section className="db-block" data-pilot-report>
-        <h3>דוח פיילוט לחבילה</h3>
+      </section>
+      <section className="st-card" id="db-publish" aria-label="מעבר לאתר">
+      <details className="db-block" data-pilot-report>
+        <summary>דוח עבודה לחבילה</summary>
         <p>זמן עבודה: {hours===null?'לא נרשם':hours<1?Math.round(hours*60)+' דקות':hours.toFixed(1)+' שעות'}{b.draftAt?' (עד יצירת הטיוטה)':' (עד עכשיו)'}</p>
         <p>תוצרי AI: {aiAssets.length} · הדמיות {aiAssets.filter(a=>a.kind==='render'&&!a.fix).length} · תיקונים {aiAssets.filter(a=>a.fix).length} · זוויות {aiAssets.filter(a=>a.kind==='angle').length} · אושרו {aiAssets.filter(a=>a.approved).length}</p>
         <p>עלות AI משוערת: {engines?'$'+(aiAssets.length*engines.costPerImage).toFixed(2)+' USD (אומדן, לא חיוב בפועל)':'נפתח במבחן המנועים'}</p>
         <p>עקביות זוויות: {approvedAngles}/3 זוויות מאושרות · דיוק מוצרים: {picked.filter(p=>p.status==='approved'&&p.image&&/^https?:/.test(p.url)).length}/{picked.length} מוצרים עם תמונה וקישור מאומתים</p>
         {engineStats.map(([engine,v])=><p key={engine}><bdi dir="ltr">{engine}</bdi>: {v.n} תוצרים · ממוצע {v.n&&v.seconds?Math.round(v.seconds/v.n)+' שנ׳':'—'} · {v.approved} אושרו</p>)}
         <p>פרסום: {b.draft?'טיוטה נוצרה'+(b.draftAt?' ב־'+new Date(b.draftAt).toLocaleString('he-IL'):''):'טרם נוצרה טיוטה'}</p>
-      </section>
-      <section className="db-block">
-        <h3>רשימת רכישה ומדריך ביצוע</h3>
+      </details>
+      <details className="db-block">
+        <summary>רשימת רכישה, מיקום ומדריך ביצוע</summary>
         <PlacementDiagram plan={buildPlacementPlan(b,pool)}/>
         {picked.map((p) => (
           <div className="db-row" key={p.id}>
@@ -417,7 +428,8 @@ export function Production({
         <p>שטח קיר: {b.roomWidth>0&&b.roomHeight?((b.roomWidth*b.roomHeight)/10000).toFixed(2)+' מ״ר':'הזינו רוחב וגובה בלוח'}. לכמות חומר יש להסתמך על כיסוי יצרן מאומת.</p>
         <p>התקנות וחשמל יבוצעו בידי בעל מקצוע מתאים, חשמל בידי בעל רישיון בלבד.</p>
         <button onClick={() => window.print()}>הדפסה / שמירה כ־PDF</button>
-      </section>
+      </details>
+      <h3>מעבר לאתר</h3>
       {b.draft ? (
         <>
         <Link target="_blank" rel="noopener" to={`/package/${buildCatalogVariantId(b.draft.split(':')[2], b.gender, b.age, b.scale)}?preview=1&wall=paint`}>
@@ -437,6 +449,7 @@ export function Production({
           </button>
         </>
       )}
+      </section>
     </>
   )
 }

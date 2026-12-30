@@ -5,8 +5,9 @@ import { lightingMissing, lightingLine, warmLightNote } from '../src/studio/ligh
 const LAMP = {voltage:'AC 90-260V',frequency:'50/60Hz',connector:'E27',colorTemp:'2700-3000K',israelFit:'כן'}
 const product = (id, category, patch = {}) => ({id, title: id, category, status:'approved',url:'https://supplier.example/'+id,image:'/item.png',price:'₪ 10',width:'20',size:'20 cm',guide:'Verified manufacturer guide',facts:{availability:'in',...(category===categories[0]?LAMP:{})},supplier:'supplier',tags:'',note:'',...patch})
 const piece = (id,qty=1) => ({id,qty,x:0,y:0,w:10,locked:false})
+const shades = ['#112233','#223344','#334455','#445566'].map((hex,i)=>({name:'s'+i,code:i===0?'NRC006':undefined,hex,verified:true}))
 function fixture() {
-  const b=blank(), pool=[]
+  const b={...blank(),wallLayout:'PD-W05',composition:'none',shades}, pool=[]
   for(let i=0;i<limits.length;i++){
     const category=categories[i], primary='p'+i
     pool.push(product(primary,category))
@@ -43,7 +44,6 @@ test('duplicates, invalid picture counts, wider-than-wall products cannot pass',
   assert.ok(!alternatives(b,[...pool,impossible]).some(x=>x.id===impossible.id))
 })
 
-const shades = ['#112233','#223344','#334455','#445566'].map((hex,i)=>({name:'s'+i,code:i===0?'NRC006':undefined,hex,verified:true}))
 test('four verified shades replace the paint alternatives; an unverified or missing shade blocks the draft',()=>{
   const {b,pool}=fixture()
   b.pieces=b.pieces.filter(p=>p.id!=='p3');b.options=b.options.filter(o=>!o.id.startsWith('a3'))

@@ -98,31 +98,33 @@ export function Stages({ b, pool, open }: { b: Board; pool: Product[]; open: (ta
   const mix = publicationIssues(b, pool).filter((x) => x.startsWith('חלופה') || x.startsWith('קומפוזיציות') || categories.slice(0, limits.length - 1).some((c) => x.startsWith(c + ' ')))
   const stages: [string, boolean, number, string?][] = [
     ['כיוון עיצובי', !!b.name.trim() && b.name !== 'חדר חדש' && !!b.concept.trim(), 2, 'db-direction'],
-    ['בחירת פריטים', products.length > 0 && products.every((p) => p?.status === 'approved') && !openPlan(b).length, 2, 'db-plan'],
-    ['קיר וגוונים', !!b.wallLayout && !wallIssues(b, pool).length && !shadeIssues(b.shades || []).length, 2, 'db-wall'],
+    ['בחירת פריטים', products.length > 0 && products.every((p) => p?.status === 'approved') && !openPlan(b).length, 2, b.plan?.length ? 'db-plan' : 'db-items'],
+    ['קיר וגוונים', !wallIssues(b, pool).length && !shadeIssues(b.shades || []).length, 2, 'db-wall'],
     ['מודבורד', moodboardApproved(b), 2, 'db-moodboard'],
-    ['חלופות', b.pieces.length > 0 && !mix.length, 3],
-    ['הדמיה ראשית', !!has('render').length, 4],
-    ['גלריה', angles >= 3, 4],
-    ['טיזר', !!has('teaser').length, 4],
-    ['טיוטה באתר', !!b.draft, 4],
+    ['חלופות', b.pieces.length > 0 && !mix.length, 2, 'db-mix'],
+    ['הדמיה ראשית', !!has('render').length, 2, 'db-render'],
+    ['גלריה', angles >= 3, 2, 'db-render'],
+    ['טיזר', !!has('teaser').length, 2, 'db-render'],
+    ['טיוטה באתר', !!b.draft, 2, 'db-publish'],
   ]
   const now = stages.findIndex(([, done]) => !done)
   return (
+    <details className="st-stages"><summary>שלב: {now < 0 ? 'הכול הושלם' : stages[now][0]}<span>שלבי עבודה · קפיצה לחלק בעמוד</span></summary>
     <ol className="db-stages" aria-label="שלבי עבודה">
       {stages.map(([label, done, tab, target], i) => (
         <li key={label}>
           <button aria-label={'שלב ' + (i + 1) + ': ' + label + (done ? ', הושלם' : '')} aria-current={i === now ? 'step' : undefined} data-done={done} onClick={() => {
             open(tab)
             if (target) requestAnimationFrame(() => {
-              const el = document.getElementById(target) as HTMLDetailsElement | null
-              if (el) { el.open = true; el.scrollIntoView({ block: 'start' }) }
+              const el = document.getElementById(target)
+              if (el instanceof HTMLDetailsElement) el.open = true
+              el?.scrollIntoView({ block: 'start' })
             })
           }}>
             <span aria-hidden>{done ? '✓' : i + 1}</span>{label}
           </button>
         </li>
       ))}
-    </ol>
+    </ol></details>
   )
 }

@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
+import { PrivateImage } from '../components/guides/PrivateImage'
+import { WALL_LAYOUTS, type WallLayout } from '../utils/paint'
+import { ApprovedLayout, wallCode } from './WallPanel'
 import { apiFetch } from '../utils/backend'
 import type { CustomTheme } from '../data/customThemes'
 import { StudioPhoto } from './StudioPhoto'
 import type { QueueStatus } from './generationQueue'
-import { publicationIssues, type Board, type Product, type Workspace } from './model'
+import { publicationIssues, type Material, type Board, type Product, type Workspace } from './model'
 import { moodboardApproved, supplierRows } from './moodboard'
 
 type Common = { doc: Workspace; pool: Product[]; openBoard: (id: string, tab?: number) => void }
@@ -50,7 +53,7 @@ export function Suppliers({ pool }: { pool: Product[] }) {
   return (
     <>
       <h3>מקורות וספקים</h3>
-      <p>לפי המוצרים שבספרייה, בלי מוצרים שנדחו. ייבוא של קטלוג ספק נמצא ב״סינון״, תחת ״חיפוש AI״.</p>
+      <p>לפי המוצרים שבספרייה, בלי מוצרים שנדחו. ייבוא של קטלוג ספק נמצא ב״הצעות AI״, תחת ״חיפוש AI״.</p>
       {!rows.length && <p>עדיין אין מוצרים בספרייה.</p>}
       <div className="db-table">
         <table>
@@ -104,6 +107,43 @@ export function Control({ doc, pool, openBoard }: Common) {
           </tbody>
         </table>
       </div>
+    </>
+  )
+}
+
+/** The eight approved wall treatments, with their approved drawings. The library is closed: a ninth one needs a studio decision. */
+export function WallLibrary() {
+  return (
+    <>
+      <h3>ספריית טיפולי קיר</h3>
+      <p>שמונה הטיפולים המאושרים. טיפול נוסף דורש אישור של הסטודיו ועדכון הספרייה.</p>
+      <div className="st-wall-library">
+        {(Object.keys(WALL_LAYOUTS) as WallLayout[]).map((k) => (
+          <article key={k} data-wall={wallCode(k)}>
+            <PrivateImage guide="main-wall" name={wallCode(k)} alt={WALL_LAYOUTS[k].name} />
+            <strong>{WALL_LAYOUTS[k].name}</strong>
+            <p>{WALL_LAYOUTS[k].description}</p>
+            <ApprovedLayout layout={k} />
+          </article>
+        ))}
+      </div>
+    </>
+  )
+}
+
+/** Every finish the studio used. Removing a sample from a collection never removes it from here. */
+export function MaterialLibrary({ materials, boards }: { materials: Material[]; boards: Board[] }) {
+  return (
+    <>
+      <h3>קטלוג חומרים וטקסטורות</h3>
+      <p>כל חומר שנוסף לקולקציה נשמר כאן, ואפשר לבחור אותו שוב בכל קולקציה דרך ״מהקטלוג״.</p>
+      {!materials.length && <p>הקטלוג יתמלא מהחומרים שיתווספו לקולקציות.</p>}
+      <ul className="st-materials st-catalogue">
+        {materials.map((m) => {
+          const used = boards.filter((b) => b.materials?.some((x) => x.image === m.image && x.name === m.name))
+          return <li key={m.id} data-material><span className="mb-swatch"><StudioPhoto src={m.image} alt="" className={m.productId ? 'zoom' : ''} /></span><strong>{m.name}</strong><small dir="auto">{used.length ? used.map((b) => b.name).join(', ') : 'לא בשימוש כרגע'}</small></li>
+        })}
+      </ul>
     </>
   )
 }

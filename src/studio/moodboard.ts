@@ -1,4 +1,4 @@
-import type { Board, PaletteColour, Product } from './model.ts'
+import { compositionIssues, NO_PICTURES, type Board, type Material, type PaletteColour, type Product } from './model.ts'
 
 /** The collection palette has six colours, like every colour scale on the site. */
 export const PALETTE_SIZE = 6
@@ -32,9 +32,10 @@ export function mergePalette(current: PaletteColour[], found: PaletteColour[]) {
   return out
 }
 /** The palette as shown: the main wall shade always leads, so it can never drift from the wall decision. */
-export function boardPalette(b: Pick<Board, 'shades' | 'palette'>): PaletteColour[] {
-  const shade = b.shades?.[0]
-  const rest = (b.palette || []).filter((c) => !shade || c.hex.toUpperCase() !== shade.hex.toUpperCase())
+export function boardPalette(b: Pick<Board, 'shades' | 'palette' | 'removedPalette'>): PaletteColour[] {
+  const main = b.shades?.[0]
+  const shade = b.removedPalette?.some((c) => c.from === 'wall' && c.hex.toUpperCase() === main?.hex.toUpperCase()) ? undefined : main
+  const rest = (b.palette || []).filter((c) => !main || c.hex.toUpperCase() !== main.hex.toUpperCase())
   return (shade ? [{ hex: shade.hex, name: shade.name || shade.code || 'גוון הקיר', from: 'wall' }, ...rest] : rest).slice(0, PALETTE_SIZE)
 }
 /** Reads a photo's main colour in the browser. A shop that blocks reading gives null: nothing is guessed. */
@@ -68,10 +69,50 @@ export function swapMain(b: Board, mainId: string, altId: string): Partial<Board
   }
 }
 
+/** Takes a colour sample off the moodboard only. The wall shade itself, its code and the four options stay as they are. */
+export function hideSample(b: Pick<Board, 'palette' | 'removedPalette'>, c: PaletteColour): Partial<Board> {
+  return { palette: (b.palette || []).filter((x) => x.hex !== c.hex), removedPalette: [...(b.removedPalette || []).filter((x) => x.hex !== c.hex || x.from !== c.from), c] }
+}
+export function restoreSamples(b: Pick<Board, 'shades' | 'palette' | 'removedPalette'>): Partial<Board> {
+  const back = (b.removedPalette || []).filter((c) => c.from !== 'wall' && !(b.palette || []).some((x) => x.hex === c.hex))
+  const room = PALETTE_SIZE - (b.shades?.length ? 1 : 0) - (b.palette || []).length
+  return { palette: [...(b.palette || []), ...back.slice(0, Math.max(0, room))], removedPalette: undefined }
+}
+/** The studio's finish catalogue: everything saved before plus what the boards use now, each finish once. */
+export function materialCatalogue(...lists: (Material[] | undefined)[]): Material[] {
+  const seen = new Set<string>()
+  return lists.flatMap((l) => l || []).filter((m) => { const k = m.name.trim() + '|' + m.image; return seen.has(k) ? false : !!seen.add(k) })
+}
+
+/** What the renders depend on. Editing it cancels an approval that was given before; the old pictures stay as history. */
+export const moodContent = (b: Board) =>
+  JSON.stringify([b.pieces.map((p) => p.id).sort(), boardPalette(b).map((c) => c.hex), (b.materials || []).map((m) => [m.name, m.image, m.productId]), b.wallLayout, b.composition, b.compositionSize, b.compositionReviewed, b.cornice, b.shades?.[0]?.hex, b.shades?.[0]?.code, b.style])
 /** What the moodboard was approved on. When any of it changes the approval lapses; moving an item on the canvas does not count. */
-export const moodboardKey = (b: Board) =>
-  JSON.stringify([b.pieces.map((p) => p.id).sort(), boardPalette(b).map((c) => c.hex), (b.materials || []).map((m) => [m.name, m.image, m.productId]), b.wallLayout, b.cornice, b.name, b.style])
+export const moodboardKey = (b: Board) => JSON.stringify([moodContent(b), b.name, b.nameEn || '', b.topic || '', b.age])
 export const moodboardApproved = (b: Board) => !!b.moodboard && b.moodboard === moodboardKey(b)
+/** Still open before a main render: a paid request goes out only on an approved moodboard, treatment, composition and shade. */
+export function renderBlockers(b: Board): string[] {
+  return [
+    ...(b.wallLayout ? [] : ['טיפול קיר']),
+    ...compositionIssues(b),
+    ...(b.shades?.length ? [] : ['גוון קיר ראשי']),
+    ...(moodboardApproved(b) ? [] : ['אישור המודבורד']),
+  ]
+}
+/** The approved decisions in words, next to the moodboard picture. A sample that was removed is not mentioned. */
+export function renderBrief(b: Board): string {
+  const shade = b.shades?.[0]
+  const bottom = b.composition && /^(C02|C03)$/.test(b.composition) ? 140 : 130
+  return [
+    'Collection version: ' + b.id,
+    b.wallLayout && 'Wall treatment: ' + b.wallLayout.replace('PD-', ''),
+    b.composition === NO_PICTURES ? 'No picture composition on the main wall.' : b.composition && 'Picture composition: ' + b.composition + ', bottom edge ' + bottom + ' cm from the floor, 10 cm between outer frame edges, centred on the free wall segment. Use the real outer sizes of the referenced pictures.',
+    shade && 'Main wall shade: ' + [shade.name, shade.code, shade.hex].filter(Boolean).join(' · '),
+    b.materials?.length && 'Materials: ' + b.materials.map((m) => m.name).join(', '),
+    'Palette: ' + boardPalette(b).map((c) => c.name + ' ' + c.hex).join(', '),
+    'Room: wall width ' + b.roomWidth + ' cm, height ' + (b.roomHeight || 240) + ' cm.',
+  ].filter(Boolean).join('\n').slice(0, 2500)
+}
 
 /** Facts to show first for a kind of product; the rest stay under "more fields". */
 export const FACTS_BY_CATEGORY: Record<string, string[]> = {

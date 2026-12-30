@@ -3,7 +3,7 @@ import { categories } from './model'
 import { apiFetch } from '../utils/backend'
 
 export const destinations = ['home','review','library','board','options','production']
-export const defaults = { landing:'home', width:350, suppliers:'', minRating:0, rules:{} as Record<string,{rating:number,purchases:number,width:number}> }
+export const defaults = { landing:'board', width:350, suppliers:'', minRating:0, rules:{} as Record<string,{rating:number,purchases:number,width:number}> }
 export type Preferences = typeof defaults
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{outcome:string}> }
 
@@ -55,7 +55,7 @@ export function StudioSetup({ embedded, settings, onSave }: {
         }catch(err){notify(String(err))}finally{wait(false)}
       }}>
         <label className="block">מסך פתיחה<select className={field} value={draft.landing} onChange={e=>edit({...draft,landing:e.target.value})}>
-          {['בית הסטודיו','סינון','ספרייה','לוח עיצוב','חלופות','הפקה'].map((name,i)=><option key={name} value={destinations[i]}>{name}</option>)}
+          {['בית הסטודיו','הצעות AI','ספרייה','יצירה','יצירה, בחלק של Mix & Match','יצירה, בחלק של ההדמיות'].map((name,i)=><option key={name} value={destinations[i]}>{name}</option>)}
         </select></label>
         <label className="block">ספקים מועדפים, מופרדים בפסיקים<input className={field} maxLength={600} value={draft.suppliers} onChange={e=>edit({...draft,suppliers:e.target.value})}/></label>
         <label className="block">דירוג מינימלי לסינון (0 מבטל)<input className={field} type="number" min="0" max="5" step="0.1" required value={draft.minRating} onChange={e=>edit({...draft,minRating:+e.target.value})}/></label>

@@ -57,6 +57,7 @@ export function Header() {
           </Link>
 
           <nav className="flex items-center gap-2 sm:gap-4">
+            <a href="/studio?builder=1" className="whitespace-nowrap rounded-sm bg-[#8A6045] px-4 py-2.5 text-sm text-white hover:bg-[#75503A]">Petite Studio</a>
             <NavLink
               to="/admin"
               end

@@ -117,15 +117,17 @@ async function studio(page: Page) {
   })
   await page.goto('/studio?builder=1')
   const root = page.locator('.db')
+  await root.getByRole('button', { name: 'הצעות AI', exact: true }).click()
   for (let i = 0; i < 5; i++) await root.getByRole('button', { name: 'אישור', exact: true }).click()
-  await root.getByRole('button', { name: 'לוח עיצוב', exact: true }).click()
+  await root.getByRole('button', { name: 'יצירה', exact: true }).click()
   return { ...ctx, root, state }
 }
 
 test('studio: alternatives of the marked item, moodboard palette and materials, approval that lapses, and the management views', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   const { root, state, uploads } = await studio(page)
-  await root.locator('.db-layout aside').getByRole('button', { name: /מנורת ראטן/ }).click()
+  await root.locator('#db-items').getByRole('button', { name: 'הוספה', exact: true }).click()
+  await root.getByRole('region', { name: 'הוספה מהספרייה' }).getByRole('button', { name: /מנורת ראטן/ }).click()
   const alts = root.getByRole('region', { name: 'חלופות למנורת ראטן' })
   await expect(alts.locator('article')).toHaveCount(3)
   await alts.locator('article', { hasText: 'מנורת עץ' }).getByRole('button', { name: /Mix/ }).click()
@@ -135,54 +137,67 @@ test('studio: alternatives of the marked item, moodboard palette and materials, 
   await expect(root.getByRole('region', { name: 'חלופות למנורת עץ' }).locator('[data-alt=chosen]')).toHaveCount(2)
 
   const mood = root.locator('#db-moodboard')
+  const palette = root.locator('#db-palette')
   await expect(mood.getByRole('button', { name: 'אישור המודבורד' })).toBeDisabled()
-  await mood.getByRole('button', { name: 'דגימה מתמונות הפריטים' }).click()
-  await expect(mood.locator('[data-palette=photo]')).toHaveCount(1)
-  await mood.getByRole('button', { name: 'השלמה מסקלת הצבעים' }).click()
-  await mood.getByLabel('שם החומר').fill('ראטן קלוע')
-  await mood.getByLabel('תקריב מתוך פריט').selectOption('1')
-  await mood.getByRole('button', { name: 'הוספת החומר' }).click()
+  await palette.getByRole('button', { name: 'דגימה מתמונות הפריטים' }).click()
+  await expect(palette.locator('[data-palette=photo]')).toHaveCount(1)
+  await palette.getByRole('button', { name: 'השלמה מסקלת הצבעים' }).click()
+  await palette.getByText('הוספת חומר חדש').click()
+  await palette.getByLabel('שם החומר').fill('ראטן קלוע')
+  await palette.getByLabel('תקריב מתוך פריט').selectOption('1')
+  await palette.getByRole('button', { name: 'הוספת החומר' }).click()
   // An uploaded inspiration picture: the first try fails, the retry of the same file succeeds.
   uploads.fail = 1
-  await mood.getByLabel('הוספת תמונת השראה').setInputFiles({ name: 'inspo.png', mimeType: 'image/png', buffer: PNG })
+  await root.getByLabel('הוספת תמונת השראה').setInputFiles({ name: 'inspo.png', mimeType: 'image/png', buffer: PNG })
   const tray = page.locator('[data-upload-tray]')
   await expect(tray.getByRole('alert')).toContainText('החיבור נקטע')
   await tray.getByRole('button', { name: 'ניסיון חוזר' }).click()
   await expect(tray.locator('[data-upload=done]')).toContainText('שנ׳')
-  await expect(mood.getByText('השראה', { exact: true }).first()).toBeVisible()
+  await expect(root.locator('#db-direction').getByText('השראה', { exact: true }).first()).toBeVisible()
 
   // Up to six: whatever the scale did not fill is chosen by hand.
   for (const hex of ['#101010', '#2060a0', '#a02060', '#20a060', '#a0a020']) {
-    const color = mood.getByLabel('בחירת גוון')
+    const color = palette.getByLabel('בחירת גוון')
     if (!(await color.count())) break
     await color.fill(hex)
-    await mood.getByRole('button', { name: 'הוספת גוון ידני' }).click()
+    await palette.getByRole('button', { name: 'הוספת גוון ידני' }).click()
   }
-  await expect(mood.locator('[data-palette]')).toHaveCount(6)
+  await expect(palette.locator('[data-palette]')).toHaveCount(6)
   await mood.getByRole('button', { name: 'אישור המודבורד' }).click()
   await expect(mood.locator('[data-moodboard=approved]')).toBeVisible()
   if (process.env.SHOT) await mood.screenshot({ path: process.env.SHOT + '/mood.png' })
   await expect(root.getByRole('status').first()).toContainText('מסונכרן')
   expect(state.workspace.boards[0]).toMatchObject({ pieces: [{ id: '1' }], options: [{ id: '0', approved: false }, { id: '2' }], materials: [{ name: 'ראטן קלוע', productId: '1' }] })
-  await mood.getByRole('button', { name: 'הסרת החומר ראטן קלוע' }).click()
+  // An X on the moodboard takes the sample off it only: the product stays, the approval lapses, and the catalogue brings the material back.
+  await mood.getByRole('button', { name: 'הסרת הדוגמית ראטן קלוע מהמודבורד' }).click()
   await expect(mood.locator('[data-moodboard=approved]')).toHaveCount(0)
+  await expect(root.locator('[data-items] > li')).toHaveCount(1)
+  await palette.getByRole('button', { name: '+ מהקטלוג' }).click()
+  await palette.getByRole('region', { name: 'קטלוג החומרים' }).getByRole('button', { name: /ראטן קלוע/ }).click()
+  await expect(palette.locator('[data-material]')).toHaveCount(1)
+  await palette.getByRole('button', { name: /^הסרת הגוון/ }).first().click()
+  await expect(palette.locator('[data-palette]')).toHaveCount(5)
+  await palette.getByRole('button', { name: /החזרת הדוגמיות/ }).click()
+  await expect(palette.locator('[data-palette]')).toHaveCount(6)
 
-  await root.getByRole('button', { name: 'מקורות וספקים' }).click()
+  const tool = async (name: string) => { await root.getByRole('button', { name: 'כלי סטודיו' }).click(); await root.getByRole('group', { name: 'כלי הסטודיו' }).getByRole('button', { name, exact: true }).click() }
+  await tool('מקורות וספקים')
   await expect(root.locator('[data-supplier=shop] td')).toHaveText(['5', '0', '1', '0', 'לא נבדק'])
-  await root.getByRole('button', { name: 'הפקה ובקרה' }).click()
+  await tool('הפקה ובקרה')
   await expect(root.locator('[data-control]')).toHaveCount(1)
   await root.getByRole('button', { name: 'הקולקציות שלי' }).click()
   await expect(root.locator('[data-collections=work] .db-collections button')).toHaveCount(1)
   for (const width of [320, 390, 768]) {
     await page.setViewportSize({ width, height: 844 })
-    for (const name of ['הקולקציות שלי', 'מקורות וספקים', 'הפקה ובקרה', 'לוח עיצוב', 'ספרייה', 'חלופות', 'הפקה']) {
-      await root.getByRole('button', { name, exact: true }).click()
+    for (const name of ['הקולקציות שלי', 'מקורות וספקים', 'הפקה ובקרה', 'ספריית טיפולי קיר', 'חומרים וטקסטורות', 'ספרייה', 'הצעות AI', 'יצירה']) {
+      if (/מקורות|הפקה|טיפולי|חומרים/.test(name)) await tool(name)
+      else await root.getByRole('button', { name, exact: true }).click()
       expect(await noOverflow(page), name + ' ' + width).toBeLessThanOrEqual(0)
     }
   }
   if (process.env.SHOT) {
     await page.setViewportSize({ width: 390, height: 844 })
-    await root.getByRole('button', { name: 'לוח עיצוב', exact: true }).click()
+    await root.getByRole('button', { name: 'יצירה', exact: true }).click()
     await page.screenshot({ path: process.env.SHOT + '/board-m.png', fullPage: true })
     await root.getByRole('button', { name: 'הקולקציות שלי' }).click()
     await page.screenshot({ path: process.env.SHOT + '/coll-m.png' })

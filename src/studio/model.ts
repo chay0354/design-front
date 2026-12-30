@@ -44,7 +44,7 @@ export type Review = {
 export type Product = StudioItem & Review
 export type Piece = { id: string; x: number; y: number; w: number; locked: boolean; qty: number; optional?: boolean; /** Installation height from the floor in cm, set by the studio for this age, product and room. */ mountCm?: number }
 export type Choice = { id: string; approved: boolean; quantity?:number }
-export type Asset = { kind: string; url: string; approved: boolean; at: string; angle?: number; engine?: string; seconds?: number; fix?: boolean; uploaded?: boolean }
+export type Asset = { kind: string; url: string; approved: boolean; at: string; angle?: number; engine?: string; seconds?: number; fix?: boolean; uploaded?: boolean; /** The moodboard JPEG that was sent with this request. */ moodboard?: string }
 /** A wall shade of the package: the first is the studio's original, the next three are the Mix & Match alternatives. */
 export type WallShade = { name: string; code?: string; hex: string; verified?: boolean }
 /** A line in the collection's list: something to find. It is closed only by a real library product on the board. */
@@ -53,6 +53,8 @@ export type PlanItem = { id: string; name: string; category: string; supplier?: 
 export type PaletteColour = { hex: string; name: string; from: string }
 /** A material of the collection, shown from a real photo: a product's own, or one the designer uploaded. */
 export type Material = { id: string; name: string; image: string; productId?: string }
+/** The clean JPEG of the moodboard, with exactly the state it was made from. */
+export type MoodImage = { url: string; key: string; sha256: string; at: string; forSite?: boolean }
 export type Board = {
   id: string
   name: string
@@ -80,8 +82,11 @@ export type Board = {
   wallFinish?: WallFinish
   /** THE MAIN WALL treatment. Once set it replaces wallMode / wallFinish. */
   wallLayout?: WallLayout
+  /** C02 / C03 / C06 / CC1 / CC2, or NO_PICTURES when the studio decided on a wall without pictures. */
   composition?: string
   compositionSize?: number[]
+  /** A conditional combination counts only while this equals compositionKey: any later change asks for the check again. */
+  compositionReviewed?: string
   cornice?: boolean
   shades?: WallShade[]
   plan?: PlanItem[]
@@ -90,7 +95,10 @@ export type Board = {
   style?: string
   inspiration?: string
   palette?: PaletteColour[]
+  /** Samples taken off the moodboard only. The wall shade, products and shopping list are not touched; one button brings them back. */
+  removedPalette?: PaletteColour[]
   materials?: Material[]
+  moodImage?: MoodImage
   /** What the moodboard looked like when the designer approved it (moodboardKey). */
   moodboard?: string
   createdAt?: string
@@ -126,7 +134,7 @@ export function wallInstruction(b: Pick<Board, 'wallMode' | 'wallFinish' | 'wall
   const finish = { paint: 'Use paint only.', 'paint-stickers': 'Use paint plus the referenced wall stickers.', wallpaper: 'Use a simple wallpaper on the feature wall instead of paint.' }[b.wallFinish || 'paint']
   return where + ' ' + finish + colour + ' No cornices, mouldings or complex wall works.'
 }
-export type Workspace = { version: 1; boards: Board[]; reviews: Record<string, Review>; searches: string[] }
+export type Workspace = { version: 1; boards: Board[]; reviews: Record<string, Review>; searches: string[]; /** Every finish the studio used, so one removed from a collection can be chosen again. */ materials?: Material[] }
 export function blank(): Board {
   return {
     id: crypto.randomUUID(),
@@ -293,14 +301,24 @@ export function shadeIssues(shades: WallShade[]) {
   return out
 }
 export function wallIssues(b: Board, pool: Product[]) {
-  if (!isWallLayout(b.wallLayout)) return []
+  if (!isWallLayout(b.wallLayout)) return ['טיפול קיר מתוך שמונת הטיפולים המאושרים']
   const out: string[] = []
   const onBoard = (re: RegExp) => b.pieces.some((x) => { const p = pool.find((y) => y.id === x.id); return !!p && re.test(p.title + ' ' + p.tags) })
   if (b.wallLayout === 'PD-W02' && !onBoard(/מדבק|sticker|decal/i)) out.push('טיפול הקיר דורש מדבקות בלוח')
   if ((b.wallLayout === 'PD-W03' || b.wallLayout === 'PD-W08') && !onBoard(/טפט|wallpaper/i)) out.push('טיפול הקיר דורש טפט בלוח')
-  if (!b.composition) out.push('קומפוזיציית תמונות לקיר המרכזי')
+  out.push(...compositionIssues(b))
   if (!b.shades?.length) out.push('גווני קיר 0/4')
   return out
+}
+export const NO_PICTURES = 'none'
+export const compositionKey = (b: Pick<Board, 'wallLayout' | 'composition' | 'compositionSize'>) => [b.wallLayout, b.composition, (b.compositionSize || []).join('x')].join(':')
+/** Still open in the central-wall composition: not decided, blocked by the matrix, or conditional and not checked for this exact choice. */
+export function compositionIssues(b: Pick<Board, 'wallLayout' | 'composition' | 'compositionSize' | 'compositionReviewed'>): string[] {
+  if (!b.composition) return ['קומפוזיציית תמונות לקיר המרכזי']
+  if (b.composition === NO_PICTURES || !b.wallLayout) return []
+  const found = legalCompositions(b.wallLayout).find((c) => c.id === b.composition)
+  if (!found) return ['הקומפוזיציה לא מתאימה לטיפול הקיר']
+  return found.status === 'conditional' && b.compositionReviewed !== compositionKey(b) ? ['בדיקת ההתאמה של הקומפוזיציה למקטע הקיר'] : []
 }
 /** Compositions the approved matrix allows for a treatment (a blocked one is never offered). */
 export function legalCompositions(layout: WallLayout) {
@@ -319,7 +337,7 @@ export function wallDetails(b: Board): Partial<RoomEditorialDetails> {
   const rest = (b.shades || []).slice(1).filter((s) => s.verified)
   return {
     ...(b.wallLayout ? { wallLayout: b.wallLayout } : {}),
-    ...(b.composition ? { composition: b.composition } : {}),
+    ...(b.composition && b.composition !== NO_PICTURES ? { composition: b.composition } : {}),
     ...(b.compositionSize ? { compositionSize: b.compositionSize } : {}),
     ...(main ? { wallName: main.name || main.code || main.hex, wallHex: main.hex, ...(main.code ? { wallCode: main.code, wallSupplier: 'נירלט' } : {}) } : {}),
     ...(main && rest.length ? { wallShadeOptions: rest.slice(0, 3).map((s) => ({ name: s.name || s.code || s.hex, ...(s.code ? { code: s.code } : {}), hex: s.hex })) } : {}),

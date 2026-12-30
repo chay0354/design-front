@@ -29,16 +29,15 @@ async function openStudio(page: Page) {
   page.on('dialog', (d) => d.accept())
   await page.goto('/studio?builder=1')
   const root = page.locator('.db')
+  await root.getByRole('button', { name: 'הצעות AI', exact: true }).click()
   for (let i = 0; i < 3; i++) await root.getByRole('button', { name: 'אישור', exact: true }).click()
-  await root.getByRole('button', { name: 'לוח עיצוב', exact: true }).click()
+  await root.getByRole('button', { name: 'יצירה', exact: true }).click()
   return { root, state }
 }
 
 test('main wall: legal compositions only, shades start unverified, unknown code invents no HEX, and it survives a reload', async ({ page }) => {
   const { root, state } = await openStudio(page)
-  await root.getByRole('button', { name: /קיר וגוונים/ }).click()
   const wall = root.locator('#db-wall')
-  await expect(wall).toHaveAttribute('open', '')
   await wall.getByRole('button', { name: 'קיר אחד מלא' }).click()
   const composition = wall.getByLabel('קומפוזיציית תמונות')
   await composition.selectOption('C06')
@@ -73,12 +72,10 @@ test('main wall: legal compositions only, shades start unverified, unknown code 
   await expect(root.getByRole('status').first()).toContainText('מסונכרן')
   expect(state.workspace.boards[0]).toMatchObject({ wallLayout: 'PD-W01', composition: 'C02', cornice: true, shades: [{ hex: '#112233', verified: false }] })
   await page.reload()
-  await root.getByRole('button', { name: 'לוח עיצוב', exact: true }).click()
-  await root.getByRole('button', { name: /קיר וגוונים/ }).click()
+  await root.getByRole('button', { name: 'יצירה', exact: true }).click()
   await expect(wall.getByRole('button', { name: 'צביעה תחתונה היקפית' })).toHaveAttribute('aria-pressed', 'true')
   await expect(wall.locator('[data-shade]')).toContainText('#112233')
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/wall.png', fullPage: true })
-  await root.getByRole('button', { name: 'הפקה', exact: true }).click()
   await expect(root.getByText(/גווני קיר 1\/4/)).toContainText('גווני קיר שלא אומתו: 1')
 })
 
@@ -87,9 +84,10 @@ test('Enchanted Woodland draft: 31 open lines, a line closes only with a real li
   const { root, state } = await openStudio(page)
   await root.getByRole('button', { name: 'טיוטת Enchanted Woodland' }).click()
   const plan = root.locator('#db-plan')
+  await root.locator('.st-stages summary').click()
   await root.getByRole('button', { name: /בחירת פריטים/ }).click()
   await expect(plan.locator('[data-plan-item=open]')).toHaveCount(31)
-  await expect(root.locator('.db-canvas button')).toHaveCount(0)
+  await expect(root.locator('[data-items] > li')).toHaveCount(0)
   await expect(plan.getByText('קונספט בלבד')).toHaveCount(4)
   // An alternative needs the main item first.
   await expect(plan.getByLabel('חיבור מוצר: ראטן דו־שכבתי')).toHaveCount(0)
@@ -102,7 +100,7 @@ test('Enchanted Woodland draft: 31 open lines, a line closes only with a real li
   expect(board.options).toEqual([{ id: '1', approved: false }])
   expect(board.shades).toBeUndefined()
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/plan.png' })
-  await root.locator('.db-canvas button').click()
+  await root.locator('[data-items] > li > button').first().click()
   await root.getByRole('button', { name: 'הסרה מהלוח' }).click()
   await expect(plan.locator('[data-plan-item=done]')).toHaveCount(1)
   await plan.getByRole('button', { name: 'לא נדרש: ינשוף מיני' }).click()
