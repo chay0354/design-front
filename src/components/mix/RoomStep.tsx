@@ -1,3 +1,4 @@
+import { Measurements } from './Measurements'
 import { useEffect, useRef, useState } from 'react'
 import { compressPhoto } from '../RoomVisualizer'
 import type { RoomKid } from '../../utils/rooms'
@@ -72,6 +73,9 @@ export function RoomStep({ design, kids, onCreate, onChoices }: { design: Return
 
   const change = (patch: Partial<RoomProfile>) => {
     const next = { ...profile, ...patch }
+    if (next.geometry && !patch.geometry && next.geometry.complete) {
+      next.geometry = { ...next.geometry, complete:false }
+    }
     void design.change({ profile: next })
     // A recommended sample follows the beds; one the family picked itself stays.
     const better = recommendedSample(next, ages)
@@ -170,6 +174,9 @@ export function RoomStep({ design, kids, onCreate, onChoices }: { design: Return
       <label className="yr-check">
         <input type="checkbox" checked={profile.skip} data-skip-size onChange={(e) => change({ skip: e.target.checked })} /> אמלא מידות בהמשך
       </label>
+      {!profile.skip && !!profile.width && !!profile.length && photo?.source === "personal" && <Measurements value={profile.geometry} count={people.length} save={geometry=>change({geometry})} />}
+      {profile.geometry && !profile.skip && photo?.source==='personal' && state.assessment &&
+        <p role="status" className="yr-sub">{state.assessment.message}</p>}
       {profile.skip && <p className="yr-sub">אפשר להמשיך להמחשה משוערת אם ניתן להציג שינוי בטוח. היא אינה בדיקת התאמה.</p>}
 
       {profile.scenario === 'changes' && (

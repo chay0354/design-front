@@ -5,6 +5,7 @@ import { rememberMix, type MixChoices } from './mix'
 export type Scenario = 'existing' | 'changes' | 'new'
 export type BedType = 'recommend' | 'crib' | 'transition' | 'child' | 'teen' | 'montessori' | 'single' | 'wide_single' | 'double' | 'bunk' | 'trundle' | 'loft'
 export type RoomProfile = {
+  geometry?: import('./Measurements').Geometry
   scenario: Scenario
   beds: { mode: 'keep' | 'suggest'; type: BedType; actual?: {width?:number|null;length?:number|null;height?:number|null;openWidth?:number|null} }[]
   wardrobe: 'keep' | 'suggest' | 'none'
