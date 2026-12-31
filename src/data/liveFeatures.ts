@@ -41,15 +41,16 @@ export function loadLiveFeatures() {
   return asked
 }
 
-export function useLiveFeatures(): LiveFeatures {
-  const [live, setLive] = useState(known)
+export function useLiveFeatures(refresh = false): LiveFeatures {
+  const [live, setLive] = useState(refresh ? CLOSED : known)
   useEffect(() => {
     let active = true
-    void loadLiveFeatures().then((value) => active && setLive(value))
+    if (refresh && settled) asked = null
+    void loadLiveFeatures().then((value) => active && setLive(refresh && !asked ? CLOSED : value))
     return () => {
       active = false
     }
-  }, [])
+  }, [refresh])
   return live
 }
 
