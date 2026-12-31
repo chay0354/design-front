@@ -4,7 +4,7 @@ import { apiFetch } from '../../utils/backend'
 import { trackedLink } from '../../utils/affiliate'
 import { NIRLAT, isPaintItem, paintPlan, type KitName, type WallLayout } from '../../utils/paint'
 import { sizedImage } from '../../utils/sizedImage'
-import { GROUPS, budgetTotals, ils, inBudget, isBought, priceOf, supplierOf, type Row } from './model'
+import { GROUPS, budgetAmount, budgetTotals, ils, inBudget, isBought, priceOf, supplierOf, type Row } from './model'
 import { MeetElla } from '../MeetElla'
 import '../../styles/shopping-depth.css'
 
@@ -408,7 +408,7 @@ export function BudgetDepth({ ctx, onSave }: { ctx: DepthContext; onSave: (draft
           <b>התקציב המשוער שלכם</b>
           <small>לפי הפריטים שנבחרו</small>
         </div>
-        <strong data-budget-total>{ils(totals.total)}</strong>
+        <strong data-budget-total>{budgetAmount(totals.total, totals.missing)}</strong>
       </div>
       <p className="sd-intro">
         בחרו את הפריטים שתרצו לשלב בחדר.
@@ -433,7 +433,7 @@ export function BudgetDepth({ ctx, onSave }: { ctx: DepthContext; onSave: (draft
                 <small>{group.budgetNote}</small>
               </div>
               <div className="sd-bsum">
-                <b data-group-total>{ils(t.total)}</b>
+                <b data-group-total>{budgetAmount(t.total, t.missing)}</b>
                 <small>{t.chosen ? 'לפי הבחירה' : 'לא נכלל בתקציב'}</small>
               </div>
             </div>
@@ -486,7 +486,7 @@ export function BudgetDepth({ ctx, onSave }: { ctx: DepthContext; onSave: (draft
           <b>התקציב המשוער שלכם</b>
           <small>עלות המוצרים והחומרים בלבד</small>
         </div>
-        <strong>{ils(totals.total)}</strong>
+        <strong>{budgetAmount(totals.total, totals.missing)}</strong>
         <button
           type="button"
           className="sd-save"

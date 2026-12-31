@@ -30,7 +30,7 @@ export interface OrderRoomRequest {
   designAge: number
   ageChoice: unknown
   ageGroup: string
-  ageTrack: 'child' | 'cross-age'
+  ageTrack: 'child' | 'cross-age' | 'shared'
   packageId: string
   packageName: string
   theme: string

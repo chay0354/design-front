@@ -107,14 +107,12 @@ const maskPhone = (phone: string) => {
 /** Price of one package on the summary: strike-through list price and a discount pill when discounted. */
 function LinePrice({
   line,
-  fallback,
   studio,
 }: {
   studio?: boolean
   line?: { listPrice: number; discountType: string; discountAmount: number; price: number; paidByVoucher: boolean }
-  fallback: number
 }) {
-  if (!line) return <span className="shrink-0 text-[16px] font-semibold text-[#2F2A26]">{ils(fallback)}</span>
+  if (!line) return <span className="shrink-0 text-[16px] font-semibold text-[#2F2A26]">מחשבים…</span>
   const discounted = line.discountAmount > 0
   const percent = line.listPrice ? Math.round((line.discountAmount / line.listPrice) * 100) : 0
   return (
@@ -312,6 +310,7 @@ export function CheckoutPage() {
   const [voucherCode, setVoucherCode] = useState(() => getPendingVoucher() || '')
   const [quote, setQuote] = useState<CheckoutQuote | null>(null)
   const [quoteLoading, setQuoteLoading] = useState(false)
+  const [quoteFailed, setQuoteFailed] = useState(false)
   const [quoteRound, setQuoteRound] = useState(0)
   const roomCount = 1 + additionalChildren.length
   const renewal = isRenewalOrder(rooms, user)
@@ -332,6 +331,8 @@ export function CheckoutPage() {
   useEffect(() => {
     let cancelled = false
     setQuoteLoading(true)
+    setQuoteFailed(false)
+    setQuote(null)
     apiFetch<CheckoutQuote>('/api/checkout/quote', {
       body: {
         roomCount,
@@ -353,7 +354,10 @@ export function CheckoutPage() {
         if (result.voucherError && result.voucherError.code !== 'personal' && voucherCode === getPendingVoucher()) setPendingVoucher(null)
       })
       .catch(() => {
-        if (!cancelled) setQuote(null)
+        if (!cancelled) {
+          setQuote(null)
+          setQuoteFailed(true)
+        }
       })
       .finally(() => {
         if (!cancelled) setQuoteLoading(false)
@@ -390,10 +394,11 @@ export function CheckoutPage() {
   /** Rooms the gift does not cover: bought only after the customer says so. */
   const giftUsed = quote?.voucherPackagesUsed ?? 0
   const roomsToPay = giftUsed > 0 && quote && quote.total > 0 ? quote.lines.filter((line) => !line.paidByVoucher).length : 0
-  const localTotal = ROOM_PACKAGE_PRICE + siblingOrders.reduce((sum, order) => sum + order.price, 0)
-  const total = quote ? quote.total : localTotal
+  const priceReady = Boolean(quote)
+  const total = quote?.total ?? 0
   const paidInFull = Boolean(quote && quote.total === 0)
   const monthlyPayment = installmentAmount(total)
+  const priceText = (value: number) => (priceReady ? ilsAfter(value) : 'מחשבים את המחיר…')
   const installmentsText =
     !paidInFull && paymentOption === 'installments' ? `${INSTALLMENT_COUNT} תשלומים של ${ils(monthlyPayment)}` : ''
 
@@ -456,6 +461,10 @@ export function CheckoutPage() {
   const handleSubmit = async () => {
     // One press is one order, also with a double tap.
     if (sending.current) return
+    if (!quote) {
+      setTermsError('המחיר עדיין לא חושב. נסו שוב בעוד רגע.')
+      return
+    }
     if (roomsToPay > 0 && !acceptExtraRooms) {
       setTermsError('יש לאשר את הרכישה של החדרים הנוספים, או לחזור ולהשאיר רק את החדרים שהמתנה מכסה')
       return
@@ -583,7 +592,7 @@ export function CheckoutPage() {
           <p className="prices">
             <s>{ilsAfter(quote.subtotal)}</s>
             <span aria-hidden="true">←</span>
-            <strong>{ilsAfter(total)}</strong>
+            <strong>{priceText(total)}</strong>
           </p>
           <p className="done">ההנחה כבר חושבה עבורכם.</p>
         </>
@@ -760,15 +769,15 @@ export function CheckoutPage() {
                 <div className="plans">
                   <label className="plan">
                     <input name="plan" type="radio" checked={paymentOption === 'installments'} onChange={() => setPaymentOption('installments')} />
-                    <div className="amount">{renewal ? <BigIls value={monthlyPayment} /> : ilsAfter(monthlyPayment)}</div>
+                    <div className="amount">{!priceReady ? 'מחשבים את המחיר…' : renewal ? <BigIls value={monthlyPayment} /> : ilsAfter(monthlyPayment)}</div>
                     <p>
                       לחודש לשישה חודשים <u>בלבד</u>
                     </p>
-                    <p className="total">סה״כ {ilsAfter(total)}</p>
+                    <p className="total">סה״כ {priceText(total)}</p>
                   </label>
                   <label className="plan">
                     <input name="plan" type="radio" checked={paymentOption === 'full'} onChange={() => setPaymentOption('full')} />
-                    <p>{ilsAfter(total)} בתשלום אחד</p>
+                    <p>{priceReady ? <>{ilsAfter(total)} בתשלום אחד</> : 'מחשבים את המחיר…'}</p>
                   </label>
                   {paymentOption === 'installments' && <p className="one-time" data-one-time>{INSTALLMENTS_NOTE}</p>}
                 </div>
@@ -833,7 +842,7 @@ export function CheckoutPage() {
                   }
                 />
               </div>
-              {roomsToPay > 0 && <p className="gift-extra" data-gift-extra>{giftExtraText(giftUsed, roomsToPay)} לתשלום: {ilsAfter(total)}.</p>}
+              {roomsToPay > 0 && <p className="gift-extra" data-gift-extra>{giftExtraText(giftUsed, roomsToPay)} לתשלום: {priceText(total)}.</p>}
               {!paidInFull && (
                 <section className="cardfields">
                   <h3>פרטי כרטיס אשראי</h3>
@@ -907,7 +916,7 @@ export function CheckoutPage() {
                 <TextSignature />
               </div>
               {orderLines.map((line, index) => (
-                <OrderCollection key={`${line.name}-${index}`} line={line} price={<LinePrice studio={quote?.voucher?.studio} line={quote?.lines[index]} fallback={index === 0 ? ROOM_PACKAGE_PRICE : siblingOrders[index - 1]?.price ?? ROOM_PACKAGE_PRICE} />} showPrice={orderLines.length > 1} />
+                <OrderCollection key={`${line.name}-${index}`} line={line} price={<LinePrice studio={quote?.voucher?.studio} line={quote?.lines[index]} />} showPrice={orderLines.length > 1} />
               ))}
               {renewal ? (
                 <section className="renew-package">
@@ -925,7 +934,7 @@ export function CheckoutPage() {
                 {installmentsText && !renewal ? (
                   <div className="payment-line">
                     <span>לחודש לשישה חודשים בלבד</span>
-                    <strong>{ilsAfter(monthlyPayment)}</strong>
+                    <strong>{priceText(monthlyPayment)}</strong>
                   </div>
                 ) : null}
                 {quote && discountRows.length > 0 && (
@@ -942,12 +951,12 @@ export function CheckoutPage() {
                 ))}
                 <div className="payment-line total">
                   <span>סה״כ לתשלום</span>
-                  <span>{ilsAfter(total)}</span>
+                  <span>{priceText(total)}</span>
                 </div>
                 {installmentsText && renewal && (
                   <div className="payment-line">
                     <span>{INSTALLMENT_COUNT} תשלומים חודשיים של</span>
-                    <span>{ilsAfter(monthlyPayment)}</span>
+                    <span>{priceText(monthlyPayment)}</span>
                   </div>
                 )}
                 {installmentsText && <p className="one-time" data-one-time>{INSTALLMENTS_NOTE}</p>}
@@ -977,12 +986,12 @@ export function CheckoutPage() {
                   <label>
                     <input className="agree" type="checkbox" checked={acceptExtraRooms} onChange={(event) => setAcceptExtraRooms(event.target.checked)} />
                     <span data-consent="extra-rooms">
-                      {giftExtraText(giftUsed, roomsToPay)} אני מאשר/ת לרכוש {roomsToPay === 1 ? 'אותו' : 'אותם'} בתשלום של {ilsAfter(total)}.
+                      {giftExtraText(giftUsed, roomsToPay)} אני מאשר/ת לרכוש {roomsToPay === 1 ? 'אותו' : 'אותם'} בתשלום של {priceText(total)}.
                     </span>
                   </label>
                 )}
               </section>
-              <button className="primary confirm" id="pay" type="button" onClick={handleSubmit} disabled={processing || !acceptDesignModel || !acceptTerms || (roomsToPay > 0 && !acceptExtraRooms) || (Boolean(voucherCode) && !quote)}>
+              <button className="primary confirm" id="pay" type="button" onClick={handleSubmit} disabled={processing || !quote || !acceptDesignModel || !acceptTerms || (roomsToPay > 0 && !acceptExtraRooms)}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
                   <rect x="5" y="11" width="14" height="10" rx="1" />
                   <path d="M8 11V7a4 4 0 0 1 8 0v4" />
@@ -993,8 +1002,13 @@ export function CheckoutPage() {
                 {paidInFull ? 'חזרה' : 'חזרה לפרטי התשלום'}{renewal && ' ←'}
               </button>
               <p className="hint" id="status" role="status">
-                {termsError}
+                {termsError || (!quote && quoteFailed ? 'לא הצלחנו לחשב את המחיר. אפשר לנסות שוב.' : '')}
               </p>
+              {quoteFailed && !quote && (
+                <button className="back" type="button" onClick={() => setQuoteRound((n) => n + 1)}>
+                  ניסיון נוסף לחישוב המחיר
+                </button>
+              )}
             </div>
           </main>
         </div>

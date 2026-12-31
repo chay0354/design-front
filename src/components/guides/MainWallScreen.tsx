@@ -1,4 +1,5 @@
 import { COMPOSITIONS, TREATMENTS, matrixStatus, renderElevation } from './mainWallEngine'
+import { Zoomable } from './GuideZoom'
 import '../../styles/main-wall.css'
 
 type Treatment = { name: string; spec: string }
@@ -50,7 +51,9 @@ export function MainWallScreen({
           <p>{t.spec}</p>
           {shadeName && <p className="mw-note" data-shade>הגוון שנבחר: {shadeName}</p>}
           {svg ? (
-            <div className="mw-elevation" data-elevation dangerouslySetInnerHTML={{ __html: svg }} />
+            <Zoomable label="פריסת הקיר">
+              <div className="mw-elevation" data-elevation dangerouslySetInnerHTML={{ __html: svg }} />
+            </Zoomable>
           ) : (
             <p className="mw-note" data-elevation-pending>
               {c && !legal ? '' : 'חזית הקיר עם הקומפוזיציה והמידות תתעדכן כאן לאחר שהסטודיו ישלים את פריסת התמונות לחדר.'}

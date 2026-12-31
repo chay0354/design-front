@@ -76,12 +76,21 @@ export function bridgeAgeGroups(children: { age: number }[]): PackageAgeGroupId[
 
 /**
  * Shared rooms:
- * - Same or neighbouring age groups: the family picks whose age the design follows.
+ * - Same catalog age group (e.g. 3 and 5): the collection pool is the same, so the design
+ *   follows the room. Source is recorded as ageTrack "shared". All children stay on the order.
+ * - Neighbouring but different groups (e.g. 2 and 4): the family picks whose age the design follows.
  * - Ages far apart (e.g. 2 and 6): the room goes straight to the cross-age themes,
  *   which suit the whole range between them.
  */
 export function isCrossAgeRoom(room: QuestionnaireRoom): boolean {
   return bridgeAgeGroups(room.children).length > 0
+}
+
+/** Shared room whose children all fall in the same catalog age group: either age opens the same collections. */
+export function sameCatalogAgeRoom(room: QuestionnaireRoom): boolean {
+  if (room.children.length < 2 || isCrossAgeRoom(room)) return false
+  const groups = new Set(room.children.map((child) => getAgeGroupIdForAge(child.age)))
+  return groups.size === 1
 }
 
 export function normalizeRoom(room: QuestionnaireRoom): QuestionnaireRoom {
@@ -112,7 +121,7 @@ export function buildQuestionnaireSteps(rooms: QuestionnaireRoom[], includeWall 
     })
   rooms.forEach((room, roomIndex) => {
     steps.push({ kind: 'design-gender', roomIndex })
-    if (room.children.length > 1 && !isCrossAgeRoom(room)) steps.push({ kind: 'design-age', roomIndex })
+    if (room.children.length > 1 && !isCrossAgeRoom(room) && !sameCatalogAgeRoom(room)) steps.push({ kind: 'design-age', roomIndex })
     steps.push({ kind: 'theme', roomIndex })
     steps.push({ kind: 'color', roomIndex })
     if(includeWall) steps.push({ kind: 'wall', roomIndex })
@@ -176,7 +185,7 @@ export const amountText = (value: number) =>
   value.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 })
 
 /** Shown next to every "per month" price, so six payments are not read as a membership fee. */
-export const INSTALLMENTS_NOTE = `רכישה חד־פעמית ב־${INSTALLMENT_COUNT} תשלומים, לא מינוי חודשי.`
+export const INSTALLMENTS_NOTE = `רכישה חד־פעמית בפריסה ל־${INSTALLMENT_COUNT} תשלומים, לא מינוי חודשי.`
 
 export function parseRoomsParam(raw: string | null): QuestionnaireRoom[] | null {
   if (!raw) return null
@@ -204,7 +213,7 @@ export function roomOrderMeta(room: QuestionnaireRoom) {
     designGender: profile.gender,
     designAge: profile.age,
     ageGroup: room.ageChoice?.type === 'bridge' ? room.ageChoice.ageGroupId : catalogAgeForSelection(profile.gender,profile.age,room.theme),
-    ageTrack: (room.ageChoice?.type === 'bridge' ? 'cross-age' : 'child') as 'child' | 'cross-age',
+    ageTrack: (room.ageChoice?.type === 'bridge' ? 'cross-age' : sameCatalogAgeRoom(room) ? 'shared' : 'child') as 'child' | 'cross-age' | 'shared',
   }
 }
 

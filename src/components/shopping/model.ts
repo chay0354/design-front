@@ -107,6 +107,9 @@ export function budgetTotals(rows: Row[], draft: Record<string, boolean | undefi
 
 export const ils = (n: number) => `${Math.round(n).toLocaleString('he-IL')} ₪`
 
+/** Unknown prices are named. A zero sum is shown only when nothing chosen is missing a price. */
+export const budgetAmount = (total: number, missing: number) => (total > 0 ? ils(total) : missing > 0 ? 'טרם נקבע מחיר' : ils(0))
+
 /** The supplier name for grouping and the bulk-open filter. */
 export function supplierOf(item: ThemeShoppingItem): string {
   if (item.supplier?.trim()) return item.supplier.trim()

@@ -5,7 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Header } from '../components/Header'
 import { useAuth } from '../contexts/AuthContext'
 import { useData } from '../contexts/DataContext'
-import { getAgeGroup, getAgeGroupIdForAge, type CatalogGender } from '../data/packageCatalog'
+import { type CatalogGender } from '../data/packageCatalog'
 import type { ThemePackage } from '../data/themePackages'
 import { apiFetch } from '../utils/backend'
 import { BigIls, BrandHebrew, CollectionName, Ils, TextSignature, Swatches } from '../components/v11/V11'
@@ -24,10 +24,8 @@ import {
   RETURNING_ROOM_DISCOUNT_PERCENT,
   UPGRADE_DISCOUNT_PERCENT,
   formatRoomNames,
-  isCrossAgeRoom,
   parseRoomsParam,
   roomDesignProfile,
-  roomPackagePrice,
   type QuestionnaireChild,
 } from '../utils/questionnaire'
 
@@ -120,10 +118,10 @@ export function PackagePreviewPage() {
     }
   })()
 
-  const ageLabelFor = (designAge: number, single: boolean, crossAge: boolean) => {
-    if (single && !crossAge) return `לגיל ${designAge}`
-    const group = getAgeGroup(getAgeGroupIdForAge(designAge))
-    return `לגילאי ${group.range[0]}–${group.range[1]}`
+  const ageLabelFor = (ages: number[]) => {
+    const unique = [...new Set(ages)].sort((a, b) => a - b)
+    if (unique.length <= 1) return `לגיל ${unique[0] ?? ''}`
+    return `לגילאי ${unique.slice(0, -1).join(', ')} ו־${unique[unique.length - 1]}`
   }
 
   const baseCards = rooms
@@ -134,7 +132,7 @@ export function PackagePreviewPage() {
           childGender: room.children.length === 1 ? room.children[0].gender || profile.gender : '',
           gender: profile.gender,
           age: profile.age,
-          ageLabel: ageLabelFor(profile.age, room.children.length === 1, isCrossAgeRoom(room)),
+          ageLabel: ageLabelFor(room.children.map((child) => child.age)),
           theme: room.theme,
           colorPreference: room.colorPreference,
           wall: room.wallDesignOption,
@@ -205,22 +203,28 @@ export function PackagePreviewPage() {
   // Signed-in members get their real price here already (10% new design, 5% another room), exactly as in the checkout.
   const renewal = isRenewalOrder(rooms, user)
   const [quote, setQuote] = useState<{ total: number; lines?: { discountType: string }[] } | null>(null)
+  const [quoteFailed, setQuoteFailed] = useState(false)
+  const [quoteRound, setQuoteRound] = useState(0)
   const roomCount = roomCards.length
   const roomIdsKey = (rooms ?? []).map((room) => room.roomId ?? '').join(',')
   const userId = user?.id
   useEffect(() => {
     if (roomCount === 0) return
     let cancelled = false
+    setQuote(null)
+    setQuoteFailed(false)
     apiFetch<{ total: number; lines?: { discountType: string }[] }>('/api/checkout/quote', {
       body: { roomCount, roomIds: roomIdsKey ? roomIdsKey.split(',') : undefined },
       auth: Boolean(userId),
     })
       .then((result) => !cancelled && setQuote(result))
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setQuoteFailed(true)
+      })
     return () => {
       cancelled = true
     }
-  }, [roomCount, roomIdsKey, userId])
+  }, [roomCount, roomIdsKey, userId, quoteRound])
 
   const mainPackage = roomCards[0]?.package
 
@@ -233,16 +237,13 @@ export function PackagePreviewPage() {
     )
   }
 
-  const listTotal = roomCards.length * ROOM_PACKAGE_PRICE
-  const total =
-    quote?.total ??
-    (renewal
-      ? roomCards.reduce((sum, _card, index) => sum + (index === 0 ? ROOM_PACKAGE_PRICE * (1 - UPGRADE_DISCOUNT_PERCENT / 100) : roomPackagePrice(ROOM_PACKAGE_PRICE, index)), 0)
-      : roomCards.reduce((sum, _card, index) => sum + roomPackagePrice(ROOM_PACKAGE_PRICE, index), 0))
   /** Another room for a family that already bought (5%), as the server priced it. */
   const returning = !renewal && Boolean(quote?.lines?.length && quote.lines.every((line) => line.discountType === 'returning'))
   const member = renewal || returning
+  const listTotal = roomCards.length * ROOM_PACKAGE_PRICE
+  const total = quote?.total ?? 0
   const monthly = installmentAmount(total)
+  const priceReady = Boolean(quote)
 
   const handlePurchase = () => {
     if (!activeLock || user?.isAdmin) return
@@ -282,13 +283,20 @@ export function PackagePreviewPage() {
             <LockedReveal card={roomCards[0]} />
             <div className="eyebrow">MIX &amp; MATCH</div>
             <h2>העיצוב שלנו. הבחירה שלכם.</h2>
-            {member ? (
+            {priceReady && member ? (
               <p className="mix-copy">בחרו מתוך החלופות שנבחרו במיוחד לחבילה והעניקו לחדר את הנגיעה שלכם.</p>
             ) : (
               <p>בחרו את הפריטים שמתאימים לכם מתוך המבחר שאצרנו עבורכם, והעניקו לעיצוב את הטאץ׳ האישי שלכם.</p>
             )}
           </section>
-          {member && (
+          {!priceReady && (
+            <section className="price" data-price>
+              <div className="amount" data-monthly>מחשבים את המחיר…</div>
+              <p className="one-time" data-one-time>{INSTALLMENTS_NOTE}</p>
+              {quoteFailed && <p role="alert">לא הצלחנו לחשב את המחיר. <button type="button" onClick={() => setQuoteRound((n) => n + 1)}>ניסיון נוסף</button></p>}
+            </section>
+          )}
+          {priceReady && member && (
             <>
               <section className="member-club" data-member-club>
                 <div className="serif">Petite Club</div>
@@ -302,15 +310,16 @@ export function PackagePreviewPage() {
                 <p className="off">{renewal ? `${UPGRADE_DISCOUNT_PERCENT}% הנחה לחידוש חדר קיים` : `${RETURNING_ROOM_DISCOUNT_PERCENT}% הנחה לחדר נוסף`}</p>
                 <div className="serif">Petite Club</div>
                 <div className="amount" data-monthly>
-                  <BigIls value={monthly} />
+                  {priceReady ? <BigIls value={monthly} /> : 'מחשבים את המחיר…'}
                 </div>
                 <p className="terms">
                   לחודש לשישה חודשים בלבד
                   <br />
-                  או <Ils value={total} /> בתשלום אחד
+                  {priceReady ? <>או <Ils value={total} /> בתשלום אחד</> : 'המחיר יחושב לפי ההזמנה'}
                 </p>
                 <p className="one-time" data-one-time>{INSTALLMENTS_NOTE}</p>
-                {total < listTotal && (
+                {quoteFailed && <p role="alert">לא הצלחנו לחשב את המחיר. <button type="button" onClick={() => setQuoteRound((n) => n + 1)}>ניסיון נוסף</button></p>}
+                {priceReady && total < listTotal && (
                   <>
                     <p className="was">
                       <s>במקום <Ils value={listTotal} /></s>
@@ -319,7 +328,7 @@ export function PackagePreviewPage() {
                   </>
                 )}
                 {freezeError && <p role="alert">{freezeError} <button type="button" onClick={() => setRetryFreeze(n => n + 1)}>ניסיון נוסף</button></p>}
-                <button className="cta" type="button" disabled={!activeLock || user?.isAdmin} onClick={handlePurchase}>
+                <button className="cta" type="button" disabled={!activeLock || user?.isAdmin || !priceReady} onClick={handlePurchase}>
                   {user?.isAdmin ? 'תצוגת מנהל — ללא רכישה' : roomCards.length > 1 ? 'לרכישת חבילות העיצוב' : 'לרכישת חבילת העיצוב'}
                   <span aria-hidden="true">←</span>
                 </button>
@@ -332,7 +341,7 @@ export function PackagePreviewPage() {
               </section>
             </>
           )}
-          {!member && (<>
+          {priceReady && !member && (<>
           <section className="club">
             <div className="eyebrow">LIFETIME MEMBERSHIP</div>
             <h2 className="serif">Petite Club</h2>
@@ -388,19 +397,20 @@ export function PackagePreviewPage() {
             <h2>עולם של עיצוב. שלכם לתמיד.</h2>
             <p className="price-value-comparison">הידע, הניסיון והעין המקצועית של סטודיו לעיצוב פנים, בשבריר מהעלות וללא תהליך עיצוב אישי וממושך.</p>
             <div className="amount" data-monthly>
-              <Ils value={monthly} />
+              {priceReady ? <Ils value={monthly} /> : 'מחשבים את המחיר…'}
             </div>
             <p>
               לחודש לשישה חודשים <strong><u>בלבד</u></strong>
               <br />
-              או <Ils value={total} /> בתשלום אחד
+              {priceReady ? <>או <Ils value={total} /> בתשלום אחד</> : 'המחיר יחושב לפי ההזמנה'}
             </p>
             <p className="one-time" data-one-time>{INSTALLMENTS_NOTE}</p>
             <p className="price-included">
               {roomCards.length > 1 ? `${roomCards.length} חבילות עיצוב מלאות` : 'חבילת עיצוב מלאה'} וחברות לכל החיים ב־Petite Club, ללא דמי מנוי.
             </p>
+            {quoteFailed && <p role="alert">לא הצלחנו לחשב את המחיר. <button type="button" onClick={() => setQuoteRound((n) => n + 1)}>ניסיון נוסף</button></p>}
             {freezeError && <p role="alert">{freezeError} <button type="button" onClick={() => setRetryFreeze(n => n + 1)}>ניסיון נוסף</button></p>}
-            <button className="cta" type="button" disabled={!activeLock || user?.isAdmin} onClick={handlePurchase}>
+            <button className="cta" type="button" disabled={!activeLock || user?.isAdmin || !priceReady} onClick={handlePurchase}>
               {user?.isAdmin ? 'תצוגת מנהל — ללא רכישה' : roomCards.length > 1 ? 'לרכישת חבילות העיצוב והצטרפות למועדון' : 'לרכישת חבילת העיצוב והצטרפות למועדון'}
             </button>
             {/* Prepurchase_Checkboxes_Review_v1 (QA 22.12): next to the purchase button in the preview. Pending legal review. */}

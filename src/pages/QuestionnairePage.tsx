@@ -1,5 +1,5 @@
 import { ageFromBirthDate, latestEntry, roomKids, waitingKids } from '../utils/rooms'
-import { themeHasName, getAgeGroup, catalogAgeForSelection, MAX_CHILD_AGE } from '../data/packageCatalog'
+import { themeHasName, MAX_CHILD_AGE } from '../data/packageCatalog'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
@@ -456,18 +456,14 @@ function ThemePicker({
   const title = themeTitle(room)
   const titleTemplate = names ? title.split(names).join('{name}') : title
   const titleKey = crossAge ? 'questionnaire.theme.title.shared' : `questionnaire.theme.title.${gender}.${named.length > 1 ? 'multiple' : 'single'}`
-  const subtitleTemplate = 'נושאים המותאמים לגיל של {name}'
+  const subtitleTemplate = named.length > 1 ? 'נושאים שמתאימים ל{name}' : 'נושאים שמתאימים לגיל של {name}'
   const fill = (template: string) => template.split('{name}').join(names)
   const intro = crossAge ? (
     'נושאים חוצי גילאים, שמתאימים לחדר משותף.'
-  ) : named.length === 1 ? (
-    editing ? (
-      <EditableText k="questionnaire.theme.subtitle">{subtitleTemplate}</EditableText>
-    ) : (
-      fill(text('questionnaire.theme.subtitle', subtitleTemplate))
-    )
+  ) : editing ? (
+    <EditableText k={named.length > 1 ? 'questionnaire.theme.subtitle.shared' : 'questionnaire.theme.subtitle'}>{subtitleTemplate}</EditableText>
   ) : (
-    `נושאים מותאמים ל${getAgeGroup(catalogAgeForSelection(gender, age)).label.toLowerCase()}`
+    fill(text(named.length > 1 ? 'questionnaire.theme.subtitle.shared' : 'questionnaire.theme.subtitle', subtitleTemplate))
   )
   return (
     <>
@@ -631,7 +627,7 @@ function themeTitle(room: QuestionnaireRoom) {
     return `איזה נושא ${child.name} ${verb}?`
   }
   const verb = named.every((child) => child.gender === 'girl') ? 'אוהבות' : 'אוהבים'
-  return `איזה נושא אחד ${formatRoomNames(named)} ${verb}?`
+  return `איזה נושא ${formatRoomNames(named)} ${verb}?`
 }
 
 /** Saved answers from this tab, used only when they are complete and valid. */

@@ -1,6 +1,4 @@
-import { PlacementDiagram } from '../components/PlacementDiagram'
 import { sizedImage } from '../utils/sizedImage'
-import type { PlacementPlan } from '../utils/placement'
 import { trackedLink } from '../utils/affiliate'
 import { isVideoUrl } from '../utils/media'
 import { DEFAULT_APPLICATION_GUIDES, guideMatches, useApplicationGuides, useGuidesPayload, videoEmbed } from '../utils/guideVideos'
@@ -30,6 +28,7 @@ import { PageLoading } from '../components/PageLoading'
 import { ProductGallery } from '../components/ProductGallery'
 import { RoomStory } from '../components/RoomStory'
 import { MixMatchScreen } from '../components/mix/MixMatchScreen'
+import { WorkPlanPanel } from '../components/WorkPlanPanel'
 import { mixGroups, MixStrip, WithMix, type Shade } from '../components/mix/mix'
 import '../styles/mix.css'
 import { useAuth } from '../contexts/AuthContext'
@@ -46,7 +45,7 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { user, loading } = useAuth()
-  const { packages, getPackageById, getPackageContent, getColorScaleForPreference, getThemeMediaFor, loading: dataLoading } = useData()
+  const { packages, getPackageById, getPackageContent, getColorScaleForPreference, getThemeMediaFor, colorScales, loading: dataLoading } = useData()
   const [zoom, setZoom] = useState<string | null>(null)
   const applicationGuides = useApplicationGuides()
   const hasCorners = Boolean(useGuidesPayload()?.structured?.corners)
@@ -247,9 +246,19 @@ export function PackageDetailPage({ storyPage = false }: { storyPage?: boolean }
       packageId={pkg.id}
       categories={mixedCategories}
       hero={roomHero}
-      placement={details?.placement}
-      palette={[...(shade ? [`הקיר המרכזי: ${[shade.name, shade.code, shade.hex].filter(Boolean).join(' · ')}`] : []), ...paletteColors.map(c=>[c.label,c.code,c.hex].filter(Boolean).join(' · '))]}
       view={view === 'shopping' || view === 'budget' ? view : ''}
+      work={{
+        collectionEn: themeNameEn,
+        collectionHe: themeName,
+        roomTitle: kids.length ? title : '',
+        versionLabel: [themeNameEn || themeName, PALETTE_DISPLAY[scaleId]?.he || scaleName, wall === 'covering' ? 'חיפוי קיר' : 'קיר בצביעה', shade?.name || wallColor?.name || '', shade?.code || wallColor?.code || ''].filter(Boolean).join(' · '),
+        shadeName: shade?.name || wallColor?.name || (colorScales.find((scale) => scale.id === scaleId) || colorScale).colors.find((color) => /קיר/.test(color.roleLabel))?.name || '',
+        shadeCode: shade ? shade.code || '' : wallColor?.code || '',
+        shadeHex: shade?.hex || originalShadeHex || (colorScales.find((scale) => scale.id === scaleId) || colorScale).colors.find((color) => /קיר/.test(color.roleLabel))?.hex || '',
+        palette: paletteColors.map((color) => ({ hex: color.hex, label: color.label })),
+        wall: wall || 'paint',
+        wallLayout: isWallLayout(wallLayout) ? wallLayout : undefined,
+      }}
       onView={setView}
       depth={{
         packageId: pkg.id,
@@ -676,8 +685,8 @@ function RoomBasket({
   legacyKey,
   packageId,
   categories,
-  hero, palette, placement,
-  view, onView, depth,
+  hero,
+  view, onView, depth, work,
 }: {
   userId: string
   roomKey: string
@@ -685,11 +694,21 @@ function RoomBasket({
   packageId: string
   categories: ThemePackage['shoppingCategories']
   hero?:string
-  palette?:string[]
-  placement?:PlacementPlan
   view: '' | 'shopping' | 'budget'
   onView: (view: '' | 'shopping' | 'budget') => void
   depth: Omit<DepthContext, 'rows' | 'onBack' | 'syncNote'>
+  work: {
+    collectionEn: string
+    collectionHe: string
+    roomTitle: string
+    versionLabel: string
+    shadeName: string
+    shadeCode: string
+    shadeHex: string
+    palette: { hex: string; label: string }[]
+    wall: string
+    wallLayout?: string
+  }
 }) {
   const cacheKey = `petite-room-basket:${userId}:${roomKey}`
   const [choices, setChoices, syncStatus] = useRoomWorkspace<Choices>(userId, roomKey, 'basket', cacheKey, () => {
@@ -702,7 +721,6 @@ function RoomBasket({
       return {}
     }
   })
-  const [printWork,setPrintWork]=useState(false)
   const change = (id: string, patch: Choice) => {
     if (syncStatus === 'loading') return
     setChoices((previous) => ({ ...previous, [id]: { ...previous[id], ...patch } }))
@@ -765,9 +783,7 @@ function RoomBasket({
         </small>
       </section>
 
-      <section className="implementation"><div className="ey">WORK PLAN</div><h2>מסמך לבעל מקצוע</h2><p>רשימת המשימות מתעדכנת בהתאם לבחירות שלכם. ההתקשרות מול בעל המקצוע עצמאית.</p><button className="cta" type="button" onClick={()=>setPrintWork(!printWork)}>{printWork?'סגירה':'פתיחת מסמך ביצוע ←'}</button>
-      {printWork&&<div className="pd-work-document"><h3>תכנית ביצוע לחדר · Petite Dreams</h3>{hero&&<img src={hero} alt="הדמיה מאושרת"/>}<p>{palette?.join(' | ')}</p>{placement&&<PlacementDiagram plan={placement} activeNames={listed.filter(row=>row.selected===row.item && row.qty===Number(row.item.quantity||1)).map(row=>row.selected.name)}/>}<ul>{listed.map(row=><li key={row.id}><strong>{row.qty} × {row.selected.name}</strong><p>{[row.selected.dimensions,row.selected.notes,row.selected.supplier].filter(Boolean).join(' · ')||'יש לאמת את המידות והוראות היצרן מול הספק.'}</p>{row.selected.link&&<a href={row.selected.link} target="_blank" rel="noreferrer">קישור למוצר</a>}</li>)}</ul><p>מבקשים הצעת מחיר לביצוע העבודות לפי התכנית המצורפת. נא לכלול פירוט חומרים וזמן עבודה; לאמת מידות בשטח לפני ביצוע. עבודות חשמל יבוצעו בידי בעל רישיון בלבד.</p><button className="cta" type="button" onClick={()=>{document.body.classList.add('pd-print-work');try{window.print()}finally{document.body.classList.remove('pd-print-work')}}}>הדפסה / שמירה כ־PDF</button></div>}
-      </section>
+      <WorkPlanPanel {...work} hero={hero || ''} rows={listed} />
       <section className="budget" data-budget>
         <div>
           <div className="ey">YOUR DESIGN BUDGET</div>
@@ -776,7 +792,7 @@ function RoomBasket({
         </div>
         <div className="center">
           <div className="amount" id="total">
-            {totals.total > 0 ? <Ils value={totals.total} /> : totals.missing > 0 ? 'טרם נקבע מחיר' : <Ils value={0} />}
+            {listed.length === 0 || (totals.total <= 0 && totals.missing > 0) ? 'טרם נקבע מחיר' : totals.total > 0 ? <Ils value={totals.total} /> : <Ils value={0} />}
           </div>
         </div>
         <button type="button" className="cta" style={{ gridColumn: '1/-1' }} data-open-budget onClick={() => onView('budget')}>
