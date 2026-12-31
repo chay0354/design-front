@@ -42,6 +42,10 @@ export interface OrderRoomRequest {
 export interface OrderRequest {
   rooms: OrderRoomRequest[]
   previewLock?: string
+  /** The same press of the button, when it is sent again. */
+  requestId?: string
+  /** The sum the customer saw and approved. */
+  acceptedTotal?: number
   couponCode?: string
   voucherCode?: string
   referral?: { visitorId: string } | null

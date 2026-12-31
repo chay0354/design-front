@@ -1,19 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Header } from '../components/Header'
-import { GiftLine } from '../components/GiftBanner'
+import { GiftLine, keepGift } from '../components/GiftBanner'
 import { GiftFooter } from '../components/GiftFooter'
 import { readFooterConfig } from '../components/Footer'
 import { PageLoading } from '../components/PageLoading'
 import { BRAND } from '../components/brand'
 import { VoucherCard, VoucherSignature } from '../components/VoucherCard'
 import { useSiteTexts } from '../data/siteTexts'
-import { apiFetch } from '../utils/backend'
-import { setPendingVoucher } from '../utils/tracking'
+import { ApiError, apiFetch } from '../utils/backend'
 
 interface VoucherStatus {
   valid: boolean
-  reason: 'not_found' | 'cancelled' | 'used' | 'expired' | 'offline' | null
+  reason: 'not_found' | 'cancelled' | 'used' | 'expired' | 'offline' | 'busy' | null
   code?: string
   packagesCount?: number
   packagesRemaining?: number
@@ -28,7 +27,33 @@ const reasons: Record<string, string> = {
   cancelled: 'השובר הזה אינו פעיל עוד.',
   used: 'כל חבילות העיצוב שבשובר הזה כבר מומשו. מקווים שנהניתם מהחדר החדש!',
   expired: 'תוקף השובר הזה הסתיים.',
+  busy: 'היו יותר מדי ניסיונות. אפשר לנסות שוב בעוד כמה דקות.',
   offline: 'לא הצלחנו לטעון את השובר כרגע. כדאי לרענן את העמוד ולנסות שוב.',
+}
+
+/** Shown when a gift link or code cannot be used. `retry` only when the answer did not arrive. */
+const loadGift = (code: string) =>
+  apiFetch<VoucherStatus>(`/api/vouchers/${encodeURIComponent(code)}`, { auth: false }).catch((err): VoucherStatus => ({ valid: false, reason: err instanceof ApiError && err.status === 429 ? 'busy' : 'offline' }))
+
+/**
+ * Where the QR on the voucher leads: checks the gift, keeps it for this visit and opens the home page with the gift
+ * strip. The code never reaches the home page address. A gift that cannot be used shows why, with a way to get help.
+ */
+export function GiftStartPage() {
+  const { code = '' } = useParams()
+  const navigate = useNavigate()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let active = true
+    void loadGift(code).then((status) => {
+      if (!active) return
+      if (!status.valid) return setFailed(true)
+      keepGift(status.code || code)
+      navigate('/', { replace: true })
+    })
+    return () => { active = false }
+  }, [code, navigate])
+  return failed ? <GiftRedeemPage /> : <PageLoading />
 }
 
 /**
@@ -46,9 +71,7 @@ export function GiftRedeemPage() {
 
   useEffect(() => {
     document.title = 'מתנה מחכה לכם | PETITE DREAMS'
-    apiFetch<VoucherStatus>(`/api/vouchers/${encodeURIComponent(code)}`, { auth: false })
-      .then(setStatus)
-      .catch(() => setStatus({ valid: false, reason: 'offline' }))
+    void loadGift(code).then(setStatus)
   }, [code])
 
   // The gift opens at the top of the page once it has loaded (the email link must not land mid-page).
@@ -61,9 +84,9 @@ export function GiftRedeemPage() {
   const packages = status.packagesRemaining || status.packagesCount || 1
 
   const start = () => {
-    // The code rides along through the questionnaire to the order, where it is redeemed.
-    setPendingVoucher(status.code || code)
-    navigate('/questionnaire')
+    // The gift rides along through the site and the questionnaire to the order, where it is redeemed.
+    keepGift(status.code || code)
+    navigate('/')
   }
 
   // Saves only the card itself — no header, buttons or page text — as a sharp PNG for sharing or printing.

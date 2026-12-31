@@ -1,5 +1,5 @@
 import { orderRef } from '../utils/orderRef'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GIFT_DESIGN_MODEL_CONSENT, TERMS_CONSENT } from '../utils/consultConfig'
 import { Link } from 'react-router-dom'
 import { Check, Copy, Lock, MessageCircle } from 'lucide-react'
@@ -25,6 +25,8 @@ interface GiftDraft {
   personalMessage: string
   deliveryMethod: Delivery
   buyerEmail?: string
+  /** The same purchase when it is sent again (refresh, lost connection): the server answers with the voucher already made. */
+  requestId?: string
 }
 
 export interface PurchasedVoucher {
@@ -57,15 +59,16 @@ const emptyDraft: GiftDraft = {
 function loadDraft(): GiftDraft {
   try {
     const raw = sessionStorage.getItem(DRAFT_KEY)
-    if (!raw) return emptyDraft
+    if (!raw) return { ...emptyDraft, requestId: crypto.randomUUID() }
     const parsed = JSON.parse(raw) as Partial<GiftDraft>
     return {
       ...emptyDraft,
+      requestId: crypto.randomUUID(),
       ...parsed,
       personalMessage: parsed.personalMessage?.trim() ? parsed.personalMessage : DEFAULT_GIFT_BLESSING,
     }
   } catch {
-    return emptyDraft
+    return { ...emptyDraft, requestId: crypto.randomUUID() }
   }
 }
 
@@ -191,7 +194,8 @@ export function VoucherConfirmation({
   )
 }
 
-const ROOM_UNIT_PRICE = 540
+/** The prices of this visit, so coming back to the page shows them at once. */
+let knownPrices: { maxPackages: number; prices: Record<string, number> } | null = null
 
 const ils = (value: number) =>
   `₪ ${value.toLocaleString('he-IL', { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 })}`
@@ -231,7 +235,7 @@ function GiftElla() {
             הדיגיטלית שלכם
           </h3>
         </div>
-        <p className="desc">ליווי אישי לאורך יישום העיצוב בבית.</p>
+        <p className="desc">הכוונה דיגיטלית ליישום העיצוב בבית.</p>
         <p className="ella-included">כלולה במועדון, ללא תשלום נוסף.</p>
       </div>
     </>
@@ -262,16 +266,16 @@ function Intro({ eyebrow, title, sub }: { eyebrow: string; title: string; sub: s
   )
 }
 
-const ELLA_SHORT = 'כולל Meet Ella, מעצבת הפנים הדיגיטלית שמלווה את מקבלי המתנה ביישום העיצוב בבית.'
+const ELLA_SHORT = 'כולל Meet Ella, מעצבת הפנים הדיגיטלית: הכוונה דיגיטלית ליישום העיצוב בבית.'
 const CLUB_SHORT = 'כולל חברות ב־Petite Club למקבלי המתנה, ללא דמי מנוי וללא צורך בחידוש.'
 
 /** Gift Checkout V15: gift details → payment → order summary → success. */
 export function GiftVoucherPage() {
   const { user } = useAuth()
   const [draft, setDraft] = useState<GiftDraft>(loadDraft)
-  const [prices, setPrices] = useState<Record<string, number>>({})
-  const [pricesKnown, setPricesKnown] = useState(false)
-  const [maxPackages, setMaxPackages] = useState(5)
+  const [prices, setPrices] = useState<Record<string, number>>(knownPrices?.prices ?? {})
+  const [pricesFailed, setPricesFailed] = useState(false)
+  const [maxPackages, setMaxPackages] = useState(knownPrices?.maxPackages ?? 5)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<{ voucher: PurchasedVoucher; orderNumber: number; delivery?: DeliveryStatus } | null>(null)
@@ -281,15 +285,20 @@ export function GiftVoucherPage() {
   const [acceptGiftModel, setAcceptGiftModel] = useState(false)
   const [card, setCard] = useState({ number: '', expiry: '', cvv: '' })
 
-  useEffect(() => {
-    document.title = 'שובר מתנה | PETITE DREAMS'
+  const loadPrices = () => {
+    setPricesFailed(false)
     apiFetch<{ maxPackages: number; prices: Record<string, number> }>('/api/vouchers/prices', { auth: false })
       .then((data) => {
+        if (!(Number(data?.prices?.['1']) > 0)) throw new Error('no prices')
+        knownPrices = data
         setPrices(data.prices)
         setMaxPackages(data.maxPackages)
       })
-      .catch(() => {})
-      .finally(() => setPricesKnown(true))
+      .catch(() => setPricesFailed(true))
+  }
+  useEffect(() => {
+    document.title = 'שובר מתנה | PETITE DREAMS'
+    loadPrices()
   }, [])
 
   useEffect(() => {
@@ -298,8 +307,10 @@ export function GiftVoucherPage() {
 
   const update = (partial: Partial<GiftDraft>) => setDraft((current) => ({ ...current, ...partial }))
   const n = draft.packagesCount
-  const unit = prices['1'] || ROOM_UNIT_PRICE
-  const total = prices[String(n)] || unit + (n - 1) * Math.round(unit * (1 - EXTRA_ROOM_DISCOUNT_PERCENT / 100))
+  // Prices come only from the server. Until they arrive their place is kept empty (data-prices-pending).
+  const unit = prices['1'] || 0
+  const total = prices[String(n)] || 0
+  const pricesKnown = total > 0
   const subtotal = n * unit
   const discount = Math.max(0, subtotal - total)
   const monthly = Math.round((total / 6) * 100) / 100
@@ -336,11 +347,15 @@ export function GiftVoucherPage() {
     go('payment')
   }
 
+  const paying = useRef(false)
   const handlePay = async () => {
+    // One press is one purchase, also with a double tap.
+    if (paying.current) return
     if (!acceptTerms || !acceptGiftModel) {
       setError('יש לסמן את שני האישורים כדי להשלים את ההזמנה')
       return
     }
+    paying.current = true
     setSubmitting(true)
     setError('')
     try {
@@ -359,6 +374,7 @@ export function GiftVoucherPage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'התשלום נכשל. נסו שוב.')
     } finally {
+      paying.current = false
       setSubmitting(false)
     }
   }
@@ -384,6 +400,11 @@ export function GiftVoucherPage() {
         <Link to={`/gift/voucher/${v.id}`} className="checkout-link gift-voucher-link">
           השובר שלי
         </Link>
+        {user && (
+          <Link to="/account" className="checkout-link gift-account-link">
+            לאזור האישי שלי
+          </Link>
+        )}
         <Link to="/" className="checkout-primary checkout-home">
           חזרה לדף הבית ←
         </Link>
@@ -397,7 +418,7 @@ export function GiftVoucherPage() {
           <p className="checkout-success-sub">רכישת שובר המתנה הושלמה בהצלחה.</p>
           <Signature />
           <div className="checkout-success-photo">
-            <img className="checkout-gift-photo" src="/assets/gift/gift-card-v8.webp" alt="כרטיס המתנה של Petite Dreams" />
+            <img className="checkout-gift-photo" src="/assets/gift/gift-card-v8.webp" alt="כרטיס המתנה של Petite Dreams" width={1200} height={737} />
             <p className="pd-ella-short">{ELLA_SHORT}</p>
           </div>
           <h2>{packagesForRooms(v.packagesCount)}</h2>
@@ -529,7 +550,7 @@ export function GiftVoucherPage() {
         <Intro eyebrow="03 | YOUR ORDER" title="סיכום ואישור ההזמנה" sub="עוד רגע, המתנה שלכם יוצאת לדרך." />
         <div className="checkout-product">
           <div className="checkout-thumb">
-            <img className="checkout-gift-photo" src="/assets/gift/gift-card-v8.webp" alt="כרטיס המתנה של Petite Dreams" />
+            <img className="checkout-gift-photo" src="/assets/gift/gift-card-v8.webp" alt="כרטיס המתנה של Petite Dreams" width={1200} height={737} />
           </div>
           <div className="checkout-product-copy">
             <div className="checkout-brand" dir="ltr">
@@ -644,7 +665,7 @@ export function GiftVoucherPage() {
   return (
     <div className="min-h-screen bg-[#F8F6F2]" data-prices-pending={pricesKnown ? undefined : true}>
       <Header />
-      <main className="gift-v15" data-screen="gift-v15">
+      <main className="gift-v15" data-screen="gift-v15" aria-busy={!pricesKnown && !pricesFailed}>
         <section className="gift-intro">
           <p className="ey">Gift Card</p>
           <h1>
@@ -654,7 +675,7 @@ export function GiftVoucherPage() {
             {'העניקו לילדים מרחב משלהם לגדול, לחלום וליצור זיכרונות יפים.'}
           </EditableText>
           <Signature />
-          <img className="gift-hero-photo" src="/assets/gift/gift-card-v8.webp" alt="כרטיס מתנה Petite Dreams בגוון שמנת עם סרט פשתן" />
+          <img className="gift-hero-photo" src="/assets/gift/gift-card-v8.webp" alt="כרטיס מתנה Petite Dreams בגוון שמנת עם סרט פשתן" width={1200} height={737} fetchPriority="high" />
           <div className="unit-price">
             <p className="unit-label">לחבילת עיצוב אחת</p>
             <span className="price">
@@ -663,7 +684,7 @@ export function GiftVoucherPage() {
             <p>
               לחודש לשישה חודשים <u>בלבד</u>
               <br />
-              או <span data-price>{unit.toLocaleString('he-IL')}</span> ₪ בתשלום אחד
+              <span data-price>או {unit.toLocaleString('he-IL')} ₪ בתשלום אחד</span>
             </p>
             <p className="one-time" data-one-time>{INSTALLMENTS_NOTE}</p>
           </div>
@@ -731,6 +752,7 @@ export function GiftVoucherPage() {
                 <label htmlFor="gift-recipient">שם או שמות מקבלי המתנה</label>
                 <input
                   id="gift-recipient"
+                  dir="rtl"
                   placeholder="שם מקבלי המתנה"
                   value={draft.recipientNames}
                   maxLength={200}
@@ -758,6 +780,7 @@ export function GiftVoucherPage() {
                 <label htmlFor="gift-sender">שם מעניקי המתנה</label>
                 <input
                   id="gift-sender"
+                  dir="rtl"
                   placeholder="השם שיופיע על הברכה"
                   value={draft.giverName}
                   maxLength={120}
@@ -781,6 +804,7 @@ export function GiftVoucherPage() {
               <h2>ברכה אישית</h2>
               <textarea
                 aria-label="ברכה אישית"
+                dir="rtl"
                 maxLength={500}
                 value={draft.personalMessage}
                 onChange={(e) => update({ personalMessage: e.target.value })}
@@ -830,7 +854,13 @@ export function GiftVoucherPage() {
                 {error}
               </p>
             )}
-            <button className="primary" type="submit">
+            {pricesFailed && !pricesKnown && (
+              <p className="gift-error" role="alert" data-prices-failed>
+                לא הצלחנו לטעון את המחירים כרגע.{' '}
+                <button type="button" className="underline" onClick={loadPrices}>ניסיון נוסף</button>
+              </p>
+            )}
+            <button className="primary" type="submit" disabled={!pricesKnown}>
               המשך לתשלום
             </button>
             <EditableText k="gift.12" as="p" className="support gift-payment-note">

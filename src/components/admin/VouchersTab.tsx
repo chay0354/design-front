@@ -40,6 +40,8 @@ interface AdminVoucher {
   validUntil?: string | null
   source?: 'studio' | 'purchase'
   internalNote?: string
+  issuedBy?: string
+  boundEmail?: string
   problem?: 'cancelled' | 'used' | 'expired' | null
   sentAt: string | null
   redemptions: { orderId: string; packagesUsed: number; createdAt: string }[]
@@ -369,24 +371,36 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   )
 }
 
+/** The same gift, straight to the home page in gift mode (what the QR on the voucher opens). */
+const startUrl = (redeemUrl: string) => redeemUrl.replace('/gift/redeem/', '/gift/start/')
+/** The list shows only the end of a code; the whole code is copied on purpose. */
+const maskCode = (code: string) => `PD-••••${code.slice(-3)}`
+
 /** Studio Gift: design packages the studio gives for free. No order and no charge are created; redeeming is the regular gift path. */
 function StudioGiftForm({ onIssued }: { onIssued: () => Promise<void> }) {
-  const empty = { packagesCount: 1, recipientNames: '', recipientEmail: '', personalMessage: '', internalNote: '', validUntil: '' }
+  const empty = { packagesCount: 1, recipientNames: '', recipientEmail: '', personalMessage: '', internalNote: '', validUntil: '', personal: true, sendEmail: true }
+  // Nothing is issued or sent before the summary is confirmed.
+  const [confirming, setConfirming] = useState(false)
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(empty)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [issued, setIssued] = useState<{ voucher: { code: string; redeemUrl: string }; emailed: boolean; wanted: boolean } | null>(null)
   const set = (patch: Partial<typeof empty>) => setForm({ ...form, ...patch })
+  const email = form.recipientEmail.trim()
+  const wantsMail = Boolean(email) && form.sendEmail
+  const missing = !form.recipientNames.trim() ? 'חסר שם מקבלי המתנה' : !(Number.isInteger(form.packagesCount) && form.packagesCount >= 1 && form.packagesCount <= 5) ? 'אפשר להעניק בין חבילה אחת ל־5' : form.personal && !email ? 'למתנה אישית צריך את המייל של מקבלי המתנה' : ''
   const submit = async () => {
+    if (busy) return
     setBusy(true)
     setError('')
     try {
       const result = await apiFetch<{ voucher: { code: string; redeemUrl: string }; emailed: boolean }>('/api/admin/vouchers/studio-gift', {
-        body: { ...form, recipientEmail: form.recipientEmail.trim() || undefined, validUntil: form.validUntil || undefined },
+        body: { ...form, recipientEmail: email || undefined, sendEmail: wantsMail, validUntil: form.validUntil || undefined },
       })
-      setIssued({ ...result, wanted: Boolean(form.recipientEmail.trim()) })
+      setIssued({ ...result, wanted: wantsMail })
       setForm(empty)
+      setConfirming(false)
       await onIssued()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'הפעולה נכשלה')
@@ -398,11 +412,11 @@ function StudioGiftForm({ onIssued }: { onIssued: () => Promise<void> }) {
     <section className={cardClass} data-studio-gift>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-light text-[#4A4A4A]">מתנת סטודיו</h2>
+          <h2 className="text-xl font-light text-[#4A4A4A]"><bdi dir="ltr">Studio Gift</bdi> / מתנות מטעם הסטודיו</h2>
           <p className="mt-1 text-xs text-[#6F6A64]">הענקת חבילות עיצוב ללא תשלום, לחברים, לבני משפחה, ללקוחות ניסיון ולשיתופי פעולה. אין חיוב ואין סליקה.</p>
         </div>
         <button type="button" className={open ? secondaryButton : primaryButton} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'סגירה' : 'מתנה חדשה'}
+          {open ? 'סגירה' : 'יצירת מתנת סטודיו'}
         </button>
       </div>
       {issued && (
@@ -414,7 +428,8 @@ function StudioGiftForm({ onIssued }: { onIssued: () => Promise<void> }) {
             {issued.emailed ? 'השובר נשלח במייל למקבלי המתנה.' : issued.wanted ? 'המייל לא נשלח. אפשר להעתיק את הקישור ולשלוח אותו, או לנסות שוב מהרשימה.' : 'העתיקו את הקישור או את הקוד ומסרו אותם למקבלי המתנה.'}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <CopyButton text={issued.voucher.redeemUrl} label="העתקת הקישור" />
+            <CopyButton text={issued.voucher.redeemUrl} label="העתקת קישור לשובר" />
+            <CopyButton text={startUrl(issued.voucher.redeemUrl)} label="העתקת קישור לאתר במצב מתנה" />
             <CopyButton text={issued.voucher.code} label="העתקת הקוד" />
           </div>
         </div>
@@ -423,14 +438,14 @@ function StudioGiftForm({ onIssued }: { onIssued: () => Promise<void> }) {
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label>
             <span className={labelClass}>שם מקבלי המתנה</span>
-            <input className={inputClass} value={form.recipientNames} onChange={(e) => set({ recipientNames: e.target.value })} />
+            <input className={inputClass} dir="rtl" value={form.recipientNames} onChange={(e) => set({ recipientNames: e.target.value })} />
           </label>
           <label>
             <span className={labelClass}>מספר חבילות</span>
             <input className={inputClass} type="number" min="1" max="5" value={form.packagesCount} onChange={(e) => set({ packagesCount: Number(e.target.value) })} />
           </label>
           <label>
-            <span className={labelClass}>מייל לשליחה (לא חובה, אפשר גם למסור קוד או קישור)</span>
+            <span className={labelClass}>{form.personal ? 'המייל של מקבלי המתנה (רק החשבון עם המייל הזה יוכל לממש)' : 'המייל של מקבלי המתנה (לא חובה)'}</span>
             <input className={inputClass} type="email" dir="ltr" value={form.recipientEmail} onChange={(e) => set({ recipientEmail: e.target.value })} />
           </label>
           <label>
@@ -445,10 +460,43 @@ function StudioGiftForm({ onIssued }: { onIssued: () => Promise<void> }) {
             <span className={labelClass}>הערה פנימית (לא מוצגת למקבלי המתנה)</span>
             <textarea className={inputClass} rows={2} value={form.internalNote} onChange={(e) => set({ internalNote: e.target.value })} />
           </label>
+          <fieldset className="space-y-2 text-sm sm:col-span-2">
+            <legend className={labelClass}>מי יכול לממש</legend>
+            <label className="flex min-h-[32px] items-center gap-2">
+              <input type="radio" name="gift-kind" checked={form.personal} onChange={() => set({ personal: true })} /> אישית: רק החשבון עם המייל שנרשם כאן
+            </label>
+            <label className="flex min-h-[32px] items-center gap-2">
+              <input type="radio" name="gift-kind" checked={!form.personal} onChange={() => set({ personal: false })} /> ניתנת להעברה: מי שמחזיק בקוד
+            </label>
+          </fieldset>
+          <fieldset className="space-y-2 text-sm sm:col-span-2">
+            <legend className={labelClass}>איך המתנה נמסרת</legend>
+            <label className="flex min-h-[32px] items-center gap-2">
+              <input type="radio" name="gift-delivery" checked={wantsMail} disabled={!email} onChange={() => set({ sendEmail: true })} /> שליחה במייל למקבלי המתנה
+            </label>
+            <label className="flex min-h-[32px] items-center gap-2">
+              <input type="radio" name="gift-delivery" checked={!wantsMail} onChange={() => set({ sendEmail: false })} /> אעתיק את הקוד או הקישור ואמסור בעצמי
+            </label>
+          </fieldset>
           {error && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{error}</p>}
-          <button type="button" className={`${primaryButton} sm:col-span-2`} disabled={busy || !form.recipientNames.trim() || form.packagesCount < 1} onClick={() => void submit()}>
-            {busy ? 'רגע…' : 'יצירת המתנה'}
-          </button>
+          {confirming && !missing ? (
+            <div className="rounded-sm border border-[#C4B49A] p-4 text-sm leading-7 sm:col-span-2" data-studio-gift-confirm>
+              <p className="font-medium">לפני ההנפקה</p>
+              <p>{form.packagesCount === 1 ? 'חבילת עיצוב אחת' : `${form.packagesCount} חבילות עיצוב`} ל{form.recipientNames.trim()}, ללא תשלום</p>
+              <p>{form.validUntil ? `בתוקף עד ${formatDate(form.validUntil)}` : 'בתוקף לשנתיים מהיום'}</p>
+              <p>{form.personal ? <>מימוש רק בחשבון של <bdi dir="ltr">{email}</bdi></> : 'מי שמחזיק בקוד יכול לממש'}</p>
+              <p>{wantsMail ? <>השובר יישלח מיד אל <bdi dir="ltr">{email}</bdi></> : 'לא יישלח מייל, מוסרים קוד או קישור'}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" className={primaryButton} disabled={busy} onClick={() => void submit()}>{busy ? 'רגע…' : 'אישור והנפקה'}</button>
+                <button type="button" className={secondaryButton} disabled={busy} onClick={() => setConfirming(false)}>חזרה לעריכה</button>
+              </div>
+            </div>
+          ) : (
+            <div className="sm:col-span-2">
+              <button type="button" className={primaryButton} disabled={Boolean(missing)} onClick={() => setConfirming(true)}>המשך לאישור</button>
+              {missing && <p className="mt-2 text-xs text-[#6F6A64]">{missing}</p>}
+            </div>
+          )}
         </div>
       )}
     </section>
@@ -463,7 +511,7 @@ export function VouchersTab() {
   const [source, setSource] = useState('')
 
   const act = async (voucher: AdminVoucher, action: 'resend' | 'cancel') => {
-    if (action === 'cancel' && !confirm(`לבטל את השובר ${voucher.code}? הוא לא יהיה ניתן למימוש.`)) return
+    if (action === 'cancel' && !confirm(`לבטל את השובר ${maskCode(voucher.code)} של ${voucher.recipientNames}? ${voucher.packagesRemaining === voucher.packagesCount ? 'הוא לא יהיה ניתן למימוש.' : `ייסגרו ${voucher.packagesRemaining} החבילות שנותרו. חבילות שכבר נפתחו נשארות אצל המשפחות.`}`)) return
     const refundOrder = action === 'cancel' && voucher.source !== 'studio' && confirm('לסמן גם את עסקת הרכישה כהחזר כספי?')
     setBusy(voucher.id)
     try {
@@ -517,7 +565,7 @@ export function VouchersTab() {
             {vouchers.map((v) => (
               <article key={v.id} className={`${cardClass} text-sm`}>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <span dir="ltr" className="font-medium text-[#3C3834]">{v.code}</span>
+                  <span dir="ltr" className="font-medium text-[#3C3834]" data-voucher-code>{maskCode(v.code)}</span>
                   {v.source === 'studio' && <Badge tone="ok">מתנת סטודיו</Badge>}
                   <Badge tone={statusInfo[v.status].tone}>{statusInfo[v.status].label}</Badge>
                   {v.problem === 'expired' && <Badge tone="bad">פג תוקף</Badge>}
@@ -529,7 +577,7 @@ export function VouchersTab() {
                   <span className="ms-auto">{v.source === 'studio' ? 'ללא תשלום' : shekel(v.pricePaid)}</span>
                 </div>
                 <div className="mt-2 grid gap-1 text-xs text-[#6B6B6B] sm:grid-cols-2">
-                  {v.source === 'studio' ? <p>הערה פנימית: {v.internalNote || '—'}</p> : <p>רוכש: {v.buyerName || '—'} · {v.buyerEmail}</p>}
+                  {v.source === 'studio' ? <p>נוצר על ידי: {v.issuedBy || '—'} · {v.boundEmail ? <>אישית ל־<bdi dir="ltr">{v.boundEmail}</bdi></> : 'ניתנת להעברה'} · הערה פנימית: {v.internalNote || '—'}</p> : <p>רוכש: {v.buyerName || '—'} · {v.buyerEmail}</p>}
                   <p>
                     מקבל: {v.recipientNames} · {v.recipientEmail || v.recipientPhone || '—'} · {deliveryLabel[v.deliveryMethod]}
                   </p>
@@ -552,6 +600,7 @@ export function VouchersTab() {
                     <ExternalLink className="h-3.5 w-3.5" /> עמוד המימוש
                   </a>
                   {v.source === 'studio' && v.status !== 'cancelled' && <CopyButton text={v.redeemUrl} label="העתקת הקישור" />}
+                  {v.status !== 'cancelled' && <CopyButton text={v.code} label="העתקת הקוד" />}
                   {v.status !== 'cancelled' && (
                     <>
                       {(v.source !== 'studio' || v.recipientEmail) && <button type="button" className={secondaryButton} disabled={busy === v.id} onClick={() => act(v, 'resend')}>

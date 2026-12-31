@@ -235,7 +235,7 @@ test('redeeming a voucher starts the questionnaire with the voucher remembered',
   await expect(page.getByRole('button', { name: 'שמירת השובר' })).toBeVisible()
   await expect(page.locator('main')).toContainText('שמירת השובר')
   await page.getByRole('button', { name: 'העיצוב מתחיל כאן' }).click()
-  await expect(page).toHaveURL(/\/questionnaire$/)
+  await expect(page).toHaveURL('/')
   expect(await page.evaluate(() => sessionStorage.getItem('pd_redeem_voucher'))).toBe('PD-7KQ4M9XA')
 })
 
@@ -253,6 +253,8 @@ test('gift journey: the voucher is kept across tabs, applied by itself, and a fu
   await page.goto('/gift/redeem/PD-7KQ4M9XA')
   await expect(page.locator('[data-voucher-card]')).toContainText('עד 28.12.2028')
   await page.getByRole('button', { name: 'העיצוב מתחיל כאן' }).click()
+  // The home page first (Prelaunch 04), and from its own button to the questionnaire.
+  await page.locator('[data-home-cta="hero"]').click()
   await expect(page.locator('[data-gift-banner]')).toContainText('3 חבילות עיצוב מחכות לכם במתנה')
   await expect(page.locator('[data-gift-banner]')).toContainText('למימוש עד 28.12.2028')
 
@@ -280,17 +282,22 @@ test('gift journey: the voucher is kept across tabs, applied by itself, and a fu
   await tab.getByLabel('שם פרטי').fill('דנה')
   await tab.getByLabel('שם משפחה').fill('כהן')
   await tab.getByLabel('טלפון נייד').fill('0501234567')
-  await tab.getByRole('button', { name: /המשך לתשלום/ }).click()
-  await expect(tab.getByText('השובר מכסה חבילת עיצוב אחת בהזמנה הזו. יישארו בו 2 חבילות למימוש בהמשך.')).toBeVisible()
+  await tab.getByRole('button', { name: /המשך למימוש המתנה/ }).click()
+  await expect(tab.getByRole('heading', { name: 'מימוש המתנה' })).toBeVisible()
+  await expect(tab.getByText('המתנה מכסה חבילת עיצוב אחת בהזמנה הזו. יישארו בו 2 חבילות למימוש בהמשך.')).toBeVisible()
   await expect(tab.getByLabel('מספר כרטיס אשראי')).toHaveCount(0)
   expect(quotes[0].voucherCode).toBe('PD-7KQ4M9XA')
   await tab.getByRole('button', { name: /המשך לסיכום/ }).click()
   for (const box of await tab.getByRole('checkbox').all()) await box.check()
-  await tab.getByRole('button', { name: /אישור ההזמנה/ }).click()
+  await expect(tab.locator('[data-pay-summary]')).toContainText('המתנה מכסה חבילת עיצוב אחת')
+  await expect(tab.locator('.v11-s09')).not.toContainText('לתשלום ואישור')
+  if (process.env.SHOT) await tab.screenshot({ path: process.env.SHOT + '/gift-summary.png', fullPage: true })
+  await tab.getByRole('button', { name: 'מימוש המתנה', exact: true }).click()
   await expect.poll(() => order).not.toBeNull()
-  expect(order).toMatchObject({ voucherCode: 'PD-7KQ4M9XA' })
-  // Redeemed: the next order does not start with it again.
-  await expect.poll(() => tab.evaluate(() => localStorage.getItem('pd_redeem_voucher'))).toBeNull()
+  expect(order).toMatchObject({ voucherCode: 'PD-7KQ4M9XA', acceptedTotal: 0, requestId: expect.stringMatching(/^[0-9a-f-]{36}$/) })
+  await expect(tab.getByText('המתנה מומשה בהצלחה!')).toBeVisible()
+  // Two packages are left, so the gift stays with the family; the server says how many on every page.
+  expect(await tab.evaluate(() => localStorage.getItem('pd_redeem_voucher'))).toContain('PD-7KQ4M9XA')
 })
 
 test('personal area: a partly redeemed gift shows what is left and continues to the questionnaire', async ({ page }) => {
@@ -305,6 +312,141 @@ test('personal area: a partly redeemed gift shows what is left and continues to 
   await balance.getByRole('button', { name: 'למימוש החבילה הבאה' }).click()
   await expect(page).toHaveURL(/\/questionnaire/)
   await expect(page.locator('[data-gift-banner]')).toContainText('2 חבילות')
+})
+
+const giftOf = (packagesCount: number, packagesRemaining: number) => ({ valid: true, reason: null, code: 'PD-7KQ4M9XA', packagesCount, packagesRemaining, recipientNames: 'משפחת כהן', giverName: 'הגר', validUntil: '2028-12-28T21:59:59Z' })
+for (const width of [320, 390, 1280]) {
+  test(`gift home strip at ${width}: the QR leads to the home page, live numbers, closing hides only the strip`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.addInitScript(() => localStorage.setItem('pd_cookie_consent', 'accepted'))
+    let gift: Record<string, unknown> = giftOf(3, 3)
+    await page.route('**/api/**', (r) => r.fulfill({ json: {} }))
+    await page.route('**/api/vouchers/PD-7KQ4M9XA', (r) => r.fulfill({ json: gift }))
+    await page.goto('/')
+    await expect(page.locator('[data-home-cta="hero"]')).toBeVisible()
+    await expect(page.locator('[data-home-gift]')).toHaveCount(0)
+
+    await page.goto('/gift/start/PD-7KQ4M9XA')
+    await expect(page).toHaveURL('/')
+    const strip = page.locator('[data-home-gift]')
+    await expect(strip).toHaveAttribute('data-home-gift', 'first')
+    await expect(strip).toContainText('קיבלתם במתנה')
+    await expect(strip).toContainText('3 חבילות עיצוב לחדרי ילדים')
+    await expect(strip).toContainText('בואו לגלות את כל מה שמחכה לכם.')
+    await expect(strip).not.toContainText(/PD-|₪|הגר|כהן/)
+    // Between the header and the hero, which stay as they are.
+    const at = (sel: string) => page.locator(sel).first().evaluate((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)] })
+    expect((await at('[data-home-gift]'))[1]).toBe((await at('.pd-homepage .hero'))[0])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/gift-home-${width}.png` })
+    await strip.getByRole('button', { name: 'המשך לדף הבית' }).click()
+    await expect.poll(async () => (await at('.pd-homepage .hero'))[0]).toBeLessThan(130)
+
+    gift = giftOf(3, 2)
+    await page.reload()
+    await expect(strip).toContainText('המתנה שלכם ממשיכה')
+    await expect(strip).toContainText('נותרו לכם 2 מתוך 3 חבילות עיצוב למימוש')
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/gift-home-left-${width}.png` })
+    gift = giftOf(3, 1)
+    await page.reload()
+    await expect(strip).toContainText('נותרה לכם חבילת עיצוב אחת מתוך 3 למימוש')
+    gift = giftOf(1, 1)
+    await page.reload()
+    await expect(strip).toContainText('חבילת עיצוב אחת לחדר ילדים')
+
+    // Closed: only the strip. The gift is still there in the questionnaire, and its link brings the strip back.
+    await strip.getByRole('button', { name: 'סגירת פס המתנה' }).click()
+    await expect(strip).toHaveCount(0)
+    await page.reload()
+    await expect(page.locator('[data-home-cta="hero"]')).toBeVisible()
+    await expect(strip).toHaveCount(0)
+    await page.locator('[data-home-cta="hero"]').click()
+    await expect(page.locator('[data-gift-banner]')).toBeVisible()
+    await expect(page.locator('.preview-free')).toHaveText('בואו נמצא את העיצוב שלכם ונממש את המתנה.')
+    await page.goto('/gift/start/PD-7KQ4M9XA')
+    await expect(strip).toBeVisible()
+
+    // Used up: no strip, no gift wording, and the link explains.
+    gift = { valid: false, reason: 'used', code: 'PD-7KQ4M9XA' }
+    await page.reload()
+    await expect(strip).toHaveCount(0)
+    await page.goto('/questionnaire')
+    await expect(page.locator('.preview-free')).toHaveText('ללא התחייבות לרכישה.')
+    await page.goto('/gift/start/PD-7KQ4M9XA')
+    await expect(page.getByText(/כבר מומשו/)).toBeVisible()
+    await expect(page.locator('main').getByRole('link', { name: 'יצירת קשר' })).toBeVisible()
+  })
+}
+
+test('gift page: no empty shekel sign and no guessed price while loading, nothing moves, and a failed load can be retried', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pd_cookie_consent', 'accepted'))
+  await page.route('**/api/**', (r) => r.fulfill({ json: {} }))
+  let answer: 'wait' | 'fail' | 'ok' = 'wait'
+  let release = () => {}
+  await page.route('**/api/vouchers/prices', async (r) => {
+    if (answer === 'wait') await new Promise<void>((done) => { release = done })
+    if (answer === 'fail') return r.fulfill({ status: 500, json: { error: 'x' } })
+    return r.fulfill({ json: { maxPackages: 5, prices: { 1: 540, 2: 999, 3: 1458 } } })
+  })
+  await page.goto('/gift')
+  const next = page.getByRole('button', { name: 'המשך לתשלום' })
+  await expect(next).toBeDisabled()
+  const seen = () => page.locator('main').evaluate((m) => (m as HTMLElement).innerText)
+  expect(await seen()).not.toContain('₪')
+  const place = () => page.locator('.quantity').evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY))
+  const before = await place()
+  answer = 'ok'
+  release()
+  await expect(next).toBeEnabled()
+  await expect(page.locator('.unit-price')).toContainText('או 540 ₪ בתשלום אחד')
+  expect(Math.abs((await place()) - before)).toBeLessThanOrEqual(1)
+  for (const [press, total, monthly] of [['', '540', '90'], ['הוספת כמות', '999', '166.5'], ['הוספת כמות', '1,458', '243'], ['הפחתת כמות', '999', '166.5'], ['הפחתת כמות', '540', '90']]) {
+    if (press) await page.getByRole('button', { name: press }).click()
+    await expect(page.locator('[data-gift-total]')).toContainText(total)
+    await expect(page.locator('.order-summary')).toContainText(`או 6 תשלומים של ${monthly}`)
+  }
+  await expect(page.getByRole('button', { name: 'הפחתת כמות' })).toBeDisabled()
+  answer = 'fail'
+  await page.reload()
+  await expect(page.locator('[data-prices-failed]')).toBeVisible()
+  await expect(next).toBeDisabled()
+  answer = 'ok'
+  await page.getByRole('button', { name: 'ניסיון נוסף' }).click()
+  await expect(next).toBeEnabled()
+})
+
+test('a studio gift for one room of two: the free room is named, and the other is bought only after an explicit yes', async ({ page }) => {
+  await signIn(page)
+  await page.route('**/api/events', (r) => r.fulfill({ json: { ok: true } }))
+  await page.route('**/api/checkout/freeze', (r) => r.fulfill({ json: { token: 'integration-test-sealed-preview' } }))
+  await page.route('**/api/checkout/quote', (r) => {
+    const code = r.request().postDataJSON().voucherCode
+    const line = (index: number, free: boolean) => ({ index, listPrice: 540, discountType: index ? 'sibling' : '', discountAmount: free ? 540 : index ? 81 : 0, price: free ? 0 : index ? 459 : 540, paidByVoucher: free })
+    return r.fulfill({ json: { roomPrice: 540, subtotal: 1080, discountTotal: code ? 621 : 81, total: code ? 459 : 999, couponApplied: false, couponSavings: 0, coupon: null, couponError: null, voucherError: null, voucherPackagesUsed: code ? 1 : 0, voucher: code ? { code, studio: true, packagesRemaining: 1, packagesCount: 1 } : null, lines: [line(0, Boolean(code)), line(1, false)] } })
+  })
+  const orders: Record<string, unknown>[] = []
+  await page.route('**/api/checkout/orders', (r) => { orders.push(r.request().postDataJSON()); return r.fulfill({ status: 201, json: { order: { id: 'o1', orderNumber: 1001, total: 459, discountTotal: 621, voucherPackagesUsed: 1 }, items: [] } }) })
+  const room = (name: string) => ({ children: [{ name, gender: 'girl', age: 4 }], designGender: 'girl', ageChoice: null, theme: 'חד קרן וקשת בענן', colorPreference: '', wallDesignOption: 'paint' })
+  await page.goto(`/checkout/x?rooms=${encodeURIComponent(JSON.stringify([room('נועה'), room('מאיה')]))}`)
+  await page.getByLabel('שם פרטי').fill('דנה')
+  await page.getByLabel('שם משפחה').fill('כהן')
+  await page.getByLabel('טלפון נייד').fill('0501234567')
+  await page.getByRole('button', { name: /המשך לתשלום/ }).click()
+  await page.getByText('יש לכם קוד מתנה?').click()
+  await page.getByLabel('קוד מתנה').fill('pd-gift2345')
+  await page.getByRole('button', { name: 'מימוש קוד' }).click()
+  await expect(page.locator('[data-discounts]')).toContainText('מתנה מטעם הסטודיו')
+  await expect(page.locator('[data-gift-extra]')).toContainText('בחרתם חדר אחד נוסף, מעבר למתנה')
+  await page.getByRole('button', { name: /המשך לסיכום/ }).click()
+  const pay = page.getByRole('button', { name: 'לתשלום ואישור ההזמנה' })
+  await page.locator('[data-consent="design-model"]').click()
+  await page.locator('[data-consent="terms"]').click({ position: { x: 2, y: 2 } })
+  await expect(pay).toBeDisabled()
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/gift-extra.png', fullPage: true })
+  await page.locator('[data-consent="extra-rooms"]').click()
+  await pay.dblclick()
+  await expect.poll(() => orders.length).toBe(1)
+  expect(orders[0]).toMatchObject({ acceptedTotal: 459, voucherCode: 'PD-GIFT2345' })
 })
 
 test('expired and cancelled vouchers say so and cannot start', async ({ page }) => {
@@ -570,7 +712,8 @@ test('admin: dashboard, influencers, vouchers and links tabs load', async ({ pag
   await expect(page.getByRole('button', { name: 'סימון עמלה כשולמה' })).toBeVisible()
 
   await page.getByRole('button', { name: 'שוברי מתנה' }).click()
-  await expect(page.getByText('PD-7KQ4M9XA')).toBeVisible()
+  // The list shows only the end of a code; the whole code is copied on purpose.
+  await expect(page.locator('[data-voucher-code]')).toHaveText('PD-••••9XA')
   await expect(page.getByRole('article').getByText('מומש חלקית')).toBeVisible()
 
   await page.getByRole('button', { name: 'קישורים שבורים' }).click()
@@ -1373,11 +1516,11 @@ test('Mix & Match + Your Room V9.3: choices saved at once and everywhere, one fo
   await expect(screen.getByText('✓ התמונה התקבלה')).toBeVisible()
   await expect(screen.getByText(/צילום לרוחב או מהפינה/)).toBeVisible()
   await expect(create).toBeDisabled()
-  await screen.getByLabel('אורך בס״מ').fill('3.5')
-  await screen.getByLabel('רוחב בס״מ').fill('300')
+  await screen.getByPlaceholder('למשל 350').fill('3.5')
+  await screen.getByPlaceholder('למשל 300').fill('300')
   await expect(screen.getByText(/3.5 מטר הם 350/)).toBeVisible()
   await expect(create).toBeDisabled()
-  await screen.getByLabel('אורך בס״מ').fill('350')
+  await screen.getByPlaceholder('למשל 350').fill('350')
   await expect(create).toBeEnabled()
   for (const width of [320, 430, 390]) { await page.setViewportSize({ width, height: 844 }); await noSideScroll() }
 
@@ -4058,13 +4201,20 @@ test('Hagar 29.12: the studio gives packages for free from the admin and gets a 
   })
   await page.goto('/admin?tab=vouchers')
   const card = page.locator('[data-studio-gift]')
-  await card.getByRole('button', { name: 'מתנה חדשה' }).click()
+  await card.getByRole('button', { name: 'יצירת מתנת סטודיו' }).click()
   await card.getByLabel('שם מקבלי המתנה').fill('משפחת כהן')
   await card.getByLabel('מספר חבילות').fill('2')
   await card.getByLabel(/הערה פנימית/).fill('לקוחת בטא')
-  await card.getByRole('button', { name: /יצירת|הנפקת|שמירה|הענקה/ }).click()
+  // Personal by default, and then the address is needed. Nothing is issued before the summary is confirmed.
+  await expect(card.getByRole('button', { name: 'המשך לאישור' })).toBeDisabled()
+  await card.getByLabel(/ניתנת להעברה/).check()
+  await card.getByRole('button', { name: 'המשך לאישור' }).click()
+  await expect(card.locator('[data-studio-gift-confirm]')).toContainText('2 חבילות עיצוב למשפחת כהן, ללא תשלום')
+  expect(sent).toBeNull()
+  if (process.env.SHOT) await card.screenshot({ path: process.env.SHOT + '/gift-admin.png' })
+  await card.getByRole('button', { name: 'אישור והנפקה' }).click()
   await expect(page.locator('[data-studio-gift-issued]')).toContainText('PD-GIFT2345')
-  expect(sent).toMatchObject({ packagesCount: 2, recipientNames: 'משפחת כהן', internalNote: 'לקוחת בטא' })
+  expect(sent).toMatchObject({ packagesCount: 2, recipientNames: 'משפחת כהן', internalNote: 'לקוחת בטא', personal: false, sendEmail: false })
 })
 
 for (const width of [390, 1280]) {

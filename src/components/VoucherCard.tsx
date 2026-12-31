@@ -122,7 +122,7 @@ export function VoucherCard({
             הדיגיטלית שלכם
           </h3>
         </div>
-        <p className="v-ella-desc">ליווי אישי לאורך יישום העיצוב בבית.</p>
+        <p className="v-ella-desc">הכוונה דיגיטלית ליישום העיצוב בבית.</p>
         <p className="v-ella-included">כלולה במועדון, ללא תשלום נוסף.</p>
       </div>
       <div className="v-code">

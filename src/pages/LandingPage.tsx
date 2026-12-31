@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Volume2, VolumeX, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { HomeGiftBanner } from '../components/GiftBanner'
 import { Header } from '../components/Header'
 import { Footer } from '../components/Footer'
 import { EditableText } from '../components/EditableText'
@@ -158,6 +159,7 @@ export function LandingPage() {
   return (
     <div className="min-h-screen bg-white">
       <Header />
+      <HomeGiftBanner />
       <main className="pd-homepage" dir="rtl" lang="he">
         <h1 className="sr-only">Petite Dreams — חבילות עיצוב לחדרי ילדים</h1>
 

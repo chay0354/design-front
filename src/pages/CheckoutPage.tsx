@@ -1,7 +1,8 @@
 import type { ThemePackage } from '../data/themePackages'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { OrderRoomRequest } from '../contexts/AuthContext'
 import { apiFetch, ApiError } from '../utils/backend'
+import { keepGift } from '../components/GiftBanner'
 import { getActiveReferral, getPendingVoucher, getPendingFriendCode, setPendingFriendCode, peekQuestionnaireSessionId, setPendingVoucher, trackQuestionnaire } from '../utils/tracking'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { TERMS_CONSENT, designModelConsent, useConsultConfig } from '../utils/consultConfig'
@@ -79,7 +80,7 @@ interface CheckoutQuote {
   voucherPackagesUsed: number
   coupon: { code: string; discountPercent: number; friend?: boolean } | null
   couponError: { code: string; message: string } | null
-  voucher: { code: string; packagesRemaining: number; packagesCount: number } | null
+  voucher: { code: string; studio?: boolean; packagesRemaining: number; packagesCount: number } | null
   voucherError: { code: string; message: string } | null
 }
 
@@ -107,7 +108,9 @@ const maskPhone = (phone: string) => {
 function LinePrice({
   line,
   fallback,
+  studio,
 }: {
+  studio?: boolean
   line?: { listPrice: number; discountType: string; discountAmount: number; price: number; paidByVoucher: boolean }
   fallback: number
 }) {
@@ -120,7 +123,7 @@ function LinePrice({
       <span className="text-[16px] font-semibold text-[#2F2A26]">{ils(line.price)}</span>
       {discounted && (
         <span className="bg-[#EEF1E6] px-2 py-0.5 text-[11px] font-medium text-[#5C6B4A]">
-          {line.paidByVoucher ? 'שובר מתנה' : `${percent}% הנחה`}
+          {line.paidByVoucher ? (studio ? 'מתנה מטעם הסטודיו' : 'שובר מתנה') : `${percent}% הנחה`}
         </span>
       )}
     </span>
@@ -128,9 +131,34 @@ function LinePrice({
 }
 
 
+/** The same press of the button keeps the same id also after a refresh, so an order that went through is not made twice. */
+const REQUEST_KEY = 'pd_order_request'
+function orderRequestId(order: string) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(REQUEST_KEY) || 'null')
+    if (saved?.order === order) return saved.id as string
+    const id = crypto.randomUUID()
+    sessionStorage.setItem(REQUEST_KEY, JSON.stringify({ order, id }))
+    return id
+  } catch {
+    return crypto.randomUUID()
+  }
+}
+function clearOrderRequestId() {
+  try {
+    sessionStorage.removeItem(REQUEST_KEY)
+  } catch {
+    // private mode
+  }
+}
+
+const giftCoversText = (used: number) => (used === 1 ? 'המתנה מכסה חבילת עיצוב אחת בהזמנה הזו.' : `המתנה מכסה ${used} חבילות עיצוב בהזמנה הזו.`)
+const giftExtraText = (used: number, extra: number) =>
+  `${giftCoversText(used)} ${extra === 1 ? 'בחרתם חדר אחד נוסף, מעבר למתנה.' : `בחרתם ${extra} חדרים נוספים, מעבר למתנה.`}`
+
 /** What the voucher pays for in this order, and what is left on it afterwards (only when something is left). */
 function voucherCoverText(used: number, remainingBefore: number) {
-  const covers = used === 1 ? 'השובר מכסה חבילת עיצוב אחת בהזמנה הזו.' : `השובר מכסה ${used} חבילות עיצוב בהזמנה הזו.`
+  const covers = giftCoversText(used)
   const left = remainingBefore - used
   if (left <= 0) return covers
   return `${covers} ${left === 1 ? 'תישאר בו חבילה אחת' : `יישארו בו ${left} חבילות`} למימוש בהמשך.`
@@ -224,7 +252,7 @@ export function CheckoutPage() {
   )
 
   const [step, setStep] = useState<Step>(1)
-  const [completed, setCompleted] = useState<{ orderNumber: number; packages: number } | null>(null)
+  const [completed, setCompleted] = useState<{ orderNumber: number; packages: number; gift: boolean } | null>(null)
   const [phone, setPhone] = useState('')
   const marketingOptIn = false
   const [firstName, setFirstName] = useState('')
@@ -274,7 +302,9 @@ export function CheckoutPage() {
   const consult = useConsultConfig()
   const designModelText = designModelConsent(consult?.enabled === true)
   const [termsError, setTermsError] = useState('')
+  const [acceptExtraRooms, setAcceptExtraRooms] = useState(false)
   const [processing, setProcessing] = useState(false)
+  const sending = useRef(false)
   const [paymentOption, setPaymentOption] = useState<'full' | 'installments'>('installments')
   const [couponInput, setCouponInput] = useState(() => getPendingFriendCode() || '')
   const [couponCode, setCouponCode] = useState(() => getPendingFriendCode() || '')
@@ -282,6 +312,7 @@ export function CheckoutPage() {
   const [voucherCode, setVoucherCode] = useState(() => getPendingVoucher() || '')
   const [quote, setQuote] = useState<CheckoutQuote | null>(null)
   const [quoteLoading, setQuoteLoading] = useState(false)
+  const [quoteRound, setQuoteRound] = useState(0)
   const roomCount = 1 + additionalChildren.length
   const renewal = isRenewalOrder(rooms, user)
   /** A family that already has a room with us: no "welcome to the club" wording. */
@@ -319,7 +350,7 @@ export function CheckoutPage() {
           setCouponCode('')
           setCouponInput('')
         }
-        if (result.voucherError && voucherCode === getPendingVoucher()) setPendingVoucher(null)
+        if (result.voucherError && result.voucherError.code !== 'personal' && voucherCode === getPendingVoucher()) setPendingVoucher(null)
       })
       .catch(() => {
         if (!cancelled) setQuote(null)
@@ -330,7 +361,7 @@ export function CheckoutPage() {
     return () => {
       cancelled = true
     }
-  }, [roomCount, roomIdsKey, couponCode, voucherCode])
+  }, [roomCount, roomIdsKey, couponCode, voucherCode, quoteRound])
 
   useEffect(() => {
     if (!loading && !user) {
@@ -356,6 +387,9 @@ export function CheckoutPage() {
     return <Navigate to={`/preview/recommended?${previewParams.toString()}`} replace />
   }
 
+  /** Rooms the gift does not cover: bought only after the customer says so. */
+  const giftUsed = quote?.voucherPackagesUsed ?? 0
+  const roomsToPay = giftUsed > 0 && quote && quote.total > 0 ? quote.lines.filter((line) => !line.paidByVoucher).length : 0
   const localTotal = ROOM_PACKAGE_PRICE + siblingOrders.reduce((sum, order) => sum + order.price, 0)
   const total = quote ? quote.total : localTotal
   const paidInFull = Boolean(quote && quote.total === 0)
@@ -384,7 +418,7 @@ export function CheckoutPage() {
     const voucherDiscount = quote.lines
       .filter((line) => line.paidByVoucher)
       .reduce((sum, line) => sum + line.discountAmount, 0)
-    if (voucherDiscount > 0) discountRows.push({ label: 'שובר מתנה', value: minusIls(voucherDiscount) })
+    if (voucherDiscount > 0) discountRows.push({ label: quote.voucher?.studio ? 'מתנה מטעם הסטודיו' : 'שובר מתנה', value: minusIls(voucherDiscount) })
   }
 
   const orderLines = [
@@ -420,11 +454,18 @@ export function CheckoutPage() {
   }
 
   const handleSubmit = async () => {
+    // One press is one order, also with a double tap.
+    if (sending.current) return
+    if (roomsToPay > 0 && !acceptExtraRooms) {
+      setTermsError('יש לאשר את הרכישה של החדרים הנוספים, או לחזור ולהשאיר רק את החדרים שהמתנה מכסה')
+      return
+    }
     if (!acceptDesignModel || !acceptTerms) {
       setTermsError('יש לסמן את שני האישורים כדי להשלים את ההזמנה')
       return
     }
     setTermsError('')
+    sending.current = true
     setProcessing(true)
     // The designs being replaced, before the refreshed profile moves them to the archive.
     if (renewal && rooms) {
@@ -475,6 +516,9 @@ export function CheckoutPage() {
           }))
 
       const result = await submitOrder({
+        requestId: orderRequestId(`${packageId}?${searchParams.toString()}`),
+        // What the customer saw and approved. A gift that covers less by now, or a changed price, comes back as a message.
+        acceptedTotal: quote ? quote.total : undefined,
         rooms: orderRooms,
         previewLock: previewLock?.token,
         // Sent also when the price preview did not load: the server decides, so a gift is never skipped and charged in full.
@@ -489,12 +533,20 @@ export function CheckoutPage() {
         acceptedTerms: acceptDesignModel && acceptTerms,
         acceptedConsents: [designModelText, TERMS_CONSENT],
       })
-      if (result.order.voucherPackagesUsed > 0) setPendingVoucher(null)
+      clearOrderRequestId()
+      // A gift with packages left stays with the family; the home page shows what remains.
+      if (result.order.voucherPackagesUsed > 0) {
+        if ((quote?.voucher?.packagesRemaining ?? 0) > result.order.voucherPackagesUsed) keepGift(voucherCode)
+        else setPendingVoucher(null)
+      }
       setPendingFriendCode(null)
-      setCompleted({ orderNumber: result.order.orderNumber, packages: orderRooms.length })
+      setCompleted({ orderNumber: result.order.orderNumber, packages: orderRooms.length, gift: result.order.voucherPackagesUsed > 0 && result.order.total === 0 })
     } catch (err) {
-      alert(err instanceof ApiError && err.status === 409 ? err.message : 'התשלום נכשל. נסו שוב.')
+      alert(err instanceof ApiError && [409, 429].includes(err.status) ? err.message : paidInFull ? 'מימוש המתנה לא הושלם. המתנה שלכם שמורה, אפשר לנסות שוב.' : 'התשלום נכשל. נסו שוב.')
+      // The sum or the gift may have changed: the page shows what is true now.
+      if (err instanceof ApiError && err.status === 409) setQuoteRound((n) => n + 1)
     } finally {
+      sending.current = false
       setProcessing(false)
     }
   }
@@ -504,7 +556,7 @@ export function CheckoutPage() {
     <nav className="steps" data-checkout-steps>
       {STEPS.filter((item) => !shortFlow || item.id > 1).map((item) => (
         <span key={item.id} className={item.id <= shownStep ? 'done' : ''} aria-current={item.id === shownStep ? 'step' : undefined}>
-          {item.label}
+          {paidInFull && item.id === 2 ? 'מימוש המתנה' : item.label}
         </span>
       ))}
     </nav>
@@ -549,7 +601,7 @@ export function CheckoutPage() {
             <section className="success">
               <div className="eyebrow">LET THE MAGIC BEGIN</div>
               <h1>עכשיו הקסם באמת מתחיל.</h1>
-              <p className="sub">הרכישה הושלמה בהצלחה!</p>
+              <p className="sub">{completed.gift ? 'המתנה מומשה בהצלחה!' : 'הרכישה הושלמה בהצלחה!'}</p>
               <TextSignature />
               <OrderTeaser line={first} className="hero" />
               <CollectionName
@@ -587,7 +639,7 @@ export function CheckoutPage() {
                 >
                   {renewal && orderLines.length === 1 ? 'לחבילת העיצוב החדשה' : 'לאזור האישי ולחשיפת העיצוב'} <span aria-hidden="true">←</span>
                 </button>
-                <p className="mail">אישור הרכישה נשלח למייל שלכם.</p>
+                <p className="mail">{completed.gift ? 'אישור המימוש' : 'אישור הרכישה'} נשלח למייל שלכם.</p>
                 <p className="order-ref">
                   מספר הזמנה: <bdi id="order-number">{orderRef(completed.orderNumber)}</bdi>
                 </p>
@@ -606,7 +658,7 @@ export function CheckoutPage() {
               <button className="primary" type="button" onClick={() => navigate('/account')}>
                 לאזור האישי ולחשיפת העיצוב ←
               </button>
-              <p className="mail">אישור הרכישה ופרטי ההזמנה נשלחו למייל שלכם.</p>
+              <p className="mail">{completed.gift ? 'אישור המימוש' : 'אישור הרכישה'} ופרטי ההזמנה נשלחו למייל שלכם.</p>
               <p className="order-ref">
                 מספר הזמנה: <bdi id="order-number">{orderRef(completed.orderNumber)}</bdi>
               </p>
@@ -666,7 +718,7 @@ export function CheckoutPage() {
                     חזרה
                   </button>
                   <button className="primary" type="submit">
-                    המשך לתשלום ←
+                    {paidInFull ? 'המשך למימוש המתנה ←' : 'המשך לתשלום ←'}
                   </button>
                 </div>
               </form>
@@ -681,9 +733,9 @@ export function CheckoutPage() {
             <div className="content">
               {steps}
               <div className="intro">
-                <div className="eyebrow">{shortFlow ? '01 | PAYMENT' : '02 | PAYMENT DETAILS'}</div>
-                <h1>פרטי התשלום</h1>
-                <p>{paidInFull ? 'השובר מכסה את ההזמנה.' : 'בחרו את אופן התשלום הנוח לכם.'}</p>
+                <div className="eyebrow">{paidInFull ? `${shortFlow ? '01' : '02'} | YOUR GIFT` : shortFlow ? '01 | PAYMENT' : '02 | PAYMENT DETAILS'}</div>
+                <h1>{paidInFull ? 'מימוש המתנה' : 'פרטי התשלום'}</h1>
+                <p>{paidInFull ? 'המתנה מכסה את כל ההזמנה. אין צורך בפרטי אשראי.' : 'בחרו את אופן התשלום הנוח לכם.'}</p>
                 <TextSignature />
               </div>
               {shortFlow && (
@@ -759,8 +811,9 @@ export function CheckoutPage() {
                   }
                 />}
                 <CodeField
-                  summary="יש לכם שובר מתנה?"
-                  placeholder="קוד שובר"
+                  summary="יש לכם קוד מתנה?"
+                  action="מימוש קוד"
+                  placeholder="קוד מתנה"
                   value={voucherInput}
                   onChange={setVoucherInput}
                   applied={Boolean(quote?.voucher && voucherCode)}
@@ -780,6 +833,7 @@ export function CheckoutPage() {
                   }
                 />
               </div>
+              {roomsToPay > 0 && <p className="gift-extra" data-gift-extra>{giftExtraText(giftUsed, roomsToPay)} לתשלום: {ilsAfter(total)}.</p>}
               {!paidInFull && (
                 <section className="cardfields">
                   <h3>פרטי כרטיס אשראי</h3>
@@ -853,7 +907,7 @@ export function CheckoutPage() {
                 <TextSignature />
               </div>
               {orderLines.map((line, index) => (
-                <OrderCollection key={`${line.name}-${index}`} line={line} price={<LinePrice line={quote?.lines[index]} fallback={index === 0 ? ROOM_PACKAGE_PRICE : siblingOrders[index - 1]?.price ?? ROOM_PACKAGE_PRICE} />} showPrice={orderLines.length > 1} />
+                <OrderCollection key={`${line.name}-${index}`} line={line} price={<LinePrice studio={quote?.voucher?.studio} line={quote?.lines[index]} fallback={index === 0 ? ROOM_PACKAGE_PRICE : siblingOrders[index - 1]?.price ?? ROOM_PACKAGE_PRICE} />} showPrice={orderLines.length > 1} />
               ))}
               {renewal ? (
                 <section className="renew-package">
@@ -866,7 +920,8 @@ export function CheckoutPage() {
               )}
               {ella}
               <section className={`pay ${renewal ? 'renew' : ''}`} data-pay-summary>
-                <h3>סיכום לתשלום</h3>
+                <h3>{paidInFull ? 'סיכום המתנה' : 'סיכום לתשלום'}</h3>
+                {giftUsed > 0 && <p className="gift-covers" data-gift-covers>{giftCoversText(giftUsed)}</p>}
                 {installmentsText && !renewal ? (
                   <div className="payment-line">
                     <span>לחודש לשישה חודשים בלבד</span>
@@ -896,15 +951,15 @@ export function CheckoutPage() {
                   </div>
                 )}
                 {installmentsText && <p className="one-time" data-one-time>{INSTALLMENTS_NOTE}</p>}
-                {!renewal && <p className="access-note muted">מיד לאחר הרכישה, {orderLines.length === 1 ? 'חבילת העיצוב תחכה' : 'חבילות העיצוב יחכו'} לכם באזור האישי.</p>}
+                {!renewal && <p className="access-note muted">מיד לאחר {paidInFull ? 'המימוש' : 'הרכישה'}, {orderLines.length === 1 ? 'חבילת העיצוב תחכה' : 'חבילות העיצוב יחכו'} לכם באזור האישי.</p>}
               </section>
               {renewal ? (
                 <p className="archive-note">{roomCount === 1 ? 'החבילה הקודמת תישמר בארכיון לאחר הרכישה.' : 'החבילות הקודמות יישמרו בארכיון לאחר הרכישה.'}</p>
               ) : (
-                <p className="email">אישור הרכישה יישלח לכתובת המייל שלכם.</p>
+                <p className="email">{paidInFull ? 'אישור המימוש' : 'אישור הרכישה'} יישלח לכתובת המייל שלכם.</p>
               )}
               <section className="consent">
-                <h3>רגע לפני השלמת הרכישה</h3>
+                <h3>{paidInFull ? 'רגע לפני מימוש המתנה' : 'רגע לפני השלמת הרכישה'}</h3>
                 <p className="muted">
                   למידע נוסף ניתן לעיין בעמוד <Link to="/faq">לפני שרוכשים</Link>.
                 </p>
@@ -918,16 +973,24 @@ export function CheckoutPage() {
                     קראתי ואני מסכים/ה ל<Link to="/terms">תקנון ותנאי השימוש</Link> ול<Link to="/privacy">מדיניות הפרטיות</Link>.
                   </span>
                 </label>
+                {roomsToPay > 0 && (
+                  <label>
+                    <input className="agree" type="checkbox" checked={acceptExtraRooms} onChange={(event) => setAcceptExtraRooms(event.target.checked)} />
+                    <span data-consent="extra-rooms">
+                      {giftExtraText(giftUsed, roomsToPay)} אני מאשר/ת לרכוש {roomsToPay === 1 ? 'אותו' : 'אותם'} בתשלום של {ilsAfter(total)}.
+                    </span>
+                  </label>
+                )}
               </section>
-              <button className="primary confirm" id="pay" type="button" onClick={handleSubmit} disabled={processing || !acceptDesignModel || !acceptTerms}>
+              <button className="primary confirm" id="pay" type="button" onClick={handleSubmit} disabled={processing || !acceptDesignModel || !acceptTerms || (roomsToPay > 0 && !acceptExtraRooms) || (Boolean(voucherCode) && !quote)}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
                   <rect x="5" y="11" width="14" height="10" rx="1" />
                   <path d="M8 11V7a4 4 0 0 1 8 0v4" />
                 </svg>
-                {processing ? 'מעבדים את ההזמנה…' : paidInFull ? 'מימוש השובר ואישור ההזמנה' : 'לתשלום ואישור ההזמנה'}
+                {processing ? 'מעבדים את ההזמנה…' : paidInFull ? 'מימוש המתנה' : 'לתשלום ואישור ההזמנה'}
               </button>
               <button className="back" id="back" type="button" onClick={() => setStep(2)}>
-                חזרה לפרטי התשלום{renewal && ' ←'}
+                {paidInFull ? 'חזרה' : 'חזרה לפרטי התשלום'}{renewal && ' ←'}
               </button>
               <p className="hint" id="status" role="status">
                 {termsError}
@@ -1080,6 +1143,7 @@ const FRIEND_REWARD_PERCENT = 15
 
 function CodeField({
   summary,
+  action = 'החלה',
   note,
   placeholder,
   value,
@@ -1093,6 +1157,7 @@ function CodeField({
   message,
 }: {
   summary: string
+  action?: string
   note?: ReactNode
   placeholder: string
   value: string
@@ -1133,7 +1198,7 @@ function CodeField({
             }}
           />
           <button type="button" className="code-apply" disabled={!value.trim() || loading} onClick={onApply}>
-            {loading ? 'בודקים…' : 'החלה'}
+            {loading ? 'בודקים…' : action}
           </button>
         </div>
       )}

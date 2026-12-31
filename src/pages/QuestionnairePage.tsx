@@ -10,7 +10,7 @@ import { EditableImage } from '../components/EditableImage'
 import { EditableText } from '../components/EditableText'
 import { useSiteTexts } from '../data/siteTexts'
 import { Atom, Bird, Bone, Car, Cloud, Compass, Crown, Flower2, Gamepad2, Leaf, MoonStar, Mountain, Music, Palette, PawPrint, Rainbow, Rocket, Shell, Ship, Shirt, Sparkles, Tent, Fish, Star, FerrisWheel, TreePine, Trophy, Waves, type LucideIcon } from 'lucide-react'
-import { GiftBanner } from '../components/GiftBanner'
+import { GiftBanner, usePendingGift } from '../components/GiftBanner'
 import { PageLoading } from '../components/PageLoading'
 import { Header } from '../components/Header'
 import { useData } from '../contexts/DataContext'
@@ -170,6 +170,7 @@ function RoomsStep({
   onPersonal: () => void
   note?: ReactNode
 }) {
+  const { gift } = usePendingGift()
   const update = (recipe: (rooms: QuestionnaireRoom[]) => QuestionnaireRoom[]) => onChange(recipe(rooms))
   const setName = (roomIndex: number, childIndex: number, name: string) =>
     update((list) =>
@@ -261,7 +262,7 @@ function RoomsStep({
           <h2 id="preview-title">הקסם שלכם מתחיל כאן.</h2>
           <p className="preview-description">אתם במרחק כמה צעדים מהצצה לחבילת העיצוב שלכם, הכוללת את כל הכלים להפוך אותה למציאות.</p>
           <span aria-hidden="true" className="preview-rule" />
-          <p className="preview-free">ללא התחייבות לרכישה.</p>
+          <p className="preview-free" data-gift-mode={gift ? '' : undefined}>{gift ? 'בואו נמצא את העיצוב שלכם ונממש את המתנה.' : 'ללא התחייבות לרכישה.'}</p>
         </section>
         <section className="existing">
           <h2>

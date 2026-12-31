@@ -30,7 +30,7 @@ import { HelpChat } from './components/HelpChat'
 import { UploadTray } from './components/UploadTray'
 import { GiftVoucherPage } from './pages/GiftVoucherPage'
 import { GiftVoucherViewPage } from './pages/GiftVoucherViewPage'
-import { GiftRedeemPage } from './pages/GiftRedeemPage'
+import { GiftRedeemPage, GiftStartPage } from './pages/GiftRedeemPage'
 import { GuidePage } from './pages/GuidePage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { captureFriendCodeFromUrl, captureReferralFromUrl } from './utils/tracking'
@@ -231,6 +231,14 @@ export default function App() {
               element={
                 <BlockAdmin>
                   <GiftRedeemPage />
+                </BlockAdmin>
+              }
+            />
+            <Route
+              path="/gift/start/:code"
+              element={
+                <BlockAdmin>
+                  <GiftStartPage />
                 </BlockAdmin>
               }
             />

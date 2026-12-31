@@ -1,6 +1,5 @@
 import {test,expect} from '@playwright/test'
 
-test.use({video:'on'})
 test.describe('Prelaunch FAQ V2', () => {
   for (const width of [390,1280]) {
     test('RNEW-FAQ-01..04 at width '+width, async ({page},info) => {

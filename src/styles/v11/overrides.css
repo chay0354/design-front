@@ -162,3 +162,6 @@ img.safe-image { background: #E9E4DE; }
 .v11-s11 .club>h2,.v11-s11 .archive-confirm p{text-wrap:balance}
 .design-archive .da-copy p{font-size:14px}
 .v11-s11 .collection-cover .cover-card small{margin:0}
+/* What the gift covers, and the rooms beyond it. */
+.v11-s08 .gift-extra { background: #F0EDE7; border: 1px solid #DAD4CB; padding: 12px 14px; margin: 0 0 16px; font-size: 14px; text-align: center; }
+.v11-s09 .gift-covers { font-size: 14px; margin: -4px 0 10px; }
