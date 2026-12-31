@@ -5,7 +5,7 @@ import { apiFetch } from '../utils/backend'
  * Which parts of the club are really open right now. Texts that mention them appear by themselves when the studio
  * publishes the content, and are hidden until then. Unknown (offline, first visit) counts as not open.
  */
-export interface LiveFeatures { ella: boolean; masterclass: boolean; edit: boolean; corners: boolean }
+export interface LiveFeatures { serviceFaq?: Record<string,string>; ella: boolean; masterclass: boolean; edit: boolean; corners: boolean }
 const CLOSED: LiveFeatures = { ella: false, masterclass: false, edit: false, corners: false }
 const KEY = 'pd-live-features'
 let known: LiveFeatures = readSaved()
@@ -30,6 +30,7 @@ export function loadLiveFeatures() {
     } catch {
       // private mode: asked again on the next visit
     }
+    known = {...known,serviceFaq:value.serviceFaq}
     return known
   }).catch(() => {
     asked = null

@@ -5,34 +5,24 @@ import { apiFetch, ApiError } from '../utils/backend'
 
 type Message = { role: 'user' | 'assistant'; text: string }
 
-const STORE = 'petite-help-chat'
 const GREETING: Message = { role: 'assistant', text: 'שלום! אני כאן כדי לעזור לכם בכל שאלה על חבילות העיצוב, המתנות והאזור האישי.' }
 const EMAIL = 'studio@petite-dreams.com'
 /** Opening suggestions by page type (Petite Assistant handoff V2). */
-function suggestionsFor(pathname: string): string[] {
-  if (/^\/gift/.test(pathname)) return ['איך קונים שובר?', 'איך מממשים שובר?', 'מה כוללת המתנה?', 'השובר לא הגיע']
-  if (/^\/(questionnaire|preview|package-preview)/.test(pathname)) return ['מה כוללת החבילה?', 'האם ההדמיה של החדר שלי?', 'איך בוחרים גוונים?', 'השאלון לא מתקדם']
-  if (/^\/package\//.test(pathname)) return ['מאיפה מתחילים?', 'איפה קוד הצבע?', 'פריט אזל מהמלאי', 'הקישור לא עובד']
-  if (/^\/(account|room-story)/.test(pathname)) return ['איפה החבילה שלי?', 'איך פותחים את רשימת הקניות?', 'איך מוסיפים חדר?', 'יש לי תקלה']
-  if (pathname === '/') return ['איך זה עובד?', 'כמה עולה חבילה?', 'מה מקבלים?', 'אפשר להשאיר את הריהוט הקיים?']
-  return ['איך זה עובד?', 'כמה עולה חבילה?', 'איפה החבילה שלי?', 'איך קונים שובר מתנה?']
+const PUBLIC = ['מה כוללת חבילת העיצוב?', 'איך השירות עובד?', 'כמה עולה חבילת עיצוב?', 'האם אוכל לראות את העיצוב בחדר שלי?']
+const destinations = new Set(['/questionnaire','/about','/account','/account/family','/gift','/terms','/privacy','/faq','/login','/account?assistant=ella'])
+function suggestionPage(path:string){
+  if(path.startsWith('/package/'))return '/package/'
+  if(path.startsWith('/account')||path.startsWith('/room-story'))return '/account'
+  if(path.startsWith('/gift'))return '/gift'
+  return '/'
 }
 // Not over the voucher itself either: the card, its code and its buttons stay clear (those pages have their own contact link).
 const HIDDEN = /^\/(admin|studio|collage|gift\/(redeem|voucher))/
 
 const OPEN_EVENT = 'petite-help-open'
 
-function load(): Message[] {
-  try {
-    const raw = JSON.parse(sessionStorage.getItem(STORE) || '[]') as Message[]
-    return Array.isArray(raw) && raw.length ? raw.filter((m) => m && typeof m.text === 'string').slice(-30) : [GREETING]
-  } catch {
-    return [GREETING]
-  }
-}
-
 /** Answer text → paragraphs with site links ([text](/path)), mail links and bold. */
-function rich(text: string): ReactNode {
+function rich(text: string, pathname:string, close:()=>void): ReactNode {
   const parts = text.split(/(\[[^\]]+\]\([^)\s]+\)|[\w.+-]+@[\w-]+\.[\w.-]+|\*\*[^*]+\*\*)/g)
   return parts.map((part, i) => {
     const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part)
@@ -44,11 +34,13 @@ function rich(text: string): ReactNode {
             {label} <span aria-hidden="true">←</span>
           </a>
         )
-      if (href.startsWith('/')) return <Link key={i} to={href} className="underline underline-offset-2">{label}</Link>
-      if (/^https:\/\/(www\.)?petite-dreams\.com/.test(href)) return <a key={i} href={href} className="underline underline-offset-2">{label}</a>
+      if (destinations.has(href)) return <Link key={i} to={href} onClick={event=>{
+        if(href===pathname)event.preventDefault()
+        close()
+      }} className="inline-flex min-h-[44px] items-center underline underline-offset-2">{label}</Link>
       return <Fragment key={i}>{label}</Fragment>
     }
-    if (/^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(part)) return <a key={i} href={`mailto:${part.replace(/\.$/, '')}`} dir="ltr" className="underline underline-offset-2">{part}</a>
+    if (part.replace(/\.$/,'')===EMAIL) return <a key={i} href={`mailto:${part.replace(/\.$/, '')}`} dir="ltr" className="underline underline-offset-2">{part}</a>
     const bold = /^\*\*([^*]+)\*\*$/.exec(part)
     if (bold) return <strong key={i} className="font-medium">{bold[1]}</strong>
     return <Fragment key={i}>{part}</Fragment>
@@ -93,20 +85,26 @@ export function HelpChat() {
     window.addEventListener(OPEN_EVENT, onOpen)
     return () => window.removeEventListener(OPEN_EVENT, onOpen)
   }, [])
-  const [messages, setMessages] = useState<Message[]>(load)
+  const [chips,setChips]=useState<string[]>([])
+  const generation=useRef(0)
+  const context=suggestionPage(pathname)
+  useEffect(()=>{
+    setChips([])
+    if(!open||context==='/')return
+    let active=true
+    void apiFetch<{suggestions:string[]}>('/api/help/suggestions?page='+encodeURIComponent(context),{auth:false}).then(data=>{
+      if(active && Array.isArray(data.suggestions))setChips(data.suggestions.slice(0,4))
+    }).catch(()=>undefined)
+    return ()=>{active=false}
+  },[open,context])
+  useEffect(()=>{setOpen(false)},[pathname])
+  const [messages, setMessages] = useState<Message[]>([GREETING])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(STORE, JSON.stringify(messages.slice(-30)))
-    } catch {
-      // storage unavailable: the chat still works for this visit
-    }
-  }, [messages])
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
   }, [messages, busy, open])
@@ -133,19 +131,25 @@ export function HelpChat() {
     setMessages(next)
     setInput('')
     setError('')
+    const request=++generation.current
     setBusy(true)
     try {
       const history = next.filter((m) => m.text !== GREETING.text)
-      const { reply } = await apiFetch<{ reply: string }>('/api/help/chat', { body: { messages: history, page: pathname } })
+      const { reply } = await apiFetch<{ reply: string }>('/api/help/chat', { body: { eventId:crypto.randomUUID?.(),messages: history, page: context==='/' && pathname!=='/' ? '/'+pathname.split('/')[1] : context } })
+      if(request!==generation.current)return
       setMessages((m) => [...m, { role: 'assistant', text: reply }])
     } catch (err) {
+      if(request!==generation.current)return
       setError(err instanceof ApiError ? err.message : 'לא הצלחתי לענות כרגע. נסו שוב בעוד רגע.')
     } finally {
-      setBusy(false)
+      if(request===generation.current)setBusy(false)
       inputRef.current?.focus()
     }
   }
   const reset = () => {
+    generation.current++
+    setBusy(false)
+    setInput('')
     setMessages([GREETING])
     setError('')
   }
@@ -198,13 +202,13 @@ export function HelpChat() {
                     m.role === 'user' ? 'bg-[#EEE6DC] text-[#42372F]' : 'w-[88%] border border-[#E6DDD2] bg-white text-[#42372F]'
                   }`}
                 >
-                  {m.role === 'assistant' ? rich(m.text) : m.text}
+                  {m.role === 'assistant' ? rich(m.text,pathname,()=>setOpen(false)) : m.text}
                 </div>
               </div>
             ))}
             {messages.length === 1 && !busy && (
               <div className="grid grid-cols-2 gap-2 pt-1" data-help-suggestions>
-                {suggestionsFor(pathname).map((s) => (
+                {(context==='/'?PUBLIC:chips).map((s) => (
                   <button key={s} type="button" onClick={() => void send(s)} className="min-h-[44px] rounded-lg border border-[#DCCFBF] bg-white px-3 py-2 text-[14px] leading-5 text-[#5C4A3A] hover:bg-[#F3EEE7]">
                     {s}
                   </button>

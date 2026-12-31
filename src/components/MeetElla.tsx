@@ -1,3 +1,4 @@
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../utils/backend'
 import { EllaChat, type EllaRoom, type EllaScreen } from './EllaChat'
@@ -35,7 +36,17 @@ export function MeetElla({ variant = 'full', orderItemId, screen, hideClosed = f
       .finally(() => active && setAsked(true))
     return () => { active = false }
   }, [talks, orderItemId])
+  const location=useLocation()
+  const navigate=useNavigate()
   const ready = rooms.length > 0
+  useEffect(()=>{
+    if(screen!=='club'||!asked||location.pathname!=='/account')return
+    const query=new URLSearchParams(location.search)
+    if(query.get('assistant')!=='ella')return
+    if(ready)setChat('open')
+    query.delete('assistant')
+    navigate({pathname:location.pathname,search:query.toString(),hash:location.hash},{replace:true,state:location.state})
+  },[location,navigate,screen,asked,ready])
   // Inside a room the card names its children, as the studio wrote it.
   const kids = orderItemId ? rooms[0]?.children ?? [] : []
   const mine = kids.length ? `חבילת העיצוב של ${kids.join(' ו')}` : 'חבילות העיצוב שלכם'

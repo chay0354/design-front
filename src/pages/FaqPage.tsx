@@ -67,7 +67,7 @@ export function FaqPage() {
                       {open && (
                         <div id={`${key}-a`} role="region" aria-labelledby={editing ? undefined : `${key}-q`} className="space-y-2 pb-5 text-[15px] leading-[1.75] text-[#4D4842]">
                           {item.a.map((part, i) => shown(part.when) && (
-                            <EditableText key={i} k={`${key}.a${i}`} as="p">{part.text}</EditableText>
+                            <EditableText key={i} k={`${key}.a${i}`} as="p">{live.serviceFaq?.[`${key}.a${i}`] || part.text}</EditableText>
                           ))}
                           {(item.links || item.id === 'support') && (
                             <p className="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-[14px] text-[#7A5F44] underline">
