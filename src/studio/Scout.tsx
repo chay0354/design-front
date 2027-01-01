@@ -27,7 +27,7 @@ export function Scout({ pool, add, rank }: { pool: Product[]; add: Add; rank: (i
   const [source,setSource]=useState('')
   const [supplier,setSupplier]=useState('')
   const [terms,acceptTerms]=useState(false)
-  const [found,setFound]=useState<{id:string;title:string;image:string;url:string;price:string;currency:string;rating:string;purchases:string;shop:string;partial?:string[]}[]>([])
+  const [found,setFound]=useState<{id:string;title:string;image:string;url:string;price:string;currency:string;rating:string;purchases:string;shop:string;partial?:string[];partialHe?:string[]}[]>([])
   const [busy, wait] = useState(false)
   const [message, notify] = useState('')
   async function request(catalog: boolean) {
@@ -100,7 +100,7 @@ export function Scout({ pool, add, rank }: { pool: Product[]; add: Add; rank: (i
         {!!found.length&&<div className="db-source-head" data-source="external"><span><strong>תוצאות מ־AliExpress</strong> · {found.length} מוצרים שעדיין לא בספרייה. אישור מעביר מוצר אחד לתור הבדיקה.</span><button onClick={()=>setFound([])}>סגירת התוצאות</button></div>}
         {found.map(x=><div className="db-row db-external" key={x.id} data-found-product>
           {x.image&&<StudioPhoto src={x.image} alt=""/>}
-          <span dir="auto">{x.title}<small>{[x.price&&x.price+' '+x.currency,x.rating&&'דירוג '+x.rating,x.purchases&&x.purchases+' רכישות'].filter(Boolean).join(' · ')||'נתונים חסרים'}</small></span>
+          <span dir="auto">{x.title}<small>{[x.price&&x.price+' '+x.currency,x.rating&&'דירוג '+x.rating,x.purchases&&x.purchases+' רכישות'].filter(Boolean).join(' · ')||'נתונים חסרים'}</small>{!!x.partial?.length&&<em className="db-partial" data-partial>התאמה חלקית · חסר: {(x.partialHe?.length?x.partialHe:x.partial).join(', ')}</em>}</span>
           <button disabled={busy} onClick={async()=>{wait(true);try{await add({kind:'product',title:x.title,url:x.url,productKey:productKey(x.url),supplier:'AliExpress',image:x.image,price:[x.price,x.currency].filter(Boolean).join(' '),facts:{productRating:x.rating,purchases:x.purchases,currency:x.currency,shipping:'יש משלוח לישראל (לפי AliExpress)',source:'AliExpress API',checkedAt:new Date().toISOString()},note:x.shop});setFound(old=>old.filter(y=>y!==x))}catch(e){notify(String(e))}finally{wait(false)}}}>הוספה לתור הבדיקה</button>
         </div>)}
       </section>

@@ -20,7 +20,7 @@ async function studio(page: Page) {
   const found = (id: string, title: string, sugCategory: string) => ({ id, kind: 'product', title, url: 'https://www.aliexpress.com/item/100500' + id + '0000.html', image, price: '89 ILS', supplier: 'AliExpress', note: '', themeKeys: [], folderId: '', productKey: id, createdAt: '2026-01-01', facts: { sugBy: 'ai', sugCategory, sugAge: '0-2', sugGender: 'girl', sugStyles: 'Nordic', sugColors: 'לבן', sugMaterials: 'פשתן', sugThemes: 'חיות יער', sugFor: 'לחישות היער', productRating: '96.1%' } })
   const items = [found('1', 'מנורת פשתן תלויה', 'מנורה'), found('2', 'שטיח עופר עגול', 'שטיח'), found('3', 'הדפס שועל', 'תמונות'), found('4', 'מנורת עץ', 'מנורה'), found('5', 'מדף עץ', 'מדף')]
   const proposal = (id: string, name: string, nameEn: string) => ({ id, status: 'waiting', at: '2027-01-01T08:00:00Z', name, nameEn, story: 'חיות יער בסגנון נורדי.', world: 'עולם החיות', topic: 'חיות יער', age: '0-2', gender: 'girl', style: 'Nordic', scale: 'warm-natural', wallLayout: 'PD-W04', materials: ['עץ'], items: { lamp: ['1', '4'], rug: ['2'], art: ['3'], shelf: ['5'] }, missing: [{ category: 'ריהוט', name: 'ריהוט ראשי (ספק מקומי)' }] })
-  const engine = { status: 'done', settings: { hours: 6, recurrence: 'daily', ages: ['0-2', '3-5'], gender: 'girl', maxProducts: 120, maxPending: 160, maxCollections: 8, aiCalls: 200 }, run: { startedAt: '2027-01-01T01:00:00Z', endsAt: '2027-01-01T07:00:00Z', lastTickAt: '2027-01-01T06:55:00Z', searches: 30, found: 900, filtered: 880, known: 9, added: 5, lighting: 2, collections: 2, aiCalls: 20 }, runs: [], log: [{ at: '2027-01-01T06:00:00Z', text: 'קולקציה חדשה לאישור' }], blockers: [], current: null, connections: { aliexpress: true, ai: true }, proposals: [proposal('11111111-aaaa-4aaa-8aaa-111111111111', 'לחישות היער', 'Woodland Whispers'), proposal('22222222-aaaa-4aaa-8aaa-111111111111', 'ארנבת באחו', 'Bunny Meadow')] }
+  const engine = { status: 'done', settings: { hours: 6, recurrence: 'daily', ages: ['0-2', '3-5'], gender: 'girl', maxProducts: 120, maxPending: 160, maxCollections: 8, aiCalls: 200 }, run: { startedAt: '2027-01-01T01:00:00Z', endsAt: '2027-01-01T07:00:00Z', lastTickAt: '2027-01-01T06:55:00Z', searches: 30, found: 900, filtered: 880, known: 9, added: 5, lighting: 2, collections: 2, aiCalls: 20 }, runs: [], log: [{ at: '2027-01-01T06:00:00Z', text: 'קולקציה חדשה לאישור' }], blockers: [{ code: 'scraping_credits', text: 'אין קרדיטים ב־ScrapingBee (נותרו 0 מתוך 1000).', at: '2027-01-01T06:55:00Z' }], current: null, connections: { aliexpress: true, ai: true, scraping: { state: 'no_credits', remaining: 0, max: 1000, renewalDate: '2027-02-01' } }, proposals: [proposal('11111111-aaaa-4aaa-8aaa-111111111111', 'לחישות היער', 'Woodland Whispers'), proposal('22222222-aaaa-4aaa-8aaa-111111111111', 'ארנבת באחו', 'Bunny Meadow')] }
   const state: any = { revision: 'a', workspace: { version: 1, boards: [{ id: 'b1', name: 'חדר חדש', concept: '', age: '0-2', gender: 'girl', scale: 'warm-natural', pieces: [], options: [], assets: [], base: '', roomWidth: 350 }], reviews: {}, searches: [] } }
   const sent: { url: string; body: any }[] = []
   await page.route('**/api/admin/**', (r) => r.fulfill({ json: {} }))
@@ -38,8 +38,10 @@ async function studio(page: Page) {
   })
   await page.route('**/api/admin/studio/directions**', (r) => {
     const q = new URL(r.request().url()).searchParams
-    return r.fulfill({ json: { topics: [{ topic: 'חיות יער', fits: true }, { topic: 'דינוזאורים', fits: false }], directions: q.get('topic') ? ['Nordic', 'Country', 'Vintage'].map((style, i) => ({ id: style, style, scale: 'warm-natural', wallLayout: 'PD-W04', materials: ['עץ'], title: '', concept: 'כיוון ' + style, name: i ? '' : 'לחישות היער', nameEn: i ? '' : 'Woodland Whispers' })) : [] } })
+    const topic = q.get('topic') || (q.get('world') ? 'חיות יער' : '')
+    return r.fulfill({ json: { topics: [{ topic: 'חיות יער', fits: true }, { topic: 'דינוזאורים', fits: false }], directionsTopic: topic, directions: topic ? ['Nordic', 'Country', 'Vintage'].map((style, i) => ({ id: style, topic, style, scale: 'warm-natural', wallLayout: 'PD-W04', materials: ['עץ'], title: '', concept: 'כיוון ' + style, name: i ? '' : 'לחישות היער', nameEn: i ? '' : 'Woodland Whispers' })) : [] } })
   })
+  await page.route('**/api/admin/studio/aliexpress-search', (r) => r.fulfill({ json: { searched: 'fabric pendant lamp', products: [{ id: '900', title: 'Linen Fabric Pendant Lamp', image, url: 'https://www.aliexpress.com/item/1005009000000.html', price: '120', currency: 'ILS', rating: '97%', purchases: '80', shop: '', partial: ['whale'], partialHe: ['לוויתן'] }] } }))
   await page.goto('/studio')
   return { state, sent, engine }
 }
@@ -102,8 +104,10 @@ test('08-26/30: products the studio found are decided with yes, no and maybe, by
   await expect.poll(() => Object.values(state.workspace.reviews).filter((x: any) => x.status === 'maybe').length).toBe(1)
 })
 
-test('08: choosing a world shows topics and directions at once; the run starts and pauses from the studio', async ({ page }) => {
+test('08: choosing a world shows topics and directions at once; connections/credits and partial search badges are visible', async ({ page }) => {
   const { state, sent } = await studio(page)
+  await expect(page.locator('[data-connections]')).toContainText('ScrapingBee: נגמרו הקרדיטים')
+  await expect(page.locator('[data-engine] [role=alert]')).toContainText('ScrapingBee')
   await page.getByRole('button', { name: /הפעלה ל־6/ }).click()
   await expect(page.locator('[data-engine=running]')).toBeVisible()
   await expect.poll(() => sent.some((x) => x.url.endsWith('/run'))).toBe(true)
@@ -112,10 +116,16 @@ test('08: choosing a world shows topics and directions at once; the run starts a
   await page.locator('.studio-links').getByRole('button', { name: 'חבילה חדשה' }).click()
   await expect.poll(() => state.workspace.boards.length).toBe(2)
   await page.getByLabel('עולם תוכן').selectOption('עולם החיות')
-  await page.locator('.st-chips').getByRole('button', { name: 'חיות יער' }).click()
+  // Three design directions appear immediately on choosing a world, without clicking a subtopic first.
   await expect(page.locator('[data-direction]')).toHaveCount(3)
   await shot(page, 'directions')
   await page.locator('[data-direction=Nordic]').click()
   await expect.poll(() => state.workspace.boards[0]).toMatchObject({ topic: 'חיות יער', style: 'Nordic', name: 'לחישות היער', nameEn: 'Woodland Whispers', wallLayout: 'PD-W04' })
   expect(state.workspace.boards).toHaveLength(2)
+  // Partial matches from AliExpress search are clearly marked.
+  await page.locator('nav[aria-label="כלי עיצוב"]').getByRole('button', { name: 'ספרייה' }).click()
+  await page.locator('.db-utility').getByRole('button', { name: 'חיפוש AI' }).click()
+  await page.getByPlaceholder('לדוגמה, מנורת עץ טבעי לחדר תינוקות').fill('מנורת בד תלויה לוויתן')
+  await page.getByRole('button', { name: 'חיפוש ב־AliExpress' }).click()
+  await expect(page.locator('[data-partial]')).toContainText('התאמה חלקית · חסר: לוויתן')
 })

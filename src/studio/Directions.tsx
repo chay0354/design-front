@@ -6,10 +6,10 @@ import { STYLE_HE } from './curation'
 import type { Board } from './model'
 import { WORLDS } from './worlds'
 
-type Direction = { id: string; style: string; scale: string; wallLayout: string; materials: string[]; title: string; concept: string; name: string; nameEn: string }
-type Answer = { topics?: { topic: string; fits: boolean }[]; directions?: Direction[] }
+type Direction = { id: string; topic?: string; style: string; scale: string; wallLayout: string; materials: string[]; title: string; concept: string; name: string; nameEn: string }
+type Answer = { topics?: { topic: string; fits: boolean }[]; directions?: Direction[]; directionsTopic?: string }
 
-/** Choosing a world is enough: its topics appear at once, and every topic opens three whole design directions. */
+/** Choosing a world is enough: its topics and three whole design directions appear at once. */
 export function Directions({ b, update }: { b: Board; update: (v: Partial<Board>) => void }) {
   const { colorScales } = useData()
   const [answer, set] = useState<Answer & { key: string }>()
@@ -24,6 +24,7 @@ export function Directions({ b, update }: { b: Board; update: (v: Partial<Board>
   if (!world) return null
   const order = answer?.topics?.length && answer.key.startsWith(world + '|') ? answer.topics : (WORLDS[world] || []).map((t) => ({ topic: t, fits: true }))
   const directions = (answer?.key === key && answer.directions) || []
+  const directionsTopic = topic || (answer?.key === key ? answer.directionsTopic : '') || directions[0]?.topic || order[0]?.topic || ''
   return (
     <div className="st-suggest" data-suggest>
       <strong>תתי־נושאים מוצעים ב{world}</strong>
@@ -31,13 +32,14 @@ export function Directions({ b, update }: { b: Board; update: (v: Partial<Board>
       {order.some((t) => !t.fits) && <small>המודגשים מתאימים יותר לגיל ולמגדר שנבחרו.</small>}
       {!!directions.length && (
         <>
-          <strong>כיוונים עיצוביים ל״{topic}״</strong>
+          <strong>כיוונים עיצוביים ל״{directionsTopic}״</strong>
           <div className="st-directions">
             {directions.map((d) => {
               const scale = colorScales.find((s) => s.id === d.scale)
-              const on = b.style === d.style && b.scale === d.scale
+              const on = b.style === d.style && b.scale === d.scale && (!directionsTopic || topic === directionsTopic)
               return (
                 <button type="button" key={d.id} aria-pressed={on} data-direction={d.style} onClick={() => update({
+                  ...(directionsTopic && !topic ? { topic: directionsTopic } : {}),
                   style: d.style, concept: d.concept,
                   ...(scale ? { scale: d.scale } : {}),
                   ...(isWallLayout(d.wallLayout) ? { wallLayout: d.wallLayout } : {}),

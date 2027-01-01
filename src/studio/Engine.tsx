@@ -28,9 +28,24 @@ export function Engine({ state, busy, error, send }: { state: Curation; busy: bo
         </p>
       )}
       {run && <dl>{([['נמצאו', run.found], ['סוננו', run.filtered], ['כבר מוכרים', run.known], ['נוספו לתור', run.added], ['גופי תאורה', run.lighting], ['קולקציות', run.collections]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-      {!state.connections.aliexpress && <p role="alert">חיבור AliExpress חסר בשרת, ולכן אין איתור מוצרים.</p>}
-      {state.blockers.map((b) => <p role="alert" key={b.code}>{b.text}</p>)}
-      {error && <p role="alert">{error}</p>}
+      <div className="st-conn" data-connections>
+        <span data-ok={state.connections.aliexpress}>AliExpress: {state.connections.aliexpress ? 'מחובר' : 'לא מחובר'}</span>
+        <span data-ok={state.connections.ai}>AI: {state.connections.ai ? 'מחובר' : 'לא מחובר'}</span>
+        {state.connections.scraping && (() => {
+          const sc = state.connections.scraping
+          const label = sc.state === 'ok'
+            ? `ScrapingBee: נותרו ${sc.remaining ?? 0}${sc.max ? '/' + sc.max : ''} קרדיטים`
+            : sc.state === 'no_credits'
+              ? `ScrapingBee: נגמרו הקרדיטים (0${sc.max ? '/' + sc.max : ''})`
+              : sc.state === 'invalid_key' ? 'ScrapingBee: מפתח לא תקין'
+              : sc.state === 'not_configured' ? 'ScrapingBee: לא מוגדר'
+              : 'ScrapingBee: לא זמין כרגע'
+          return <span data-ok={sc.state === 'ok'}>{label}</span>
+        })()}
+      </div>
+      {!state.connections.aliexpress && !state.blockers.some((b) => b.code === 'keys') && <p role="alert">חיבור AliExpress חסר בשרת, ולכן אין איתור מוצרים.</p>}
+      {state.blockers.map((b) => <p role="alert" className="st-alert" key={b.code}>{b.text}</p>)}
+      {error && <p role="alert" className="st-alert">{error}</p>}
       <details>
         <summary>הגדרות ויומן הריצה</summary>
         <div className="st-fields">

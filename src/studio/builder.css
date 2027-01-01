@@ -571,6 +571,7 @@
 .db-source-head[data-source=external]{border-inline-start-color:#b07a45;background:#f9efe2}
 .db-source-head strong{font-weight:500}
 .db-external{background:#fdf8f1}
+.db-partial{display:inline-block;margin-top:4px;font-style:normal;font-size:12px;color:#7a4b15;background:#f7e8d0;padding:2px 8px;border-radius:10px}
 .db-more-facts summary{font-size:14px;cursor:pointer;min-height:40px;display:flex;align-items:center}
 @media(max-width:760px){
  .mb-items{grid-template-columns:repeat(2,1fr);gap:12px}
@@ -731,6 +732,11 @@
 .st-engine ul{list-style:none;margin:8px 0;padding:0}
 .st-engine li{padding:5px 0;border-top:1px solid #efe8de}
 .st-engine li small{color:#6b6158}
+.st-conn{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.st-conn span{font-size:12px;padding:3px 9px;border-radius:12px;background:#efeae2;color:#4f463d}
+.st-conn span[data-ok=true]{background:#edf3e8;color:#3d5731}
+.st-conn span[data-ok=false]{background:#fbe8e5;color:#8a2c22}
+.st-alert{background:#fbe8e5;color:#7c241b;padding:7px 10px;border-radius:6px;font-size:13px}
 .st-undo-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;max-width:880px;margin:0 auto 12px;background:#efe7db;padding:8px 12px;font-size:14px}
 .st-undo-bar>span{flex:1;min-width:150px}
 .db.st .st-undo-bar button{background:transparent;border:1px solid #cbbca9;min-height:44px;padding:6px 12px;font-size:14px}

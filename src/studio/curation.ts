@@ -12,6 +12,7 @@ export type Proposal = {
 }
 export type Run = { startedAt: string; endsAt: string; endedAt?: string; why?: string; lastTickAt: string | null; searches: number; found: number; filtered: number; known: number; added: number; lighting: number; collections: number; aiCalls: number }
 export type CurationSettings = { hours: number; recurrence: 'once' | 'daily'; ages: Board['age'][]; gender: Board['gender']; maxProducts: number; maxPending: number; maxCollections: number; aiCalls: number }
+export type ScrapingStatus = { state: 'ok' | 'no_credits' | 'invalid_key' | 'not_configured' | 'unreachable'; remaining?: number; max?: number; renewalDate?: string | null }
 export type Curation = {
   status: 'idle' | 'running' | 'paused' | 'stopped' | 'done'
   settings: CurationSettings
@@ -21,7 +22,7 @@ export type Curation = {
   log: { at: string; text: string }[]
   blockers: { code: string; text: string; at: string }[]
   current: { topic: string; name: string; age: string } | null
-  connections: { aliexpress: boolean; ai: boolean }
+  connections: { aliexpress: boolean; ai: boolean; scraping?: ScrapingStatus }
 }
 /** Older servers, or an answer that is not the engine's state: nothing is shown instead of a broken screen. */
 export const isCuration = (v: unknown): v is Curation => !!v && Array.isArray((v as Curation).proposals) && !!(v as Curation).settings
