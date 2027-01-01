@@ -9,14 +9,14 @@ const board = (over: object = {}) => ({
   wallLayout: 'PD-W01', composition: 'none', shades: [{ name: 'שמנת', code: 'NRC006', hex: '#E2DDCD', verified: true }],
   palette: [{ hex: '#8A6045', name: 'אגוז', from: 'manual' }], materials: [{ id: 'm1', name: 'ראטן קלוע', image: '/assets/hero-room.jpg', productId: '0' }], ...over,
 })
-async function studio(page: Page, over: object = {}, path = '/studio?builder=1') {
+async function studio(page: Page, over: object = {}, path = '/studio?builder=1', fixture?: { items: any[]; reviews: Record<string, any> }) {
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
   const exp = Math.floor(Date.now() / 1000) + 3600
   const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: USER_ID, exp, role: 'authenticated', email: 'a@example.com' })}.sig`
   const user = { id: USER_ID, email: 'a@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} }
   await page.addInitScript((v) => { localStorage.setItem('sb-mock-auth-token', v); localStorage.setItem('pd_cookie_consent', 'accepted') },
     JSON.stringify({ access_token: token, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: exp, user }))
-  const seen = { files: [] as Buffer[], renders: [] as any[], failUpload: false }
+  const seen = { files: [] as Buffer[], renders: [] as any[], failUpload: false, packageRows: new Map<string, any>(), settings: { themeColorScales: {} as Record<string, string[]> }, lighting: [] as any[] }
   await page.route('https://mock.supabase.co/**', (r) => {
     const url = r.request().url()
     if (url.includes('/auth/v1/user')) return r.fulfill({ json: user })
@@ -26,19 +26,38 @@ async function studio(page: Page, over: object = {}, path = '/studio?builder=1')
       seen.files.push(r.request().postDataBuffer()!)
       return r.fulfill({ json: { Key: 'x' } })
     }
+    if (fixture && url.includes('/rest/v1/app_packages')) {
+      if (r.request().method() === 'POST') {
+        for (const row of [r.request().postDataJSON()].flat()) seen.packageRows.set(row.id, row)
+        return r.fulfill({ status: 201, body: '' })
+      }
+      return r.fulfill({ json: [...seen.packageRows.values()] })
+    }
+    if (fixture && url.includes('/rest/v1/app_settings') && url.includes('theme_color_scales')) return r.fulfill({ json: [{ value: seen.settings.themeColorScales }] })
     return r.fulfill({ json: [] })
   })
   const items = [['0', 'מנורת ראטן'], ['1', 'שטיח עגול']].map(([id, title]) => ({ title, id, kind: 'product', image: '/studio-icon-192.png', url: 'https://example.com/' + id, price: '25 ILS', supplier: 'shop', note: '', themeKeys: [] }))
   const review = (category: string) => ({ status: 'approved', category })
-  const state: { revision: string; workspace: any } = { revision: 'a', workspace: { version: 1, searches: [], reviews: { 0: review('תאורה'), 1: review('שטיח') }, boards: [board({ id: 'b0', name: 'לוח אחר', draft: undefined }), board(over)] } }
+  const state: { revision: string; workspace: any } = { revision: 'a', workspace: { version: 1, searches: [], reviews: fixture?.reviews ?? { 0: review('תאורה'), 1: review('שטיח') }, boards: [board({ id: 'b0', name: 'לוח אחר', draft: undefined }), board(over)] } }
   await page.route('**/api/admin/**', (r) => r.fulfill({ json: {} }))
-  await page.route('**/api/admin/studio', (r) => r.fulfill({ json: { items, folders: [] } }))
+  await page.route('**/api/admin/studio', (r) => r.fulfill({ json: { items: fixture?.items ?? items, folders: [] } }))
   await page.route('**/api/admin/studio/builder', (r) => {
     if (r.request().method() === 'PUT') Object.assign(state, r.request().postDataJSON(), { revision: crypto.randomUUID() })
     return r.fulfill({ json: state })
   })
   await page.route('**/api/admin/products/store-image', (r) => r.fulfill({ status: 502, json: { error: 'x' } }))
   await page.route('**/api/admin/ai/generate', (r) => { seen.renders.push(r.request().postDataJSON()); return r.fulfill({ json: { url: '/assets/hero-room.jpg', model: 'gemini-image-a' } }) })
+  if (fixture) {
+    await page.route('**/api/admin/studio/validate-lighting', r => { seen.lighting.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true } }) })
+    await page.route('**/api/admin/settings', r => {
+      if (r.request().method() === 'PUT') Object.assign(seen.settings, r.request().postDataJSON())
+      return r.fulfill({ json: seen.settings })
+    })
+    await page.route('**/api/admin/ai/generate', r => {
+      seen.renders.push(r.request().postDataJSON())
+      return r.fulfill({ json: { url: '/assets/hero-room.jpg?test-output=' + seen.renders.length, model: 'mock-gemini' } })
+    })
+  }
   page.on('dialog', (d) => d.accept())
   await page.goto(path)
   const root = page.locator('.db')
@@ -150,4 +169,90 @@ test('V18: the admin opens Petite Studio in one press, and a package opens its o
     await page.setViewportSize({ width, height: 844 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), String(width)).toBeLessThanOrEqual(0)
   }
+})
+
+
+// Synthetic fixtures only; the entire browser and its data providers are isolated from production.
+test('full collection workflow: new board, approvals, main render, three angles, teaser, hidden package, preview, publication and removal from catalog', async ({ page }) => {
+  test.setTimeout(150_000)
+  const items: any[] = [], reviews: Record<string, any> = {}, pieces: any[] = [], options: any[] = []
+  const lamp = { lightingKind:'fixed',code:'test-only',verifiedModel:'test-only',verifiedSource:'https://supplier.example/test',sourceUrl:'https://supplier.example/test',marketDelivery:'verified_match',marketRequirements:'verified_match',childUse:'verified_match',manufacturerEvidence:'test-only',requirementsEvidence:'test-only',checkedAt:'2026-12-30',powerSupply:'test-only',earthing:'test-only',socketRating:'test-only',voltage:'AC 90-260V',frequency:'50/60Hz',connector:'E27',colorTemp:'2700-3000K',israelFit:'כן' }
+  for (const [i, category] of ['מנורה', 'שטיח', 'תמונות'].entries()) {
+    for (let j=0;j<3;j++) {
+      const id='qa-'+i+'-'+j
+      items.push({ id, title: 'QA '+category+' '+j, kind:'product', url:'https://supplier.example/'+id,image:'/studio-icon-192.png', price:'25 ILS', supplier:'QA only', note:'', themeKeys:[], facts:{availability:'in',...(i===0?lamp:{})} })
+      reviews[id]={status:'approved',category, size:'20 cm',width:'20',guide:'Test-only instructions',section:'base'}
+      if (!j) pieces.push({id,x:5+i*30,y:10,w:25,locked:false,qty:i===2?2:1})
+      else options.push({id,approved:true,...(i===2?{quantity:j===1?3:6}:{})})
+    }
+  }
+  const shades=['#112233','#223344','#334455','#445566'].map((hex,i)=>({name:'QA '+i,hex,verified:true}))
+  const {root,state,seen}=await studio(page, {pieces,options,shades,wallLayout:'PD-W05',materials:[{id:'test-mat',name:'Fixture only',image:'/studio-icon-192.png',productId:'qa-0-0'}]}, '/studio?builder=1', {items,reviews})
+  await root.getByRole('button',{name:'שכפול',exact:true}).click()
+  await expect.poll(()=>state.workspace.boards.length).toBe(3)
+  const id=state.workspace.boards[0].id
+  const key='boy:0-2:studio'+id.replace(/-/g,'').slice(0,30)
+  const publish=root.locator('#db-publish'), render=root.locator('#db-render')
+  const draft=publish.getByRole('button',{name:'יצירת טיוטת חבילה חדשה'})
+  await expect(draft).toBeDisabled()
+  await root.getByRole('button',{name:'אישור שם הקולקציה'}).click()
+  await root.locator('#db-moodboard').getByRole('button',{name:'ייצוא להדמיה'}).click()
+  const createAndApprove=async (button: string, mode: string, count: number) => {
+    await render.getByRole('button',{name:button,exact:true}).click()
+    await expect.poll(()=>seen.renders.length).toBe(count)
+    expect(seen.renders[count-1].mode).toBe(mode)
+    const newest=render.locator('[data-assets] > div').first()
+    await expect(newest.locator('a')).toHaveAttribute('href','/assets/hero-room.jpg?test-output='+count)
+    await newest.getByRole('button',{name:'אישור',exact:true}).click()
+    await expect.poll(()=>state.workspace.boards.find((b:any)=>b.id===id)?.assets.filter((a:any)=>a.approved).length).toBe(count)
+  }
+  await createAndApprove('יצירה באמצעות AI','studio-render',1)
+  expect(seen.renders[0].refs.moodboard.collectionVersionId).toBe(id)
+  await render.getByLabel('סוג התוצר').selectOption('angle')
+  for(let angle=1;angle<=3;angle++){
+    await render.getByLabel('זווית נדרשת').selectOption(String(angle))
+    await createAndApprove('יצירה באמצעות AI','studio-angle',angle+1)
+    expect(seen.renders[angle].sourceUrl).toBe('/assets/hero-room.jpg?test-output=1')
+  }
+  await render.getByLabel('סוג התוצר').selectOption('teaser')
+  await createAndApprove('יצירת טיזר מפריטים מאושרים (ללא AI)','studio-teaser',5)
+  await expect(draft).toBeEnabled()
+  await draft.click()
+  await expect.poll(()=>state.workspace.boards.find((b:any)=>b.id===id)?.draft).toBe(key)
+  expect(seen.lighting[0].products).toHaveLength(3)
+  const products=seen.packageRows.get('theme-products:'+key).data.products
+  expect(products.master.base).toHaveLength(3)
+  expect(products.master.base.map((p:any)=>p.alternatives.length)).toEqual([2,2,2])
+  expect(products.master.base[2].alternatives.map((p:any)=>p.quantity)).toEqual([3,6])
+  const media=seen.packageRows.get('theme-media:'+key).data.media
+  expect(media.renders['warm-natural:paint'].hero).toBe('/assets/hero-room.jpg?test-output=1')
+  expect(media.renders['warm-natural:paint'].gallery).toHaveLength(3)
+  expect(media.teasers['warm-natural']).toBe('/assets/hero-room.jpg?test-output=5')
+  expect(media.roomDetails['warm-natural:paint'].wallShadeOptions).toHaveLength(3)
+  expect(seen.settings.themeColorScales[key]).toEqual(['warm-natural'])
+  const theme=seen.packageRows.get('catalog:custom-themes').data.themes[0]
+  expect(theme).toMatchObject({hidden:true, id:key.split(':')[2]})
+  const url=await publish.getByRole('link',{name:/פתיחת הטיוטה לבדיקה/}).getAttribute('href')
+  const preview=await publish.getByRole('link',{name:/תצוגת הלקוח באתר/}).getAttribute('href')
+  await page.goto(preview!)
+  await expect(page.getByAltText('הדמיית החדר',{exact:true})).toBeVisible()
+  await expect(page.getByAltText('הדמיית החדר',{exact:true})).toHaveAttribute('src',/test-output=1/)
+  await expect(page.getByAltText('מבט מתוך החדר',{exact:true})).toHaveCount(3)
+  await page.goto(url!)
+  await expect(page.getByRole('heading',{name:theme.name,exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'שם, קונספט ופרסום',exact:true}).last().click()
+  await page.getByRole('button',{name:/טיוטה — לא מוצע באתר. לחצו כדי לפרסם/}).click()
+  await page.getByRole('button',{name:'שמירת השינויים',exact:true}).click()
+  await expect.poll(()=>seen.packageRows.get('catalog:custom-themes').data.themes[0]?.hidden).toBeUndefined()
+  await page.getByRole('button',{name:'שם, קונספט ופרסום',exact:true}).last().click()
+  await page.getByRole('button',{name:/מפורסם באתר — לחצו כדי להחזיר לטיוטה/}).click()
+  await page.getByRole('button',{name:'שמירת השינויים',exact:true}).click()
+  await expect.poll(()=>seen.packageRows.get('catalog:custom-themes').data.themes[0]?.hidden).toBe(true)
+  await page.getByRole('button',{name:'שם, קונספט ופרסום',exact:true}).last().click()
+  await page.getByRole('button',{name:'מחיקת הנושא'}).click()
+  await expect.poll(()=>seen.packageRows.get('catalog:custom-themes').data.themes).toEqual([])
+  await expect.poll(()=>seen.settings.themeColorScales[key]).toBeUndefined()
+  // Existing removal is catalog-only, intentionally preserves data (and purchased history).
+  expect(seen.packageRows.has('theme-products:'+key)).toBe(true)
+  expect(seen.packageRows.has('theme-media:'+key)).toBe(true)
 })
