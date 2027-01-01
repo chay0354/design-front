@@ -108,10 +108,10 @@ test('Design Builder mobile approvals, undo, lock and desktop restore', async ({
   const root = page.locator('.db')
   const click = (name: string) => root.getByRole('button', { name, exact: true }).click()
   await click('הצעות AI')
-  await click('אישור')
+  await click('כן')
   await click('ביטול')
   await expect(root.getByText('מנורת ראטן', { exact: true })).toBeVisible()
-  for (let i = 0; i < 3; i++) await click('אישור')
+  for (let i = 0; i < 3; i++) await click('כן')
   await click('יצירה')
   await click('השלמת חדר אוטומטית')
   await click('אישור כל ההצעה')
@@ -185,9 +185,8 @@ test('Design Builder signs in once, restores after closing, refreshes and signs 
   const reopened=await context.newPage()
   await page.close()
   await services(reopened)
-  // The app opens straight on the create page; the home with the quick actions is one step back.
+  // The app opens on the working home: what waits for approval comes first.
   await reopened.goto('/studio')
-  await reopened.getByRole('button',{name:'סטודיו',exact:true}).click()
   await expect(reopened.getByText('הסטודיו שלי')).toBeVisible()
   await expect(reopened.getByText('לוח ניהול')).toHaveCount(0)
   await reopened.evaluate(()=>{
@@ -197,7 +196,6 @@ test('Design Builder signs in once, restores after closing, refreshes and signs 
     localStorage.setItem(key,JSON.stringify(session))
   })
   await reopened.reload()
-  await reopened.getByRole('button',{name:'סטודיו',exact:true}).click()
   await expect(reopened.getByText('הסטודיו שלי')).toBeVisible()
   expect(refreshes).toBeGreaterThan(0)
   expect(logins).toBe(1)
@@ -219,10 +217,9 @@ test('Design Builder keeps phone actions visible and can remove an orphaned boar
     return r.fulfill({json:state})
   })
   await page.goto('/studio')
-  await page.getByRole('button',{name:'סטודיו',exact:true}).click()
   await page.getByPlaceholder('חיפוש חבילה').fill('no-such-package')
   await expect(page.getByText(/לא נמצאו חבילות בעבודה/)).toBeVisible()
-  await page.locator('.studio-cover').click()
+  await page.locator('[data-queue=products]').click()
   const nav=page.getByRole('navigation',{name:'כלי עיצוב'})
   await expect(nav).toBeInViewport()
   await nav.getByRole('button',{name:'הצעות AI',exact:true}).click()
@@ -247,13 +244,12 @@ test('Studio production styles lay out every mobile workspace and the actual nav
   await signIn(page,{is_admin:true})
   const items = [{id:'1',title:'מנורת ראטן',kind:'product',price:'159 ₪',supplier:'חנות עיצוב',image:'/assets/hero-room.jpg',url:'https://example.com/1',note:'ראטן טבעי',themeKeys:[],folderId:''}]
   await page.route('**/api/admin/studio',r=>r.fulfill({json:{items,folders:[]}}))
-  await page.route('**/api/admin/studio/builder',r=>r.fulfill({json:{revision:'',workspace:null}}))
+  await page.route('**/api/admin/studio/builder',r=>r.fulfill({json:{revision:'a',workspace:{version:1,boards:[{name:'חדר',id:'room',pieces:[],options:[],assets:[],roomWidth:350,concept:'',age:'0-2',gender:'unisex',scale:'warm-natural'}],reviews:{},searches:[]}}}))
   const errors: string[] = []
   page.on('pageerror', e=>errors.push(e.message))
   await page.goto('/studio')
-  await page.getByRole('button',{name:'סטודיו',exact:true}).click()
   const logo = page.locator('.studio-brand')
-  const cover = page.locator('.studio-cover')
+  const cover = page.locator('.st-home-queues')
   const links = page.locator('.studio-links')
   await expect(logo).toBeVisible()
   await expect(logo).toHaveCSS('width','116px')
@@ -270,7 +266,7 @@ test('Studio production styles lay out every mobile workspace and the actual nav
     if (process.env.STUDIO_SCREENSHOT_DIR) await page.screenshot({path:process.env.STUDIO_SCREENSHOT_DIR+'/'+name+'.png'})
   }
   await snap('home')
-  for(const [action,title] of [['שמירת מוצר','שמירת מוצר'],['העלאת הדמיה','העלאת הדמיה'],['חבילה חדשה','חבילה חדשה'],['תיקיות והשראה','לוח עיצוב']]){
+  for(const [action,title] of [['שמירת מוצר','שמירת מוצר'],['העלאת הדמיה','העלאת הדמיה'],['תיקיות והשראה','לוח עיצוב']]){
     await links.getByRole('button',{name:action}).click()
     await expect(page.getByRole('heading',{name:title})).toBeVisible()
     await expect(page.locator('.studio-form-section').first()).toHaveCSS('border-top-width','1px')
@@ -278,10 +274,10 @@ test('Studio production styles lay out every mobile workspace and the actual nav
     await page.getByRole('button',{name:'חזרה',exact:true}).click()
   }
   await page.locator('.studio-package-row').first().click()
-  await expect(page.locator('.studio-page-header')).toBeVisible()
+  await expect(page.getByRole('heading',{name:'בואי ניצור קולקציה'})).toBeVisible()
   await snap('package')
-  await page.getByRole('button',{name:'חזרה',exact:true}).click()
-  await cover.click()
+  await page.getByRole('button',{name:'סטודיו',exact:true}).click()
+  await cover.locator('button').first().click()
   const nav = page.getByRole('navigation',{name:'כלי עיצוב'})
   await expect(nav).toHaveCSS('position','fixed')
   for (const name of ['הצעות AI','ספרייה','הקולקציות שלי','יצירה']){
@@ -360,8 +356,8 @@ test('Design Builder: optional accessories, wall decision in the render request 
   const root = page.locator('.db')
   const click = (name: string) => root.getByRole('button', { name, exact: true }).click()
   await click('הצעות AI')
-  await click('אישור')
-  await click('אישור')
+  await click('כן')
+  await click('כן')
   await click('יצירה')
   await click('השלמת חדר אוטומטית')
   await click('אישור כל ההצעה')

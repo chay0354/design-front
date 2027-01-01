@@ -118,7 +118,7 @@ async function studio(page: Page) {
   await page.goto('/studio?builder=1')
   const root = page.locator('.db')
   await root.getByRole('button', { name: 'הצעות AI', exact: true }).click()
-  for (let i = 0; i < 5; i++) await root.getByRole('button', { name: 'אישור', exact: true }).click()
+  for (let i = 0; i < 5; i++) await root.getByRole('button', { name: 'כן', exact: true }).click()
   await root.getByRole('button', { name: 'יצירה', exact: true }).click()
   return { ...ctx, root, state }
 }

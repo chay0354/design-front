@@ -11,12 +11,13 @@ import { moodboardApproved, supplierRows } from './moodboard'
 
 type Common = { doc: Workspace; pool: Product[]; openBoard: (id: string, tab?: number) => void }
 const draftId = (b: Board) => 'studio' + b.id.replace(/-/g, '').slice(0, 30)
-const cover = (b: Board, pool: Product[]) => b.assets.find((a) => a.kind === 'render' && a.approved)?.url || pool.find((p) => b.pieces.some((x) => x.id === p.id) && p.image)?.image
+export const boardCover = (b: Board, pool: Product[]) => b.assets.find((a) => a.kind === 'render' && a.approved)?.url || pool.find((p) => b.pieces.some((x) => x.id === p.id) && p.image)?.image
+export const boardState = (b: Board, themes: CustomTheme[]) => (!b.draft ? 'work' : themes.some((t) => t.id === draftId(b) && !t.hidden) ? 'live' : 'draft')
 const date = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('he-IL') : '')
 
 /** Every board in one place, by where it stands: in work, waiting on the site as a hidden draft, or live. */
 export function Collections({ doc, pool, openBoard, themes }: Common & { themes: CustomTheme[] }) {
-  const stateOf = (b: Board) => (!b.draft ? 'work' : themes.some((t) => t.id === draftId(b) && !t.hidden) ? 'live' : 'draft')
+  const stateOf = (b: Board) => boardState(b, themes)
   const groups = [
     ['work', 'טיוטות בעבודה', 'עדיין רק בסטודיו.'],
     ['draft', 'ממתינות לפרסום', 'הועברו לאתר כטיוטה מוסתרת. הלקוחות לא רואים אותן.'],
@@ -34,7 +35,7 @@ export function Collections({ doc, pool, openBoard, themes }: Common & { themes:
             <div className="db-collections">
               {boards.map((b) => (
                 <button key={b.id} onClick={() => openBoard(b.id)}>
-                  <StudioPhoto src={cover(b, pool)} alt="" />
+                  <StudioPhoto src={boardCover(b, pool)} alt="" />
                   <strong dir="auto">{b.name}</strong>
                   <small>{[b.topic, b.style, 'גיל ' + b.age, b.pieces.length + ' פריטים', date(b.draftAt || b.createdAt)].filter(Boolean).join(' · ')}</small>
                 </button>

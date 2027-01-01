@@ -1,7 +1,7 @@
 import { useAuth } from '../contexts/AuthContext'
 import { StudioSetup, defaults, destinations, type Preferences } from '../studio/StudioSetup'
-import { StudioPhoto } from '../studio/StudioPhoto'
 import type { ProductFacts } from '../studio/model'
+import { StudioHome, type HomePackage } from '../studio/StudioHome'
 import { DesignBuilder } from '../studio/DesignBuilder'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -28,7 +28,6 @@ import { CATALOG_GENDERS, PACKAGE_AGE_GROUPS, THEME_CATALOG, type CatalogGender,
 import { SECTIONS, masterCount, newItemId, type SectionId, type WallType, WALL_LABEL } from '../data/themeProducts'
 import { emptyThemeMedia, getThemeMedia, renderKey } from '../data/themeMedia'
 import { getThemeColorScaleIds, themeCatalogKey } from '../data/themeColorScales'
-import { newCustomThemeId } from '../data/customThemes'
 import { apiFetch } from '../utils/backend'
 import { productKey } from '../utils/productKey'
 import { convertForItems } from '../utils/affiliate'
@@ -66,7 +65,7 @@ interface ThemeRef {
   ageId: PackageAgeGroupId
   theme: CatalogTheme
 }
-type View = 'builder' | 'home' | 'product' | 'render' | 'board' | 'theme-new' | 'package'
+type View = 'builder' | 'home' | 'product' | 'render' | 'board' | 'package'
 
 const GENDER_LABEL: Record<CatalogGender, string> = { boy: 'בנים', girl: 'בנות', unisex: 'ניטרלי' }
 const PLACEHOLDER = '/assets/packages/item-decor.svg'
@@ -135,10 +134,13 @@ function PackagePicker({ themes, value, onChange, multiple = true }: { themes: T
 export function StudioPage() {
   const { logout } = useAuth()
   const [params, setParams] = useSearchParams()
-  const { getThemeProducts, saveThemeProducts, getThemeMediaFor, saveThemeMedia, uploadImage, colorScales, customThemes, saveCustomThemes, packages } = useData()
+  const { getThemeProducts, saveThemeProducts, getThemeMediaFor, saveThemeMedia, uploadImage, colorScales, customThemes, packages } = useData()
   const [preferences, configure] = useState(defaults)
   const initial = useRef(!params.has('shared') && !params.has('setup') && !params.has('builder'))
   const [firstTab, setFirstTab] = useState(2)
+  const [queue, setQueue] = useState<'products' | 'collections'>('products')
+  const [openKey, setOpenKey] = useState(params.get('collection') || '')
+  const [fresh, setFresh] = useState(false)
   const [items, setItems] = useState<StudioItem[]>([])
   const [folders, setFolders] = useState<Folder[]>([])
   const [loading, setLoading] = useState(true)
@@ -147,7 +149,6 @@ export function StudioPage() {
   const [view, setView] = useState<View>(params.get('builder') === '1' ? 'builder' : 'home')
   const [packageKey, setPackageKey] = useState('')
   const [shared, setShared] = useState<{ text: string; url: string; files: File[] } | null>(null)
-  const [query, setQuery] = useState('')
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const themes = useMemo(allThemes, [customThemes])
 
@@ -241,14 +242,14 @@ export function StudioPage() {
       pool: items.filter((i) => i.themeKeys.includes(ref.key)).length,
       chosen: masterCount(getThemeProducts(ref.gender, ref.ageId, ref.theme.id).products),
       renders: Object.values(media.renders).filter((r) => r.hero).length + Object.keys(media.drafts ?? {}).length,
-      hero: Object.values(media.renders).find((r) => r.hero)?.hero || '',
+      hero: Object.values(media.renders).find((r) => r.hero)?.hero || Object.values(media.drafts ?? {})[0]?.url || '',
     }
   }
-  const working = themes
-    .map((ref) => ({ ref, ...stats(ref) }))
-    .filter((t) => t.pool || t.renders || (t.chosen && packages.some((p) => p.id.startsWith(`${t.ref.theme.id}-${t.ref.gender}-${t.ref.ageId}-`))))
-    .filter((t) => !query.trim() || t.ref.theme.name.includes(query.trim()))
+  // Packages of the site that are in work or published. A package that was never started is not "in work".
+  const homePackages: HomePackage[] = themes.map((ref) => ({ ref, ...stats(ref), live: !!ref.theme.custom && !ref.theme.hidden }))
+    .filter((t) => t.pool || t.renders || t.live || (t.chosen && packages.some((p) => p.id.startsWith(`${t.ref.theme.id}-${t.ref.gender}-${t.ref.ageId}-`))))
     .sort((a, b) => b.pool + b.renders - (a.pool + a.renders))
+    .map((t) => ({ key: t.ref.key, draftKey: t.ref.key, name: t.ref.theme.name, age: t.ref.ageId, gender: t.ref.gender, image: t.hero, live: t.live, facts: `${t.chosen} ברשימת הקנייה · ${t.pool} שמורים בסטודיו · ${t.renders} הדמיות` }))
 
   const go = (next: View, key = '') => {
     initial.current = false
@@ -273,7 +274,7 @@ export function StudioPage() {
         {error && <p className="mb-3 rounded-2xl bg-[#FCF2F1] px-4 py-3 text-sm text-[#A05A5A]">{error}</p>}
 
         {loading && <p>טוען את הסטודיו…</p>}
-        {view === 'builder' && !loading && <DesignBuilder preferences={preferences} firstTab={firstTab} openKey={params.get('collection') || ''} items={items} refresh={load} add={addItem} patch={updateItem} close={() => go('home')} />}
+        {view === 'builder' && !loading && <DesignBuilder preferences={preferences} firstTab={firstTab} queue={queue} fresh={fresh} openKey={openKey} items={items} refresh={load} add={addItem} patch={updateItem} close={() => go('home')} />}
         {view === 'home' && (
           <>
             <div className="studio-masthead">
@@ -282,58 +283,28 @@ export function StudioPage() {
             </div>
             <h2 className="studio-home-title">הסטודיו שלי</h2>
             {!loading && !error && params.has('setup') && <StudioSetup settings={preferences} onSave={configure} embedded={false} />}
-            <button className="studio-cover grid w-full text-right" onClick={() => go('builder')}>
-              <span className="studio-cover-copy"><strong dir="ltr">Design Builder</strong><span>בחירת מוצרים, עיצוב חדר והכנת חבילה</span><em>כניסה לסביבת העיצוב <ArrowRight size={15} aria-hidden className="rotate-180"/></em></span>
-              <StudioPhoto src="/assets/hero-room.jpg" alt="" />
-            </button>
+            {!loading && <StudioHome items={items} themes={customThemes} packages={homePackages} refresh={load}
+              openQueue={(q) => { setQueue(q); setFirstTab(0); setOpenKey(''); setFresh(false); go('builder') }}
+              openBoard={(id) => { setFirstTab(2); setOpenKey(id); setFresh(false); go('builder') }}
+              openPackage={(key) => go('package', key)} />}
+            <h3 className="studio-section-title">קיצורי עבודה</h3>
             <div className="studio-links grid grid-cols-2">
               {(
                 [
                   ['product', 'שמירת מוצר', Link2],
                   ['render', 'העלאת הדמיה', ImagePlus],
-                  ['theme-new', 'חבילה חדשה', FolderPlus],
+                  ['builder', 'חבילה חדשה', FolderPlus],
                   ['board', 'תיקיות והשראה', LayoutGrid],
                 ] as const
               ).map(([target, text, Icon]) => (
-                <button key={target} type="button" onClick={() => go(target)}>
+                <button key={target} type="button" onClick={() => { if (target === 'builder') { setFirstTab(2); setOpenKey(''); setFresh(true) } go(target) }}>
                   <Icon className="h-7 w-7 text-[#8A6A52]" strokeWidth={1.5} />
                   <span>{text}</span>
                   <ChevronLeft className="studio-link-arrow" aria-hidden size={14}/>
                 </button>
               ))}
             </div>
-            {!loading && !error && !params.has('setup') && <details className="studio-install">
-              <summary className="cursor-pointer py-2.5">התקנה על מסך הבית</summary>
-              <StudioSetup settings={preferences} onSave={configure} embedded={false} />
-            </details>}
-            <div className="studio-search">
-              <Search className="h-4 w-4 text-[#7E7469]" />
-              <input className="w-full bg-transparent py-1.5 text-sm focus:outline-none" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="חיפוש חבילה" />
-            </div>
-            <h3 className="studio-section-title">חבילות בעבודה</h3>
-            {loading ? (
-              <Loader2 className="mx-auto h-5 w-5 animate-spin text-[#8A6A52]" />
-            ) : (
-              <div className="studio-package-list">
-                {query.trim() && !working.length && <p className="p-4 text-sm">לא נמצאו חבילות בעבודה שמתאימות לחיפוש.</p>}
-                {(working.length || query.trim() ? working : themes.slice(0, 6).map((ref) => ({ ref, ...stats(ref) }))).map((t) => (
-                  <button key={t.ref.key} type="button" onClick={() => go('package', t.ref.key)} className="studio-package-row">
-                    <span className="studio-package-image">{!t.hero ? <LayoutGrid strokeWidth={1.2} size={22}/> : <StudioPhoto src={t.hero} alt="" className="h-full w-full object-cover" />}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-base font-normal">{t.ref.theme.name}</span>
-                      <span className="block text-xs text-[#7E7469]">
-                        {GENDER_LABEL[t.ref.gender]} · {t.ref.ageId}
-                      </span>
-                      <span className="mt-1 block text-sm text-[#6B6158]">
-                        {t.pool} במאגר · {t.chosen} נבחרים · {t.renders} הדמיות
-                      </span>
-                    </span>
-                    <ChevronLeft className="h-5 w-5 text-[#7E7469]" />
-                  </button>
-                ))}
-              </div>
-            )}
-
+            {!params.has('setup') && <Link className="studio-settings-link" to="/studio?setup=1">התקנה על מסך הבית</Link>}
           </>
         )}
 
@@ -401,25 +372,6 @@ export function StudioPage() {
               onReload={load}
               onAddNote={async (note, folderId) => {
                 await addItem({ kind: 'note', note, title: note.slice(0, 40), folderId })
-              }}
-            />
-          </>
-        )}
-
-        {view === 'theme-new' && (
-          <>
-            {header('חבילה חדשה')}
-            <NewTheme
-              colorScaleIds={colorScales.map((s) => s.id)}
-              colorScaleNames={Object.fromEntries(colorScales.map((s) => [s.id, s.name]))}
-              onSave={async (input) => {
-                // Starts as a draft: published from the admin once products and visualizations are in.
-                const theme = { id: newCustomThemeId(), ...input.theme, hidden: true }
-                await saveCustomThemes([...customThemes, theme])
-                const settings = await apiFetch<{ themeColorScales?: Record<string, string[]> }>('/api/admin/settings')
-                await apiFetch('/api/admin/settings', { method: 'PUT', body: { themeColorScales: { ...(settings.themeColorScales ?? {}), [themeCatalogKey(theme.gender, theme.ageId, theme.id)]: input.scales } } })
-                flash('החבילה נוצרה כטיוטה')
-                go('package', themeCatalogKey(theme.gender, theme.ageId, theme.id))
               }}
             />
           </>
@@ -974,73 +926,6 @@ function Board({
           />
         </label>
       </div>
-    </div>
-  )
-}
-
-function NewTheme({
-  colorScaleIds,
-  colorScaleNames,
-  onSave,
-}: {
-  colorScaleIds: string[]
-  colorScaleNames: Record<string, string>
-  onSave: (input: { theme: { name: string; gender: CatalogGender; ageId: PackageAgeGroupId; concept: string }; scales: string[] }) => Promise<void>
-}) {
-  const [gender, setGender] = useState<CatalogGender>('girl')
-  const [ageId, setAgeId] = useState<PackageAgeGroupId>('0-2')
-  const [name, setName] = useState('')
-  const [concept, setConcept] = useState('')
-  const [scales, setScales] = useState<string[]>(colorScaleIds.slice(0, 4))
-  const [saving, setSaving] = useState(false)
-  const taken = THEME_CATALOG[gender][ageId].some((t) => t.name.trim() === name.trim())
-  const seg = (on: boolean) => `rounded-xl px-3 py-2 text-sm ${on ? 'bg-[#8A6A52] text-white' : 'bg-[#FBF9F6] text-[#6B6158]'}`
-  return (
-    <div className="space-y-4">
-      <div className={`${card} space-y-3`}>
-        <div className="flex gap-2">
-          {CATALOG_GENDERS.map((g) => (
-            <button key={g.id} type="button" className={seg(gender === g.id)} onClick={() => setGender(g.id)}>
-              {g.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          {PACKAGE_AGE_GROUPS.map((a) => (
-            <button key={a.id} type="button" className={seg(ageId === a.id)} onClick={() => setAgeId(a.id)}>
-              {a.label}
-            </button>
-          ))}
-        </div>
-        <input className={field} value={name} onChange={(e) => setName(e.target.value)} placeholder="שם החבילה (למשל Boho Baby)" />
-        {taken && <p className="text-xs text-[#A05A5A]">כבר יש חבילה בשם הזה במגדר ובגיל האלה</p>}
-        <textarea className={`${field} h-24`} value={concept} onChange={(e) => setConcept(e.target.value)} placeholder="הקונספט העיצובי" />
-      </div>
-      <div className={card}>
-        <p className="mb-2 text-sm font-medium">סקאלות גוונים</p>
-        <div className="flex flex-wrap gap-2">
-          {colorScaleIds.map((id) => (
-            <button key={id} type="button" className={seg(scales.includes(id))} onClick={() => setScales((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))}>
-              {colorScaleNames[id] ?? id}
-            </button>
-          ))}
-        </div>
-      </div>
-      <button
-        type="button"
-        className={primary}
-        disabled={saving || !name.trim() || taken || !scales.length}
-        onClick={async () => {
-          setSaving(true)
-          try {
-            await onSave({ theme: { name: name.trim(), gender, ageId, concept: concept.trim() }, scales })
-          } finally {
-            setSaving(false)
-          }
-        }}
-      >
-        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} יצירת החבילה
-      </button>
     </div>
   )
 }
