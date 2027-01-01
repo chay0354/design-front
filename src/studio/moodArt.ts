@@ -56,12 +56,23 @@ export function moodArt(b: Board, products: Product[]): ArtLayout {
     rest.forEach((p, i) => { const size = width / 6 - 10; place(p, { x: pad + 5 + (i % 6) * (width / 6), y: top + height + Math.floor(i / 6) * (width / 6), w: size, h: size }, TILT[i % 6], 3) })
     height += Math.ceil(rest.length / 6) * (width / 6)
   } else {
-    const cols = products.length <= 4 ? 2 : 3
-    const cell = width / cols
-    products.forEach((p, i) => { const size = cell - 50; place(p, { x: pad + 25 + (i % cols) * cell, y: top + 25 + Math.floor(i / cols) * cell, w: size, h: size }, TILT[i % 6], 3) })
-    height = Math.max(1, Math.ceil(products.length / cols)) * cell
+    // Compact editorial layout, not a uniform grid, when the collection is still growing.
+    const spots = [[0.27,0.01,0.43,1],[0.02,0.19,0.33,3],[0.65,0.20,0.33,4],[0.29,0.40,0.45,2],[0.03,0.55,0.29,4],[0.69,0.54,0.28,5],[0.18,0.78,0.27,6],[0.48,0.78,0.28,7],[0.74,0.82,0.22,8]]
+    const order=[...products].sort((a,b)=>Number(b.category==='מנורה')-Number(a.category==='מנורה')||Number(b.category==='שטיח')-Number(a.category==='שטיח'))
+    height=0
+    order.forEach((p,i)=>{const [x,y,w,z]=products.length===1?[.15,.02,.7,1]:spots[i];const size=w*width;place(p,{x:pad+x*width,y:top+12+y*width,w:size,h:size},TILT[i%6],z);height=Math.max(height,y*width+size+32)})
+    height=Math.max(height,width*.52)
   }
   const canvas = { x: pad, y: top, w: width, h: height }
+  // The same normalized transforms are consumed by the DOM and JPEG renderer.
+  for(const item of items){
+    const p=b.pieces.find(x=>x.id===item.id)
+    const pose=p?.moodPose
+    if(pose){
+      const size=Math.min(canvas.w,canvas.h)*Math.max(.08,Math.min(.95,pose.w))
+      item.w=item.h=size;item.x=canvas.x+Math.max(0,Math.min(canvas.w-size,pose.x*canvas.w));item.y=canvas.y+Math.max(0,Math.min(canvas.h-size,pose.y*canvas.h));item.rot=pose.rotation;item.z=pose.z
+    }
+  }
   const y0 = top + height + 24
   const cell = width / 4
   const samples = boardPalette(b)

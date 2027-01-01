@@ -20,7 +20,7 @@ export function useCuration(onNews?: () => void) {
     set(next)
   }, [])
   const running = state?.status === 'running'
-  const waiting = state?.proposals.filter((p) => p.status === 'waiting').length ?? 0
+  const waiting = state?.proposals.filter((p) => p.status === 'waiting' && (!state?.profile || p.dnaVersion === state.profile.version)).length ?? 0
   const needsMore = running && waiting < (state?.settings.maxCollections ?? 8) && (state?.run?.added ?? 0) < (state?.settings.maxProducts ?? 120)
   const ticking = useRef(false)
   useEffect(() => {

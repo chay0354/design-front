@@ -11,11 +11,12 @@ export function useWorkspace(refresh: () => Promise<void>, roomWidth:number) {
   const [conflict, block] = useState(false)
   const [tick, retry] = useState(0)
   const history = useRef<Workspace[]>([])
+  const future = useRef<Workspace[]>([])
   const state = useRef({ revision: '', dirty: false, writing: false, seq: 0 })
   function change(next: Workspace, record = true) {
     if (!record && next.boards.some((b) => b.draft && !doc?.boards.find((x) => x.id === b.id)?.draft))
       history.current = []
-    if (record && doc) history.current = [doc, ...history.current.slice(0, 24)]
+    if (record && doc) {history.current = [doc, ...history.current.slice(0, 24)]; future.current=[]}
     state.current.dirty = true
     state.current.seq++
     set(next)
@@ -23,8 +24,9 @@ export function useWorkspace(refresh: () => Promise<void>, roomWidth:number) {
   }
   function undo() {
     const prev = history.current.shift()
-    if (prev) change(prev, false)
+    if (prev && doc) {future.current=[doc,...future.current.slice(0,24)];change(prev,false)}
   }
+  function redo(){const next=future.current.shift();if(next&&doc){history.current=[doc,...history.current.slice(0,24)];change(next,false)}}
   useEffect(() => {
     let active = true
     const s = state.current
@@ -37,6 +39,7 @@ export function useWorkspace(refresh: () => Promise<void>, roomWidth:number) {
         fail('')
         if (r.revision !== s.revision || !doc) {
           history.current = []
+          future.current = []
           s.revision = r.revision
           set(r.workspace ?? { version: 1, boards: [{...blank(),roomWidth}], reviews: {}, searches: [] })
         }
@@ -102,6 +105,7 @@ export function useWorkspace(refresh: () => Promise<void>, roomWidth:number) {
     change,
     undo,
     canUndo: !!history.current.length,
+    redo, canRedo: !!future.current.length,
     error,
     saving,
     conflict,

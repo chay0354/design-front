@@ -7,7 +7,7 @@ import { Engine } from './Engine'
 import { StudioPhoto } from './StudioPhoto'
 import { useCuration } from './useCuration'
 import { AUDIENCE } from './curation'
-import { classify, openPlan, type Board, type Product, type Workspace } from './model'
+import { classify, requiresVerification, openPlan, type Board, type Product, type Workspace } from './model'
 import { boardCover, boardState } from './StudioViews'
 import type { CustomTheme } from '../data/customThemes'
 
@@ -29,7 +29,7 @@ export function StudioHome({ items, themes, packages, refresh, openQueue, openBo
     return () => { active = false }
   }, [])
   const pool: Product[] = items.filter((x) => x.kind === 'product').map((x) => ({ ...x, ...classify(x), ...doc?.reviews[x.id] }))
-  const products = pool.filter((x) => x.status === 'pending')
+  const products = pool.filter((x) => x.status === 'pending'&&!requiresVerification(x))
   const proposals = curation.state?.proposals.filter((x) => x.status === 'waiting') || []
   const q = query.trim().toLowerCase()
   const boards = (doc?.boards || []).map((b) => ({ b, state: boardState(b, themes) }))

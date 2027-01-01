@@ -183,17 +183,17 @@ export function Production({
   const valid = !missing.length && !!scale && !b.draft
   const costs= picked.reduce<Record<string,number>>((acc,p)=>{const value=amounts(p);const currency=p.facts?.currency||(/₪|ILS/.test(p.price)?'ILS':/USD|\$/.test(p.price)?'USD':/EUR|€/.test(p.price)?'EUR':'');if(value!==null&&currency)acc[currency]=(acc[currency]||0)+value*p.quantity;return acc},{})
   
-  const source = kind === 'render' ? b.base : hero
+  const source = (kind === 'render' ? b.base : hero)||''
   const asset = (url: string, extra: Partial<Asset> = {}): Asset => ({ kind: kind === 'fix' ? 'render' : kind, url, approved: false, at: new Date().toISOString(), ...(kind==='angle'?{angle}:{}), ...(kind==='fix'?{fix:true}:{}), ...extra })
   const append = (url: string, extra: Partial<Asset> = {}, board: Partial<Board> = {}) => update({ assets: [asset(url, extra), ...b.assets], ...board })
   // A main render is paid for only on approved decisions, and the moodboard JPEG is drawn at that very moment.
   const keepSiteMark = (image: MoodImage): MoodImage => ({ ...image, ...(b.moodImage?.forSite && b.moodImage.key === image.key ? { forSite: true } : {}) })
   const blockers = kind === 'render' ? renderBlockers(b) : []
-  const inputIssues = generationInputIssues(b,pool,source,!!scale)
+  const inputIssues = generationInputIssues(b,pool,source,!!scale,kind==='render')
   const canGenerate = !busy && ready && !blockers.length && !inputIssues.length
   const snapshot = async () => (kind === 'render' ? (await snapshotMoodboard(b, picked, (f) => uploadImage(f, 'package-gallery'))).image : undefined)
   async function generate() {
-    if (!source || (kind!=='teaser' && !window.confirm('לשלוח בקשה למנוע ההדמיה? הפעולה עשויה לחייב את חשבון הסטודיו.'))) return
+    if ((!source&&kind!=='render') || (kind!=='teaser' && !window.confirm('לשלוח בקשה למנוע ההדמיה? הפעולה עשויה לחייב את חשבון הסטודיו.'))) return
     const mood=await snapshot()
     const job=await generationJob(b,pool,scale,kind,source,prompt,angle,mood)
     const started=performance.now()
@@ -204,7 +204,7 @@ export function Production({
   const [compareWith,setCompareWith]=useState<string[]>([])
   /** The same request on several engines, side by side: the engine is chosen by results, not by a fixed supplier. */
   async function compareEngines() {
-    if (!source || compareWith.length < 2) return
+    if ((!source&&kind!=='render') || compareWith.length < 2) return
     const cost = (engines?.costPerImage || 0) * compareWith.length
     if (!window.confirm('להריץ את אותה בקשה על '+compareWith.length+' מנועים? אומדן $'+cost.toFixed(2)+' USD.')) return
     const mood=await snapshot()
@@ -217,7 +217,7 @@ export function Production({
         made.push(asset(result.url,{engine:result.model||engine,seconds:Math.round((performance.now()-started)/1000),...(mood?{moodboard:mood.url}:{})}))
       } catch (e) { failed.push(engine+': '+String(e)) }
     }
-    if (made.length) update({ assets: [...made, ...b.assets] })
+    if (made.length) update({ assets: [...made, ...b.assets], ...(mood?{moodImage:keepSiteMark(mood)}:{}) })
     if (failed.length) throw new Error('חלק מהמנועים נכשלו · '+failed.join(' · '))
   }
   const aiAssets = b.assets.filter(a => a.kind !== 'teaser' && !a.uploaded)
@@ -225,7 +225,7 @@ export function Production({
   const started = b.createdAt || b.assets.map(a=>a.at).sort()[0]
   const hours = started ? ((new Date(b.draftAt || Date.now()).getTime() - new Date(started).getTime()) / 36e5) : null
   async function enqueue() {
-    if(!source)return
+    if(!source&&kind!=='render')return
     const status=await apiFetch<QueueStatus>('/api/admin/studio/queue')
     const cost=kind==='teaser'?0:status.estimatedUsd
     if(!confirm('להוסיף משימה אחת לרקע? אומדן עלות: $'+cost.toFixed(2)+' USD. לא תתבצע הרצה חוזרת ללא אישור.'))return
@@ -236,10 +236,10 @@ export function Production({
     setQueueOpen(true);await refreshQueue()
   }
   async function attach(job:QueueJob){
-    const origin=job.kind==='render'?b.base:hero
-    if(!origin||!job.url||boardFingerprint(b,pool,origin)!==job.fingerprint)throw new Error('הלוח השתנה מאז ההרצה. יש ליצור תוצר חדש.')
+    const origin=(job.kind==='render'?b.base:hero)||''
+    if((!origin&&job.kind!=='render')||!job.url||boardFingerprint(b,pool,origin)!==job.fingerprint)throw new Error('הלוח השתנה מאז ההרצה. יש ליצור תוצר חדש.')
     if(b.assets.some(a=>a.url===job.url))return
-    update({assets:[{kind:job.kind==='touchup'?'render':job.kind,url:job.url,approved:false,at:new Date().toISOString(),...(job.angle?{angle:job.angle}:{})},...b.assets]})
+    update({assets:[{kind:job.kind==='touchup'?'render':job.kind,url:job.url,approved:false,at:new Date().toISOString(),...(job.angle?{angle:job.angle}:{}),...(job.kind==='touchup'?{fix:true}:{}),...(job.input.refs?.moodboard?.url?{moodboard:job.input.refs.moodboard.url}:{}),...(job.input.engine?{engine:job.input.engine}:{})},...b.assets]})
   }
   const row = (p: Product) => ({
     name: p.title,
@@ -314,7 +314,7 @@ export function Production({
       {renderError && <p role="alert" data-render-error>{renderError}</p>}
       <div className="db-fields">
         <label>
-          תמונת החדר המקורית
+          צילום חדר סטודיו (לא חובה להדמיה ראשית)
           <FilePicker caption="בחירת תמונה"
             accept="image/*"
             onChange={(e) => {
@@ -335,6 +335,7 @@ export function Production({
         </label>
       </div>
       {kind==='angle'&&<label>זווית נדרשת<select value={angle} onChange={e=>setAngle(+e.target.value)}><option value={1}>מבט למיטה</option><option value={2}>מבט לחלון</option><option value={3}>מבט מהפינה הנגדית</option></select></label>}
+      {kind==='render'&&!b.base&&<p>הדמיית קונספט מתוך המודבורד והמוצרים האמיתיים, לא חדר לקוח ולא תכנית מידות.</p>}
       {source && <img className="db-source" src={source} alt="מקור" />}
       <textarea
         placeholder="הוראות למנוע ההדמיה, זווית או תיקון נקודתי"

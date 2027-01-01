@@ -4,7 +4,7 @@ import { wallInstruction, type Board, type MoodImage, type Product } from './mod
 import { moodboardKey, moodContent, renderBlockers, renderBrief } from './moodboard'
 import type { ColorScale } from '../data/colorScales'
 export type GenerationKind = 'render'|'angle'|'teaser'|'fix'
-export type QueueJob = {id:string;boardId:string;fingerprint:string;kind:'render'|'angle'|'teaser'|'touchup';angle?:number;status:'queued'|'running'|'done'|'failed'|'cancelled';estimatedUsd:number;createdAt:number;finishedAt?:number;url?:string;error?:string;input:{themeName:string;sourceUrl:string}}
+export type QueueJob = {id:string;boardId:string;fingerprint:string;kind:'render'|'angle'|'teaser'|'touchup';angle?:number;status:'queued'|'running'|'done'|'failed'|'cancelled';estimatedUsd:number;createdAt:number;finishedAt?:number;url?:string;error?:string;input:{themeName:string;sourceUrl:string;refs?:{moodboard?:{url:string}};engine?:string}}
 export type QueueStatus = { jobs: QueueJob[]; estimatedUsd: number }
 export function boardFingerprint(b:Board,pool:Product[],source:string) {
   const data=JSON.stringify([b.id,b.name,b.concept,b.scale,b.roomWidth,b.roomHeight,b.wallMode||'single',b.wallFinish||'paint',...(b.wallLayout||b.shades?.length?[wallInstruction(b)]:[]),...(b.composition||b.materials?.length||b.removedPalette?.length?[moodContent(b)]:[]),b.pieces,b.pieces.map(p=>{const x=pool.find(y=>y.id===p.id);return [x?.title,x?.image,x?.url,x?.variant,x?.size,x?.status]}),source])
@@ -13,12 +13,12 @@ export function boardFingerprint(b:Board,pool:Product[],source:string) {
   return (a>>>0).toString(36)+'-'+(c>>>0).toString(36)
 }
 export function generationReady(b:Board,pool:Product[],source:string){
-  return generationInputIssues(b,pool,source).length===0
+  return generationInputIssues(b,pool,source,true,true).length===0
 }
 /** One readiness check for both the UI and actual requests. */
-export function generationInputIssues(b:Board,pool:Product[],source:string|undefined,hasScale=true){
+export function generationInputIssues(b:Board,pool:Product[],source:string|undefined,hasScale=true,conceptOnly=false){
   const issues: string[] = []
-  if(!source)issues.push('תמונת מקור')
+  if(!source&&!conceptOnly)issues.push('תמונת מקור')
   if(!hasScale)issues.push('משפחת גוונים')
   if(!b.pieces.length)issues.push('לפחות מוצר אחד בלוח')
   else for(const piece of b.pieces){
@@ -43,7 +43,7 @@ function ageInstruction(b: Board) {
   return 'The room is for ages ' + range[0] + '-' + range[1] + (b.age === '11-17' ? ': a teenager\'s room, mature styling and full-size furniture, no toys or nursery items. ' : '. ')
 }
 export async function generationJob(b:Board,pool:Product[],scale:ColorScale | undefined,kind:GenerationKind,source:string,prompt='',angle=1,mood?:MoodImage){
-  const missing=generationInputIssues(b,pool,source,!!scale)
+  const missing=generationInputIssues(b,pool,source,!!scale,kind==='render')
   if(!scale||missing.length)throw new Error('לפני הפקת הדמיה חסר: '+missing.join(' · '))
   if(kind==='render'){
     const open=renderBlockers(b)
@@ -65,9 +65,9 @@ export async function generationJob(b:Board,pool:Product[],scale:ColorScale | un
   }
   const body={
     mode:kind==='teaser'?'studio-teaser':kind==='render'?'studio-render':kind==='angle'?'studio-angle':'touchup',
-    sourceUrl:source,themeName:b.name,themeNote:b.concept,scale,
+    sourceUrl:source||'',themeName:b.name,themeNote:b.concept,scale,
     refs:{...(kind==='render'&&mood?{moodboard:{url:mood.url,sha256:mood.sha256,mimeType:'image/jpeg',collectionVersionId:b.id,renderRequestId:crypto.randomUUID()},brief:(renderBrief(b)+'\nItems:\n'+items.join('\n')).slice(0,7000)}:{}),extra:refs,studio:true,labels:lead.map(p=>[p.title,p.variant,p.size,'quantity '+p.position.qty,p.position.optional?'optional':'required'].filter(Boolean).join(' · '))},
-    prompt:[kind==='render'?'Furnish the supplied room with the referenced products. Keep centered window, 2.4m ceiling, natural Roman shade, bed in corner and realistic proportions. '+ageInstruction(b)+wallInstruction(b)+' Items marked required must appear; items marked optional accessory may be left out if the space is too tight.':kind==='angle'?'Show this exact approved room from '+(['','an angle facing the bed','an angle facing the window','an angle from the opposite corner'][angle])+', keeping every object fixed.':kind==='teaser'?'Square collage using only the approved products.':'Only correct the requested detail.',prompt,...items].join('\n').slice(0,2000),
+    prompt:[kind==='render'?(source?'Furnish the supplied studio room with the referenced products. Keep centered window, 2.4m ceiling, natural Roman shade, bed in corner and realistic proportions. ':'Create a conceptual catalogue room, not a measured client room: neutral basic architecture, age-appropriate base furniture, centered window, natural Roman shade, 2.4m studio reference ceiling and realistic proportions. Use only actual referenced styling products; do not invent purchasable items. ')+ageInstruction(b)+wallInstruction(b)+' Items marked required must appear; items marked optional accessory may be left out if the space is too tight.':kind==='angle'?'Show this exact approved room from '+(['','an angle facing the bed','an angle facing the window','an angle from the opposite corner'][angle])+', keeping every object fixed.':kind==='teaser'?'Square collage using only the approved products.':'Only correct the requested detail.',prompt,...items].join('\n').slice(0,2000),
   }
   return {boardId:b.id,fingerprint:boardFingerprint(b,pool,source),input:body,angle:kind==='angle'?angle:undefined}
 }

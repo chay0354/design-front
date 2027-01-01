@@ -15,7 +15,7 @@ import type { StudioItem } from '../pages/StudioPage'
  * both photos and an affiliate link to that exact model.
  */
 
-export type Model = { skuId: string; name: string; color: string; size: string; image: string; price: string; available: boolean | null }
+export type Model = { skuId: string; name: string; color: string; size: string; image: string; price: string; available: boolean | null; currency?:string; deliveryIsrael?:boolean }
 type Variants = {
   url: string
   productId: string
@@ -119,7 +119,7 @@ export function VariantPicker({
     notify('')
     setBusy('בוחר ומעבד את התמונה…')
     try {
-      const { image } = await apiFetch<{ image: string }>('/api/admin/products/pick-image', { body: { images: base.images, variantImage: next?.image || '' } })
+      const { image } = next?.image?{image:next.image}:await apiFetch<{ image: string }>('/api/admin/products/pick-image', { body: { images: base.images, variantImage: '' } })
       if (ticket !== run.current) return
       setSource(image)
       const [processed, affiliate] = await Promise.all([
@@ -161,10 +161,6 @@ export function VariantPicker({
 
   async function save(status: Status) {
     if (!data) return
-    if (status === 'rejected' && !item) {
-      reset()
-      return
-    }
     setBusy('שומר…')
     try {
       const skuId = model?.skuId || ''
@@ -186,7 +182,10 @@ export function VariantPicker({
         linkStatus: link?.status || '',
         linkKeepsVariant: link?.keepsVariant === true ? 'yes' : link?.keepsVariant === false ? 'no' : '',
         supplierImages: data.images.join('\n').slice(0, 1200),
-        currency: data.currency,
+        currency: model?model.currency||'':data.currency,
+        availability:model?.available===true?'in':model?.available===false?'out':'',
+        marketDelivery:model?.deliveryIsrael===true?'verified_match':'',
+        checkedAt:new Date().toISOString(),
         source: 'בחירת דגם',
       }
       const fields: Partial<StudioItem> = {
@@ -196,12 +195,13 @@ export function VariantPicker({
         productKey: data.productId && skuId ? `aliexpress:${data.productId}:${skuId}` : productKey(shopLink),
         supplier: data.productId ? 'AliExpress' : item?.supplier || '',
         image: photo?.processed || source,
-        price: [model?.price || data.price, data.currency].filter(Boolean).join(' '),
+        price: model ? (model.price&&model.currency?[model.price,model.currency].join(' '):'') : (data.variants.length?'':[data.price,data.currency].filter(Boolean).join(' ')),
         facts,
       }
-      let id = item?.id || ''
+      const sameSku=item&&(!item.facts?.skuId&&!doc.boards.some(b=>b.pieces.some(x=>x.id===item.id)||b.options.some(x=>x.id===item.id))||item.facts?.skuId===skuId)
+      let id = sameSku?item!.id:''
       let saved: StudioItem | null = null
-      if (item) await patch(item.id, fields)
+      if (sameSku) await patch(item!.id, fields)
       else {
         saved = await add(fields)
         id = saved.id
@@ -210,6 +210,7 @@ export function VariantPicker({
       const review: Review = {
         ...baseline,
         status,
+        feedback:[{at:new Date().toISOString(),version:'PD-DNA-1.4-PRELAUNCH09',kind:'variant',sku:skuId,before:{sku:item?.facts?.skuId,image:item?.image},after:{sku:skuId,image:fields.image,status}},...(baseline.feedback||[])].slice(0,25) as Review['feedback'],
         category: category || baseline.category,
         variant: [variantName, color].filter((x, i, all) => x && all.indexOf(x) === i).join(' · '),
         size: size || baseline.size,
@@ -223,9 +224,9 @@ export function VariantPicker({
         ? doc.boards.map((b) => (b.id === board && !b.options.some((o) => o.id === id) ? { ...b, options: [...b.options, { id, approved: status === 'approved' }] } : b))
         : doc.boards
       change({ ...doc, boards, reviews: { ...doc.reviews, [id]: review } })
-      notify(status === 'approved' ? 'נשמר בספרייה' + (board ? ' ונוסף לקולקציה' : '') : 'נשמר ברשימת "אולי"')
-      if (item) close?.()
-      else reset(true)
+      notify(status === 'approved' ? 'נשמר בספרייה' + (board ? ' ונוסף לקולקציה' : '') : status==='rejected'?'נשמר ברשימת נדחו':'נשמר ברשימת "אולי"')
+      // Keep the listing open to decide additional real variants independently.
+      if(data.variants.length<=1){if(item)close?.();else reset(true)}
     } catch (e) {
       notify(String(e))
     } finally {

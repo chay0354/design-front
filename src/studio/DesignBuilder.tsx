@@ -2,7 +2,7 @@ import { generationJob, generationReady, type QueueStatus } from './generationQu
 import { defaults, type Preferences } from './StudioSetup'
 import { apiFetch } from '../utils/backend'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ArrowRight, FolderHeart, LayoutGrid, Sparkles, Undo2, Wand2, Wrench } from 'lucide-react'
+import { ArrowRight, FolderHeart, LayoutGrid, Sparkles, Undo2, Redo2, Wand2, Wrench } from 'lucide-react'
 import { useData } from '../contexts/DataContext'
 import { PACKAGE_AGE_GROUPS, CATALOG_GENDERS, allCatalogThemeNames, allEnglishNames } from '../data/packageCatalog'
 import type { StudioItem } from '../pages/StudioPage'
@@ -47,7 +47,7 @@ export function DesignBuilder({
   refresh: () => Promise<void>
   close: () => void
 }) {
-  const { doc, error, saving, change, retry, conflict, reload, undo, canUndo } = useWorkspace(refresh, preferences.width)
+  const { doc, error, saving, change, retry, conflict, reload, undo, canUndo, redo, canRedo } = useWorkspace(refresh, preferences.width)
   const { colorScales, customThemes, uploadImage } = useData()
   const curation = useCuration(() => void refresh())
   const [line, setLine] = useState(queue)
@@ -112,6 +112,13 @@ export function DesignBuilder({
   }
   function update(v: Partial<Board>) {
     if (!doc) return
+    if(('topic' in v&&v.topic!==b.topic||'world' in v&&v.world!==b.world) && (b.topic||b.concept) && (b.nameEn||b.name!=='חדר חדש')){
+      if(!confirm('שינוי עולם או נושא ישנה את הקונספט של הטיוטה ואת אישור השם. להמשיך?'))return
+      if(b.draft){notify('הקולקציה כבר הועברה לחבילה. יש לשכפל לגרסה חדשה לפני שינוי נושא.');return}
+      v={...v,name:'טיוטת קולקציה',nameEn:undefined,nameApproved:undefined,concept:'',moodboard:undefined,moodImage:undefined}
+      setNames([])
+    }
+
     const invalidate =
       v.scale ||
       v.base || v.roomHeight || v.roomWidth || v.concept !== undefined || v.wallMode || v.wallFinish || 'wallLayout' in v || 'cornice' in v || (v.shades && v.shades[0]?.hex !== b.shades?.[0]?.hex) ||
@@ -206,6 +213,7 @@ export function DesignBuilder({
           <button aria-pressed={tools || inTools} aria-expanded={tools} onClick={() => showTools(!tools)}><Wrench aria-hidden size={19} strokeWidth={1.5} />כלי סטודיו</button>
         </nav>
         <button className="st-undo" disabled={!canUndo || busy} onClick={undo}><Undo2 size={16} aria-hidden />ביטול</button>
+        <button className="st-undo" disabled={!canRedo || busy} onClick={redo}><Redo2 size={16} aria-hidden />ביצוע מחדש</button>
       </header>
       {tools && (
         <div className="st-toolmenu" role="group" aria-label="כלי הסטודיו">
@@ -302,7 +310,7 @@ export function DesignBuilder({
                 <strong>משפחת גוונים</strong>
                 <div>
                   {colorScales.map((x) => (
-                    <button key={x.id} aria-pressed={b.scale === x.id} onClick={() => update({ scale: x.id })}>
+                    <button key={x.id} aria-pressed={b.scale === x.id} onClick={() => update({ scale: x.id, ...(!b.palette?.length?{palette:x.colors.slice(0,6).map(c=>({name:c.name,hex:c.hex,from:'scale'}))}:{}) })}>
                       <i style={{ '--a': x.colors[0]?.hex, '--b': x.colors[2]?.hex || x.colors[1]?.hex } as CSSProperties} />{x.name}
                     </button>
                   ))}
@@ -357,22 +365,18 @@ export function DesignBuilder({
                   </button>
                 )}
               </div>
-              {names.map((n) => (
-                <div className="db-row" key={n.he}>
-                  <span>
-                    <strong>{n.he}</strong> <bdi dir="ltr">{n.en}</bdi>
-                    <small>{n.description}</small>
-                  </span>
+              <div className="st-name-grid">{names.map((n) => (
+                <div key={n.he}>
                   <button
                     onClick={() => {
                       update({ name: n.he, nameEn: n.en, nameApproved: undefined, concept: b.concept.trim() ? b.concept : n.description })
                       setNames([])
                     }}
                   >
-                    בחירה
+                    <strong>{n.he}</strong> <bdi dir="ltr">{n.en}</bdi><small>{n.description}</small>
                   </button>
                 </div>
-              ))}
+              ))}</div>
               </div>
               <Inspiration b={b} update={update} />
             </section>

@@ -23,7 +23,7 @@ export type ProductFacts = Partial<Record<typeof factFields[number][0] | 'width'
 /** The exact model chosen under a product link, and its processed catalog photo (variant picker). */
 export type VariantFact = 'productId' | 'skuId' | 'variantName' | 'variantColor' | 'variantSize' | 'variantImage' | 'originalImage' | 'processedImage' | 'imageMethod' | 'imageState' | 'imageError' | 'sourceUrl' | 'affiliateLink' | 'linkStatus' | 'linkKeepsVariant' | 'supplierImages'
 /** What the studio engine suggested when it found the product. A suggestion only: the designer's own review replaces it. */
-export type SuggestedFact = 'sugCategory' | 'sugAge' | 'sugGender' | 'sugColors' | 'sugMaterials' | 'sugStyles' | 'sugThemes' | 'sugTags' | 'sugWhy' | 'sugFor' | 'sugBy' | 'sugSlot' | 'runId'
+export type SuggestedFact = 'sugCategory' | 'sugAge' | 'sugGender' | 'sugColors' | 'sugMaterials' | 'sugStyles' | 'sugThemes' | 'sugTags' | 'sugWhy' | 'sugFor' | 'sugBy' | 'sugSlot' | 'runId' | 'dnaVersion' | 'qualityScore' | 'photoVerified' | 'curationState' | 'curationIssues' | 'listingPrice' | 'searchMarket' | 'sugAesthetics'
 export type Review = {
   status: Status
   category: string
@@ -45,9 +45,12 @@ export type Review = {
   materialTags?: string
   /** Optional, chosen after a rejection: why it does not fit. */
   reason?: string
+  aestheticsTags?: string
+  excludedCollections?: string[]
+  feedback?: { at: string; version: string; kind: 'decision'|'tags'|'variant'|'photo'|'scope'; sku?: string; collectionId?: string; before: Record<string,unknown>; after: Record<string,unknown>; reason?: string }[]
 }
 export type Product = StudioItem & Review
-export type Piece = { id: string; x: number; y: number; w: number; locked: boolean; qty: number; optional?: boolean; /** Installation height from the floor in cm, set by the studio for this age, product and room. */ mountCm?: number }
+export type Piece = { id: string; x: number; y: number; w: number; locked: boolean; qty: number; optional?: boolean; /** Independent editorial pose, relative to the moodboard composition. */ moodPose?: { x:number;y:number;w:number;rotation:number;z:number }; poseLocked?:boolean; productLocked?:boolean; visualCopies?: number; /** Installation height from the floor in cm, set by the studio for this age, product and room. */ mountCm?: number }
 export type Choice = { id: string; approved: boolean; quantity?:number }
 export type Asset = { kind: string; url: string; approved: boolean; at: string; angle?: number; engine?: string; seconds?: number; fix?: boolean; uploaded?: boolean; /** The moodboard JPEG that was sent with this request. */ moodboard?: string }
 /** A wall shade of the package: the first is the studio's original, the next three are the Mix & Match alternatives. */
@@ -177,9 +180,10 @@ export function classify(p: StudioItem): Review {
     materialTags: p.facts?.material || p.facts?.sugMaterials || '',
     colorTags: p.facts?.sugColors || '',
     styleTags: p.facts?.sugStyles || '',
+    aestheticsTags: p.facts?.sugAesthetics || '',
     themeTags: p.facts?.sugThemes || '',
     variant: p.facts?.variants || '',
-    size: p.facts?.dimensions || '',
+    size: p.facts?.variantSize || p.facts?.dimensions || '',
     width: p.facts?.width || '',
     rating: p.facts?.productRating || '',
     shipping: p.facts?.shipping || '',
@@ -196,7 +200,7 @@ export function suggest(products: Product[], b: Board) {
   const result = b.pieces.slice()
   for (const c of categories) {
     if (result.some((x) => products.some((p) => p.id === x.id && p.category === c))) continue
-    const p = rankProducts(products, b).find((p) => p.category === c && p.status === 'approved' && p.image)
+    const p = rankProducts(products, b).find((p) => p.category === c && p.status === 'approved' && p.image && (!b.topic || (p.themeTags||'').split(',').map(x=>x.trim()).includes(b.topic) || (p.styleTags||'').split(',').map(x=>x.trim()).includes(b.style||'') && !p.themeTags))
     if (p) result.push(piece(p.id, result.length))
   }
   return result
@@ -227,18 +231,19 @@ export function alternatives(b: Board, products: Product[]) {
 // Rank candidates by explicit preferences. Never replace a product already
 // selected by the designer, and never infer missing attributes or prices.
 export function rankProducts(pool: Product[], board: Board) {
-  const weight = new Map<string, number>()
-  const features = (p: Product) => [p.supplier, ...p.tags.split(/[,،]/)].map((s) => s.trim()).filter(Boolean)
-  for (const p of pool) {
-    const vote = p.status === 'approved' ? 1 : p.status === 'rejected' ? -1 : 0
-    for (const key of features(p)) weight.set(key, (weight.get(key) ?? 0) + vote)
+  const tags = (v?:string) => (v||'').split(/[,،]/).map(x=>x.trim().toLowerCase()).filter(Boolean)
+  const compatible = (p:Product) => (!p.ageTags||tags(p.ageTags).includes(board.age)) &&
+    (!p.genderTags||tags(p.genderTags).includes(board.gender)||tags(p.genderTags).includes('unisex')||board.gender==='unisex') &&
+    !p.excludedCollections?.includes(board.id)
+  const score = (p:Product) => {
+    const theme=tags(p.themeTags)
+    const style=tags(p.styleTags)
+    return (board.topic&&theme.includes(board.topic.toLowerCase())?8:0)+(board.style&&style.includes(board.style.toLowerCase())?4:0)+
+      (Number(p.facts?.qualityScore)||0)*0.5+(p.status==='approved'?2:0)
   }
-  const tokens = [board.age, board.gender, ...board.concept.split(/[\s,]+/)].filter((t) => t.length > 1)
-  const score = (p: Product) =>
-    features(p).reduce((sum, k) => sum + (weight.get(k) ?? 0), 0) +
-    tokens.filter((t) => [p.title, p.tags, p.note].join(' ').includes(t)).length * 5
-  return [...pool].sort((a, b) => score(b) - score(a))
+  return pool.filter(p=>p.status!=='rejected'&&p.status!=='maybe'&&compatible(p)).sort((a,b)=>score(b)-score(a))
 }
+
 
 
 /** A package cannot be publish-ready if an approved alternative lacks the same
@@ -249,6 +254,7 @@ export function publicationIssues(b: Board, pool: Product[]): string[] {
   const primaryIds = new Set(b.pieces.map(x => x.id))
   const approvedOptions = b.options.filter(x => x.approved)
   const validProduct = (p: Product | undefined) => p?.status === 'approved' &&
+    !supplierVerificationMissing(p).length &&
     /^https?:\/\//i.test(p.url) && !!p.image && amounts(p) !== null &&
     !!(p.size || p.width || p.facts?.dimensions || p.facts?.height || p.facts?.diameter) &&
     !!p.guide.trim() && p.facts?.availability !== 'out' &&
@@ -277,6 +283,7 @@ export function publicationIssues(b: Board, pool: Product[]): string[] {
   }
   for (const id of new Set([...b.pieces, ...approvedOptions].map((x) => x.id))) {
     const p = pool.find((x) => x.id === id)
+    if(p&&supplierVerificationMissing(p).length)issues.push('אימות ספק חסר: '+p.title+' ('+supplierVerificationMissing(p).join(', ')+')')
     const open = p ? lightingMissing(p) : []
     if (open.length) issues.push('תאורה לבדיקה: ' + p!.title + ' (' + open.join(', ') + ')')
   }
@@ -301,6 +308,12 @@ export function mountIssues(b: Board, pool: Product[]) {
   return out
 }
 
+export function supplierVerificationMissing(p: Product): string[] {
+  if(!p.facts?.sugBy && !p.facts?.dnaVersion)return []
+  const f=p.facts||{}
+  return [!f.skuId&&'SKU', !f.variantPrice&&'מחיר דגם', !(f.variantSize||f.dimensions||f.width||f.height)&&'מידות דגם', f.availability!=='in'&&'מלאי',f.marketDelivery!=='verified_match'&&'משלוח לישראל', !p.image&&'תמונה', !f.checkedAt&&'תאריך אימות'].filter(Boolean) as string[]
+}
+export const requiresVerification = (p: Product) => p.status==='pending'&&!!p.facts?.sugBy&&(p.facts?.photoVerified!=='yes'||supplierVerificationMissing(p).length>0||p.facts?.curationState!=='qualified')
 export const isHex = (value: string) => /^#[0-9a-f]{6}$/i.test(value)
 export function shadeIssues(shades: WallShade[]) {
   const out: string[] = []

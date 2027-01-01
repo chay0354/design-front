@@ -86,8 +86,8 @@ export function materialCatalogue(...lists: (Material[] | undefined)[]): Materia
 
 /** What the renders depend on. Editing it cancels an approval that was given before; the old pictures stay as history. */
 export const moodContent = (b: Board) =>
-  JSON.stringify([b.pieces.map((p) => p.id).sort(), boardPalette(b).map((c) => c.hex), (b.materials || []).map((m) => [m.name, m.image, m.productId]), b.wallLayout, b.composition, b.compositionSize, b.compositionReviewed, b.cornice, b.shades?.[0]?.hex, b.shades?.[0]?.code, b.style])
-/** What the moodboard was approved on. When any of it changes the approval lapses; moving an item on the canvas does not count. */
+  JSON.stringify([b.pieces.map((p) => p.id).sort(), boardPalette(b).map((c) => c.hex), (b.materials || []).map((m) => [m.name, m.image, m.productId]), b.wallLayout, b.composition, b.compositionSize, b.compositionReviewed, b.cornice, b.shades?.[0]?.hex, b.shades?.[0]?.code, b.style, ...(b.pieces.some(p=>p.moodPose||p.visualCopies)?[b.pieces.map(p=>[p.id,p.moodPose||null,p.visualCopies||1])]:[])])
+/** What the moodboard was approved on. When any of it changes the approval lapses; moving an item on the editorial canvas changes the approval. */
 export const moodboardKey = (b: Board) => JSON.stringify([moodContent(b), b.name, b.nameEn || '', b.topic || '', b.age])
 export const moodboardApproved = (b: Board) => !!b.moodboard && b.moodboard === moodboardKey(b)
 /** Still open before a main render: a paid request goes out only on an approved moodboard, treatment, composition and shade. */

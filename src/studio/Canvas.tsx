@@ -123,7 +123,7 @@ export function PieceTools({ b, pool, update, id, select }: Common) {
                 {current.optional ? 'אקססוריז אופציונלי' : 'פריט חובה'}
               </button>
               <button
-                disabled={current.locked}
+                disabled={current.locked||current.productLocked}
                 aria-label="הסרה מהלוח"
                 onClick={() => update({ pieces: b.pieces.filter((p) => p.id !== id) })}
               >
@@ -187,6 +187,7 @@ export function PieceTools({ b, pool, update, id, select }: Common) {
                 </div>
                 <select
                   aria-label="החלפת מוצר"
+                  disabled={current.productLocked}
                   value=""
                   onChange={(e) => {
                     patch({ id: e.target.value })

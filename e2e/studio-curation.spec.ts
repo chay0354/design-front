@@ -17,10 +17,10 @@ async function studio(page: Page) {
     if (u.includes('petite_profiles')) return r.fulfill({ json: [{ id: USER, email: 'a@example.com', is_admin: true, children: [], purchased_packages: [] }] })
     return r.fulfill({ json: [] })
   })
-  const found = (id: string, title: string, sugCategory: string) => ({ id, kind: 'product', title, url: 'https://www.aliexpress.com/item/100500' + id + '0000.html', image, price: '89 ILS', supplier: 'AliExpress', note: '', themeKeys: [], folderId: '', productKey: id, createdAt: '2026-01-01', facts: { sugBy: 'ai', sugCategory, sugAge: '0-2', sugGender: 'girl', sugStyles: 'Nordic', sugColors: 'לבן', sugMaterials: 'פשתן', sugThemes: 'חיות יער', sugFor: 'לחישות היער', productRating: '96.1%' } })
+  const found = (id: string, title: string, sugCategory: string) => ({ id, kind: 'product', title, url: 'https://www.aliexpress.com/item/100500' + id + '0000.html', image, price: '89 ILS', supplier: 'AliExpress', note: '', themeKeys: [], folderId: '', productKey: id, createdAt: '2026-01-01', facts: { sugBy: 'ai', sugCategory, sugAge: '0-2', sugGender: 'girl', sugStyles: 'Nordic', sugColors: 'לבן', sugMaterials: 'פשתן', sugThemes: 'חיות יער', sugFor: 'לחישות היער', sugWhy:'מתאים לקונספט', qualityScore:'9', photoVerified:'yes', curationState:'qualified', skuId:id+'001', variantPrice:'89', currency:'ILS', variantSize:'30 cm', availability:'in', marketDelivery:'verified_match', checkedAt:'2027-01-01', productRating: '96.1%' } })
   const items = [found('1', 'מנורת פשתן תלויה', 'מנורה'), found('2', 'שטיח עופר עגול', 'שטיח'), found('3', 'הדפס שועל', 'תמונות'), found('4', 'מנורת עץ', 'מנורה'), found('5', 'מדף עץ', 'מדף')]
   const proposal = (id: string, name: string, nameEn: string) => ({ id, status: 'waiting', at: '2027-01-01T08:00:00Z', name, nameEn, story: 'חיות יער בסגנון נורדי.', world: 'עולם החיות', topic: 'חיות יער', age: '0-2', gender: 'girl', style: 'Nordic', scale: 'warm-natural', wallLayout: 'PD-W04', materials: ['עץ'], items: { lamp: ['1', '4'], rug: ['2'], art: ['3'], shelf: ['5'] }, missing: [{ category: 'ריהוט', name: 'ריהוט ראשי (ספק מקומי)' }] })
-  const engine = { status: 'done', settings: { hours: 6, recurrence: 'daily', ages: ['0-2', '3-5'], gender: 'girl', maxProducts: 120, maxPending: 160, maxCollections: 8, aiCalls: 200 }, run: { startedAt: '2027-01-01T01:00:00Z', endsAt: '2027-01-01T07:00:00Z', lastTickAt: '2027-01-01T06:55:00Z', searches: 30, found: 900, filtered: 880, known: 9, added: 5, lighting: 2, collections: 2, aiCalls: 20 }, runs: [], log: [{ at: '2027-01-01T06:00:00Z', text: 'קולקציה חדשה לאישור' }], blockers: [{ code: 'scraping_credits', text: 'אין קרדיטים ב־ScrapingBee (נותרו 0 מתוך 1000).', at: '2027-01-01T06:55:00Z' }], current: null, connections: { aliexpress: true, ai: true, scraping: { state: 'no_credits', remaining: 0, max: 1000, renewalDate: '2027-02-01' } }, proposals: [proposal('11111111-aaaa-4aaa-8aaa-111111111111', 'לחישות היער', 'Woodland Whispers'), proposal('22222222-aaaa-4aaa-8aaa-111111111111', 'ארנבת באחו', 'Bunny Meadow')] }
+  const engine = { status: 'done', settings: { hours: 6, recurrence: 'daily', ages: ['0-2', '3-5'], gender: 'girl', maxProducts: 120, maxPending: 160, maxCollections: 8, aiCalls: 0 }, run: { startedAt: '2027-01-01T01:00:00Z', endsAt: '2027-01-01T07:00:00Z', lastTickAt: '2027-01-01T06:55:00Z', searches: 30, found: 900, filtered: 880, known: 9, added: 5, lighting: 2, collections: 2, aiCalls: 20 }, runs: [], log: [{ at: '2027-01-01T06:00:00Z', text: 'קולקציה חדשה לאישור' }], blockers: [{ code: 'scraping_credits', text: 'אין קרדיטים ב־ScrapingBee (נותרו 0 מתוך 1000).', at: '2027-01-01T06:55:00Z' }], current: null, connections: { aliexpress: true, ai: true, scraping: { state: 'no_credits', remaining: 0, max: 1000, renewalDate: '2027-02-01' } }, proposals: [proposal('11111111-aaaa-4aaa-8aaa-111111111111', 'לחישות היער', 'Woodland Whispers'), proposal('22222222-aaaa-4aaa-8aaa-111111111111', 'ארנבת באחו', 'Bunny Meadow')] }
   const state: any = { revision: 'a', workspace: { version: 1, boards: [{ id: 'b1', name: 'חדר חדש', concept: '', age: '0-2', gender: 'girl', scale: 'warm-natural', pieces: [], options: [], assets: [], base: '', roomWidth: 350 }], reviews: {}, searches: [] } }
   const sent: { url: string; body: any }[] = []
   await page.route('**/api/admin/**', (r) => r.fulfill({ json: {} }))
@@ -46,6 +46,7 @@ async function studio(page: Page) {
   return { state, sent, engine }
 }
 const swipe = async (page: Page, selector: string, dx: number) => {
+  await page.locator(selector).scrollIntoViewIfNeeded()
   const box = (await page.locator(selector).boundingBox())!
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y, { steps: 5 }); await page.mouse.up()
@@ -77,7 +78,7 @@ test('08-33/34/38: the studio opens on what waits for approval; yes makes the sa
   await page.getByRole('button', { name: 'בטל', exact: true }).click()
   await expect.poll(() => state.workspace.boards.length).toBe(1)
   // Left is no, right is yes.
-  await swipe(page, '.st-collage', -120)
+  await swipe(page, '.st-review-swipe', -120)
   await expect.poll(() => sent.at(-1)?.body.decision).toBe('rejected')
   await expect(card).toContainText('Bunny Meadow')
   await page.getByRole('button', { name: /^לא אהבת/ }).click()
@@ -90,17 +91,16 @@ test('08-26/30: products the studio found are decided with yes, no and maybe, by
   await page.locator('[data-queue=products]').click()
   const card = page.locator('.db-card')
   await expect(card).toContainText('מנורת פשתן תלויה')
-  await expect(card.locator('[data-suggested]')).toContainText('עבור לחישות היער')
+  await expect(card.locator('[data-suggested]')).toContainText('מתאים לקונספט')
   await expect(card.locator('.actions')).toBeInViewport()
   await shot(page, 'product')
-  await swipe(page, '.db-photo', 120)
+  await swipe(page, '.st-review-swipe', 120)
   await expect.poll(() => state.workspace.reviews['1']?.status).toBe('approved')
   expect(state.workspace.reviews['1']).toMatchObject({ category: 'מנורה', ageTags: '0-2', genderTags: 'girl', styleTags: 'Nordic', materialTags: 'פשתן' })
   await expect(card).toContainText('שטיח עופר עגול')
-  await expect(card).toContainText('הסטודיו לומד מזה')
   await page.locator('.actions').getByRole('button', { name: 'לא אוהבת', exact: true }).click()
-  await page.getByRole('button', { name: 'לא בסגנון' }).click()
-  await expect.poll(() => state.workspace.reviews['2']).toMatchObject({ status: 'rejected', reason: 'לא בסגנון' })
+  await page.getByRole('button', { name: 'לא בשפת Petite Dreams' }).click()
+  await expect.poll(() => state.workspace.reviews['2']).toMatchObject({ status: 'rejected', reason: 'לא בשפת Petite Dreams' })
   await page.getByRole('button', { name: 'בטל', exact: true }).click()
   await expect.poll(() => state.workspace.reviews['2']).toBeUndefined()
   await page.locator('.actions').getByRole('button', { name: 'אולי', exact: true }).click()
