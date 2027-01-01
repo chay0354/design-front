@@ -14,6 +14,7 @@ import { inspectLinks, useProductLibrary, type InspectedProduct } from '../compo
 import { productKey } from '../utils/productKey'
 import type { StudioItem } from '../pages/StudioPage'
 import { SECTIONS } from '../data/themeProducts'
+import { STYLE_HE, stars as onFive } from './curation'
 import { amounts, categories, states, factFields, classify, type Product, type Review, type Status, type Workspace } from './model'
 
 export type Add = (item: Partial<StudioItem>) => Promise<StudioItem>
@@ -107,7 +108,7 @@ export function Intake({
       (!minWidth || Number(p.width)>=+minWidth) &&
       (!purchases || Number(p.facts?.purchases)>=+purchases) &&
       (!width || (+p.width > 0 && +p.width <= +width)) &&
-      (!rating || +p.rating >= +rating) &&
+      (!rating || onFive(p.rating) >= +rating) &&
       (!query.trim() || productText(p).toLowerCase().includes(query.trim().toLowerCase()) || localMatches(query,[p]).length>0),
   )
   const p = matches.find((x) => x.id === id) ?? matches[0]
@@ -116,9 +117,22 @@ export function Intake({
   const factInput = ([k, label]: typeof factFields[number]) => p && (
     <label key={k}>{FACT_LABEL[p.category]?.[k] || label}<input key={p.id + k + (p.facts?.[k] || '')} defaultValue={p.facts?.[k] || ''} onBlur={async (e) => { const v = e.target.value.trim(); if (v !== (p.facts?.[k] || '')) try { await patch(p.id, { facts: { [k]: v } }) } catch (err) { notify(String(err)) } }} /></label>
   )
+  // One decision can always be taken back at once, and a rejection may get a short reason.
+  const [last, remember] = useState<{ id: string; title: string; status: Status; before?: Review } | null>(null)
+  function takeBack() {
+    if (!last) return
+    const reviews = { ...doc.reviews }
+    if (last.before) reviews[last.id] = last.before
+    else delete reviews[last.id]
+    change({ ...doc, reviews })
+    setApproval(null)
+    remember(null)
+    select(last.id)
+  }
   function edit(v: Partial<Review>) {
     if (!p) return
     const baseline = doc.reviews[p.id] ?? classify(p)
+    if (v.status) remember({ id: p.id, title: p.title, status: v.status, before: doc.reviews[p.id] })
     change({
       ...doc,
       reviews: {
@@ -307,6 +321,13 @@ export function Intake({
       </section>
       {!!rating && <button onClick={()=>stars('')}>דירוג {rating} ומעלה · ביטול הסינון</button>}
       {message && <p role="alert">{message}</p>}
+      {last && last.id !== p?.id && (
+        <div className="st-undo-bar" role="status">
+          <span>״{last.title}״ · {last.status === 'approved' ? 'כן, נשמר בספרייה' : last.status === 'rejected' ? 'לא, לא יוצע שוב' : 'אולי, נשמר בצד'}</span>
+          <button onClick={takeBack}>בטל</button>
+          {last.status === 'rejected' && <div className="st-reasons"><small>אפשר להוסיף סיבה:</small>{['לא בסגנון', 'לא רלוונטי', 'מחיר', 'איכות', 'צבע'].map((r) => <button key={r} aria-pressed={doc.reviews[last.id]?.reason === r} onClick={() => change({ ...doc, reviews: { ...doc.reviews, [last.id]: { ...doc.reviews[last.id], reason: r } } })}>{r}</button>)}</div>}
+        </div>
+      )}
       {approval && approval.id !== p?.id && (
         <p className="db-approval" aria-live="polite" data-approval={approval.phase}>
           {pool.find((x) => x.id === approval.id)?.title}:{' '}
@@ -439,7 +460,7 @@ export function Intake({
             }}
           >
             <StudioPhoto src={p.image} alt={p.title}/>
-            {Math.abs(offset) > 55 && <strong>{offset > 0 ? 'אישור' : 'דחייה'}</strong>}
+            {Math.abs(offset) > 55 && <strong>{offset > 0 ? 'כן' : 'לא'}</strong>}
           </div>
           <div className="db-info">
           <div className="db-row db-title">
@@ -449,11 +470,17 @@ export function Intake({
           <p className="db-meta">
             {p.category} · {p.supplier || 'ספק חסר'} · {p.note || p.size || 'מידות חסרות'}
           </p>
+          {p.facts?.sugBy && (
+            <p className="db-meta" data-suggested>
+              נמצא אוטומטית{p.facts.sugFor ? ' עבור ' + p.facts.sugFor : ''}.{p.facts.sugWhy ? ' ' + p.facts.sugWhy : ''}
+              <span className="st-tags">{[p.ageTags && 'גיל ' + p.ageTags, p.styleTags && p.styleTags.split(', ').map((x) => STYLE_HE[x] || x).join(', '), p.colorTags, p.materialTags, p.themeTags].filter(Boolean).map((t) => <i key={t}>{t}</i>)}</span>
+            </p>
+          )}
           {p.facts?.skuId&&<p className="db-meta">דגם נבחר: {[p.facts.variantName,p.facts.variantSize].filter(Boolean).join(' · ')} · {p.facts.affiliateLink?(p.facts.linkKeepsVariant==='yes'?'קישור Affiliate לדגם (נבדק)':'קישור Affiliate לדגם'):'ללא קישור Affiliate'}</p>}
           <div className="db-row actions">
             <button className="dark" data-approve disabled={approval?.id === p.id && approval.phase === 'saving'} onClick={approve}>
               <Check size={18} />
-              {p.status === 'approved' ? 'מאושר בספרייה' : approval?.id === p.id && approval.phase === 'saving' ? 'שומר…' : 'אישור'}
+              {p.status === 'approved' ? 'מאושר בספרייה' : approval?.id === p.id && approval.phase === 'saving' ? 'שומר…' : 'כן'}
             </button>
             <button onClick={() => edit({ status: 'maybe' })}>
               <Heart size={16} />
@@ -461,7 +488,7 @@ export function Intake({
             </button>
             <button onClick={() => edit({ status: 'rejected' })}>
               <X size={18} />
-              דחייה
+              לא
             </button>
           </div>
           {approval?.id === p.id && (

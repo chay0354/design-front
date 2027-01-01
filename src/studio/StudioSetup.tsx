@@ -3,7 +3,7 @@ import { categories } from './model'
 import { apiFetch } from '../utils/backend'
 
 export const destinations = ['home','review','library','board','options','production']
-export const defaults = { landing:'board', width:350, suppliers:'', minRating:0, rules:{} as Record<string,{rating:number,purchases:number,width:number}> }
+export const defaults = { landing:'home', width:350, suppliers:'', minRating:0, rules:{} as Record<string,{rating:number,purchases:number,width:number}> }
 export type Preferences = typeof defaults
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{outcome:string}> }
 

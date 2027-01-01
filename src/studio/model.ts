@@ -19,9 +19,11 @@ export const factFields = [
   ['lightingKind','סוג תאורה (shade / fixed / plug / usb / bulb)'], ['verifiedModel','דגם או SKU שנבדק'], ['verifiedSource','כתובת מקור של הדגם שנבדק'], ['marketDelivery','משלוח לישראל (verified_match)'], ['marketRequirements','דרישות יבוא/תקינה ישימות (verified_match)'], ['childUse','שימוש בחדר ילדים (verified_match)'], ['manufacturerEvidence','ראיית מפרט יצרן/ספק מדויקת'], ['requirementsEvidence','מקור רשמי / בדיקה מקצועית'], ['fitting','תושבת והתאמה מכאנית'], ['powerSupply','ספק/דרייבר והתאמה'], ['earthing','הארקה/בידוד וסוג תקע לפי היצרן'], ['socketRating','בית נורה והספק מותר לפי היצרן'],
   ['source','מקור / שם קטלוג'], ['checkedAt','תאריך בדיקה']
 ] as const
-export type ProductFacts = Partial<Record<typeof factFields[number][0] | 'width' | 'dimensions' | 'variants' | 'availability' | 'currency' | 'originalTitle' | VariantFact, string>>
+export type ProductFacts = Partial<Record<typeof factFields[number][0] | 'width' | 'dimensions' | 'variants' | 'availability' | 'currency' | 'originalTitle' | VariantFact | SuggestedFact, string>>
 /** The exact model chosen under a product link, and its processed catalog photo (variant picker). */
 export type VariantFact = 'productId' | 'skuId' | 'variantName' | 'variantColor' | 'variantSize' | 'variantImage' | 'originalImage' | 'processedImage' | 'imageMethod' | 'imageState' | 'imageError' | 'sourceUrl' | 'affiliateLink' | 'linkStatus' | 'linkKeepsVariant' | 'supplierImages'
+/** What the studio engine suggested when it found the product. A suggestion only: the designer's own review replaces it. */
+export type SuggestedFact = 'sugCategory' | 'sugAge' | 'sugGender' | 'sugColors' | 'sugMaterials' | 'sugStyles' | 'sugThemes' | 'sugTags' | 'sugWhy' | 'sugFor' | 'sugBy' | 'sugSlot' | 'runId'
 export type Review = {
   status: Status
   category: string
@@ -41,6 +43,8 @@ export type Review = {
   extraCategories?: string
   themeTags?: string
   materialTags?: string
+  /** Optional, chosen after a rejection: why it does not fit. */
+  reason?: string
 }
 export type Product = StudioItem & Review
 export type Piece = { id: string; x: number; y: number; w: number; locked: boolean; qty: number; optional?: boolean; /** Installation height from the floor in cm, set by the studio for this age, product and room. */ mountCm?: number }
@@ -164,19 +168,24 @@ export function classify(p: StudioItem): Review {
     /וילון|curtain/i,
     /שיד|כיסא|ארון|chair/i,
   ].findIndex((r) => r.test(t))
+  const known = categories.indexOf(p.facts?.sugCategory || '')
+  const kind = known >= 0 ? known : index
   return {
     status: 'pending',
-    category: categories[index < 0 ? 8 : index],
-    tags: [p.facts?.material, p.facts?.code].filter(Boolean).join(', '),
-    materialTags: p.facts?.material || '',
+    category: known >= 0 ? categories[known] : categories[index < 0 ? 8 : index],
+    tags: [p.facts?.material, p.facts?.code, p.facts?.sugTags].filter(Boolean).join(', '),
+    materialTags: p.facts?.material || p.facts?.sugMaterials || '',
+    colorTags: p.facts?.sugColors || '',
+    styleTags: p.facts?.sugStyles || '',
+    themeTags: p.facts?.sugThemes || '',
     variant: p.facts?.variants || '',
     size: p.facts?.dimensions || '',
     width: p.facts?.width || '',
     rating: p.facts?.productRating || '',
     shipping: p.facts?.shipping || '',
-    ageTags: [...new Set(p.themeKeys.map(k=>k.split(':')[1]).filter(Boolean))].join(', '),
-    genderTags: [...new Set(p.themeKeys.map(k=>k.split(':')[0]).filter(Boolean))].join(', '),
-    section: index === 4 || index === 7 ? 'furniture' : index < 0 ? 'magic' : 'base',
+    ageTags: [...new Set(p.themeKeys.map(k=>k.split(':')[1]).filter(Boolean))].join(', ') || p.facts?.sugAge || '',
+    genderTags: [...new Set(p.themeKeys.map(k=>k.split(':')[0]).filter(Boolean))].join(', ') || p.facts?.sugGender || '',
+    section: kind === 4 || kind === 7 ? 'furniture' : kind < 0 || kind === 8 ? 'magic' : 'base',
     guide: '',
   }
 }

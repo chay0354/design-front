@@ -1,7 +1,7 @@
 import { generationJob, generationReady, type QueueStatus } from './generationQueue'
 import { defaults, type Preferences } from './StudioSetup'
 import { apiFetch } from '../utils/backend'
-import { useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowRight, FolderHeart, LayoutGrid, Sparkles, Undo2, Wand2, Wrench } from 'lucide-react'
 import { useData } from '../contexts/DataContext'
 import { PACKAGE_AGE_GROUPS, CATALOG_GENDERS, allCatalogThemeNames, allEnglishNames } from '../data/packageCatalog'
@@ -9,6 +9,10 @@ import type { StudioItem } from '../pages/StudioPage'
 import { blank, classify, nameApproved, nameKey, type Board, type Workspace } from './model'
 import { useWorkspace } from './useWorkspace'
 import { Intake, type Add } from './Intake'
+import { Proposals } from './Proposals'
+import { Directions } from './Directions'
+import { Engine } from './Engine'
+import { useCuration } from './useCuration'
 import { Canvas, PieceTools } from './Canvas'
 import { Items } from './Items'
 import { Options, Production } from './Production'
@@ -23,7 +27,7 @@ import { STYLES, WORLDS } from './worlds'
 import { WOODLAND, woodlandBoard } from './collectionPlans'
 
 export function DesignBuilder({
-  preferences = defaults, firstTab = 2, openKey = '',
+  preferences = defaults, firstTab = 2, openKey = '', queue = 'products', fresh = false,
   items,
   add,
   refresh,
@@ -34,6 +38,10 @@ export function DesignBuilder({
   firstTab?: number
   /** A package key or board id from the admin: opens that collection straight away. */
   openKey?: string
+  /** Which approval queue opens first. */
+  queue?: 'products' | 'collections'
+  /** "New package" on the home page: one new draft, here. */
+  fresh?: boolean
   items: StudioItem[]
   add: Add
   patch: (id: string, v: Partial<StudioItem>) => Promise<void>
@@ -42,6 +50,9 @@ export function DesignBuilder({
 }) {
   const { doc, error, saving, change, retry, conflict, reload, undo, canUndo } = useWorkspace(refresh, preferences.width)
   const { colorScales, customThemes, uploadImage } = useData()
+  const curation = useCuration(() => void refresh())
+  const [line, setLine] = useState(queue)
+  const made = useRef(false)
   // Alternatives (3) and production (4) are parts of the create page: they open it at the right place.
   const [tab, setTab] = useState(firstTab === 3 || firstTab === 4 ? 2 : firstTab)
   const [id, select] = useState('')
@@ -62,6 +73,13 @@ export function DesignBuilder({
   const [busy, wait] = useState(false)
   const [notice, notify] = useState('')
   const [names, setNames] = useState<{ he: string; en: string; description: string }[]>([])
+  useEffect(() => {
+    if (!fresh || !doc || made.current) return
+    made.current = true
+    const next = { ...blank(), roomWidth: preferences.width }
+    change({ ...doc, boards: [next, ...doc.boards] })
+    select(next.id)
+  }, [fresh, doc, change, preferences.width])
   const warning = error && (
     <div role="alert">
       {error}{' '}
@@ -172,7 +190,9 @@ export function DesignBuilder({
   const extra = [[8, 'ספריית טיפולי קיר'], [9, 'חומרים וטקסטורות'], [6, 'מקורות וספקים'], [7, 'הפקה ובקרה']] as const
   const inTools = extra.some(([n]) => n === tab)
   const scale = colorScales.find((x) => x.id === b.scale)
-  const waiting = pool.filter((x) => x.status === 'pending').length
+  const products = pool.filter((x) => x.status === 'pending').length
+  const proposals = curation.state?.proposals.filter((x) => x.status === 'waiting').length || 0
+  const waiting = products + proposals
   return (
     <main className="db st">
       <header className="st-top">
@@ -206,7 +226,17 @@ export function DesignBuilder({
         : tab === 8 ? <WallLibrary />
         : tab === 9 ? <MaterialLibrary materials={materialCatalogue(doc.materials, ...doc.boards.map((x) => x.materials))} boards={doc.boards} />
         : tab < 2 ? (
-          <Intake refresh={refresh} rules={preferences.rules} minRating={preferences.minRating} key={tab} library={tab === 1} pool={pool} doc={doc} change={change} add={add} patch={patch} saving={saving} saveError={error} retrySave={retry} />
+          <>
+          {tab === 0 && curation.state && (
+            <div className="st-queues" role="group" aria-label="הצעות לאישור">
+              <button aria-pressed={line === 'products'} onClick={() => setLine('products')}>מוצרים לאישור <b>{products}</b></button>
+              <button aria-pressed={line === 'collections'} onClick={() => setLine('collections')}>קולקציות לאישור <b>{proposals}</b></button>
+            </div>
+          )}
+          {tab === 0 && curation.state && line === 'collections' ? <Proposals state={curation.state} busy={curation.busy || saving} send={curation.send} pool={pool} doc={doc} change={change} roomWidth={preferences.width} openBoard={openBoard} />
+          : <Intake refresh={refresh} rules={preferences.rules} minRating={preferences.minRating} key={tab} library={tab === 1} pool={pool} doc={doc} change={change} add={add} patch={patch} saving={saving} saveError={error} retrySave={retry} />}
+          {tab === 0 && curation.state && <Engine state={curation.state} busy={curation.busy} error={curation.error} send={curation.send} />}
+          </>
         ) : (
           <>
             <div className="st-hello"><p dir="ltr">Petite Dreams Design Builder</p><h2>בואי ניצור קולקציה</h2></div>
@@ -268,6 +298,7 @@ export function DesignBuilder({
                   <datalist id="db-styles">{STYLES.map((x) => <option key={x} value={x} />)}</datalist>
                 </label>
               </div>
+              <Directions b={b} update={update} />
               <div className="st-families" role="group" aria-label="משפחת צבעים">
                 <strong>משפחת גוונים</strong>
                 <div>

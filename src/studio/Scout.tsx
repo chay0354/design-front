@@ -27,7 +27,7 @@ export function Scout({ pool, add, rank }: { pool: Product[]; add: Add; rank: (i
   const [source,setSource]=useState('')
   const [supplier,setSupplier]=useState('')
   const [terms,acceptTerms]=useState(false)
-  const [found,setFound]=useState<{id:string;title:string;image:string;url:string;price:string;currency:string;rating:string;purchases:string;shop:string}[]>([])
+  const [found,setFound]=useState<{id:string;title:string;image:string;url:string;price:string;currency:string;rating:string;purchases:string;shop:string;partial?:string[]}[]>([])
   const [busy, wait] = useState(false)
   const [message, notify] = useState('')
   async function request(catalog: boolean) {
@@ -96,7 +96,7 @@ export function Scout({ pool, add, rank }: { pool: Product[]; add: Add; rank: (i
       <section className="db-block" data-aliexpress-search>
         <h4>איתור מוצרים חדשים ב־AliExpress</h4>
         <p>חיפוש לפי התיאור שלמעלה, רק מוצרים עם משלוח לישראל, לפי מספר רכישות. התוצאות נכנסות לתור הבדיקה רק באישור, עם הנתונים שהספק החזיר בלבד.</p>
-        <button disabled={busy||!brief.trim()} onClick={async()=>{wait(true);notify('');try{const r=await apiFetch<{products:typeof found;note?:string;searched?:string}>('/api/admin/studio/aliexpress-search',{body:{keywords:brief}});const fresh=(r.products||[]).filter(x=>!pool.some(p=>productKey(p.url)===productKey(x.url)));setFound(fresh);notify(r.note||((r.searched?'חיפוש חיצוני ב־AliExpress: "'+r.searched+'". ':'')+'נמצאו '+fresh.length+' מוצרים רלוונטיים חדשים שלא בספרייה'+((r.products||[]).length>fresh.length?' ('+((r.products||[]).length-fresh.length)+' כבר בספרייה)':'')+'.'))}catch(e){notify(String(e))}finally{wait(false)}}}>חיפוש ב־AliExpress</button>
+        <button disabled={busy||!brief.trim()} onClick={async()=>{wait(true);notify('');try{const r=await apiFetch<{products:typeof found;note?:string;searched?:string}>('/api/admin/studio/aliexpress-search',{body:{keywords:brief}});const fresh=(r.products||[]).filter(x=>!pool.some(p=>productKey(p.url)===productKey(x.url)));setFound(fresh);notify((r.note?r.note+' ':'')+((r.searched?'חיפוש חיצוני ב־AliExpress: "'+r.searched+'". ':'')+'נמצאו '+fresh.length+' מוצרים רלוונטיים חדשים שלא בספרייה'+((r.products||[]).length>fresh.length?' ('+((r.products||[]).length-fresh.length)+' כבר בספרייה)':'')+'.'))}catch(e){notify(String(e))}finally{wait(false)}}}>חיפוש ב־AliExpress</button>
         {!!found.length&&<div className="db-source-head" data-source="external"><span><strong>תוצאות מ־AliExpress</strong> · {found.length} מוצרים שעדיין לא בספרייה. אישור מעביר מוצר אחד לתור הבדיקה.</span><button onClick={()=>setFound([])}>סגירת התוצאות</button></div>}
         {found.map(x=><div className="db-row db-external" key={x.id} data-found-product>
           {x.image&&<StudioPhoto src={x.image} alt=""/>}
