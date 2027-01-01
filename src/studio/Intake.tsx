@@ -174,7 +174,6 @@ export function Intake({
       select(twin.id)
       return
     }
-    if (p.status === 'approved' && approval?.id === p.id && approval.phase === 'saving') return
     // Suggested tags fill only empty fields, from the product's own data and its package links (a suggestion, not a supplier fact).
     const suggested = classify(p)
     const fill: Partial<Review> = { status: 'approved' }
