@@ -13,7 +13,26 @@ export function boardFingerprint(b:Board,pool:Product[],source:string) {
   return (a>>>0).toString(36)+'-'+(c>>>0).toString(36)
 }
 export function generationReady(b:Board,pool:Product[],source:string){
-  return !!source&&b.pieces.length>0&&b.pieces.every(x=>pool.some(p=>p.id===x.id&&p.status==='approved'&&p.facts?.availability!=='out'&&!!p.image&&/^https?:\/\//.test(p.url)))
+  return generationInputIssues(b,pool,source).length===0
+}
+/** One readiness check for both the UI and actual requests. */
+export function generationInputIssues(b:Board,pool:Product[],source:string|undefined,hasScale=true){
+  const issues: string[] = []
+  if(!source)issues.push('תמונת מקור')
+  if(!hasScale)issues.push('משפחת גוונים')
+  if(!b.pieces.length)issues.push('לפחות מוצר אחד בלוח')
+  else for(const piece of b.pieces){
+    const p=pool.find(x=>x.id===piece.id)
+    if(!p){issues.push('מוצר חסר בספרייה');continue}
+    const missing=[
+      p.status!=='approved'&&'אישור מוצר',
+      p.facts?.availability==='out'&&'מוצר שאזל מהמלאי',
+      !p.image&&'תמונת מוצר',
+      !/^https?:\/\//.test(p.url)&&'קישור למוצר',
+    ].filter(Boolean)
+    if(missing.length)issues.push(p.title+' — '+missing.join(', '))
+  }
+  return [...new Set(issues)]
 }
 /** The engine takes twelve separate product pictures. Required items go first; every other item still reaches it in the moodboard picture and the written list. */
 export const MAX_REFERENCES=12
@@ -24,7 +43,8 @@ function ageInstruction(b: Board) {
   return 'The room is for ages ' + range[0] + '-' + range[1] + (b.age === '11-17' ? ': a teenager\'s room, mature styling and full-size furniture, no toys or nursery items. ' : '. ')
 }
 export async function generationJob(b:Board,pool:Product[],scale:ColorScale | undefined,kind:GenerationKind,source:string,prompt='',angle=1,mood?:MoodImage){
-  if(!scale||!generationReady(b,pool,source))throw new Error('נדרשים מקור, סקלה ומוצרים מאושרים עם תמונה וקישור.')
+  const missing=generationInputIssues(b,pool,source,!!scale)
+  if(!scale||missing.length)throw new Error('לפני הפקת הדמיה חסר: '+missing.join(' · '))
   if(kind==='render'){
     const open=renderBlockers(b)
     if(open.length)throw new Error('לפני הפקת הדמיה חסר: '+open.join(', '))

@@ -4,7 +4,8 @@ import { PlacementDiagram } from '../components/PlacementDiagram'
 import { FilePicker } from './FilePicker'
 import { useState, useEffect } from 'react'
 import { paintArea, WALL_LAYOUTS } from '../utils/paint'
-import { boardFingerprint, generationJob, type GenerationKind, type QueueStatus, type QueueJob } from './generationQueue'
+import { boardFingerprint, generationInputIssues, generationJob, type GenerationKind, type QueueStatus, type QueueJob } from './generationQueue'
+import { prepareStudioRoomPhoto } from './roomPhoto'
 import { Link } from 'react-router-dom'
 import { useData } from '../contexts/DataContext'
 import { apiFetch } from '../utils/backend'
@@ -142,6 +143,12 @@ export function Production({
   const [queue,setQueue] = useState<QueueStatus|null>(null)
   const [queueError,setQueueError] = useState('')
   const [queueOpen,setQueueOpen] = useState(false)
+  const [renderError,setRenderError] = useState('')
+  const renderAction = (action: () => Promise<void>) => run(async () => {
+    setRenderError('')
+    try { await action() }
+    catch (e) { setRenderError(e instanceof Error ? e.message : String(e)) }
+  })
   const refreshQueue=async()=>{try{const result=await apiFetch<QueueStatus>('/api/admin/studio/queue');setQueue(result);setQueueError('')}catch(e){setQueueError(String(e))}}
   useEffect(()=>{if(!queueOpen)return;void refreshQueue();const timer=setInterval(refreshQueue,12000);return()=>clearInterval(timer)},[queueOpen])
   const [angle,setAngle]=useState(1)
@@ -182,6 +189,8 @@ export function Production({
   // A main render is paid for only on approved decisions, and the moodboard JPEG is drawn at that very moment.
   const keepSiteMark = (image: MoodImage): MoodImage => ({ ...image, ...(b.moodImage?.forSite && b.moodImage.key === image.key ? { forSite: true } : {}) })
   const blockers = kind === 'render' ? renderBlockers(b) : []
+  const inputIssues = generationInputIssues(b,pool,source,!!scale)
+  const canGenerate = !busy && ready && !blockers.length && !inputIssues.length
   const snapshot = async () => (kind === 'render' ? (await snapshotMoodboard(b, picked, (f) => uploadImage(f, 'package-gallery'))).image : undefined)
   async function generate() {
     if (!source || (kind!=='teaser' && !window.confirm('לשלוח בקשה למנוע ההדמיה? הפעולה עשויה לחייב את חשבון הסטודיו.'))) return
@@ -300,6 +309,9 @@ export function Production({
       <h3>הדמיות הקולקציה</h3>
       {!!blockers.length&&<p data-moodboard="open">לפני הפקת הדמיה ראשית חסר: {blockers.join(', ')}. כך לא משלמים על הדמיה שתשתנה.</p>}
       {kind==='render'&&!blockers.length&&<p data-moodboard="ready">המודבורד, הקיר והגוון אושרו. תמונת המודבורד העדכנית תצורף אוטומטית לבקשת ההדמיה.</p>}
+      {!!inputIssues.length && <p data-render-missing>להפקת התוצר עדיין נדרש: {inputIssues.map(x => x==='תמונת מקור' ? (kind==='render'?'תמונת החדר המקורית':'הדמיה ראשית מאושרת') : x).join(' · ')}.</p>}
+      {!ready && <p>ממתינים לסנכרון הלוח לפני ההפקה.</p>}
+      {renderError && <p role="alert" data-render-error>{renderError}</p>}
       <div className="db-fields">
         <label>
           תמונת החדר המקורית
@@ -308,13 +320,13 @@ export function Production({
             onChange={(e) => {
               const f = e.target.files?.[0]
               e.target.value = ''
-              if (f) run(async () => update({ base: await uploadImage(f) }))
+              if (f) renderAction(async () => update({ base: await uploadImage(await prepareStudioRoomPhoto(f)) }))
             }}
           />
         </label>
         <label>
           סוג התוצר
-          <select value={kind} onChange={(e) => choose(e.target.value as GenerationKind)}>
+          <select value={kind} onChange={(e) => { choose(e.target.value as GenerationKind);setRenderError('') }}>
             <option value="render">הדמיה ראשית</option>
             <option value="fix">תיקון מקומי</option>
             <option value="angle">זווית נוספת</option>
@@ -332,15 +344,8 @@ export function Production({
       <div className="db-row">
         <button
           className="dark"
-          disabled={
-            busy ||
-            !source ||
-            !approved ||
-            !ready ||
-            !!blockers.length ||
-            picked.some((p) => !p.image)
-          }
-          onClick={() => run(generate)}
+          disabled={!canGenerate}
+          onClick={() => renderAction(generate)}
         >
           {kind==='teaser'?'יצירת טיזר מפריטים מאושרים (ללא AI)':'יצירה באמצעות AI'}
         </button>
@@ -361,9 +366,9 @@ export function Production({
         <p>בוחרים 2–3 מנועים, משווים דיוק מוצרים, עקביות ואיכות סטייל, ומאשרים את התוצר הטוב. הזמן והמנוע נשמרים בדוח הפיילוט.</p>
         {engines?.engines.map(e=><label key={e} className="db-check"><input type="checkbox" checked={compareWith.includes(e)} onChange={ev=>setCompareWith(old=>ev.target.checked?[...old,e].slice(0,3):old.filter(x=>x!==e))}/><bdi dir="ltr">{e}</bdi></label>)}
         {engines&&!engines.engines.length&&<p>אין מנועי תמונה זמינים למפתח בשרת.</p>}
-        <button disabled={busy||!source||!approved||!ready||!!blockers.length||kind==='teaser'||compareWith.length<2||picked.some(p=>!p.image)} onClick={()=>run(compareEngines)}>הרצת ההשוואה</button>
+        <button disabled={!canGenerate||kind==='teaser'||compareWith.length<2} onClick={()=>renderAction(compareEngines)}>הרצת ההשוואה</button>
       </details>
-      <div className="db-row"><button disabled={busy||!source||!approved||!ready||!!blockers.length||picked.some(p=>!p.image)} onClick={()=>run(enqueue)}>הוספה לתור הפקה ברקע</button><button onClick={()=>setQueueOpen(!queueOpen)} aria-expanded={queueOpen}>תור הפקות שמור</button></div>
+      <div className="db-row"><button disabled={!canGenerate} onClick={()=>renderAction(enqueue)}>הוספה לתור הפקה ברקע</button><button onClick={()=>setQueueOpen(!queueOpen)} aria-expanded={queueOpen}>תור הפקות שמור</button></div>
       {queueOpen&&<section className="db-block db-panel"><h3>תור הפקות</h3><p>משימות מאושרות נשמרות בשרת ומבוצעות גם כשהאפליקציה סגורה. הרצה יומית, או הרצה מיידית ידנית של המשימה הבאה. התוצרים ממתינים לאישור.</p>
       {queueError&&<p role="alert">{queueError}</p>}
       <div className="db-row"><button onClick={()=>void refreshQueue()}>רענון</button><button disabled={busy||!queue?.jobs.some(j=>j.status==='queued')} onClick={()=>run(async()=>{await apiFetch('/api/admin/studio/queue/run',{body:{}});await refreshQueue()})}>הרצת המשימה הבאה כעת</button></div>

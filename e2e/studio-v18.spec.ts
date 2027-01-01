@@ -126,6 +126,20 @@ test('V18: a conditional composition counts only after the check, and a change a
   await expect(open).toContainText('בדיקת ההתאמה')
 })
 
+test('the real render lists missing input and rejects an unreadable room photo before uploading', async ({ page }) => {
+  const { root, state, seen } = await studio(page, { base: '', pieces: [] })
+  const render = root.locator('#db-render')
+  const go = render.getByRole('button', { name: 'יצירה באמצעות AI' })
+  await expect(go).toBeDisabled()
+  await expect(render.locator('[data-render-missing]')).toContainText('תמונת החדר המקורית')
+  await expect(render.locator('[data-render-missing]')).toContainText('לפחות מוצר אחד בלוח')
+  await render.locator('input[type=file]').first().setInputFiles({ name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('bad photo') })
+  await expect(render.locator('[data-render-error]')).toContainText('לא ניתן לקרוא את תמונת החדר')
+  expect(seen.files).toHaveLength(0)
+  expect(seen.renders).toHaveLength(0)
+  expect(state.workspace.boards[1].base).toBe('')
+})
+
 test('V18: the admin opens Petite Studio in one press, and a package opens its own collection', async ({ page }) => {
   const { root } = await studio(page, { draft: 'boy:0-2:studiox1' }, '/studio?builder=1&collection=' + encodeURIComponent('boy:0-2:studiox1'))
   await expect(root.getByLabel('בחירת לוח')).toHaveValue('b1')
