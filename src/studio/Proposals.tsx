@@ -5,7 +5,7 @@ import { StudioPhoto } from './StudioPhoto'
 import { AUDIENCE, STYLE_HE, boardFromProposal, withBoard, type Curation, type Proposal, type ProposalStatus } from './curation'
 import type { Product, Workspace } from './model'
 
-const LISTS: [ProposalStatus, string][] = [['waiting', 'לאישור'], ['maybe', 'אולי'], ['approved', 'אושרו'], ['rejected', 'נדחו']]
+const LISTS: [ProposalStatus, string][] = [['waiting', 'לאישור'], ['maybe', 'אולי'], ['approved', 'אהבת'], ['rejected', 'לא אהבת']]
 const REASONS = ['לא בסגנון', 'לא לגיל', 'הצבעים', 'המוצרים', 'כל הכיוון']
 
 /** Whole collections the studio prepared: one card, one decision. Yes makes the same record a draft in the builder. */
@@ -45,7 +45,7 @@ export function Proposals({ state, busy, send, pool, doc, change, roomWidth, ope
       <div className="db-states">{LISTS.map(([k, label]) => <button key={k} aria-pressed={list === k} onClick={() => { show(k); remember(undefined) }}>{label} <span>{state.proposals.filter((x) => x.status === k).length}</span></button>)}</div>
       {last && (
         <div className="st-undo-bar" role="status">
-          <span>״{last.p.name}״ {last.to === 'approved' ? 'אושרה ונפתחה כטיוטה בבילדר. היא לא מפורסמת.' : last.to === 'maybe' ? 'נשמרה באולי.' : last.to === 'rejected' ? 'נדחתה ולא תוצע שוב.' : 'חזרה לתור.'}</span>
+          <span>״{last.p.name}״ {last.to === 'approved' ? 'אהבת. נפתחה כטיוטה בבילדר, והסטודיו ילמד מזה. היא לא מפורסמת.' : last.to === 'maybe' ? 'נשמרה באולי.' : last.to === 'rejected' ? 'לא אהבת. לא תוצע שוב, והסטודיו ילמד מזה.' : 'חזרה לתור.'}</span>
           {last.to === 'approved' && <button onClick={() => openBoard(last.p.id)}>פתיחה בבילדר</button>}
           <button disabled={busy} onClick={() => void undo()}>בטל</button>
           {last.to === 'rejected' && <div className="st-reasons"><small>אפשר להוסיף סיבה:</small>{REASONS.map((r) => <button key={r} disabled={busy} onClick={() => { const q = last.p; void send('/proposals/' + q.id, { decision: 'rejected', reason: r }).then(() => remember(undefined)) }}>{r}</button>)}</div>}
@@ -64,15 +64,16 @@ export function Proposals({ state, busy, send, pool, doc, change, roomWidth, ope
           >
             {parts.slice(0, 9).map(([x]) => <StudioPhoto key={x.id} src={x.image} alt={x.title} />)}
             {scale && <span className="st-strip" aria-hidden>{scale.colors.slice(0, 6).map((c) => <i key={c.hex} style={{ background: c.hex }} />)}</span>}
-            {Math.abs(offset) > 55 && <strong>{offset > 0 ? 'כן' : 'לא'}</strong>}
+            {Math.abs(offset) > 55 && <strong>{offset > 0 ? 'אוהבת' : 'לא אוהבת'}</strong>}
           </div>
           <div className="st-proposal-info">
             <h3>{edited?.name ?? p.name} <bdi dir="ltr" lang="en">{edited?.nameEn ?? p.nameEn}</bdi></h3>
             <p className="db-meta">{[p.topic, STYLE_HE[p.style] || p.style, 'גיל ' + p.age, AUDIENCE[p.gender], scale?.name].filter(Boolean).join(' · ')}</p>
+            <p className="db-meta">בחרי אם את אוהבת את הקולקציה. הסטודיו לומד מזה מה להציע אחר כך.</p>
             <div className="db-row actions">
-              <button className="dark" disabled={busy} onClick={() => void decide(p, 'approved')}><Check size={18} />כן</button>
+              <button className="dark" disabled={busy} onClick={() => void decide(p, 'approved')}><Check size={18} />אוהבת</button>
               <button disabled={busy} onClick={() => void decide(p, 'maybe')}><Heart size={16} />אולי</button>
-              <button disabled={busy} onClick={() => void decide(p, 'rejected')}><X size={18} />לא</button>
+              <button disabled={busy} onClick={() => void decide(p, 'rejected')}><X size={18} />לא אוהבת</button>
             </div>
             <p>{p.story}</p>
             <p className="db-meta">{parts.flat().length} מוצרים אמיתיים{waiting ? `, ${waiting} מהם עוד ממתינים לאישור שלך במוצרים` : ''}. הצעת קונספט, עוד בלי הדמיה.{p.missing.length ? ' חסר: ' + p.missing.map((m) => m.name).join(', ') + '.' : ''}</p>

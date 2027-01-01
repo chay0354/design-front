@@ -30,7 +30,7 @@ async function openStudio(page: Page) {
   await page.goto('/studio?builder=1')
   const root = page.locator('.db')
   await root.getByRole('button', { name: 'הצעות AI', exact: true }).click()
-  for (let i = 0; i < 3; i++) await root.getByRole('button', { name: 'כן', exact: true }).click()
+  for (let i = 0; i < 3; i++) await root.getByRole('button', { name: 'אוהבת', exact: true }).click()
   await root.getByRole('button', { name: 'יצירה', exact: true }).click()
   return { root, state }
 }

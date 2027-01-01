@@ -323,7 +323,7 @@ export function Intake({
       {message && <p role="alert">{message}</p>}
       {last && last.id !== p?.id && (
         <div className="st-undo-bar" role="status">
-          <span>״{last.title}״ · {last.status === 'approved' ? 'כן, נשמר בספרייה' : last.status === 'rejected' ? 'לא, לא יוצע שוב' : 'אולי, נשמר בצד'}</span>
+          <span>״{last.title}״ · {last.status === 'approved' ? 'אוהבת, נשמר בספרייה' : last.status === 'rejected' ? 'לא אוהבת, לא יוצע שוב' : 'אולי, נשמר בצד'}</span>
           <button onClick={takeBack}>בטל</button>
           {last.status === 'rejected' && <div className="st-reasons"><small>אפשר להוסיף סיבה:</small>{['לא בסגנון', 'לא רלוונטי', 'מחיר', 'איכות', 'צבע'].map((r) => <button key={r} aria-pressed={doc.reviews[last.id]?.reason === r} onClick={() => change({ ...doc, reviews: { ...doc.reviews, [last.id]: { ...doc.reviews[last.id], reason: r } } })}>{r}</button>)}</div>}
         </div>
@@ -460,7 +460,7 @@ export function Intake({
             }}
           >
             <StudioPhoto src={p.image} alt={p.title}/>
-            {Math.abs(offset) > 55 && <strong>{offset > 0 ? 'כן' : 'לא'}</strong>}
+            {Math.abs(offset) > 55 && <strong>{offset > 0 ? 'אוהבת' : 'לא אוהבת'}</strong>}
           </div>
           <div className="db-info">
           <div className="db-row db-title">
@@ -477,10 +477,11 @@ export function Intake({
             </p>
           )}
           {p.facts?.skuId&&<p className="db-meta">דגם נבחר: {[p.facts.variantName,p.facts.variantSize].filter(Boolean).join(' · ')} · {p.facts.affiliateLink?(p.facts.linkKeepsVariant==='yes'?'קישור Affiliate לדגם (נבדק)':'קישור Affiliate לדגם'):'ללא קישור Affiliate'}</p>}
+          <p className="db-meta">בחרי אם את אוהבת את המוצר. הסטודיו לומד מזה מה להציע אחר כך.</p>
           <div className="db-row actions">
             <button className="dark" data-approve disabled={approval?.id === p.id && approval.phase === 'saving'} onClick={approve}>
               <Check size={18} />
-              {p.status === 'approved' ? 'מאושר בספרייה' : approval?.id === p.id && approval.phase === 'saving' ? 'שומר…' : 'כן'}
+              {p.status === 'approved' ? 'מאושר בספרייה' : approval?.id === p.id && approval.phase === 'saving' ? 'שומר…' : 'אוהבת'}
             </button>
             <button onClick={() => edit({ status: 'maybe' })}>
               <Heart size={16} />
@@ -488,7 +489,7 @@ export function Intake({
             </button>
             <button onClick={() => edit({ status: 'rejected' })}>
               <X size={18} />
-              לא
+              לא אוהבת
             </button>
           </div>
           {approval?.id === p.id && (

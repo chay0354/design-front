@@ -328,7 +328,7 @@
  .db-title h3{font-size:20px}
  .db-title span{font-size:16px}
  .db-card .actions{margin:12px 0 14px}
- .db-card .actions button{gap:5px;padding:8px 3px;font-size:14px}
+ .db-card .actions button{gap:5px;padding:8px 3px;font-size:13px;white-space:nowrap}
  .db .db-meta{margin:4px 0;font-size:14px}
  .db-layout{display:block}
  .db-layout aside{max-height:none}
@@ -754,7 +754,7 @@
 .st-proposal-info h3 bdi{font-size:16px;color:#6b6158}
 .st-proposal-info p{line-height:1.65;margin:6px 0}
 .st-proposal .actions{gap:9px;margin:14px 0}
-.st-proposal .actions button{flex:1;min-height:49px;display:flex;align-items:center;justify-content:center;gap:6px}
+.st-proposal .actions button{flex:1;min-height:49px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
 .st-proposal-items,.st-proposal-list{list-style:none;margin:10px 0;padding:0}
 .st-proposal-items li,.st-proposal-list li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .st-proposal-items li>:first-child,.st-proposal-list li>:first-child{width:56px;height:56px;flex:none;object-fit:contain;background:#fff;overflow:hidden}
@@ -777,6 +777,7 @@
 @media(max-width:760px){
  .st-proposal{display:block}
  .st-collage{max-width:min(100%,calc(100dvh - 440px));min-width:230px;margin:auto}
+ .st-proposal .actions button{font-size:13px;padding:8px 4px}
  .st-directions{grid-template-columns:1fr}
  .st-engine dl{grid-template-columns:repeat(3,1fr)}
 }

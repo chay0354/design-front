@@ -56,7 +56,7 @@ export function Engine({ state, busy, error, send }: { state: Curation; busy: bo
           <label>עד כמה מוצרים בריצה<input type="number" min={5} max={400} value={s.maxProducts} onChange={(e) => edit({ ...draft, maxProducts: +e.target.value })} /></label>
         </div>
         {!!Object.keys(draft).length && <button disabled={busy} onClick={async () => { if (await send('/settings', draft)) edit({}) }}>שמירת ההגדרות</button>}
-        <p>{state.connections.ai ? `בדיקת התמונות והתיוג נעשים ב־AI, עד ${s.aiCalls} בדיקות בריצה${run ? ` (עד עכשיו ${run.aiCalls})` : ''}.` : 'אין חיבור AI: הסינון לפי נתוני הספק בלבד.'} שום דבר לא מתפרסם ולא נרכש לבד.</p>
+        <p>{state.connections.ai ? `בדיקת התמונות והתיוג נעשים ב־AI, עד ${s.aiCalls} בדיקות בריצה${run ? ` (עד עכשיו ${run.aiCalls})` : ''}.` : 'אין חיבור AI: הסינון לפי נתוני הספק בלבד.'} כל אוהבת או לא אוהבת מלמדת את הסטודיו מה להציע בפעם הבאה. שום דבר לא מתפרסם ולא נרכש לבד.</p>
         <ul>{state.log.slice(0, 12).map((l) => <li key={l.at + l.text}><small>{time(l.at)}</small> {l.text}</li>)}</ul>
         {!!state.runs.length && <p>ריצות קודמות: {state.runs.slice(0, 5).map((r) => `${time(r.startedAt)}–${time(r.endedAt)}: ${r.added} מוצרים, ${r.collections} קולקציות`).join(' · ')}</p>}
       </details>
