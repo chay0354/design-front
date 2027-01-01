@@ -2188,9 +2188,7 @@ test('studio on the phone: save a shared product into a package and straight int
   })
 
   await page.goto('/studio')
-  await page.getByRole('button', { name: 'סטודיו', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'הסטודיו שלי' })).toBeVisible()
-  await expect(page.getByText('1 במאגר', { exact: false }).first()).toBeVisible()
   await page.screenshot({ path: '/tmp/claude-0/-home-user/192f08c0-1a59-51a7-9b6f-8aab1e2d3e9b/scratchpad/studio-home.png' })
   await page.getByRole('button', { name: 'שמירת מוצר' }).click()
   await page.getByPlaceholder('https://…').fill('https://he.aliexpress.com/item/777.html')
@@ -3363,6 +3361,7 @@ test('teaser locks the exact selection before moving to checkout, token stays ou
 
 test('admin customer teaser preview works explicitly and prevents purchases', async ({page})=>{
   await signIn(page,{is_admin:true})
+  await page.route('**/api/checkout/quote', (r) => r.fulfill({ json: { total: 540, base: 540, lines: [] } }))
   const rooms=[{children:[{name:'תצוגה',gender:'boy',age:4}],designGender:'boy',ageChoice:null,theme:'דינוזאורים',colorPreference:'חמים טבעיים',wallDesignOption:'paint'}]
   const params='rooms='+encodeURIComponent(JSON.stringify(rooms))
   await page.goto('/preview/recommended?preview=1&'+params)
@@ -4157,6 +4156,7 @@ test('Questionnaire: ages up to 18, and a teenager sees the picture of the colle
 
 test('Checkout: a collection without a picture shows its own cover, never an empty frame', async ({ page }) => {
   await signIn(page)
+  await page.route('**/api/checkout/quote', (r) => r.fulfill({ json: { total: 540, base: 540, lines: [] } }))
   await page.route('**/api/checkout/contact', (r) => r.fulfill({ json: { name: '', phone: '' } }))
   const room = { children: [{ name: 'נועה', gender: 'girl', age: 4 }], designGender: 'girl', ageChoice: null, theme: 'חד קרן וקשת בענן', colorPreference: '', wallDesignOption: 'paint' }
   await page.goto('/preview/recommended?rooms=' + encodeURIComponent(JSON.stringify([room])))

@@ -164,7 +164,7 @@ test('V18: the admin opens Petite Studio in one press, and a package opens its o
   await expect(root.getByLabel('בחירת לוח')).toHaveValue('b1')
   await page.goto('/admin?tab=studio')
   await page.getByRole('link', { name: 'Petite Studio', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'בואי ניצור קולקציה' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'הסטודיו שלי' })).toBeVisible()
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 844 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), String(width)).toBeLessThanOrEqual(0)
